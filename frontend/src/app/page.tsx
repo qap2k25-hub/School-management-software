@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, type ApiResult, type PublicInfo, type PublicNotice, type RoutineData } from '@/lib/api';
+import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
 import { EmptyState, HeroDecor } from '@/components/graphics';
@@ -98,6 +99,7 @@ const FEATURES = [
 
 export default function PublicHomePage() {
   const { t, lang, setLang } = useLang();
+  const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
   const [routine, setRoutine] = useState<RoutineData | null>(null);
@@ -268,13 +270,26 @@ export default function PublicHomePage() {
           <a href="#routine" onClick={() => setMenuOpen(false)}>{t('রুটিন')}</a>
           <a href="#notices" onClick={() => setMenuOpen(false)}>{t('নোটিশ')}</a>
           <a href="#contact" onClick={() => setMenuOpen(false)}>{t('যোগাযোগ')}</a>
-        </nav>
-        <div className="pub-top-actions">
-          <button type="button" className="pub-lang" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}>
+          <button
+            type="button"
+            onClick={() => { setLang(lang === 'bn' ? 'en' : 'bn'); setMenuOpen(false); }}
+          >
             {lang === 'bn' ? 'English' : 'বাংলা'}
           </button>
-          <Link className="btn pub-login-btn" href="/login">{t('লগইন')}</Link>
-        </div>
+          {user ? (
+            <>
+              <Link href="/dashboard" onClick={() => setMenuOpen(false)}>{t('ড্যাশবোর্ড')}</Link>
+              <button
+                type="button"
+                onClick={async () => { await logout(); setMenuOpen(false); }}
+              >
+                {t('লগআউট')}
+              </button>
+            </>
+          ) : (
+            <Link href="/login" onClick={() => setMenuOpen(false)}>{t('লগইন')}</Link>
+          )}
+        </nav>
       </header>
 
       <section className="pub-hero" id="top">
