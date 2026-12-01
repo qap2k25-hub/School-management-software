@@ -463,3 +463,12 @@ an expense via `photoUrl`/`dataUrl` on `POST /api/expenses`. The image is
   (`নগদ` etc.).
 - `POST /api/routine` is the only routine write path; there is no
   per-cell endpoint. The UI must stage edits and send one diff.
+
+## Deployment note (Vercel)
+- The Vercel build MUST run `npx prisma generate` before `npm run build`:
+  the generated Prisma Client is cached between deploys, so after any
+  schema change `tsc` fails with "Property '…' does not exist on type
+  'PrismaClient'" until the client is regenerated. The permanent build
+  command should therefore be `npx prisma generate && npm run build`.
+  (Migration 20261201201605_auth_roles was applied to Neon via a temporary
+  build command that also ran `prisma migrate deploy`.)
