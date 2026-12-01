@@ -1,0 +1,42 @@
+// QAP — School Management API (Express + TypeScript + Prisma + PostgreSQL).
+// No PIN lock. No SMS sending. No Google Sheet sync — PostgreSQL is the store.
+// Port 4000 is fixed so the Next.js frontend can rely on it.
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import { metaRouter } from './routes/meta';
+import { studentsRouter } from './routes/students';
+import { paymentsRouter } from './routes/payments';
+import { teachersRouter } from './routes/teachers';
+import { expensesRouter } from './routes/expenses';
+import { routineRouter } from './routes/routine';
+import { catalogRouter } from './routes/catalog';
+import { notFound, errorMiddleware, ok } from './routes/common';
+
+const PORT = parseInt(process.env.PORT || '4000', 10);
+const app = express();
+
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000,http://127.0.0.1:3000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.json({ limit: '10mb' }));
+
+app.get('/', (_req, res) => res.json(ok({ message: 'QAP School Management API.', mode: 'postgres' })));
+app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgres' })));
+
+app.use(metaRouter);
+app.use(studentsRouter);
+app.use(paymentsRouter);
+app.use(teachersRouter);
+app.use(expensesRouter);
+app.use(routineRouter);
+app.use(catalogRouter);
+
+app.use(notFound);
+app.use(errorMiddleware);
+
+app.listen(PORT, () => {
+  console.log(`[server] QAP listening on http://localhost:${PORT} (mode=postgres)`);
+});

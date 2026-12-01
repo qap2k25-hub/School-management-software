@@ -1,115 +1,173 @@
-# QAP স্কুল ম্যানেজমেন্ট — ব্রাউজার সংস্করণ (Google Apps Script)
+# QAP School Management — Website
 
-এটি অনুসন্ধানী শিক্ষালয় পাবনা (Quest Academy Pabna - QAP), আদর্শ কোচিং বিভাগের
-স্কুল ম্যানেজমেন্ট সফটওয়্যারের ব্রাউজার সংস্করণ। Muse অ্যাপের মতোই এটি একই
-Google Sheet থেকে তথ্য নেয় — তাই Muse অ্যাপে নেওয়া বেতন, ছাত্র, রুটিন এখানেও
-দেখা যাবে, আর এখানে নেওয়া তথ্য Muse অ্যাপেও দেখা যাবে।
+Quest Academy Pabna (অনুসন্ধানী শিক্ষালয় পাবনা), আদর্শ কোচিং বিভাগ —
+Shibpur Bazar, Atgharia, Pabna. A standalone website rebuild of the QAP
+school management app (fees, receipts, ledger, dues, routine, teachers,
+expenses, reports). Bengali UI.
 
-> **গুরুত্বপূর্ণ:** তথ্য (ডেটা) দুই সংস্করণে একসাথে আপডেট হয়, কিন্তু কোনো নতুন
-> ফিচার বা ঠিক করা ভুল Muse অ্যাপে করলে তা এখানে নিজে থেকে আসবে না — আলাদা করে
-> এই কোডেও করতে হবে।
+**Data is separate by design:** this website keeps its own PostgreSQL
+database, seeded from the Sheet snapshot of 2026-11-29. It does **not**
+sync with the Google Sheet or the Muse app.
 
-## ফাইল
+## Stack
 
-- `Code.gs` — সার্ভার: Sheet পড়া/লেখা, বেতন/রসিদ/বকেয়া হিসাব, রুটিন সংরক্ষণ,
-  PIN যাচাই, GreenWeb SMS।
-- `Index.html` — পুরো ইউজার ইন্টারফেস (বাংলা): ড্যাশবোর্ড, ছাত্র, বেতন, ব্যয়,
-  শিক্ষক, রুটিন, পরীক্ষা, নোটিশ, SMS, সেটিংস ইত্যাদি।
-- `README.md` — এই ফাইল।
+| Part | Tech |
+|---|---|
+| Backend | Express.js + TypeScript + Prisma, port **4000** (fixed) |
+| Database | PostgreSQL 16 (local install; any hosted Postgres works too) |
+| Frontend | Next.js 14 + TypeScript + Tailwind, port **3000** |
 
-## যা যা লাগবে
+Backend API contract: [`backend/API.md`](backend/API.md) — the frontend
+builds against that file.
 
-1. একটি Google অ্যাকাউন্ট — যার কাছে "QAP বেতন ব্যবস্থাপনা" Sheet-টির
-   সম্পাদনার (edit) অনুমতি আছে।
-2. Sheet-টির ID: `1NICflajObB4dXWEQ68RO5gFDEsp44jVBsp-DWx0rAlU`
-   (কোডে `SHEET_ID` নামে লেখা আছে — বদলাতে হবে না)।
-3. (ঐচ্ছিক) QAP লোগো — রসিদে ও অ্যাপে লোগো দেখাতে চাইলে লোগোর ছবিটি Google
-   Drive-এ আপলোড করে তার ফাইল ID `Code.gs`-এর `LOGO_FILE_ID`-এ বসাতে হবে।
-   না বসালেও অ্যাপ চলবে; রসিদে তখন শুধু লেখা দেখাবে।
-4. (ঐচ্ছিক) GreenWeb API টোকেন — SMS পাঠাতে চাইলে অ্যাপের Settings →
-   SMS কার্ডে টোকেন বসাতে হবে (কোডে টোকেন লিখবেন না)।
+## Project layout
 
-## ডেপ্লয় করার ধাপ
+```
+qap-website/
+├── README.md            # this file
+├── backend/
+│   ├── API.md           # full API contract (method, path, bodies, shapes, errors)
+│   ├── package.json     # scripts: dev, build, start, prisma:migrate, prisma:seed
+│   ├── tsconfig.json
+│   ├── .env.example     # placeholders — copy to .env, never commit .env
+│   ├── prisma/
+│   │   ├── schema.prisma
+│   │   ├── seed.ts          # resets the DB to the seed snapshot
+│   │   ├── seed-data.json   # seed snapshot (Sheet data as of 2026-11-29)
+│   │   └── migrations/      # `init` migration
+│   ├── scripts/
+│   │   └── setup-engines.sh # Prisma engine mirror setup (see below)
+│   ├── prisma-mirror-cache/ # local Prisma engine binaries (gitignored, ~24 MB)
+│   └── src/
+│       ├── index.ts         # Express app, port 4000, CORS for :3000
+│       ├── lib/             # helpers (Bengali, Dhaka dates, words), prisma client, serializers
+│       ├── services/qap.ts  # ledger, receipt, routine guard, dashboard (ported from Code.gs / AI Studio service.js)
+│       └── routes/          # one module per resource
+└── frontend/                # Next.js app (see "Frontend" below)
+```
 
-1. [script.google.com](https://script.google.com) খুলে **New project** চাপুন।
-2. `Code.gs` ফাইলটি খুলে তার পুরো লেখা কপি করে এখানকার `Code.gs`-এ বসান।
-3. বাম পাশে **+ (Add a file)** → **HTML** → নাম দিন `Index`।
-   `Index.html` ফাইলের পুরো লেখা কপি করে সেখানে বসান।
-4. `Code.gs`-এর উপরের দিকে `ALLOWED_EMAILS` লেখা আছে —
-   `['qap2k25@gmail.com']`। যাদের অ্যাপ ব্যবহার করতে দেবেন, তাদের Gmail ঠিকানা
-   এখানে যোগ করুন। এই তালিকায় নেই এমন কেউ অ্যাপ খুললে "অনুমতি নেই" দেখাবে।
-5. লোগো দেখাতে চাইলে `LOGO_FILE_ID = ''`-এর ভেতরে Drive ফাইল ID বসান।
-6. উপরে **Deploy** → **New deployment** → ধরন **Web app** নির্বাচন করুন।
-   - **Execute as:** Me
-   - **Who has access:** Anyone with Google account
-     (শুধু Google অ্যাকাউন্ট দিয়ে লগইন করা মানুষ খুলতে পারবে; তারপরও
-     `ALLOWED_EMAILS` তালিকাই ঠিক করবে কে তথ্য দেখতে পাবে।)
-7. **Deploy** চাপুন, অনুমতি (permission) চাইলে **Allow** করুন। যে লিংক দেবে,
-   সেটিই অ্যাপের ঠিকানা।
-8. **iPhone হোম স্ক্রিনে বসানো:** Safari দিয়ে লিংকটি খুলুন → Share বোতাম →
-   **Add to Home Screen**। এরপর হোম স্ক্রিনের আইকন চাপলেই অ্যাপ খুলবে।
+## Run locally
 
-## PIN লক
+### 1. PostgreSQL
 
-- PIN লক চালু/বন্ধ হয় Sheet-এর **সেটিংস** ট্যাবের "অ্যাপ PIN লক" থেকে —
-  Muse অ্যাপের মতোই। বর্তমানে বন্ধ আছে।
-- চালু থাকলে অ্যাপ খুলে PIN দিতে হবে; PIN কখনো কোডে বা চ্যাটে লিখবেন না।
-- ব্রাউজার সংস্করণে PIN মনে রাখা হয় না — প্রতিবার নতুন করে খুললে আবার দিতে
-  হবে। PIN শুধু ওই সেশনের মেমরিতে থাকে, ফোনে সংরক্ষণ হয় না।
+Local (this VM, Ubuntu 24.04, PostgreSQL 16 — already installed):
 
-## কী কী আছে
+```bash
+sudo apt-get install -y postgresql
+sudo pg_ctlcluster 16 main start
+sudo -u postgres psql -c "CREATE USER qap_app WITH PASSWORD '<password>';"
+sudo -u postgres psql -c "CREATE DATABASE qap_website OWNER qap_app;"
+sudo -u postgres psql -c "ALTER USER qap_app CREATEDB;"   # needed for Prisma's shadow DB during migrate
+```
 
-- ড্যাশবোর্ড, ছাত্র তালিকা ও প্রোফাইল (৬ ট্যাব, ১২ মাসের বেতন লেজার),
-  বেতন আদায় + রসিদ (Office Copy / Student Copy, A4 ল্যান্ডস্কেপ, প্রিন্ট),
-  বকেয়া তালিকা, ব্যয় (ছবি আপলোড → নিজে যাচাই করে সংরক্ষণ), শিক্ষক তালিকা/
-  বেতন/হাজিরা/অনুমতি, ক্লাস, হাজিরা, হোমওয়ার্ক, রুটিন, নোটিশ বোর্ড, SMS
-  (নোটিশ/ফলাফল, GreenWeb), রিপোর্ট, বিষয় ও ক্লাস, পরীক্ষা ও টেস্ট,
-  স্টাডি ম্যাটেরিয়াল, সেটিংস।
-- বেতনের নিয়ম: পঞ্চম ৫০০, ষষ্ঠ ৬০০, সপ্তম ৭০০, অষ্টম ৮০০, নবম ১০০০,
-  দশম ১০০০ টাকা। ভর্তির মাসের আগের মাসগুলো বন্ধ থাকে; বকেয়া ধরা হয় শুধু
-  ভর্তির মাস থেকে চলতি মাস পর্যন্ত; পেইড মাসে আর পেমেন্ট নেওয়া যায় না
-  (সার্ভার নিজে তা আটকায়)।
-- রুটিনের নিয়ম: **Save চাপার আগে কিছুই সংরক্ষণ হয় না** — সব পরিবর্তন
-  খসড়া থাকে, উপরে ও নিচে একই Save বোতাম আছে, পরিবর্তনের সংখ্যা দেখায়,
-  Discard বোতাম আছে, অন্য ট্যাবে গেলে খসড়া বাতিল হয়। পিরিয়ডের সময় সব
-  ক্লাসের জন্য একই (১ম ঘণ্টা ০৭:১০–০৭:৫০, ২য় ০৭:৫১–০৮:৩০, ৩য় ০৮:৩১–০৯:১০);
-  পিরিয়ডের সংখ্যা প্রতি ক্লাসে আলাদা। একই সময়ে একই শিক্ষক অন্য ক্লাসে
-  থাকলে এডিটর ও সার্ভার দুজনেই আটকায়। সাপ্তাহিক রুটিনে মঙ্গলবার পরীক্ষা,
-  বুধবার ছুটি; তারিখের রুটিনে রবিবার ছুটি, সোমবার পরীক্ষা (ডিফল্ট
-  ১৫–৩১ ডিসেম্বর ২০২৬)। প্রিন্ট/PDF-এ শুধু সংরক্ষিত রুটিন দেখায়।
-- শিক্ষক হাজিরার **লিংক ব্যবস্থা নেই** — এটি ইচ্ছা করে বাদ দেওয়া হয়েছে
-  (Muse অ্যাপ থেকেও সরিয়ে ফেলা হয়েছে)।
+### 2. Backend
 
-## যা এখানে Muse অ্যাপের মতো নয় (সত্য কথা)
+```bash
+cd backend
+cp .env.example .env   # then set DATABASE_URL with the real password
+npm install
+# NOTE on this VM: Node's downloads from binaries.prisma.sh are reset by the
+# egress proxy, so plain `npm install` fails in @prisma/engines postinstall
+# and `prisma generate`/`migrate` fail the same way. The engine binaries are
+# already cached in backend/prisma-mirror-cache/ and served locally:
+bash scripts/setup-engines.sh   # starts the mirror on 127.0.0.1:8901 + runs prisma generate
+npm run prisma:migrate          # prisma migrate dev (creates tables)
+npm run prisma:seed             # load the seed snapshot (resets all tables)
+npm run build                   # tsc
+npm start                       # node dist/index.js — http://localhost:4000
+# dev mode instead: npm run dev   (tsx watch src/index.ts)
+```
 
-- **ব্যয়ের ছবি নিজে থেকে পড়ে না।** Muse অ্যাপে রসিদের ছবি দিলে তথ্য নিজে
-  থেকে বসে যেত; Apps Script-এ সেটা সম্ভব নয়। এখানে ছবি আপলোড করে তারিখ,
-  টাকা, বিবরণ নিজে লিখে/যাচাই করে সংরক্ষণ করতে হবে।
-- **নগদ বনাম নগদ (বিকাশ) আলাদা করা যায় না।** Sheet-এ দুটো মাধ্যমই
-  "নগদ" লেখা থাকে — এটি পুরোনো Sheet-এর সীমাবদ্ধতা, রসিদেও আলাদা দেখাবে না।
-- গ্রেডের তালিকা শুধু দেখা যায়, এখান থেকে গ্রেড বদলানো যায় না
-  (সার্ভারে ফাংশন আছে, UI বানানো হয়নি)।
-- ছাড়ের (concession) ধরন ফরমে লিখে দিতে হয়; ধরনের আলাদা তালিকা বানানোর
-  UI নেই।
-- ব্যয়ের মাসিক বাজেট শুধু এই স্ক্রিনে লেখা যায়, Sheet-এ জমা হয় না।
-- রসিদের PDF ডাউনলোড ব্রাউজারের প্রিন্ট (Ctrl+P / Share → Print) দিয়ে
-  করতে হয় — সার্ভার থেকে PDF ফাইল বানানো হয় না।
+Verify: `curl http://localhost:4000/api/health` →
+`{"ok":true,"data":{"status":"ok","mode":"postgres"}}`, and
+`curl http://localhost:4000/api/bootstrap` shows 1 student, 4 teachers,
+83 subjects, 5 routine cells.
 
-## যা এখনো লাইভে যাচাই হয়নি
+To restart the server later: `cd backend && npm start` (it must stay
+running on port 4000 while the frontend is developed). The server does
+**not** auto-restart after a VM reboot — restart PostgreSQL
+(`sudo pg_ctlcluster 16 main start`) and the backend by hand.
 
-এই কোডটি এখনো কোনো Apps Script প্রজেক্টে চালিয়ে দেখা হয়নি — শুধু কোড
-পরীক্ষা (syntax) ও ফাংশনের নাম মিলিয়ে দেখা হয়েছে। প্রথম ডেপ্লয়ের পর
-ছোটখাটো সমস্যা বেরোতে পারে; তখন জানালে ঠিক করে দেওয়া যাবে। বিশেষ করে
-প্রথমবার যাচাই করবেন: লগইন/অনুমতি, বেতন আদায় ও রসিদ প্রিন্ট, রুটিনের
-Save বোতাম, SMS ব্যালান্স।
+### Environment variables (`backend/.env`)
 
-## সমস্যা হলে
+| Var | Meaning |
+|---|---|
+| `DATABASE_URL` | `postgresql://qap_app:<password>@localhost:5432/qap_website?schema=public` |
+| `PORT` | `4000` (fixed — the frontend relies on it) |
+| `FRONTEND_ORIGIN` | CORS origins, comma-separated (default `http://localhost:3000,http://127.0.0.1:3000`) |
+| `PRISMA_ENGINES_MIRROR` | Optional; `http://127.0.0.1:8901` on this VM (see the note above) |
 
-- "অনুমতি নেই" দেখালে: `ALLOWED_EMAILS`-এ আপনার Gmail ঠিকানাটি ঠিকমতো
-  লেখা আছে কি না দেখুন; ডেপ্লয়মেন্টের "Who has access" যেন Google
-  অ্যাকাউন্ট দিয়ে লগইন চায়।
-- PIN নিলে না: Muse অ্যাপে PIN কাজ করলেও এখানে না নিলে জানাবেন — PIN
-  যাচাইয়ের গণনার ক্রমটি যাচাই করে ঠিক করে দেওয়া হবে।
-- তথ্য না দেখালে: Sheet-টি ওই Google অ্যাকাউন্টে খোলা যায় কি না দেখুন;
-  Sheet-এর নাম/ট্যাব বদলাবেন না।
-- অ্যাপের লিংক কাউকে পাঠাবেন না — শুধু অনুমোদিত ইমেইলগুলোই খুলতে পারবে।
+No real credentials are committed anywhere in this repo (`.env` is
+gitignored; `.env.example` has placeholders only).
+
+## Pointing at a hosted PostgreSQL (Supabase / Neon / Railway)
+
+1. Create the database in the provider and copy its connection string.
+   It must accept direct TCP connections (not only a pooler) for
+   `prisma migrate`.
+2. In `backend/.env`, set `DATABASE_URL` to the hosted string, e.g.
+   `postgresql://<user>:<password>@<host>:5432/<db>?schema=public`
+   (Supabase: use the Session pooler host on port 5432, or the direct
+   host; add `?sslmode=require` if the provider demands TLS).
+3. `cd backend && npm run prisma:migrate && npm run prisma:seed && npm run build && npm start`.
+4. No code changes are needed — the provider, port and host all come from
+   `DATABASE_URL`. For a hosted deploy, set `PORT` from the platform if
+   it assigns one, and update `FRONTEND_ORIGIN` to the deployed frontend
+   origin. Keep the database credentials in the platform's secret store,
+   never in the repo.
+
+## Business rules (summary — full detail in `backend/API.md`)
+
+- 12-month ledger (Jan–Dec); dues count only from the admission month
+  through the current running month.
+- A paid month has no collect option — the server refuses re-payment and
+  overpayment in Bengali.
+- Only head `Tuition Fee` / `বেতন` counts toward monthly tuition/dues.
+- Receipt numbers auto-increment from the highest **active** receipt of
+  the current year (after seed: next is 5). Receipts include the amount
+  in English words.
+- Routine period times are global (one start/end per period for all
+  classes); a teacher-conflict guard blocks the same teacher in the same
+  day+period in two classes.
+- No PIN, no SMS sending, no attendance links, no Google Sheet sync.
+
+## Frontend
+
+Next.js 14 (App Router) + TypeScript + Tailwind CSS app in `frontend/`,
+talking to the backend on `http://localhost:4000` per `backend/API.md`.
+Bengali UI, light navy theme (`#1e3a5f` / `#16294a`), QAP logo in the
+header and on receipts. No PIN lock, no SMS sending, no attendance links.
+
+Pages: ড্যাশবোর্ড `/`, ছাত্রছাত্রী `/students` (+ detail `/students/[row]`
+with the 12-month ledger), ফি আদায় `/collect`, বকেয়া তালিকা `/dues`,
+আদায়ের ইতিহাস `/payments`, ফি রশিদ `/receipt/[no]` (A4 landscape,
+Office/Student copies), ব্যয়ের হিসাব `/expenses` (PNG/JPEG receipt-photo
+upload with review-then-save), শিক্ষক `/teachers` (incl. monthly salary),
+রুটিন `/routine` (save-gated draft, global period times, teacher-conflict
+guard), বিষয় ও শ্রেণি `/subjects`, রিপোর্ট `/reports`, সেটিংস `/settings`
+(institute, fee setup, classes, SMS fields — SMS "not configured").
+
+### Run the frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local   # already created; NEXT_PUBLIC_API_URL=http://localhost:4000
+npm run dev                  # http://localhost:3000 (dev)
+# or production:
+npm run build
+npm start                    # http://localhost:3000
+```
+
+The backend must be running on port 4000 first (see above); the
+frontend calls it directly at `NEXT_PUBLIC_API_URL` (CORS allows
+`http://localhost:3000`).
+
+### Environment variables (`frontend/.env.local`)
+
+| Var | Meaning |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Backend base URL, `http://localhost:4000` |
+
+No real credentials are committed anywhere in this repo (`.env.local`
+is gitignored; `.env.example` has the placeholder only).

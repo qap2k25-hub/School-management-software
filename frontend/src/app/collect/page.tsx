@@ -1,0 +1,114 @@
+'use client';
+
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { api, type LedgerData, type ReceiptData, type Student } from '@/lib/api';
+import { useBootstrap } from '@/components/BootstrapProvider';
+import Ledger from '@/components/Ledger';
+import CollectForm from '@/components/CollectForm';
+import Receipt from '@/components/Receipt';
+import { toBn } from '@/lib/utils';
+
+function CollectFeeInner() {
+  const searchParams = useSearchParams();
+  const presetRow = searchParams.get('studentRow');
+  const { bootstrap } = useBootstrap();
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<Student[]>([]);
+  const [sel, setSel] = useState<Student | null>(null);
+  const [ledger, setLedger] = useState<LedgerData | null>(null);
+  const [preset, setPreset] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [err, setErr] = useState('');
+
+  const search = async (v: string) => {
+    const r = await api.get<Student[]>('/api/students?q=' + encodeURIComponent(v || ''));
+    if (r.ok) setList(r.data);
+  };
+
+  const pick = async (s: Student) => {
+    setSel(s);
+    setReceipt(null);
+    setPreset(null);
+    const r = await api.get<LedgerData>('/api/ledger/' + s.row);
+    if (r.ok) setLedger(r.data);
+    else setErr(r.error);
+  };
+
+  useEffect(() => {
+    search('');
+    if (presetRow) {
+      api.get<{ student: Student }>('/api/students/' + presetRow).then((r) => {
+        if (r.ok) pick(r.data.student);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetRow]);
+
+  return (
+    <div>
+      <h1 style={{ fontSize: 19 }}>ফি আদায়</h1>
+      {err && <div className="err">{err}</div>}
+      <div className="panel">
+        <label>ছাত্র খুঁজুন</label>
+        <input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            search(e.target.value);
+          }}
+          placeholder="নাম বা রোল লিখুন"
+        />
+        <div style={{ marginTop: 8 }}>
+          {list.slice(0, 8).map((s) => (
+            <button key={s.row} className="btn small secondary" style={{ margin: '2px' }} onClick={() => pick(s)}>
+              {s.name} — {s.className}, রোল {toBn(s.roll)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {sel && (
+        <div className="panel">
+          <h2>
+            {sel.name} ({sel.className}, রোল {toBn(sel.roll)}) — {sel.uniqueId}
+          </h2>
+          <Ledger ledger={ledger} onCollect={(m) => setPreset(m)} />
+        </div>
+      )}
+      {sel && (
+        <CollectForm
+          key={preset || 'all'}
+          student={sel}
+          ledger={ledger}
+          presetMonth={preset}
+          feeCategories={(bootstrap?.feeCategories || []).map((c) => c.name)}
+          onDone={(data) => {
+            setReceipt(data.receipt);
+            api.get<LedgerData>('/api/ledger/' + sel.row).then((r) => {
+              if (r.ok) setLedger(r.data);
+            });
+          }}
+        />
+      )}
+      {receipt && (
+        <div className="panel">
+          <h2>রশিদ — {receipt.receiptNo}</h2>
+          <Receipt receipt={receipt} />
+          <div style={{ marginTop: 10 }}>
+            <button className="btn" onClick={() => window.print()}>
+              প্রিন্ট / PDF
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function CollectFeePage() {
+  return (
+    <Suspense fallback={<p>লোড হচ্ছে…</p>}>
+      <CollectFeeInner />
+    </Suspense>
+  );
+}

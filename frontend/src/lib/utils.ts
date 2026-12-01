@@ -1,0 +1,68 @@
+export const toBn = (n: string | number | null | undefined): string => {
+  if (n === null || n === undefined || n === '') return '';
+  return String(n)
+    .split('')
+    .map((c) => ({ '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯' }[c] ?? c))
+    .join('');
+};
+
+export const MONTHS_BN = [
+  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+  'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+];
+
+export const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'] as const;
+export type ClassName = (typeof CLASS_ORDER)[number];
+
+export const CLASS_BN: Record<string, string> = {
+  Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম',
+};
+export const classBn = (c: string): string => CLASS_BN[c] || c;
+
+export const monthLabelBn = (ym: string): string => {
+  if (!ym) return '';
+  const p = String(ym).split('-');
+  if (p.length < 2) return String(ym);
+  return MONTHS_BN[parseInt(p[1], 10) - 1] + ' ' + toBn(p[0]);
+};
+
+export const monthInput = (d = new Date()): string =>
+  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+
+export const todayStr = (): string => {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+export const fmtDateBn = (ymd: string): string => {
+  if (!ymd) return '';
+  const s = String(ymd).slice(0, 10);
+  const p = s.split('-');
+  if (p.length < 3) return s;
+  return toBn(parseInt(p[2], 10)) + ' ' + MONTHS_BN[parseInt(p[1], 10) - 1] + ' ' + toBn(p[0]);
+};
+
+export const money = (n: number | string | null | undefined): string =>
+  '৳' + toBn(Number(n || 0).toLocaleString('en-US'));
+
+export const DAY_NAMES = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+
+// dayIndex: 0 = Saturday … 6 = Friday ; JS getDay: 0 = Sun … 6 = Sat
+export const dayIndexFromDate = (ymd: string): number => {
+  const d = new Date(String(ymd).slice(0, 10) + 'T00:00:00+06:00');
+  return (d.getDay() + 1) % 7;
+};
+
+export const addDays = (ymd: string, n: number): string => {
+  const d = new Date(String(ymd).slice(0, 10) + 'T00:00:00+06:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+export const STATUS_BN: Record<string, string> = {
+  paid: 'পরিশোধিত',
+  partly: 'আংশিক',
+  due: 'বকেয়া',
+  upcoming: 'আসন্ন',
+  'not-admitted': 'ভর্তি হয়নি',
+};

@@ -1,0 +1,489 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
+import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+
+const key = (c: string, d: number, p: number) => c + '|' + d + '|' + p;
+const WEEK_ORDER = [5, 6, 0, 1, 2, 3, 4]; // বৃহস্পতিবার..বুধবার
+
+interface DraftCell {
+  subject: string;
+  teacher: string;
+}
+
+interface EditState {
+  dayIndex: number;
+  period: number;
+  subject: string;
+  teacher: string;
+}
+
+interface DatedRow {
+  di: number;
+  date?: string;
+}
+
+export default function RoutinePage() {
+  const [saved, setSaved] = useState<RoutineCell[] | null>(null);
+  const [draft, setDraft] = useState<Record<string, DraftCell>>({});
+  const [savedTimes, setSavedTimes] = useState<PeriodTime[]>([]);
+  const [times, setTimes] = useState<PeriodTime[]>([]);
+  const [rangeDays, setRangeDays] = useState(17);
+  const [rangeStart, setRangeStart] = useState('2026-12-15');
+  const [savedRange, setSavedRange] = useState({ rangeDays: 17, rangeStart: '2026-12-15' });
+  const [cls, setCls] = useState('Eight');
+  const [view, setView] = useState<'weekly' | 'dated'>('dated');
+  const [periodCounts, setPeriodCounts] = useState<Record<string, number>>({});
+  const [savedCounts, setSavedCounts] = useState<Record<string, number>>({});
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [edit, setEdit] = useState<EditState | null>(null);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  const load = async () => {
+    const r = await api.get<RoutineData>('/api/routine');
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    const d = r.data;
+    const m: Record<string, DraftCell> = {};
+    const counts: Record<string, number> = {};
+    d.savedCells.forEach((c) => {
+      m[key(c.className, c.dayIndex, c.period)] = { subject: c.subject || '', teacher: c.teacher || '' };
+      counts[c.className] = Math.max(counts[c.className] || 0, Number(c.period));
+    });
+    CLASS_ORDER.forEach((c) => {
+      if (!counts[c]) counts[c] = 3;
+    });
+    setSaved(d.savedCells);
+    setDraft(m);
+    setSavedTimes(d.periodTimes);
+    setTimes(d.periodTimes);
+    setRangeDays(d.rangeDays);
+    setRangeStart(d.rangeStart);
+    setSavedRange({ rangeDays: d.rangeDays, rangeStart: d.rangeStart });
+    setPeriodCounts(counts);
+    setSavedCounts({ ...counts });
+    const s2 = await api.get<Subject[]>('/api/subjects');
+    if (s2.ok) setSubjects(s2.data);
+    const t2 = await api.get<Teacher[]>('/api/teachers');
+    if (t2.ok) setTeachers(t2.data);
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dirtyKeys = useMemo(() => {
+    if (!saved) return new Set<string>();
+    const s = new Set<string>();
+    const all = new Set([...Object.keys(draft)]);
+    saved.forEach((c) => all.add(key(c.className, c.dayIndex, c.period)));
+    all.forEach((k) => {
+      const [c, di, p] = k.split('|');
+      const sv = saved.find((x) => x.className === c && String(x.dayIndex) === di && String(x.period) === p);
+      const dv = draft[k] || { subject: '', teacher: '' };
+      if ((sv?.subject || '') !== dv.subject || (sv?.teacher || '') !== dv.teacher) s.add(k);
+    });
+    return s;
+  }, [draft, saved]);
+
+  const timesDirty = JSON.stringify(times) !== JSON.stringify(savedTimes);
+  const countsDirty = JSON.stringify(periodCounts) !== JSON.stringify(savedCounts);
+  const rangeDirty = rangeDays !== savedRange.rangeDays || rangeStart !== savedRange.rangeStart;
+  const dirtyCount = dirtyKeys.size + (timesDirty ? 1 : 0) + (countsDirty ? 1 : 0) + (rangeDirty ? 1 : 0);
+
+  const periods = Array.from({ length: periodCounts[cls] || 3 }, (_, i) => i + 1);
+  const timeFor = (p: number) => times.find((t) => Number(t.period) === p) || { start: '', end: '' };
+
+  const conflictFor = (dayIndex: number, period: number, teacher: string, excludeClass: string): string | null => {
+    if (!teacher) return null;
+    for (const k of Object.keys(draft)) {
+      const [c, di, p] = k.split('|');
+      if (c !== excludeClass && Number(di) === dayIndex && Number(p) === period && draft[k].teacher === teacher && (draft[k].subject || draft[k].teacher))
+        return c;
+    }
+    return null;
+  };
+
+  const openCell = (dayIndex: number, period: number) => {
+    const cur = draft[key(cls, dayIndex, period)] || { subject: '', teacher: '' };
+    setEdit({ dayIndex, period, subject: cur.subject, teacher: cur.teacher });
+  };
+
+  const saveCell = () => {
+    if (!edit) return;
+    const conf = conflictFor(edit.dayIndex, edit.period, edit.teacher, cls);
+    if (conf) {
+      setErr('শিক্ষক-সংঘর্ষ: ' + edit.teacher + ' একই সময়ে ' + conf + ' শ্রেণিতেও আছেন।');
+      return;
+    }
+    setDraft({ ...draft, [key(cls, edit.dayIndex, edit.period)]: { subject: edit.subject, teacher: edit.teacher } });
+    setEdit(null);
+    setErr('');
+  };
+
+  const addPeriod = () => {
+    setPeriodCounts({ ...periodCounts, [cls]: (periodCounts[cls] || 3) + 1 });
+    setConfirmRemove(false);
+  };
+
+  const removePeriod = () => {
+    const n = periodCounts[cls] || 3;
+    if (n <= 1) return;
+    const occupied = Object.keys(draft).some((k) => {
+      const [c, , p] = k.split('|');
+      return c === cls && Number(p) === n && (draft[k].subject || draft[k].teacher);
+    });
+    if (occupied && !confirmRemove) {
+      setConfirmRemove(true);
+      return;
+    }
+    const nd = { ...draft };
+    Object.keys(nd).forEach((k) => {
+      const [c, , p] = k.split('|');
+      if (c === cls && Number(p) === n) delete nd[k];
+    });
+    setDraft(nd);
+    setPeriodCounts({ ...periodCounts, [cls]: n - 1 });
+    setConfirmRemove(false);
+  };
+
+  const saveRoutine = async () => {
+    setBusy(true);
+    setErr('');
+    const cells: { className: string; dayIndex: number; period: number; subject: string; teacher: string }[] = [];
+    const cleared: { className: string; dayIndex: number; period: number }[] = [];
+    dirtyKeys.forEach((k) => {
+      const [c, di, p] = k.split('|');
+      const v = draft[k] || { subject: '', teacher: '' };
+      if (v.subject || v.teacher)
+        cells.push({ className: c, dayIndex: Number(di), period: Number(p), subject: v.subject, teacher: v.teacher });
+      else cleared.push({ className: c, dayIndex: Number(di), period: Number(p) });
+    });
+    const removedPeriods: { className: string; period: number }[] = [];
+    CLASS_ORDER.forEach((c) => {
+      const sc = savedCounts[c] || 3;
+      const nc = periodCounts[c] || 3;
+      for (let p = nc + 1; p <= sc; p++) removedPeriods.push({ className: c, period: p });
+    });
+    const changedTimes = timesDirty ? times : [];
+    const r = await api.post<{ routine: RoutineData }>('/api/routine', {
+      cells,
+      cleared,
+      periodTimes: changedTimes,
+      removedPeriods,
+      rangeDays,
+      rangeStart,
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg('রুটিন সংরক্ষিত হয়েছে।');
+    load();
+  };
+
+  const discard = () => {
+    if (!confirm('অসংরক্ষিত সব পরিবর্তন বাতিল করবেন?')) return;
+    load();
+    setEdit(null);
+    setMsg('');
+  };
+
+  const subjectOptions = () => {
+    const names = new Set(subjects.filter((s) => s.className === cls).map((s) => s.name));
+    Object.values(draft).forEach((v) => {
+      if (v.subject) names.add(v.subject);
+    });
+    return [...names].sort();
+  };
+
+  const renderRows = (rows: DatedRow[]) =>
+    rows.map((r, idx) => {
+      const di = r.di;
+      const dayName = DAY_NAMES[di];
+      const isExam = view === 'weekly' ? dayName === 'মঙ্গলবার' : dayName === 'সোমবার';
+      const isOff = view === 'weekly' ? dayName === 'বুধবার' : dayName === 'রবিবার';
+      const dayCell = (
+        <td className="daycol">
+          {dayName}
+          {r.date ? (
+            <>
+              <br />
+              <span style={{ fontWeight: 400, fontSize: 12 }}>{fmtDateBn(r.date)}</span>
+            </>
+          ) : null}
+        </td>
+      );
+      if (isExam)
+        return (
+          <tr key={'ex-' + idx}>
+            {dayCell}
+            <td className="off" colSpan={periods.length}>
+              পরীক্ষা
+            </td>
+          </tr>
+        );
+      if (isOff)
+        return (
+          <tr key={'off-' + idx}>
+            {dayCell}
+            <td className="off" colSpan={periods.length}>
+              ছুটি
+            </td>
+          </tr>
+        );
+      return (
+        <tr key={'d-' + idx}>
+          {dayCell}
+          {periods.map((p) => {
+            const v = draft[key(cls, di, p)] || { subject: '', teacher: '' };
+            const dirty = dirtyKeys.has(key(cls, di, p));
+            return (
+              <td key={p} className={'cell' + (dirty ? ' dirty' : '')} onClick={() => openCell(di, p)}>
+                {v.subject ? (
+                  <>
+                    <div className="subj">
+                      {v.subject}
+                      {dirty ? ' *' : ''}
+                    </div>
+                    <div className="tchr">({v.teacher || '—'})</div>
+                  </>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </td>
+            );
+          })}
+        </tr>
+      );
+    });
+
+  const datedRows = () => {
+    const rows: DatedRow[] = [];
+    for (let i = 0; i < rangeDays; i++) {
+      const d = addDays(rangeStart, i);
+      rows.push({ di: dayIndexFromDate(d), date: d });
+    }
+    return rows;
+  };
+
+  if (!saved) return <p>লোড হচ্ছে…</p>;
+
+  return (
+    <div>
+      <h1 style={{ fontSize: 19 }}>রুটিন</h1>
+      {err && <div className="err">{err}</div>}
+      {msg && <div className="okmsg">{msg}</div>}
+      <div className="row no-print">
+        <div>
+          <label>শ্রেণি</label>
+          <select
+            value={cls}
+            onChange={(e) => {
+              setCls(e.target.value);
+              setEdit(null);
+              setConfirmRemove(false);
+            }}
+          >
+            {CLASS_ORDER.map((c) => (
+              <option key={c} value={c}>
+                {c} ({classBn(c)})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label>ভিউ</label>
+          <select value={view} onChange={(e) => setView(e.target.value as 'weekly' | 'dated')}>
+            <option value="weekly">সাপ্তাহিক</option>
+            <option value="dated">তারিখভিত্তিক</option>
+          </select>
+        </div>
+        <div>
+          <label>প্রথম দিন</label>
+          <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} />
+        </div>
+        <div>
+          <label>দিন সংখ্যা (১–৩১)</label>
+          <input type="number" min="1" max="31" value={rangeDays} onChange={(e) => setRangeDays(Number(e.target.value))} />
+        </div>
+      </div>
+      {dirtyCount > 0 && (
+        <div className="okmsg" style={{ background: '#fff8e1', borderColor: '#e8cf7a', color: '#6b4e00' }}>
+          <span className="dirty-mark">● অসংরক্ষিত পরিবর্তন: {toBn(dirtyCount)}টি</span> — Save Routine চাপলে সংরক্ষিত হবে। প্রিন্ট/PDF-এ শুধু
+          সংরক্ষিত তথ্য দেখাবে।
+        </div>
+      )}
+      <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
+          Save Routine {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+        </button>
+        <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
+          Discard
+        </button>
+        <button className="btn secondary" onClick={addPeriod}>
+          ＋ Add Period ({cls})
+        </button>
+        <button className="btn secondary" onClick={removePeriod}>
+          {confirmRemove ? 'নিশ্চিত? আবার চাপুন — শেষ পিরিয়ড মুছবে' : '− Remove Period'}
+        </button>
+        <button className="btn secondary" onClick={() => window.print()}>
+          প্রিন্ট / PDF
+        </button>
+      </div>
+      <div className="routine-wrap">
+        <div className="routine-sheet print-area">
+          <div className="wm">
+            <img src="/qap-logo.png" alt="" />
+          </div>
+          <div className="routine-head">
+            <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
+            <div style={{ fontWeight: 700 }}>অনুসন্ধানী শিক্ষালয় পাবনা</div>
+            <div>আদর্শ কোচিং বিভাগ</div>
+            <div>শিবপুর, আটঘরিয়া, পাবনা</div>
+            <div style={{ marginTop: 6 }}>
+              শ্রেণীঃ {cls} ({classBn(cls)}) &nbsp;&nbsp; বিভাগঃ — &nbsp;&nbsp;{' '}
+              {view === 'dated'
+                ? 'তারিখ: ' + fmtDateBn(rangeStart) + ' থেকে ' + toBn(rangeDays) + ' দিন'
+                : 'সাপ্তাহিক রুটিন'}
+            </div>
+          </div>
+          <table className="routine-table">
+            <thead>
+              <tr>
+                <th style={{ width: 110 }}>
+                  <div className="corner">
+                    <span className="t">সময়</span>
+                    <span className="b">বার</span>
+                  </div>
+                </th>
+                {periods.map((p) => {
+                  const t = timeFor(p);
+                  return (
+                    <th key={p}>
+                      {toBn(t.start)}-{toBn(t.end)}
+                      <br />
+                      <span style={{ fontWeight: 400 }}>{toBn(p)}ম ঘণ্টা</span>
+                    </th>
+                  );
+                })}
+              </tr>
+              <tr>
+                <th>সকাল</th>
+                {periods.map((p) => (
+                  <th key={p}>{toBn(p)}ম ঘণ্টা</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{view === 'weekly' ? renderRows(WEEK_ORDER.map((di) => ({ di }))) : renderRows(datedRows())}</tbody>
+          </table>
+          <p style={{ marginTop: 10 }}>বিঃদ্রঃ রুটিন পরিবর্তনশীল; পরীক্ষার দিন ও ছুটির দিনে ক্লাস হবে না।</p>
+        </div>
+      </div>
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h2>Period Times (সব শ্রেণির জন্য একই)</h2>
+        {times.map((t, i) => (
+          <div className="row" key={t.period}>
+            <div>
+              <label>পিরিয়ড {toBn(t.period)} — শুরু</label>
+              <input
+                type="time"
+                value={t.start}
+                onChange={(e) => {
+                  const nt = [...times];
+                  nt[i] = { ...nt[i], start: e.target.value };
+                  setTimes(nt);
+                }}
+              />
+            </div>
+            <div>
+              <label>পিরিয়ড {toBn(t.period)} — শেষ</label>
+              <input
+                type="time"
+                value={t.end}
+                onChange={(e) => {
+                  const nt = [...times];
+                  nt[i] = { ...nt[i], end: e.target.value };
+                  setTimes(nt);
+                }}
+              />
+            </div>
+          </div>
+        ))}
+        <p className="muted">সময় পরিবর্তন করলে সব শ্রেণির একই পিরিয়ডের সময় বদলে যাবে — Save Routine চাপলে সংরক্ষিত হবে।</p>
+      </div>
+      {edit && (
+        <div className="panel">
+          <h2>
+            সেল সম্পাদনা — {DAY_NAMES[edit.dayIndex]}, পিরিয়ড {toBn(edit.period)} ({cls})
+          </h2>
+          <div className="row">
+            <div>
+              <label>বিষয়</label>
+              <select value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })}>
+                <option value="">— খালি —</option>
+                {subjectOptions().map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>শিক্ষক (তালিকা বা নিজে লিখুন)</label>
+              <input
+                list="tlist"
+                value={edit.teacher}
+                onChange={(e) => setEdit({ ...edit, teacher: e.target.value })}
+                placeholder="শিক্ষকের নাম"
+              />
+              <datalist id="tlist">
+                {teachers.map((t) => (
+                  <option key={t.row} value={t.name} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+          {edit.teacher && conflictFor(edit.dayIndex, edit.period, edit.teacher, cls) && (
+            <div className="err">
+              শিক্ষক-সংঘর্ষ: {edit.teacher} একই সময়ে {conflictFor(edit.dayIndex, edit.period, edit.teacher, cls)} শ্রেণিতে আছেন — এই শিক্ষক নেওয়া
+              যাবে না।
+            </div>
+          )}
+          <div style={{ marginTop: 12 }}>
+            <button
+              className="btn"
+              disabled={!!(edit.teacher && conflictFor(edit.dayIndex, edit.period, edit.teacher, cls))}
+              onClick={saveCell}
+            >
+              সেলে বসান (ড্রাফট)
+            </button>{' '}
+            <button className="btn secondary" onClick={() => setEdit({ ...edit, subject: '', teacher: '' })}>
+              Clear
+            </button>{' '}
+            <button className="btn secondary" onClick={() => setEdit(null)}>
+              বন্ধ
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="no-print" style={{ display: 'flex', gap: 8, margin: '10px 0' }}>
+        <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
+          Save Routine {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+        </button>
+        <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
+          Discard
+        </button>
+      </div>
+    </div>
+  );
+}

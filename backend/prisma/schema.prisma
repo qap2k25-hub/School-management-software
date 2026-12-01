@@ -1,0 +1,195 @@
+// QAP (Quest Academy Pabna) — Prisma schema.
+// PostgreSQL is the ONLY store for the website backend; there is no sync
+// with the Google Sheet. Row numbers exposed by the API ("row") are the
+// auto-increment integer ids below, renamed in the serializers.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id            Int       @id @default(autoincrement())
+  name          String
+  className     String
+  roll          String    @default("")
+  mobile        String    @default("")
+  monthlyFee    Int       @default(0)
+  admissionDate String    @default("") // "YYYY-MM-DD"
+  status        String    @default("সক্রিয়")
+  division      String    @default("")
+  program       String    @default("")
+  course        String    @default("")
+  uniqueId      String    @unique @default("")
+  institution   String    @default("")
+  dob           String    @default("")
+  payments      Payment[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Payment {
+  id          Int      @id @default(autoincrement())
+  receiptNo   String
+  date        String   @default("") // "YYYY-MM-DD HH:mm" (Asia/Dhaka)
+  studentId   Int?
+  student     Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  studentName String   @default("")
+  roll        String   @default("")
+  className   String   @default("")
+  month       String   @default("") // "YYYY-MM"
+  amount      Int      @default(0)
+  method      String   @default("নগদ")
+  note        String   @default("")
+  head        String   @default("Tuition Fee")
+  // status "" = active, "বাতিল" = voided. `void` mirrors it as a boolean.
+  status      String   @default("")
+  void        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([receiptNo])
+  @@index([studentName, roll])
+  @@index([month])
+}
+
+model Teacher {
+  id            Int             @id @default(autoincrement())
+  name          String
+  mobile        String          @default("")
+  monthlySalary Int             @default(0)
+  employeeId    String?         @unique
+  email         String          @default("")
+  designation   String          @default("")
+  department    String          @default("")
+  joiningDate   String          @default("")
+  gender        String          @default("")
+  bloodGroup    String          @default("")
+  address       String          @default("")
+  photo         String          @default("")
+  salaries      TeacherSalary[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model TeacherSalary {
+  id          Int      @id @default(autoincrement())
+  teacherId   Int?
+  teacher     Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  teacherName String   @default("")
+  mobile      String   @default("")
+  month       String   @default("") // "YYYY-MM"
+  amount      Int      @default(0)
+  date        String   @default("") // "YYYY-MM-DD"
+  method      String   @default("নগদ")
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([month])
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        String   @default("") // "YYYY-MM-DD"
+  description String
+  head        String   @default("") // expense category name
+  amount      Int      @default(0)
+  note        String   @default("")
+  vendor      String   @default("")
+  method      String   @default("")
+  voucherNo   String   @default("")
+  refNo       String   @default("")
+  photoUrl    String   @default("")
+  dataUrl     String   @default("") // base64 data URL of a scanned receipt, if attached
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+model ExpenseCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  status      String   @default("সক্রিয়")
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FeeCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  status      String   @default("সক্রিয়")
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FeeSetup {
+  id           Int      @id @default(autoincrement())
+  className    String   @unique
+  monthlyFee   Int      @default(0)
+  admissionFee Int      @default(0)
+  otherFee     Int      @default(0)
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Subject {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String   @default("")
+  className String   @default("")
+  type      String   @default("Theory")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([className])
+}
+
+model ClassList {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Setting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RoutineCell {
+  id        Int      @id @default(autoincrement())
+  className String
+  day       String   @default("") // Bengali day name, e.g. "শনিবার"
+  dayIndex  Int // 0 = Saturday .. 6 = Friday
+  period    Int
+  start     String   @default("") // "HH:mm" — GLOBAL per period number
+  end       String   @default("")
+  subject   String   @default("")
+  teacher   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([className, dayIndex, period])
+  @@index([teacher])
+}
+
+model RoutineMeta {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique // "rangeDays" | "rangeStart"
+  value     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

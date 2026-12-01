@@ -1,0 +1,320 @@
+// Typed API client for the QAP backend. Contract: ../backend/API.md
+// Base URL comes from NEXT_PUBLIC_API_URL (see .env.local / .env.example).
+
+const BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    });
+  } catch {
+    return { ok: false, error: 'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।' };
+  }
+  let json: { ok?: boolean; data?: T; error?: string } = {};
+  try {
+    json = await res.json();
+  } catch {
+    return { ok: false, error: 'সার্ভার থেকে ভুল উত্তর এসেছে।' };
+  }
+  if (json.ok) return { ok: true, data: json.data as T };
+  return { ok: false, error: json.error || 'অজানা ত্রুটি।' };
+}
+
+export const api = {
+  get: <T>(path: string) => call<T>(path),
+  post: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'POST', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  put: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'PUT', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  del: <T>(path: string) => call<T>(path, { method: 'DELETE' }),
+
+  bootstrap: () => call<Bootstrap>('/api/bootstrap'),
+  dashboard: (month: string) => call<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}`),
+  dues: (month: string) => call<PendingFee[]>(`/api/dues?month=${encodeURIComponent(month)}`),
+  reports: (month: string) => call<ReportData>(`/api/reports?month=${encodeURIComponent(month)}`),
+};
+
+// ---------- Types (shapes from backend/API.md) ----------
+
+export interface Settings {
+  instituteName: string;
+  address: string;
+  phone: string;
+  email: string;
+  session: string;
+  admissionFee?: number;
+  smsSenderId?: string;
+  smsTokenSaved?: boolean;
+  smsFeeTemplate?: string;
+  smsCheckInTemplate?: string;
+  smsCheckOutTemplate?: string;
+  smsBirthdayTemplate?: string;
+  smsResultTemplate?: string;
+  autoFee?: boolean;
+  autoAttendance?: boolean;
+  autoBirthday?: boolean;
+  rangeDays?: number;
+  rangeStart?: string;
+  sheetUrl?: string;
+  dataMode?: string;
+}
+
+export interface Student {
+  row: number;
+  name: string;
+  className: string;
+  roll: string;
+  mobile: string;
+  monthlyFee: number;
+  admissionDate: string;
+  status: string;
+  division: string;
+  program: string;
+  course: string;
+  uniqueId: string;
+  institution: string;
+  dob: string;
+}
+
+export interface Teacher {
+  row: number;
+  name: string;
+  mobile: string;
+  monthlySalary: number;
+  employeeId: string;
+  email: string;
+  designation: string;
+  department: string;
+  joiningDate: string;
+  gender: string;
+  bloodGroup: string;
+  address: string;
+  photo: string;
+}
+
+export interface Subject {
+  id: number;
+  row: number;
+  name: string;
+  code: string;
+  className: string;
+  type: string;
+}
+
+export interface Category {
+  row: number;
+  name: string;
+  status: string;
+  description: string;
+}
+
+export interface RoutineCell {
+  className: string;
+  dayIndex: number;
+  day?: string;
+  period: number;
+  subject: string;
+  teacher: string;
+  start: string;
+  end: string;
+}
+
+export interface PeriodTime {
+  period: number;
+  start: string;
+  end: string;
+}
+
+export interface RoutineData {
+  savedCells: RoutineCell[];
+  periodTimes: PeriodTime[];
+  rangeDays: number;
+  rangeStart: string;
+}
+
+export interface Bootstrap {
+  pinLockOn: boolean;
+  mode: string;
+  settings: Settings;
+  classes: string[];
+  feeSetup: Record<string, number>;
+  feeCategories: Category[];
+  expenseCategories: Category[];
+  subjects: Subject[];
+  teachers: Teacher[];
+  students: Student[];
+  routine: RoutineData;
+  sms: { senderId: string; tokenSaved: boolean; autoFee: boolean; autoAttendance: boolean; autoBirthday: boolean };
+}
+
+export interface PaymentRow {
+  row: number;
+  receiptNo: string;
+  date: string;
+  studentName: string;
+  roll: string;
+  className: string;
+  month: string;
+  amount: number;
+  method: string;
+  note: string;
+  head: string;
+  status: string;
+  void: boolean;
+}
+
+export interface PendingFee {
+  row: number;
+  name: string;
+  className: string;
+  roll: string;
+  mobile: string;
+  monthlyFee: number;
+  due: number;
+  paidThrough: string;
+}
+
+export interface DashboardData {
+  activeStudents: number;
+  totalStudents: number;
+  totalTeachers: number;
+  expected: number;
+  collected: number;
+  dueCount: number;
+  paidCount: number;
+  totalDueAmount: number;
+  totalExpenses: number;
+  teacherSalaryForMonth: number;
+  net: number;
+  recentPayments: PaymentRow[];
+  feeByMonth: { month: string; labelBn: string; collected: number; pending: number }[];
+  classPerformance: { className: string; students: number; collected: number }[];
+  pendingFees: PendingFee[];
+}
+
+export interface LedgerMonth {
+  month: string;
+  labelBn: string;
+  labelEn: string;
+  paid: number;
+  due: number;
+  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
+  hasCollect: boolean;
+}
+
+export interface LedgerData {
+  admissionMonth: string;
+  monthlyFee: number;
+  paidThrough: string;
+  totalDue: number;
+  months: LedgerMonth[];
+}
+
+export interface StudentDetailData {
+  student: Student;
+  payments: PaymentRow[];
+  ledger: LedgerData;
+  totalPaid: number;
+  totalDue: number;
+}
+
+export interface ReceiptLine {
+  month: string;
+  monthEn: string;
+  monthBn: string;
+  head: string;
+  description: string;
+  amount: number;
+}
+
+export interface ReceiptData {
+  receiptNo: string;
+  date: string;
+  instituteNameBn: string;
+  instituteDeptBn: string;
+  addressBn: string;
+  phone: string;
+  sessionBn: string;
+  instituteNameEn: string;
+  addressEn: string;
+  email: string;
+  sessionEn: string;
+  studentNameEn: string;
+  studentNameBn: string;
+  uniqueId: string;
+  roll: string;
+  className: string;
+  classNameBn: string;
+  division: string;
+  institution: string;
+  program: string;
+  guardianMobile: string;
+  paidThroughMonth: string;
+  paidThroughMonthBn: string;
+  lines: ReceiptLine[];
+  total: number;
+  totalInWords: string;
+  method: string;
+  methodBn: string;
+  note: string;
+  totalDueAfter: number;
+}
+
+export interface PaymentResult {
+  receiptNo: string;
+  date: string;
+  lines: unknown[];
+  total: number;
+  paidThrough: string;
+  totalDueAfter: number;
+  receipt: ReceiptData;
+  smsStatus: { sent: boolean; reason: string };
+}
+
+export interface Expense {
+  row: number;
+  date: string;
+  description: string;
+  head: string;
+  amount: number;
+  note: string;
+  vendor: string;
+  method: string;
+  voucherNo: string;
+  refNo: string;
+  photoUrl: string;
+  dataUrl: string;
+}
+
+export interface SalaryRecord {
+  row: number;
+  date: string;
+  teacherName: string;
+  mobile: string;
+  month: string;
+  amount: number;
+  method: string;
+  note: string;
+  teacherRow: number | null;
+}
+
+export interface FeeSetupRow {
+  row: number;
+  className: string;
+  monthlyFee: number;
+  admissionFee: number;
+  otherFee: number;
+  note: string;
+}
+
+export interface ReportData {
+  month: string;
+  dayBook: { date: string; type: string; description: string; amount: number }[];
+  classReport: { className: string; students: number; expected: number; collected: number; due: number }[];
+  defaulters: PendingFee[];
+}

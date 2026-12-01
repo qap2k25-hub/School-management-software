@@ -1,0 +1,159 @@
+// QAP shared helpers — TypeScript port of the AI Studio server's lib.js,
+// which itself was ported from the Apps Script Code.gs logic.
+// Pure functions only: Bengali numerals, transliteration, amount-in-words,
+// Asia/Dhaka dates, class/fee-head rules.
+
+export const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+export const DEFAULT_FEES: Record<string, number> = {
+  Five: 500, Six: 600, Seven: 700, Eight: 800, Nine: 1000, Ten: 1000,
+};
+export const GLOBAL_PERIOD_TIMES = [
+  { period: 1, start: '07:10', end: '07:50' },
+  { period: 2, start: '07:51', end: '08:30' },
+  { period: 3, start: '08:31', end: '09:10' },
+];
+export const TUITION_HEAD = 'Tuition Fee';
+export const DAY_NAMES = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+export const WEEKDAYS_BN = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+export const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+export const OFFICE_PHONE = '০১৭৭৬-৯৯৭৬৮৮';
+export const INSTITUTE_EMAIL = 'qap2k25@gmail.com';
+export const SESSION_YEAR = '2026';
+export const TZ = 'Asia/Dhaka';
+export const FEE_HEADS = ['Tuition Fee', 'ভর্তি ফি', 'পরীক্ষার ফি', 'অনুপস্থিতির জরিমানা', 'বিলম্ব ফি জরিমানা', 'ক্রীড়া ফি', 'পাঠাগার ফি', 'কম্পিউটার ও বিজ্ঞানাগার ফি', 'বিদ্যুৎ বিল', 'পরিচয়পত্র/সনদপত্র/নম্বর পত্র', 'লেকচার শীট', 'কোর্স ফি', 'বই ফি', 'যানবাহন', 'অন্যান্য'];
+
+export function s(v: unknown): string {
+  return v === null || v === undefined ? '' : String(v).trim();
+}
+export function num(v: unknown): number {
+  const n = parseFloat(String(v === null || v === undefined ? '' : v).replace(/[^\d.\-]/g, ''));
+  return Number.isNaN(n) ? 0 : n;
+}
+export function intNum(v: unknown): number {
+  return Math.round(num(v));
+}
+export function pad2(n: number): string {
+  const i = parseInt(String(n), 10);
+  return (i < 10 ? '0' : '') + i;
+}
+export function pad4(n: number): string {
+  const i = parseInt(String(n), 10);
+  let t = String(i);
+  while (t.length < 4) t = '0' + t;
+  return t;
+}
+
+export function toBn(n: unknown): string {
+  if (n === null || n === undefined || n === '') return '';
+  const map: Record<string, string> = { '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪', '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯', '.': '.', ',': ',', '-': '-' };
+  return String(n).split('').map((c) => (map[c] !== undefined ? map[c] : c)).join('');
+}
+
+export function fmtDhaka(d: Date | string, fmt: string): string {
+  const dt = d instanceof Date ? d : new Date(d);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(dt);
+  const get = (t: string) => {
+    const p = parts.find((x) => x.type === t);
+    return p ? p.value : '';
+  };
+  const y = get('year'), mo = get('month'), da = get('day'), h = get('hour'), mi = get('minute');
+  return fmt.replace('yyyy', y).replace('MM', mo).replace('dd', da).replace('HH', h).replace('mm', mi);
+}
+export function todayDhaka(): string { return fmtDhaka(new Date(), 'yyyy-MM-dd'); }
+export function nowDhaka(): string { return fmtDhaka(new Date(), 'yyyy-MM-dd HH:mm'); }
+export function currentMonthStr(): string { return fmtDhaka(new Date(), 'yyyy-MM'); }
+export function currentYearStr(): string { return fmtDhaka(new Date(), 'yyyy'); }
+
+export function monthLabelBn(ym: string): string {
+  if (!ym) return '';
+  const p = String(ym).split('-');
+  if (p.length < 2) return String(ym);
+  return MONTHS_BN[parseInt(p[1], 10) - 1] + ' ' + toBn(p[0]);
+}
+export function monthLabelEn(ym: string): string {
+  if (!ym) return '';
+  const p = String(ym).split('-');
+  if (p.length < 2) return String(ym);
+  return MONTHS_EN[parseInt(p[1], 10) - 1] + ' ' + p[0];
+}
+export function dayNameFromIndex(i: number): string {
+  return DAY_NAMES[((parseInt(String(i), 10) % 7) + 7) % 7];
+}
+export function classLabelBn(cls: string): string {
+  const m: Record<string, string> = { Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম' };
+  return m[cls] || cls;
+}
+export function normalizeClass(cls: unknown): string {
+  const c = s(cls);
+  const map: Record<string, string> = {
+    '9': 'Nine', '10': 'Ten', '5': 'Five', '6': 'Six', '7': 'Seven', '8': 'Eight',
+    'নবম': 'Nine', 'দশম': 'Ten', 'পঞ্চম': 'Five', 'ষষ্ঠ': 'Six', 'সপ্তম': 'Seven', 'অষ্টম': 'Eight',
+  };
+  return map[c] || c;
+}
+export function isTuitionHead(head: unknown): boolean {
+  const h = s(head);
+  return h === TUITION_HEAD || h === 'বেতন';
+}
+export function methodEn(m: unknown): string {
+  const map: Record<string, string> = { 'নগদ': 'Cash', 'বিকাশ': 'bKash', 'ব্যাংক': 'Bank', 'Cash': 'Cash', 'bKash': 'bKash', 'Nagad': 'Nagad', 'Bank': 'Bank' };
+  return map[s(m)] || s(m) || 'Cash';
+}
+export function methodBn(m: unknown): string {
+  const map: Record<string, string> = { Cash: 'নগদ', bKash: 'বিকাশ', Nagad: 'নগদ', Bank: 'ব্যাংক' };
+  return map[s(m)] || s(m) || 'নগদ';
+}
+
+// ---- Bengali → Latin transliteration (receipt student name) ----
+const BN_TO_LATIN: Record<string, string> = {
+  'অ': 'A', 'আ': 'A', 'ই': 'I', 'ঈ': 'I', 'উ': 'U', 'ঊ': 'U', 'ঋ': 'Ri', 'এ': 'E', 'ঐ': 'Oi', 'ও': 'O', 'ঔ': 'Ou',
+  'ক': 'K', 'খ': 'Kh', 'গ': 'G', 'ঘ': 'Gh', 'ঙ': 'Ng', 'চ': 'Ch', 'ছ': 'Chh', 'জ': 'J', 'ঝ': 'Jh', 'ঞ': 'N',
+  'ট': 'T', 'ঠ': 'Th', 'ড': 'D', 'ঢ': 'Dh', 'ণ': 'N', 'ত': 'T', 'থ': 'Th', 'দ': 'D', 'ধ': 'Dh', 'ন': 'N',
+  'প': 'P', 'ফ': 'Ph', 'ব': 'B', 'ভ': 'Bh', 'ম': 'M', 'য': 'J', 'র': 'R', 'ল': 'L', 'শ': 'Sh', 'ষ': 'Sh',
+  'স': 'S', 'হ': 'H', 'ড়': 'R', 'ঢ়': 'Rh', 'য়': 'Y', 'ৎ': 'T', 'ং': 'Ng', 'ঃ': 'h', 'ঁ': 'n',
+  'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u', 'ৃ': 'ri', 'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou', '্': '',
+};
+export function transliterateBn(name: unknown): string {
+  const src = s(name);
+  if (!src) return '';
+  if (!/[\u0980-\u09FF]/.test(src)) {
+    return src.split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  }
+  let out = '';
+  for (let i = 0; i < src.length; i++) {
+    const ch = src.charAt(i);
+    if (ch === ' ') { out += ' '; continue; }
+    if (BN_TO_LATIN[ch] !== undefined) out += BN_TO_LATIN[ch];
+  }
+  out = out.replace(/\s+/g, ' ').trim();
+  return out.split(' ').map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w)).join(' ');
+}
+
+// ---- Amount in words (English) ----
+const ONES_EN = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS_EN = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+export function amountInWords(amount: unknown): string {
+  let n = Math.round(num(amount));
+  if (n === 0) return 'Zero Taka Only';
+  if (n < 0) return 'Minus ' + amountInWords(-n);
+  function under1000(x: number): string {
+    const parts: string[] = [];
+    if (x >= 100) { parts.push(ONES_EN[Math.floor(x / 100)] + ' Hundred'); x = x % 100; }
+    if (x >= 20) { parts.push(TENS_EN[Math.floor(x / 10)] + (x % 10 ? ' ' + ONES_EN[x % 10] : '')); }
+    else if (x > 0) { parts.push(ONES_EN[x]); }
+    return parts.join(' ');
+  }
+  const parts: string[] = [];
+  const crore = Math.floor(n / 10000000);
+  if (crore > 0) { parts.push(under1000(crore) + ' Crore'); n = n % 10000000; }
+  const lakh = Math.floor(n / 100000);
+  if (lakh > 0) { parts.push(under1000(lakh) + ' Lakh'); n = n % 100000; }
+  const thousand = Math.floor(n / 1000);
+  if (thousand > 0) { parts.push(under1000(thousand) + ' Thousand'); n = n % 1000; }
+  if (n > 0) parts.push(under1000(n));
+  return parts.join(' ') + ' Taka Only';
+}

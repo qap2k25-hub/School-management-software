@@ -1,0 +1,1194 @@
+{
+ "settings": {
+  "প্রতিষ্ঠানের নাম": "অনুসন্ধানী শিক্ষালয় পাবনা",
+  "বিভাগ": "",
+  "ঠিকানা": "শিবপুর বাজার, আটঘরিয়া, পাবনা",
+  "মাসিক ফি - নবম শ্রেণি (সাধারণ)": "800",
+  "মাসিক ফি - নবম শ্রেণি (বিজ্ঞান)": "1000",
+  "মোবাইল নম্বর": "",
+  "ভর্তি ফি": "0",
+  "হাজিরা ল্যাটিটিউড": "24.11144",
+  "হাজিরা লংগিটিউড": "89.24211",
+  "হাজিরা দূরত্ব সীমা (মিটার)": "200",
+  "হাজিরা দেরির সময়": "09:00",
+  "SMS সেন্ডার আইডি": "QAP",
+  "SMS অটো ফি": "বন্ধ",
+  "SMS অটো হাজিরা": "বন্ধ",
+  "SMS অটো জন্মদিন": "বন্ধ",
+  "SMS ফি টেমপ্লেট": "Dear Parent, fee received for [name] for [month]. Amount: Tk [amount]. Total due now: Tk [due]. Thank you. - Quest Academy Pabna",
+  "SMS চেক-ইন টেমপ্লেট": "Dear Parent, [name] has arrived at Quest Academy Pabna at [time] today.",
+  "SMS চেক-আউট টেমপ্লেট": "Dear Parent, [name] has left Quest Academy Pabna at [time] today.",
+  "SMS জন্মদিন টেমপ্লেট": "Happy Birthday, [name]! Best wishes from all of us at Quest Academy Pabna.",
+  "SMS রেজাল্ট টেমপ্লেট": "Dear Parent, your child [name] scored GPA [gpa] in [exam]. Total Marks: [marks]",
+  "রুটিনের দিন সংখ্যা": "17",
+  "রুটিনের শুরুর তারিখ": "2026-12-15"
+ },
+ "students": [
+  {
+   "row": 3,
+   "name": "tusar",
+   "className": "Nine",
+   "roll": "56",
+   "mobile": "01300925241",
+   "monthlyFee": 100,
+   "admissionDate": "2026-09-01",
+   "status": "সক্রিয়",
+   "division": "Science",
+   "program": "Adarsha Coaching",
+   "course": "",
+   "uniqueId": "QAP-0002",
+   "institution": "Madrasa",
+   "dob": ""
+  }
+ ],
+ "payments": [
+  {
+   "row": 2,
+   "receiptNo": "1",
+   "date": "2026-11-29 11:14",
+   "studentName": "Probe Test",
+   "roll": "99",
+   "className": "Nine",
+   "month": "2026-11",
+   "amount": 1000,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 3,
+   "receiptNo": "2",
+   "date": "2026-11-29 11:27",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-09",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": ""
+  },
+  {
+   "row": 4,
+   "receiptNo": "3",
+   "date": "2026-11-29 11:45",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-10",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": ""
+  },
+  {
+   "row": 5,
+   "receiptNo": "4",
+   "date": "2026-11-29 11:45",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-11",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": ""
+  },
+  {
+   "row": 6,
+   "receiptNo": "5",
+   "date": "2026-11-29 12:39",
+   "studentName": "Demo Verify One",
+   "roll": "99",
+   "className": "Six",
+   "month": "2026-11",
+   "amount": 500,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 7,
+   "receiptNo": "6",
+   "date": "2026-11-29 13:03",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-10",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 8,
+   "receiptNo": "7",
+   "date": "2026-11-29 13:04",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-12",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 9,
+   "receiptNo": "8",
+   "date": "2026-11-29 13:06",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-12",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 10,
+   "receiptNo": "9",
+   "date": "2026-11-29 13:15",
+   "studentName": "Demo Month Fix",
+   "roll": "999",
+   "className": "Nine",
+   "month": "2026-09",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 11,
+   "receiptNo": "10",
+   "date": "2026-11-29 13:15",
+   "studentName": "Demo Month Fix",
+   "roll": "999",
+   "className": "Nine",
+   "month": "2026-10",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 12,
+   "receiptNo": "11",
+   "date": "2026-11-29 13:15",
+   "studentName": "Demo Month Fix",
+   "roll": "999",
+   "className": "Nine",
+   "month": "2026-12",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 13,
+   "receiptNo": "12",
+   "date": "2026-11-29 13:15",
+   "studentName": "Demo Month Fix",
+   "roll": "999",
+   "className": "Nine",
+   "month": "2026-11",
+   "amount": 50,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 14,
+   "receiptNo": "13",
+   "date": "2026-11-29 13:16",
+   "studentName": "Demo Month Fix",
+   "roll": "999",
+   "className": "Nine",
+   "month": "2026-11",
+   "amount": 50,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 15,
+   "receiptNo": "14",
+   "date": "2026-11-29 13:18",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2026-12",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 16,
+   "receiptNo": "15",
+   "date": "2026-11-29 13:19",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2027-01",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 17,
+   "receiptNo": "16",
+   "date": "2026-11-29 13:19",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2027-02",
+   "amount": 100,
+   "method": "নগদ",
+   "note": "",
+   "head": "Tuition Fee",
+   "status": "বাতিল"
+  },
+  {
+   "row": 18,
+   "receiptNo": "17",
+   "date": "2026-11-29 13:19",
+   "studentName": "tusar",
+   "roll": "56",
+   "className": "Nine",
+   "month": "2027-01",
+   "amount": 50,
+   "method": "নগদ",
+   "note": "",
+   "head": "Sheet Fee",
+   "status": "বাতিল"
+  }
+ ],
+ "teachers": [
+  {
+   "row": 2,
+   "name": "MD. Rakibul Islam",
+   "mobile": "01300949251",
+   "monthlySalary": 8000,
+   "employeeId": "",
+   "email": "",
+   "designation": "",
+   "department": "",
+   "joiningDate": "",
+   "gender": "",
+   "bloodGroup": "",
+   "address": "",
+   "photo": ""
+  },
+  {
+   "row": 3,
+   "name": "Tawhidul Islam",
+   "mobile": "0 1747900690",
+   "monthlySalary": 0,
+   "employeeId": "QAP-T-01",
+   "email": "",
+   "designation": "",
+   "department": "",
+   "joiningDate": "",
+   "gender": "",
+   "bloodGroup": "O+",
+   "address": "",
+   "photo": ""
+  },
+  {
+   "row": 4,
+   "name": "Ashik",
+   "mobile": "01706146889",
+   "monthlySalary": 0,
+   "employeeId": "QAP-T-02",
+   "email": "",
+   "designation": "",
+   "department": "",
+   "joiningDate": "",
+   "gender": "Male",
+   "bloodGroup": "",
+   "address": "",
+   "photo": ""
+  },
+  {
+   "row": 5,
+   "name": "Abu Talha",
+   "mobile": "01927040036",
+   "monthlySalary": 0,
+   "employeeId": "QAP-T-03",
+   "email": "",
+   "designation": "",
+   "department": "",
+   "joiningDate": "",
+   "gender": "",
+   "bloodGroup": "",
+   "address": "",
+   "photo": ""
+  }
+ ],
+ "feeSetup": [
+  {
+   "className": "Nine",
+   "monthlyFee": 1000,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  },
+  {
+   "className": "Eight",
+   "monthlyFee": 800,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  },
+  {
+   "className": "Five",
+   "monthlyFee": 500,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  },
+  {
+   "className": "Six",
+   "monthlyFee": 600,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  },
+  {
+   "className": "Seven",
+   "monthlyFee": 700,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  },
+  {
+   "className": "Ten",
+   "monthlyFee": 1000,
+   "admissionFee": 0,
+   "otherFee": 0,
+   "note": ""
+  }
+ ],
+ "subjects": [
+  {
+   "id": 2,
+   "name": "গণিত",
+   "code": "",
+   "className": "",
+   "type": "Theory"
+  },
+  {
+   "id": 3,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 4,
+   "name": "আকাইদ ও ফিকহ",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 5,
+   "name": "কুরআন মাজিদ ও তাজভীদ",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 6,
+   "name": "আরবি ২য় পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 7,
+   "name": "কৃষিশিক্ষা/গার্হস্থ্য বিজ্ঞান",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 8,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 9,
+   "name": "আরবি ২য় পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 10,
+   "name": "কৃষিশিক্ষা/গার্হস্থ্য বিজ্ঞান",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 11,
+   "name": "ইংরেজি ২য় পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 12,
+   "name": "ইংরেজি ১ম পত্র",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 13,
+   "name": "তথ্য ও যোগাযোগ প্রযুক্তি",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 14,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 15,
+   "name": "বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 16,
+   "name": "বাংলা",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 17,
+   "name": "ইংরেজি",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 18,
+   "name": "গণিত",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 19,
+   "name": "বিজ্ঞান",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 20,
+   "name": "কুরআন মাজিদ ও তাজভীদ",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 21,
+   "name": "আরবি",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 22,
+   "name": "আকাইদ ও ফিকহ",
+   "code": "",
+   "className": "Five",
+   "type": "Theory"
+  },
+  {
+   "id": 23,
+   "name": "কুরআন মাজিদ ও তাজভীদ",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 24,
+   "name": "আরবি ১ম পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 25,
+   "name": "আরবি ২য় পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 26,
+   "name": "বাংলা ১ম পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 27,
+   "name": "বাংলা ২য় পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 28,
+   "name": "ইংরেজি ১ম পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 29,
+   "name": "ইংরেজি ২য় পত্র",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 30,
+   "name": "গণিত",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 31,
+   "name": "বিজ্ঞান",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 32,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 33,
+   "name": "তথ্য ও যোগাযোগ প্রযুক্তি",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 34,
+   "name": "কর্ম ও জীবনমুখী শিক্ষা",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 35,
+   "name": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+   "code": "",
+   "className": "Six",
+   "type": "Theory"
+  },
+  {
+   "id": 36,
+   "name": "আরবি ১ম পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 37,
+   "name": "আকাইদ ও ফিকহ",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 38,
+   "name": "বাংলা ১ম পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 39,
+   "name": "বাংলা ২য় পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 40,
+   "name": "ইংরেজি ১ম পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 41,
+   "name": "ইংরেজি ২য় পত্র",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 42,
+   "name": "গণিত",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 43,
+   "name": "বিজ্ঞান",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 44,
+   "name": "তথ্য ও যোগাযোগ প্রযুক্তি",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 45,
+   "name": "কর্ম ও জীবনমুখী শিক্ষা",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 46,
+   "name": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+   "code": "",
+   "className": "Seven",
+   "type": "Theory"
+  },
+  {
+   "id": 47,
+   "name": "কুরআন মাজিদ ও তাজভীদ",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 48,
+   "name": "আরবি ১ম পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 49,
+   "name": "আকাইদ ও ফিকহ",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 50,
+   "name": "বাংলা ১ম পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 51,
+   "name": "বাংলা ২য় পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 52,
+   "name": "ইংরেজি ১ম পত্র",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 53,
+   "name": "গণিত",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 54,
+   "name": "বিজ্ঞান",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 55,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 56,
+   "name": "তথ্য ও যোগাযোগ প্রযুক্তি",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 57,
+   "name": "কর্ম ও জীবনমুখী শিক্ষা",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 58,
+   "name": "শারীরিক শিক্ষা ও স্বাস্থ্য",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 59,
+   "name": "কৃষিশিক্ষা/গার্হস্থ্য বিজ্ঞান",
+   "code": "",
+   "className": "Eight",
+   "type": "Theory"
+  },
+  {
+   "id": 60,
+   "name": "বাংলা ১ম পত্র",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 61,
+   "name": "বাংলা ২য় পত্র",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 62,
+   "name": "ইংরেজি ২য় পত্র",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 63,
+   "name": "গণিত",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 64,
+   "name": "পদার্থবিজ্ঞান",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 65,
+   "name": "রসায়ন",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 66,
+   "name": "জীববিজ্ঞান",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 67,
+   "name": "উচ্চতর গণিত",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 68,
+   "name": "বাংলাদেশ ও বিশ্বপরিচয়",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 69,
+   "name": "তথ্য ও যোগাযোগ প্রযুক্তি",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 70,
+   "name": "ক্যারিয়ার শিক্ষা",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 71,
+   "name": "শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 72,
+   "name": "ইসলাম শিক্ষা",
+   "code": "",
+   "className": "Nine",
+   "type": "Theory"
+  },
+  {
+   "id": 73,
+   "name": "বাংলা ১ম পত্র",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 74,
+   "name": "বাংলা ২য় পত্র",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 75,
+   "name": "ইংরেজি ১ম পত্র",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 76,
+   "name": "ইংরেজি ২য় পত্র",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 77,
+   "name": "গণিত",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 78,
+   "name": "বিজ্ঞান",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 79,
+   "name": "ক্যারিয়ার শিক্ষা",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 80,
+   "name": "শারীরিক শিক্ষা, স্বাস্থ্যবিজ্ঞান ও খেলাধুলা",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 81,
+   "name": "ইসলাম শিক্ষা",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 82,
+   "name": "ভূগোল ও পরিবেশ",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 83,
+   "name": "অর্থনীতি",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  },
+  {
+   "id": 84,
+   "name": "পৌরনীতি ও নাগরিকতা",
+   "code": "",
+   "className": "Ten",
+   "type": "Theory"
+  }
+ ],
+ "feeCategories": [
+  {
+   "name": "Admission Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Tuition Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Examination Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Session Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Registration Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Form Fill-up Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "ID Card Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Certificate / Marksheet Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Library Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Computer & Lab Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Sports Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Electricity Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Transport Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Book Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Lecture Sheet Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Course Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Syllabus Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Sheet Fee",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Absence Fine",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Late Fee Fine",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Other",
+   "status": "সক্রিয়",
+   "description": ""
+  }
+ ],
+ "expenseCategories": [
+  {
+   "name": "Stationery & Printing",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Electricity Bill",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Internet & Mobile",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Room Rent",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Teacher Honorarium",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Furniture & Repair",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Transport",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Refreshments",
+   "status": "সক্রিয়",
+   "description": ""
+  },
+  {
+   "name": "Other",
+   "status": "সক্রিয়",
+   "description": ""
+  }
+ ],
+ "expenses": [],
+ "teacherSalaries": [],
+ "routineRows": [
+  {
+   "row": 2,
+   "className": "Nine",
+   "day": "বৃহস্পতিবার",
+   "dayIndex": 5,
+   "period": 1,
+   "start": "07:10",
+   "subject": "",
+   "teacher": "",
+   "end": "07:50"
+  },
+  {
+   "row": 3,
+   "className": "Ten",
+   "day": "বৃহস্পতিবার",
+   "dayIndex": 5,
+   "period": 2,
+   "start": "07:51",
+   "subject": "বাংলা",
+   "teacher": "MD. Rakibul Islam",
+   "end": "08:30"
+  },
+  {
+   "row": 4,
+   "className": "Nine",
+   "day": "শনিবার",
+   "dayIndex": 0,
+   "period": 3,
+   "start": "08:31",
+   "subject": "",
+   "teacher": "",
+   "end": "09:10"
+  },
+  {
+   "row": 5,
+   "className": "Eight",
+   "day": "বৃহস্পতিবার",
+   "dayIndex": 5,
+   "period": 1,
+   "start": "07:10",
+   "subject": "",
+   "teacher": "",
+   "end": "07:50"
+  },
+  {
+   "row": 7,
+   "className": "Nine",
+   "day": "শনিবার",
+   "dayIndex": 0,
+   "period": 2,
+   "start": "07:51",
+   "subject": "",
+   "teacher": "",
+   "end": "08:30"
+  }
+ ],
+ "classes": [
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten"
+ ]
+}
