@@ -5,6 +5,7 @@ import { asyncHandler, ok } from './common';
 import { s, num, normalizeClass, DEFAULT_FEES, TUITION_HEAD, CLASS_ORDER } from '../lib/helpers';
 import { subjectOut, feeSetupOut } from '../lib/serializers';
 import { feeSetupMap } from '../services/qap';
+import { requireRole } from '../lib/auth';
 
 export const catalogRouter = Router();
 
@@ -67,12 +68,12 @@ catalogRouter.delete('/api/classes/:name', asyncHandler(async (req, res) => {
   res.json(ok({ deleted: true }));
 }));
 
-catalogRouter.get('/api/fee-setup', asyncHandler(async (_req, res) => {
+catalogRouter.get('/api/fee-setup', requireRole('SUPER_ADMIN'), asyncHandler(async (_req, res) => {
   const rows = await prisma.feeSetup.findMany({ orderBy: { className: 'asc' } });
   res.json(ok(rows.map(feeSetupOut)));
 }));
 
-catalogRouter.post('/api/fee-setup', asyncHandler(async (req, res) => {
+catalogRouter.post('/api/fee-setup', requireRole('SUPER_ADMIN'), asyncHandler(async (req, res) => {
   const d = req.body || {};
   const cls = normalizeClass(d.className);
   if (!cls) throw new Error('শ্রেণি নির্বাচন করুন।');

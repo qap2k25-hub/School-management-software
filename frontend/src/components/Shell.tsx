@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { MONTHS_BN, toBn } from '@/lib/utils';
@@ -76,9 +77,9 @@ function ThemeToggle() {
   );
 }
 
-const NAV_HREFS = ['/', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/subjects', '/reports', '/settings'];
+const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/subjects', '/reports', '/users', '/settings'];
 const NAV_LABELS: Record<string, string> = {
-  '/': 'ড্যাশবোর্ড',
+  '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
   '/collect': 'ফি আদায়',
   '/dues': 'বকেয়া তালিকা',
@@ -88,6 +89,7 @@ const NAV_LABELS: Record<string, string> = {
   '/routine': 'রুটিন',
   '/subjects': 'বিষয় ও শ্রেণি',
   '/reports': 'রিপোর্ট',
+  '/users': 'ব্যবহারকারী',
   '/settings': 'সেটিংস',
 };
 const TITLE_LABELS: Record<string, string> = {
@@ -97,11 +99,20 @@ const TITLE_LABELS: Record<string, string> = {
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { bootstrap } = useBootstrap();
+  const { user, loading: authLoading, logout } = useAuth();
   const { t } = useLang();
   const [navOpen, setNavOpen] = useState(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
+
+  // Management routes need a login: once auth has finished loading, an
+  // anonymous visitor is sent to /login (the Shell only renders on
+  // management routes — / and /login render bare, see AppFrame).
+  useEffect(() => {
+    if (!authLoading && !user) router.replace('/login');
+  }, [authLoading, user, router]);
 
   // Close the mobile drawer whenever the route changes.
   useEffect(() => {
@@ -117,15 +128,37 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [navOpen]);
 
   const titleKey = Object.keys(TITLE_LABELS)
-    .filter((k) => k !== '/')
+    .filter((k) => k !== '/dashboard')
     .find((k) => pathname === k || pathname.startsWith(k + '/'));
-  const title = titleKey ? t(TITLE_LABELS[titleKey]) : t(TITLE_LABELS['/']);
+  const title = titleKey ? t(TITLE_LABELS[titleKey]) : t(TITLE_LABELS['/dashboard']);
 
   const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
     if (href === '/students') return pathname === '/students' || pathname.startsWith('/students/');
     if (href === '/collect') return pathname === '/collect';
     return pathname === href || pathname.startsWith(href + '/');
+  };
+
+  // Role gating: Users is Super Admin only; Settings is hidden from Admins
+  // (the backend also returns 403 for them). While auth is still loading
+  // the role is unknown, so Settings stays visible to avoid a flash.
+  const isSuper = user?.role === 'SUPER_ADMIN';
+  const isAdmin = user?.role === 'ADMIN';
+  const visibleHrefs = NAV_HREFS.filter((h) => {
+    if (h === '/users') return isSuper;
+    if (h === '/settings') return !isAdmin;
+    return true;
+  });
+
+  // Nav icons: the dashboard reuses the grid icon, Users reuses the people icon.
+  const iconFor = (href: string) => {
+    if (NavIcons[href]) return NavIcons[href];
+    if (href === '/dashboard') return NavIcons['/'];
+    return NavIcons['/students'];
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace('/login');
   };
 
   return (
@@ -147,10 +180,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <nav className="nav">
-          {NAV_HREFS.map((href) => (
+          {visibleHrefs.map((href) => (
             <Link key={href} href={href} className={isActive(href) ? 'active' : ''}>
               <span className="nav-ic" aria-hidden="true">
-                {NavIcons[href]}
+                {iconFor(href)}
               </span>
               {t(NAV_LABELS[href])}
             </Link>
@@ -182,9 +215,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
             <span className="top-date">{dateBn}</span>
             {bootstrap && <span className="badge">● {bootstrap.mode === 'postgres' ? 'PostgreSQL' : bootstrap.mode}</span>}
+            {user && (
+              <>
+                <span className="badge">
+                  {user.name} • {t(user.role === 'SUPER_ADMIN' ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন')}
+                </span>
+                <button type="button" className="btn small secondary" onClick={handleLogout}>
+                  {t('লগআউট')}
+                </button>
+              </>
+            )}
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          {authLoading || !user ? <p>{t('লোড হচ্ছে…')}</p> : children}
+        </main>
       </div>
     </div>
   );

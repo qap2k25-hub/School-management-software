@@ -313,7 +313,9 @@ export default function RoutinePage() {
                     <div className="tchr">({v.teacher || '—'})</div>
                   </>
                 ) : (
-                  <span className="muted">—</span>
+                  <span className="cell-plus" aria-hidden="true">
+                    +
+                  </span>
                 )}
               </td>
             );

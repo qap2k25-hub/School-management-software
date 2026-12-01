@@ -10,6 +10,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
   try {
     res = await fetch(BASE + path, {
       ...init,
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     });
   } catch {
@@ -31,12 +32,33 @@ export const api = {
     call<T>(path, { method: 'POST', body: body === undefined ? '{}' : JSON.stringify(body) }),
   put: <T>(path: string, body?: unknown) =>
     call<T>(path, { method: 'PUT', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  patch: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'PATCH', body: body === undefined ? '{}' : JSON.stringify(body) }),
   del: <T>(path: string) => call<T>(path, { method: 'DELETE' }),
 
   bootstrap: () => call<Bootstrap>('/api/bootstrap'),
   dashboard: (month: string) => call<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}`),
   dues: (month: string) => call<PendingFee[]>(`/api/dues?month=${encodeURIComponent(month)}`),
   reports: (month: string) => call<ReportData>(`/api/reports?month=${encodeURIComponent(month)}`),
+
+  // ---- Auth (session cookie, see backend API contract) ----
+  authStatus: () => call<{ setupNeeded: boolean }>('/api/auth/status'),
+  setup: (body: { name: string; username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/setup', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body: { username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  logout: () => call<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' }),
+  me: () => call<{ user: AuthUser }>('/api/auth/me'),
+  listUsers: () => call<AuthUser[]>('/api/auth/users'),
+  createUser: (body: { name: string; username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/users', { method: 'POST', body: JSON.stringify(body) }),
+  updateUser: (id: number, body: { active?: boolean; password?: string }) =>
+    call<{ user: AuthUser }>(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // ---- Public (no login needed) ----
+  publicInfo: () => call<PublicInfo>('/api/public/info'),
+  publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
+  publicRoutine: () => call<RoutineData>('/api/public/routine'),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -135,6 +157,46 @@ export interface RoutineData {
   periodTimes: PeriodTime[];
   rangeDays: number;
   rangeStart: string;
+}
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  username: string;
+  role: string;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface PublicClassInfo {
+  className: string;
+  monthlyFee: number;
+  admissionFee?: number;
+}
+
+export interface PublicTeacherInfo {
+  name: string;
+  designation?: string;
+  department?: string;
+}
+
+export interface PublicInfo {
+  instituteName: string;
+  address: string;
+  phone: string;
+  email: string;
+  session: string;
+  classes: PublicClassInfo[];
+  teachers: PublicTeacherInfo[];
+  rangeDays: number;
+  rangeStart: string;
+}
+
+export interface PublicNotice {
+  id: number;
+  title: string;
+  body: string;
+  date: string;
 }
 
 export interface Bootstrap {

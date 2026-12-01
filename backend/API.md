@@ -11,8 +11,18 @@ API and this file ever disagree, the API is wrong — fix the API, not the file.
   error `{ "ok": false, "error": "<Bengali message>" }`. Business errors
   (not found, refused payment, teacher conflict, …) return **HTTP 400** with
   that envelope. Unknown paths return **HTTP 404** `{ ok:false, error:"পাওয়া যায়নি।" }`.
-- **No auth, no PIN.** There is no login and no PIN lock. No SMS is ever sent
+- **Auth.** Login is required for every `/api/*` path **except**
+  `/api/health`, `/api/auth/*` and `/api/public/*`. Sessions are
+  `qap_session` cookies (httpOnly, 7 days). Unauthenticated requests get
+  **HTTP 401** `{ ok:false, error:"লগইন করুন।" }`. Roles are
+  `SUPER_ADMIN` and `ADMIN`; `GET`/`POST /api/settings` and
+  `GET`/`POST /api/fee-setup` require `SUPER_ADMIN` and return
+  **HTTP 403** `{ ok:false, error:"এই কাজের অনুমতি নেই।" }` for ADMIN.
+  All other management endpoints accept either role. There is no PIN
+  lock. No SMS is ever sent
   (`smsStatus: { sent:false, reason:"sms-not-configured" }` on payments).
+  First run: `POST /api/auth/setup` creates the first SUPER_ADMIN
+  (only when no users exist yet).
 - **`row` is the record id.** Every record is identified by a numeric `row`
   (the database id, exposed as `row`). Always take `row` from a list /
   bootstrap response — never hard-code it, and never assume it equals a
@@ -29,6 +39,9 @@ API and this file ever disagree, the API is wrong — fix the API, not the file.
   Other heads (exam fee, etc.) are recorded on receipts but never affect
   the ledger or dues.
 - **CORS.** Allowed origins: `http://localhost:3000`, `http://127.0.0.1:3000`.
+  Credentials are enabled (`credentials:true`) so the browser sends the
+  `qap_session` cookie cross-origin. On Vercel the cookie is
+  `SameSite=None; Secure`; locally it is `SameSite=Lax` (plain http).
 
 ## Business rules (server-enforced)
 
@@ -87,6 +100,59 @@ API and this file ever disagree, the API is wrong — fix the API, not the file.
 
 ## Endpoints
 
+### Auth
+
+Session cookie: `qap_session` (httpOnly, 7-day expiry, only the sha256
+digest is stored server-side). All user objects returned here are
+`{ id, name, username, role, active }` (+ `createdAt` on list) — the
+password hash is never returned.
+
+#### `GET /api/auth/status` (public)
+- **Response `data`:** `{ "setupNeeded": true }` when no users exist yet.
+
+#### `POST /api/auth/setup` (public)
+Creates the first SUPER_ADMIN. Refused with **403** once any user exists.
+- **Body:** `{ "name": (required), "username": (required, ≥3 chars, lowercased), "password": (required, ≥6 chars) }`
+- **Response `data`:** `{ "user": {...} }` — also sets the session cookie.
+
+#### `POST /api/auth/login` (public)
+- **Body:** `{ "username", "password" }` (username is lowercased).
+- **Response `data`:** `{ "user": {...} }` — also sets the session cookie.
+- **Errors:** **401** `ভুল ইউজারনেম বা পাসওয়ার্ড।` (unknown user, inactive user, or wrong password).
+
+#### `POST /api/auth/logout` (auth)
+Deletes the session row and clears the cookie.
+- **Response `data`:** `{ "ok": true }`
+
+#### `GET /api/auth/me` (auth)
+- **Response `data`:** `{ "user": {...} }`
+
+#### `GET /api/auth/users` (SUPER_ADMIN)
+- **Response `data`:** array of users, newest first, without password hashes.
+
+#### `POST /api/auth/users` (SUPER_ADMIN)
+Creates an **ADMIN** (role is always `ADMIN` — a SUPER_ADMIN cannot be
+created here).
+- **Body:** `{ "name": (required), "username": (required, ≥3 chars, lowercased), "password": (required, ≥6 chars) }`
+- **Response `data`:** `{ "user": {...} }`
+- **Errors:** `এই ইউজারনেম ইতিমধ্যে ব্যবহৃত হচ্ছে।` (400) when the username is taken.
+
+#### `PATCH /api/auth/users/:id` (SUPER_ADMIN)
+- **Body:** `{ "active"?: boolean, "password"?: string (≥6 chars, re-hashed) }`
+- **Response `data`:** `{ "user": {...} }`
+- **Errors:** **403** when trying to disable your own account.
+
+### Public (no login)
+
+#### `GET /api/public/info`
+- **Response `data`:** `{ instituteName, address, phone, email, session, classes: [{ className, monthlyFee, admissionFee }], teachers: [{ name, designation, department }], rangeDays, rangeStart }`. Teachers expose name/designation/department only — no mobile, salary, email, address or photo.
+
+#### `GET /api/public/notices`
+- **Response `data`:** active notices, newest first: `[{ id, title, body, date }]`.
+
+#### `GET /api/public/routine`
+- **Response `data`:** same shape as `GET /api/routine` (`savedCells`, `periodTimes`, `rangeDays`, `rangeStart`) — subjects + teacher names only.
+
 ### Meta / bootstrap / settings
 
 #### `GET /api/bootstrap`
@@ -109,10 +175,10 @@ Everything the app needs on first load, in one call.
 }
 ```
 
-#### `GET /api/settings`
+#### `GET /api/settings` (SUPER_ADMIN)
 - **Response `data`:** `{ instituteName, address, phone, email, session, admissionFee, smsSenderId, smsTokenSaved:false, smsFeeTemplate, smsCheckInTemplate, smsCheckOutTemplate, smsBirthdayTemplate, smsResultTemplate, autoFee, autoAttendance, autoBirthday, rangeDays, rangeStart, sheetUrl:"", dataMode:"postgres" }`. (`sheetUrl` is always `""` — there is no Google Sheet in this build.)
 
-#### `POST /api/settings`
+#### `POST /api/settings` (SUPER_ADMIN)
 - **Body (all optional):** `{ instituteName?, address?, admissionFee?, smsSenderId?, smsFeeTemplate?, smsCheckInTemplate?, smsCheckOutTemplate?, smsBirthdayTemplate?, smsResultTemplate?, autoFee?:boolean, autoAttendance?:boolean, autoBirthday?:boolean, rangeDays?:number (1–31), rangeStart?:"YYYY-MM-DD" }`
 - **Response `data`:** `{ "saved": true }`
 
@@ -344,10 +410,10 @@ an expense via `photoUrl`/`dataUrl` on `POST /api/expenses`. The image is
 - **Errors:** `বেতন ক্যাটাগরি মোছা যাবে না।` (for `Tuition Fee` / `বেতন`),
   `এই ক্যাটাগরিতে রসিদ আছে — মোছা যাবে না।`, `ক্যাটাগরি পাওয়া যায়নি।`
 
-#### `GET /api/fee-setup`
+#### `GET /api/fee-setup` (SUPER_ADMIN)
 - **Response `data`:** array of `{ row, className, monthlyFee, admissionFee, otherFee, note }`, ordered by className.
 
-#### `POST /api/fee-setup`
+#### `POST /api/fee-setup` (SUPER_ADMIN)
 - **Body:** `{ "className": (required), "monthlyFee"?, "admissionFee"?, "otherFee"? }`. Upserts by className. Missing amounts default to 0 — send the full set when updating.
 - **Response `data`:** `{ "className": "Nine", "monthlyFee": 1000 }`
 - **Errors:** `শ্রেণি নির্বাচন করুন।`

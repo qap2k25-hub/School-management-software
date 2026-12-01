@@ -5,6 +5,7 @@ import { asyncHandler, ok } from './common';
 import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR } from '../lib/helpers';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard } from '../services/qap';
+import { requireRole } from '../lib/auth';
 
 export const metaRouter = Router();
 
@@ -43,7 +44,7 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
   }));
 }));
 
-metaRouter.get('/api/settings', asyncHandler(async (_req, res) => {
+metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (_req, res) => {
   const m = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
   res.json(ok({
@@ -70,7 +71,7 @@ metaRouter.get('/api/settings', asyncHandler(async (_req, res) => {
   }));
 }));
 
-metaRouter.post('/api/settings', asyncHandler(async (req, res) => {
+metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (req, res) => {
   const d = req.body || {};
   const map: Record<string, string> = {
     instituteName: 'প্রতিষ্ঠানের নাম', address: 'ঠিকানা', admissionFee: 'ভর্তি ফি',

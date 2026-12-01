@@ -1,14 +1,51 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type DashboardData } from '@/lib/api';
-import { useBootstrap } from '@/components/BootstrapProvider';
-import { EmptyState, HeroDecor } from '@/components/graphics';
+import { api, type PublicInfo, type PublicNotice, type RoutineData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { monthInput, money, toBn } from '@/lib/utils';
+import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
+import { EmptyState, HeroDecor } from '@/components/graphics';
 
-const icStudents = (
+// Layout effect on the client only (avoids the SSR useLayoutEffect warning).
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+const FALLBACK_FEES: Record<string, number> = {
+  Five: 500,
+  Six: 600,
+  Seven: 700,
+  Eight: 800,
+  Nine: 1000,
+  Ten: 1000,
+};
+const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
+const PHONE_TEL = 'tel:01776997688';
+const EMAIL = 'qap2k25@gmail.com';
+const ADDRESS_BN = 'শিবপুর বাজার, আটঘরিয়া, পাবনা';
+
+const scrollToId = (id: string) => {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const classLabel = (c: string, lang: string, t: (s: string) => string) =>
+  lang === 'bn' ? classBn(c) + ' ' + t('শ্রেণি') : 'Class ' + c;
+
+const icBook = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 6.5C10.5 4.8 8 4 4.5 4v13c3.5 0 6 .8 7.5 2.5C13.5 17.8 16 17 19.5 17V4c-3.5 0-6 .8-7.5 2.5z" />
+    <path d="M12 6.5v13" />
+  </svg>
+);
+
+const icTeacher = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4 2.5 9 12 14l9.5-5L12 4z" />
+    <path d="M6.5 11.5V16c0 1.5 2.5 2.5 5.5 2.5s5.5-1 5.5-2.5v-4.5" />
+    <path d="M21 9v5" />
+  </svg>
+);
+
+const icBatch = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="9" cy="8" r="3.5" />
     <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
@@ -17,241 +54,489 @@ const icStudents = (
   </svg>
 );
 
-const icTeacher = (
+const icExam = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="8" r="3.5" />
-    <path d="M5.5 19c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" />
+    <path d="M4 4v15.5h16" />
+    <path d="M8.5 16v-5M12.5 16V8M16.5 16v-3" />
   </svg>
 );
 
-const icCollected = (
+const icRoutine = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="2.5" y="7" width="19" height="10" rx="2" />
-    <circle cx="12" cy="12" r="2.6" />
-    <path d="M6 9.6h.01M18 14.4h.01" />
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+    <path d="M7.5 13.5h.01M11 13.5h.01M14.5 13.5h.01M7.5 17h.01M11 17h.01" />
   </svg>
 );
 
-const icDue = (
+const icPhone = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 4 2.8 19.5h18.4L12 4z" />
-    <path d="M12 10v4" />
-    <path d="M12 17.2h.01" />
+    <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z" />
   </svg>
 );
 
-export default function DashboardPage() {
-  const { t } = useLang();
-  const { bootstrap } = useBootstrap();
-  const [month, setMonth] = useState(monthInput());
-  const [d, setD] = useState<DashboardData | null>(null);
-  const [err, setErr] = useState('');
+const icMail = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+    <path d="m3.5 6.5 8.5 6 8.5-6" />
+  </svg>
+);
+
+const icPin = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+);
+
+const FEATURES = [
+  { icon: icTeacher, title: 'অভিজ্ঞ শিক্ষক', text: 'প্রতিটি বিষয়ে অভিজ্ঞ ও যত্নশীল শিক্ষক।' },
+  { icon: icBatch, title: 'ছোট ব্যাচে পড়ানো', text: 'ছোট ব্যাচে প্রত্যেক ছাত্রের প্রতি আলাদা নজর।' },
+  { icon: icExam, title: 'নিয়মিত পরীক্ষা', text: 'সাপ্তাহিক ও মাসিক পরীক্ষায় নিয়মিত মূল্যায়ন।' },
+  { icon: icRoutine, title: 'সাপ্তাহিক রুটিন', text: 'সপ্তাহজুড়ে সাজানো রুটিনে ধারাবাহিক পড়াশোনা।' },
+];
+
+export default function PublicHomePage() {
+  const { t, lang, setLang } = useLang();
+  const [info, setInfo] = useState<PublicInfo | null>(null);
+  const [notices, setNotices] = useState<PublicNotice[] | null>(null);
+  const [routine, setRoutine] = useState<RoutineData | null>(null);
+  const [selClass, setSelClass] = useState<string>('Eight');
+  const [heroClass, setHeroClass] = useState<string>('Eight');
+  const [highlightClass, setHighlightClass] = useState<string>('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const fitRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState({ scale: 1, height: 0 });
 
   useEffect(() => {
-    api.dashboard(month).then((r) => {
-      if (r.ok) setD(r.data);
-      else setErr(r.error);
+    api.publicInfo().then((r) => {
+      if (r.ok) setInfo(r.data);
     });
-  }, [month]);
+    api.publicNotices().then((r) => {
+      if (r.ok) setNotices(r.data);
+      else setNotices([]);
+    });
+    api.publicRoutine().then((r) => {
+      if (r.ok) setRoutine(r.data);
+    });
+  }, []);
 
-  if (!d) return <p>{t('লোড হচ্ছে…')}</p>;
-  const max = Math.max(1, ...(d.feeByMonth || []).map((x) => x.collected + x.pending));
+  // Fit-to-width: scale the routine sheet down on narrow screens (phones)
+  // so the whole sheet is visible with nothing cut off — same behaviour as
+  // the management routine page. Desktop is untouched (scale 1).
+  useIsomorphicLayoutEffect(() => {
+    const measure = () => {
+      const wrap = fitRef.current;
+      const sheet = sheetRef.current;
+      if (!wrap || !sheet) return;
+      const wrapW = wrap.clientWidth;
+      const sheetW = sheet.scrollWidth;
+      if (sheetW <= wrapW) {
+        setFit((f) => (f.scale === 1 ? f : { scale: 1, height: 0 }));
+        return;
+      }
+      const scale = Math.max(0.2, Math.min(1, (wrapW - 12) / sheetW));
+      setFit({ scale, height: Math.ceil(sheet.offsetHeight * scale) + 12 });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (fitRef.current) ro.observe(fitRef.current);
+    if (sheetRef.current) ro.observe(sheetRef.current);
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [routine, selClass]);
+
+  const classes = useMemo(() => {
+    if (info?.classes?.length) return info.classes;
+    return CLASS_ORDER.map((c) => ({ className: c, monthlyFee: FALLBACK_FEES[c] }));
+  }, [info]);
+
+  const feeFor = (c: string) => classes.find((x) => x.className === c)?.monthlyFee ?? FALLBACK_FEES[c] ?? 0;
+
+  // Distinct subjects per class, from the published routine cells.
+  const subjectCount = (c: string) => {
+    if (!routine) return 0;
+    const s = new Set(routine.savedCells.filter((x) => x.className === c && x.subject).map((x) => x.subject));
+    return s.size;
+  };
+
+  const periods = useMemo(() => {
+    if (!routine) return [1, 2, 3];
+    const maxP = Math.max(
+      0,
+      ...routine.savedCells.filter((x) => x.className === selClass).map((x) => Number(x.period)),
+      routine.periodTimes.length,
+    );
+    const n = Math.max(1, maxP);
+    return Array.from({ length: n }, (_, i) => i + 1);
+  }, [routine, selClass]);
+
+  const timeFor = (p: number) =>
+    routine?.periodTimes.find((x) => Number(x.period) === p) || { start: '', end: '' };
+
+  const cellFor = (dayIndex: number, period: number) =>
+    routine?.savedCells.find((x) => x.className === selClass && x.dayIndex === dayIndex && Number(x.period) === period);
+
+  const datedRows = () => {
+    if (!routine) return [] as { di: number; date: string }[];
+    const rows: { di: number; date: string }[] = [];
+    for (let i = 0; i < routine.rangeDays; i++) {
+      const d = addDays(routine.rangeStart, i);
+      rows.push({ di: dayIndexFromDate(d), date: d });
+    }
+    return rows;
+  };
+
+  const pickClassFromHero = () => {
+    setSelClass(heroClass);
+    setHighlightClass(heroClass);
+    scrollToId('classes');
+  };
+
+  const pickClassCard = (c: string) => {
+    setSelClass(c);
+    setHighlightClass(c);
+    scrollToId('routine');
+  };
+
+  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
+  const address = info?.address || t(ADDRESS_BN);
+  const phone = info?.phone || PHONE_BN;
+  const email = info?.email || EMAIL;
+  const teachers = info?.teachers || [];
+  const year = toBn(new Date().getFullYear());
 
   return (
-    <div className="dashboard">
-      {err && <div className="err">{err}</div>}
-      <div className="dash-hero">
-        <div className="dash-hero-brand">
+    <div className="pub">
+      <header className="pub-topbar">
+        <a className="pub-brand" href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
           <img src="/qap-logo.png" alt="QAP logo" />
-          <div>
-            <div className="dash-hero-name">
-              {bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}
-            </div>
-            <div className="dash-hero-sub">
-              {t('আদর্শ কোচিং বিভাগ')} • {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}
-            </div>
-            <div className="dash-hero-en">Quest Academy Pabna (QAP)</div>
-          </div>
+          <span>
+            <b>{instituteName}</b>
+            <small>{t('আদর্শ কোচিং বিভাগ')}</small>
+          </span>
+        </a>
+        <button
+          type="button"
+          className="pub-menu-btn"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label={t('মেনু')}
+          aria-expanded={menuOpen}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <nav className={`pub-nav${menuOpen ? ' open' : ''}`}>
+          <a href="#classes" onClick={() => setMenuOpen(false)}>{t('শ্রেণিসমূহ')}</a>
+          <a href="#routine" onClick={() => setMenuOpen(false)}>{t('রুটিন')}</a>
+          <a href="#notices" onClick={() => setMenuOpen(false)}>{t('নোটিশ')}</a>
+          <a href="#contact" onClick={() => setMenuOpen(false)}>{t('যোগাযোগ')}</a>
+        </nav>
+        <div className="pub-top-actions">
+          <button type="button" className="pub-lang" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}>
+            {lang === 'bn' ? 'English' : 'বাংলা'}
+          </button>
+          <Link className="btn pub-login-btn" href="/login">{t('লগইন')}</Link>
         </div>
-        <div className="dash-hero-decor" aria-hidden="true">
+      </header>
+
+      <section className="pub-hero" id="top">
+        <div className="pub-hero-decor" aria-hidden="true">
           <HeroDecor />
         </div>
-        <div className="dash-month dash-hero-month">
-          <label>{t('মাস')}</label>
-          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-        </div>
-      </div>
-      <div className="cards">
-        <div className="card stat">
-          <div className="stat-head">
-            <span className="stat-ic ic-navy" aria-hidden="true">
-              {icStudents}
-            </span>
-            <h3>{t('মোট ছাত্র')}</h3>
-          </div>
-          <div className="big">{toBn(d.activeStudents)}</div>
-          <div className="muted">{t('সক্রিয় / মোট {n}', { n: toBn(d.totalStudents) })}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-head">
-            <span className="stat-ic ic-teal" aria-hidden="true">
-              {icTeacher}
-            </span>
-            <h3>{t('মোট শিক্ষক')}</h3>
-          </div>
-          <div className="big">{toBn(d.totalTeachers)}</div>
-          <div className="muted">&nbsp;</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-head">
-            <span className="stat-ic ic-green" aria-hidden="true">
-              {icCollected}
-            </span>
-            <h3>{t('এই মাসের আদায়')}</h3>
-          </div>
-          <div className="big">{money(d.collected)}</div>
-          <div className="muted">{t('প্রত্যাশিত {n}', { n: money(d.expected) })}</div>
-        </div>
-        <div className="card stat">
-          <div className="stat-head">
-            <span className="stat-ic ic-amber" aria-hidden="true">
-              {icDue}
-            </span>
-            <h3>{t('মোট বকেয়া')}</h3>
-          </div>
-          <div className="big">{money(d.totalDueAmount)}</div>
-          <div className="muted">{t('বকেয়া ছাত্র {n} জন', { n: toBn(d.dueCount) })}</div>
-        </div>
-      </div>
-      <div className="panel">
-        <div className="panel-head">
-          <h2>{t('মাসিক ফি আদায় (১২ মাস)')}</h2>
-          <div className="chart-legend">
-            <span className="legend-item">
-              <i className="legend-dot dot-collected" />
-              {t('আদায়')}
-            </span>
-            <span className="legend-item">
-              <i className="legend-dot dot-pending" />
-              {t('বকেয়া')}
-            </span>
+        <img className="pub-hero-logo" src="/qap-logo.png" alt="QAP logo" />
+        <div className="pub-hero-badge">{t('ভর্তি চলছে')}</div>
+        <h1>{t('আনন্দে শিখি, আত্মবিশ্বাসে এগিয়ে যাই')}</h1>
+        <p className="pub-hero-sub">
+          {t('পঞ্চম থেকে দশম শ্রেণি পর্যন্ত — অভিজ্ঞ শিক্ষকদের তত্ত্বাবধানে নিয়মিত ক্লাস, পরীক্ষা ও রুটিন। শিবপুর, আটঘরিয়া, পাবনা।')}
+        </p>
+        <div className="pub-hero-cta">
+          <a className="btn pub-cta-call" href={PHONE_TEL}>
+            {icPhone} {t('ভর্তি হতে যোগাযোগ করুন')} — {phone}
+          </a>
+          <div className="pub-hero-search">
+            <label htmlFor="hero-class">{t('শ্রেণি বেছে নিন')}</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <select id="hero-class" value={heroClass} onChange={(e) => setHeroClass(e.target.value)}>
+                {CLASS_ORDER.map((c) => (
+                  <option key={c} value={c}>
+                    {classLabel(c, lang, t)}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn" onClick={pickClassFromHero}>
+                {t('রুটিন দেখুন')}
+              </button>
+            </div>
           </div>
         </div>
-        <div className="bar-chart">
-          {(d.feeByMonth || []).map((x) => {
-            const total = x.collected + x.pending;
-            const h = total > 0 ? Math.max(4, (total / max) * 110) : 3;
-            const cp = total > 0 ? (x.collected / total) * 100 : 0;
-            const pp = total > 0 ? (x.pending / total) * 100 : 0;
+      </section>
+
+      <section className="pub-section" id="classes">
+        <h2>{t('শ্রেণিসমূহ')}</h2>
+        <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}</p>
+        <div className="class-grid">
+          {CLASS_ORDER.map((c, i) => {
+            const n = subjectCount(c);
             return (
-              <div
-                className="bar"
-                key={x.month}
-                title={t('আদায় {c} / বকেয়া {p}', { c: toBn(x.collected), p: toBn(x.pending) })}
+              <button
+                type="button"
+                key={c}
+                className={`class-card cc-${i}${highlightClass === c ? ' selected' : ''}`}
+                onClick={() => pickClassCard(c)}
               >
-                <div className="fill-stack" style={{ height: h + 'px' }}>
-                  {total === 0 ? (
-                    <div className="seg seg-empty" />
-                  ) : (
-                    <>
-                      {pp > 0 && <div className="seg seg-pending" style={{ height: pp + '%' }} />}
-                      {cp > 0 && <div className="seg seg-collected" style={{ height: cp + '%' }} />}
-                    </>
-                  )}
-                </div>
-                <div className="lbl bar-lbl">{x.labelBn}</div>
-                <div className="lbl bar-val">{toBn(x.collected)}</div>
-              </div>
+                <span className="class-ic" aria-hidden="true">{icBook}</span>
+                <span className="class-name">{classLabel(c, lang, t)}</span>
+                <span className="class-en">{c}</span>
+                <span className="class-fee">
+                  {money(feeFor(c))} <small>/ {t('প্রতি মাসে')}</small>
+                </span>
+                {n > 0 && (
+                  <span className="class-subjects">
+                    {toBn(n)} {t('বিষয়')}
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>
-      </div>
-      <div className="grid2">
-        <div className="panel">
-          <h2>{t('শ্রেণিভিত্তিক আদায়')}</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('শ্রেণি')}</th>
-                <th>{t('ছাত্র')}</th>
-                <th>{t('আদায়')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d.classPerformance || []).map((c) => (
-                <tr key={c.className}>
-                  <td>{c.className}</td>
-                  <td>{toBn(c.students)}</td>
-                  <td>{money(c.collected)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      </section>
+
+      <section className="pub-section pub-why">
+        <h2>{t('কেন QAP')}</h2>
+        <div className="feat-grid">
+          {FEATURES.map((f) => (
+            <div className="feat-card" key={f.title}>
+              <span className="feat-ic" aria-hidden="true">{f.icon}</span>
+              <h3>{t(f.title)}</h3>
+              <p>{t(f.text)}</p>
+            </div>
+          ))}
         </div>
-        <div className="panel">
-          <h2>{t('বকেয়া ফি')}</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('নাম')}</th>
-                <th>{t('শ্রেণি')}</th>
-                <th>{t('বকেয়া')}</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d.pendingFees || []).map((p) => (
-                <tr key={p.row}>
-                  <td>{p.name}</td>
-                  <td>{p.className}</td>
-                  <td>{money(p.due)}</td>
-                  <td>
-                    <Link className="btn small" href={`/collect?studentRow=${p.row}`}>
-                      {t('আদায়')}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!(d.pendingFees || []).length && (
-            <EmptyState kind="dues">{t('কোনো বকেয়া নেই।')}</EmptyState>
-          )}
-        </div>
-      </div>
-      <div className="panel">
-        <h2>{t('সাম্প্রতিক আদায়')}</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>{t('রশিদ')}</th>
-              <th>{t('তারিখ')}</th>
-              <th>{t('ছাত্র')}</th>
-              <th>{t('মাস')}</th>
-              <th>{t('টাকা')}</th>
-              <th>{t('মাধ্যম')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(d.recentPayments || []).map((p) => (
-              <tr key={p.receiptNo}>
-                <td>
-                  <Link className="btn small secondary" href={`/receipt/${p.receiptNo}`}>
-                    {p.receiptNo}
-                  </Link>
-                </td>
-                <td>{p.date}</td>
-                <td>
-                  {p.studentName} ({p.className})
-                </td>
-                <td>{p.month}</td>
-                <td>{money(p.amount)}</td>
-                <td>{p.method}</td>
-              </tr>
+      </section>
+
+      <section className="pub-section" id="teachers">
+        <h2>{t('আমাদের শিক্ষকবৃন্দ')}</h2>
+        {teachers.length === 0 ? (
+          <EmptyState kind="teachers">{t('কোনো শিক্ষকের তথ্য পাওয়া যায়নি।')}</EmptyState>
+        ) : (
+          <div className="teacher-grid">
+            {teachers.map((tc, i) => (
+              <div className="teacher-card" key={tc.name + '-' + i}>
+                <span className="teacher-ic" aria-hidden="true">{icTeacher}</span>
+                <div>
+                  <b>{tc.name}</b>
+                  {(tc.designation || tc.department) && (
+                    <div className="muted">
+                      {[tc.designation, tc.department].filter(Boolean).join(' • ')}
+                    </div>
+                  )}
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        )}
+      </section>
+
+      <section className="pub-section" id="routine">
+        <h2>{t('ক্লাসের রুটিন')}</h2>
+        <div className="pub-class-pills">
+          {CLASS_ORDER.map((c) => (
+            <button
+              type="button"
+              key={c}
+              className={selClass === c ? 'btn small' : 'btn small secondary'}
+              onClick={() => setSelClass(c)}
+            >
+              {classLabel(c, lang, t)}
+            </button>
+          ))}
+        </div>
+        {!routine ? (
+          <EmptyState kind="generic">{t('রুটিন এখনো প্রকাশিত হয়নি।')}</EmptyState>
+        ) : (
+          <div
+            className={'routine-fit' + (fit.scale < 1 ? ' fitted' : '')}
+            ref={fitRef}
+            style={fit.scale < 1 ? { height: fit.height } : undefined}
+          >
+            <div
+              className="routine-sheet"
+              ref={sheetRef}
+              style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
+            >
+              <div className="wm">
+                <img src="/qap-logo.png" alt="" />
+              </div>
+              <div className="routine-head">
+                <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
+                <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+                <div>{t('আদর্শ কোচিং বিভাগ')}</div>
+                <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
+              </div>
+              <div className="routine-classline">
+                {t('শ্রেণীঃ')} {selClass}
+              </div>
+              <table className="routine-table">
+                <thead>
+                  <tr>
+                    <th rowSpan={3} className="corner-cell" style={{ width: 110 }}>
+                      <span className="c-tr">{t('সময়')}</span>
+                      <span className="c-bl">{t('বার')}</span>
+                    </th>
+                    <th colSpan={periods.length}>{t('সকাল')}</th>
+                  </tr>
+                  <tr>
+                    {periods.map((p) => {
+                      const tt = timeFor(p);
+                      return (
+                        <th key={p}>
+                          {toBn(tt.start)}-{toBn(tt.end)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    {periods.map((p) => (
+                      <th key={p}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {datedRows().map((r, idx) => {
+                    const dayName = DAY_NAMES[r.di];
+                    const isExam = dayName === 'সোমবার';
+                    const isOff = dayName === 'রবিবার';
+                    const dayCell = (
+                      <td className="daycol">
+                        {dayName}
+                        <br />
+                        <span style={{ fontWeight: 400, fontSize: 12 }}>{fmtDateBn(r.date)}</span>
+                      </td>
+                    );
+                    if (isExam)
+                      return (
+                        <tr key={'ex-' + idx}>
+                          {dayCell}
+                          <td className="off" colSpan={periods.length}>
+                            {t('পরীক্ষা')}
+                          </td>
+                        </tr>
+                      );
+                    if (isOff)
+                      return (
+                        <tr key={'off-' + idx}>
+                          {dayCell}
+                          <td className="off" colSpan={periods.length}>
+                            {t('ছুটি')}
+                          </td>
+                        </tr>
+                      );
+                    return (
+                      <tr key={'d-' + idx}>
+                        {dayCell}
+                        {periods.map((p) => {
+                          const v = cellFor(r.di, p);
+                          return (
+                            <td key={p} className="cell pub-cell">
+                              {v?.subject ? (
+                                <>
+                                  <div className="subj">{v.subject}</div>
+                                  <div className="tchr">({v.teacher || '—'})</div>
+                                </>
+                              ) : (
+                                <span className="muted">—</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p style={{ marginTop: 10 }}>{t('বিঃদ্রঃ রুটিন পরিবর্তনশীল; পরীক্ষার দিন ও ছুটির দিনে ক্লাস হবে না।')}</p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="pub-section" id="notices">
+        <h2>{t('নোটিশ বোর্ড')}</h2>
+        {!notices || notices.length === 0 ? (
+          <EmptyState kind="generic">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</EmptyState>
+        ) : (
+          <div className="notice-list">
+            {notices.map((n) => (
+              <article className="notice-card" key={n.id}>
+                <div className="notice-head">
+                  <b>{n.title}</b>
+                  <span className="muted">{n.date ? fmtDateBn(n.date) || n.date : ''}</span>
+                </div>
+                <p>{n.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="pub-section" id="contact">
+        <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
+        <div className="contact-grid">
+          <a className="contact-card" href={PHONE_TEL}>
+            <span className="contact-ic" aria-hidden="true">{icPhone}</span>
+            <span>
+              <small>{t('ফোন')}</small>
+              <b>{phone}</b>
+            </span>
+          </a>
+          <a className="contact-card" href={'mailto:' + email}>
+            <span className="contact-ic" aria-hidden="true">{icMail}</span>
+            <span>
+              <small>{t('ইমেইল')}</small>
+              <b>{email}</b>
+            </span>
+          </a>
+          <div className="contact-card">
+            <span className="contact-ic" aria-hidden="true">{icPin}</span>
+            <span>
+              <small>{t('ঠিকানা')}</small>
+              <b>{address}</b>
+            </span>
+          </div>
+        </div>
+        <p className="pub-director">
+          {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
+        </p>
+      </section>
+
+      <footer className="pub-footer">
+        <div className="pub-footer-inner">
+          <div>
+            <b>{instituteName}</b>
+            <div>{t('আদর্শ কোচিং বিভাগ')}</div>
+            <div>{address}</div>
+            <div>
+              {t('ফোন')}: {phone} • {t('ইমেইল')}: {email}
+            </div>
+          </div>
+          <nav className="pub-footer-nav">
+            <a href="#classes">{t('শ্রেণিসমূহ')}</a>
+            <a href="#routine">{t('রুটিন')}</a>
+            <a href="#notices">{t('নোটিশ')}</a>
+            <a href="#contact">{t('যোগাযোগ')}</a>
+            <Link href="/login">{t('লগইন')}</Link>
+          </nav>
+        </div>
+        <div className="pub-copy">© {year} {instituteName} — {t('সব অধিকার সংরক্ষিত')}</div>
+      </footer>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { BootstrapProvider } from '@/components/BootstrapProvider';
+import { AuthProvider } from '@/components/AuthProvider';
+import AppFrame from '@/components/AppFrame';
 import { LanguageProvider } from '@/lib/i18n';
-import Shell from '@/components/Shell';
 
 export const metadata: Metadata = {
   title: 'QAP — অনুসন্ধানী শিক্ষালয় পাবনা',
@@ -24,9 +25,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <LanguageProvider>
-          <BootstrapProvider>
-            <Shell>{children}</Shell>
-          </BootstrapProvider>
+          <AuthProvider>
+            <BootstrapProvider>
+              <AppFrame>{children}</AppFrame>
+            </BootstrapProvider>
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { api, type FeeSetupRow, type Settings } from '@/lib/api';
+import { useAuth } from '@/components/AuthProvider';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useLang, type Lang } from '@/lib/i18n';
 
 export default function SettingsPage() {
   const { bootstrap, reload } = useBootstrap();
+  const { user, loading: authLoading } = useAuth();
   const { t, lang, setLang } = useLang();
   const [s, setS] = useState<Settings | null>(null);
   const [fees, setFees] = useState<FeeSetupRow[]>([]);
@@ -25,9 +27,11 @@ export default function SettingsPage() {
     if (c.ok) setClasses(c.data);
   };
   useEffect(() => {
-    load();
+    // Settings are Super Admin only (the backend also returns 403 for
+    // Admins) — do not even load the form data for anyone else.
+    if (!authLoading && user?.role === 'SUPER_ADMIN') load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading, user]);
 
   const save = async () => {
     if (!s) return;
@@ -75,6 +79,17 @@ export default function SettingsPage() {
     }
     load();
   };
+
+  if (authLoading) return <p>{t('লোড হচ্ছে…')}</p>;
+
+  if (user?.role !== 'SUPER_ADMIN') {
+    return (
+      <div>
+        <h1 style={{ fontSize: 19 }}>{t('সেটিংস')}</h1>
+        <div className="err">{t('এই পাতা দেখার অনুমতি নেই।')}</div>
+      </div>
+    );
+  }
 
   if (!s) return <p>{t('লোড হচ্ছে…')}</p>;
 

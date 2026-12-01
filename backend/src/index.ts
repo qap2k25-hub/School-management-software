@@ -11,6 +11,9 @@ import { teachersRouter } from './routes/teachers';
 import { expensesRouter } from './routes/expenses';
 import { routineRouter } from './routes/routine';
 import { catalogRouter } from './routes/catalog';
+import { authRouter } from './routes/auth';
+import { publicRouter } from './routes/public';
+import { requireAuth } from './lib/auth';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
@@ -20,11 +23,22 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000,ht
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
 
 app.get('/', (_req, res) => res.json(ok({ message: 'QAP School Management API.', mode: 'postgres' })));
 app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgres' })));
+
+// Public routers — no login required.
+app.use(authRouter);
+app.use(publicRouter);
+
+// Global guard: every other /api/* path requires a logged-in session.
+// (req.path here is relative to /api, e.g. "/students", "/auth/status".)
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/')) return next();
+  return requireAuth(req, res, next);
+});
 
 app.use(metaRouter);
 app.use(studentsRouter);
