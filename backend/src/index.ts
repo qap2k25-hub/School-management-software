@@ -37,6 +37,13 @@ app.use(catalogRouter);
 app.use(notFound);
 app.use(errorMiddleware);
 
-app.listen(PORT, () => {
-  console.log(`[server] QAP listening on http://localhost:${PORT} (mode=postgres)`);
-});
+// Vercel runs Express as a serverless function by importing the app as the
+// default export (see api/index.ts). Only bind a port when running locally;
+// on Vercel (VERCEL=1) the platform invokes the exported app per request.
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`[server] QAP listening on http://localhost:${PORT} (mode=postgres)`);
+  });
+}
