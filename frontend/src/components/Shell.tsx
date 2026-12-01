@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { NavIcons } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
@@ -148,6 +149,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav className="nav">
           {NAV_HREFS.map((href) => (
             <Link key={href} href={href} className={isActive(href) ? 'active' : ''}>
+              <span className="nav-ic" aria-hidden="true">
+                {NavIcons[href]}
+              </span>
               {t(NAV_LABELS[href])}
             </Link>
           ))}

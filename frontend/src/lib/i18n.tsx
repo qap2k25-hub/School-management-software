@@ -86,6 +86,8 @@ const EN: Record<string, string> = {
   'মাসিক ফি (৳)': 'Monthly Fee (৳)',
   'ভর্তি': 'Admitted',
   'কোনো ছাত্র পাওয়া যায়নি।': 'No student found.',
+  'কোনো শিক্ষক পাওয়া যায়নি।': 'No teacher found.',
+  'কোনো আদায় পাওয়া যায়নি।': 'No payments found.',
   'আপডেট হয়েছে।': 'Updated.',
   'মোছা হয়েছে।': 'Deleted.',
   'এই ছাত্রকে মুছবেন?': 'Delete this student?',

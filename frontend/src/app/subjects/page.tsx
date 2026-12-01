@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type Subject } from '@/lib/api';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { CLASS_ORDER, classBn, toBn } from '@/lib/utils';
 
@@ -159,7 +160,7 @@ export default function SubjectsPage() {
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="muted">{t('কোনো বিষয় পাওয়া যায়নি।')}</p>}
+        {!list.length && <EmptyState kind="subjects">{t('কোনো বিষয় পাওয়া যায়নি।')}</EmptyState>}
       </div>
     </div>
   );

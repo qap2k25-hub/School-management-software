@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type DashboardData } from '@/lib/api';
+import { useBootstrap } from '@/components/BootstrapProvider';
+import { EmptyState, HeroDecor } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { monthInput, monthLabelBn, money, toBn } from '@/lib/utils';
+import { monthInput, money, toBn } from '@/lib/utils';
 
 const icStudents = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -40,6 +42,7 @@ const icDue = (
 
 export default function DashboardPage() {
   const { t } = useLang();
+  const { bootstrap } = useBootstrap();
   const [month, setMonth] = useState(monthInput());
   const [d, setD] = useState<DashboardData | null>(null);
   const [err, setErr] = useState('');
@@ -57,12 +60,23 @@ export default function DashboardPage() {
   return (
     <div className="dashboard">
       {err && <div className="err">{err}</div>}
-      <div className="dash-head">
-        <div>
-          <h1 className="dash-title">{t('ড্যাশবোর্ড')}</h1>
-          <p className="dash-sub">{monthLabelBn(month)}</p>
+      <div className="dash-hero">
+        <div className="dash-hero-brand">
+          <img src="/qap-logo.png" alt="QAP logo" />
+          <div>
+            <div className="dash-hero-name">
+              {bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}
+            </div>
+            <div className="dash-hero-sub">
+              {t('আদর্শ কোচিং বিভাগ')} • {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}
+            </div>
+            <div className="dash-hero-en">Quest Academy Pabna (QAP)</div>
+          </div>
         </div>
-        <div className="dash-month">
+        <div className="dash-hero-decor" aria-hidden="true">
+          <HeroDecor />
+        </div>
+        <div className="dash-month dash-hero-month">
           <label>{t('মাস')}</label>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
@@ -200,7 +214,9 @@ export default function DashboardPage() {
               ))}
             </tbody>
           </table>
-          {!(d.pendingFees || []).length && <p className="muted">{t('কোনো বকেয়া নেই।')}</p>}
+          {!(d.pendingFees || []).length && (
+            <EmptyState kind="dues">{t('কোনো বকেয়া নেই।')}</EmptyState>
+          )}
         </div>
       </div>
       <div className="panel">

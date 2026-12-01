@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 * { box-sizing: border-box; }
-body { margin: 0; font-family: 'Noto Sans Bengali', system-ui, sans-serif; background: #f2f5f9; color: #16294a; }
+body { margin: 0; font-family: 'Noto Sans Bengali', system-ui, sans-serif; background: #f2f5f9; color: #16294a; background-image: radial-gradient(rgba(30,58,95,.05) 1px, transparent 1.4px); background-size: 22px 22px; }
 a { color: #1e3a5f; }
 button { font-family: inherit; cursor: pointer; }
 
@@ -14,7 +14,10 @@ button { font-family: inherit; cursor: pointer; }
 .sidebar .brand b { font-size: 15px; line-height: 1.3; display: block; }
 .sidebar .brand small { font-size: 11px; color: #c6d2e4; }
 .nav { margin-top: 14px; display: flex; flex-direction: column; gap: 2px; }
-.nav a { background: none; border: 0; color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px; text-decoration: none; display: block; }
+.nav a { background: none; border: 0; color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+.nav a .nav-ic { display: inline-flex; flex-shrink: 0; opacity: .8; }
+.nav a .nav-ic svg { width: 18px; height: 18px; display: block; }
+.nav a.active .nav-ic { opacity: 1; }
 .nav a:hover { background: rgba(255,255,255,.08); }
 .nav a.active { background: #1e3a5f; color: #fff; font-weight: 700; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -244,9 +247,19 @@ html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
 }
 
 /* ---- Dashboard (professional redesign) ---- */
-.dashboard .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.dashboard .dash-title { font-size: 24px; font-weight: 800; margin: 0; color: #16294a; line-height: 1.2; }
-.dashboard .dash-sub { margin: 4px 0 0; color: #5b6b82; font-size: 14px; }
+/* Branded hero banner: navy gradient, QAP logo + institution name, subtle
+   line-art decoration, month picker on the right. Dark in both themes. */
+.dash-hero { position: relative; overflow: hidden; border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(120deg, #16294a 0%, #1e3a5f 55%, #274b7a 100%); color: #fff; box-shadow: 0 4px 18px rgba(22,41,74,.18); }
+.dash-hero-brand { display: flex; gap: 14px; align-items: center; position: relative; z-index: 1; min-width: 0; }
+.dash-hero-brand img { width: 58px; height: 58px; border-radius: 50%; background: #fff; object-fit: cover; flex-shrink: 0; border: 2px solid rgba(255,255,255,.5); }
+.dash-hero-name { font-size: 20px; font-weight: 800; line-height: 1.3; }
+.dash-hero-sub { font-size: 13px; color: #c6d2e4; margin-top: 2px; }
+.dash-hero-en { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #9db8d9; margin-top: 4px; font-weight: 600; }
+.dash-hero-decor { position: absolute; right: 240px; top: 50%; transform: translateY(-50%); opacity: .16; color: #fff; pointer-events: none; }
+.dash-hero-decor svg { width: 220px; height: 84px; display: block; }
+.dash-hero-month { position: relative; z-index: 1; }
+.dash-hero-month label { color: #c6d2e4; margin: 0 0 4px; }
+.dash-hero-month input { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.35); color: #fff; color-scheme: dark; margin: 0; }
 .dashboard .dash-month { min-width: 210px; }
 .dashboard .dash-month label { margin: 0 0 4px; }
 .dashboard .dash-month input { margin: 0; }
@@ -282,8 +295,7 @@ html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
 .dashboard table tbody tr:last-child td { border-bottom: 0; }
 
 /* Dashboard in night mode */
-html[data-theme='dark'] .dashboard .dash-title { color: #fff; }
-html[data-theme='dark'] .dashboard .dash-sub { color: #9fb0c8; }
+html[data-theme='dark'] .dash-hero { border: 1px solid #2a3f5f; box-shadow: none; }
 html[data-theme='dark'] .dashboard .card { box-shadow: none; }
 html[data-theme='dark'] .dashboard .card h3 { color: #c6d2e4; }
 html[data-theme='dark'] .ic-navy { background: #1e3a5f; color: #9db8d9; }
@@ -304,7 +316,10 @@ html[data-theme='dark'] .dashboard table tbody tr:hover td { background: #1a2c47
   .dashboard .cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 }
 @media (max-width: 767px) {
-  .dashboard .dash-title { font-size: 20px; }
+  .dash-hero { padding: 14px; }
+  .dash-hero-name { font-size: 17px; }
+  .dash-hero-brand img { width: 48px; height: 48px; }
+  .dash-hero-month { min-width: 0; flex: 1; }
   .dashboard .card { padding: 14px; }
   .dashboard .card .big { font-size: 24px; }
   .dashboard .panel { padding: 14px 12px; }
@@ -312,3 +327,21 @@ html[data-theme='dark'] .dashboard table tbody tr:hover td { background: #1a2c47
   .dashboard .bar-chart .bar-val { display: none; }
   .dashboard .dash-month { min-width: 0; flex: 1; }
 }
+
+/* Hide the hero decoration where it would crowd the brand/month picker. */
+@media (max-width: 1000px) {
+  .dash-hero-decor { display: none; }
+}
+
+/* ---- Professional graphics: empty states + page background ---- */
+/* Subtle dot texture on the page background (light + dark). Print is
+   unaffected: backgrounds do not print, and the receipt/routine print areas
+   set their own white backgrounds. */
+html[data-theme='dark'] body { background-image: radial-gradient(rgba(255,255,255,.04) 1px, transparent 1.4px); }
+
+/* Empty-state illustration: centred line-art motif + message. */
+.empty-state { text-align: center; padding: 26px 12px 22px; color: #5b6b82; }
+.empty-state .empty-art { width: 92px; height: 92px; color: #1e3a5f; margin-bottom: 4px; }
+.empty-state p { margin: 6px 0 0; font-size: 14px; }
+html[data-theme='dark'] .empty-state { color: #9fb0c8; }
+html[data-theme='dark'] .empty-state .empty-art { color: #9db8d9; }

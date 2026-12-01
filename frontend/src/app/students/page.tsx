@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { CLASS_ORDER, classBn, toBn, todayStr } from '@/lib/utils';
 
@@ -263,7 +264,7 @@ export default function StudentsPage() {
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="muted">{t('কোনো ছাত্র পাওয়া যায়নি।')}</p>}
+        {!list.length && <EmptyState kind="students">{t('কোনো ছাত্র পাওয়া যায়নি।')}</EmptyState>}
       </div>
     </div>
   );

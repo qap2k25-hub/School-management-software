@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type SalaryRecord, type Teacher } from '@/lib/api';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
@@ -240,6 +241,7 @@ export default function TeachersPage() {
             })}
           </tbody>
         </table>
+        {!list.length && <EmptyState kind="teachers">{t('কোনো শিক্ষক পাওয়া যায়নি।')}</EmptyState>}
       </div>
       <div className="panel">
         <h2>{t('বেতনের ইতিহাস')}</h2>

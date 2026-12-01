@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Expense } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { fmtDateBn, money, monthInput, todayStr, toBn } from '@/lib/utils';
 
@@ -266,7 +267,7 @@ export default function ExpensesPage() {
             </table>
           </div>
         ))}
-      {!list.length && <p className="muted">{t('এই মাসে কোনো ব্যয় নেই।')}</p>}
+      {!list.length && <EmptyState kind="expenses">{t('এই মাসে কোনো ব্যয় নেই।')}</EmptyState>}
       <p className="muted">{t('মোট {n}টি ব্যয় — {total}', { n: toBn(list.length), total: money(total) })}</p>
     </div>
   );

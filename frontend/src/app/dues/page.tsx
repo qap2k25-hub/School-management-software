@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type PendingFee } from '@/lib/api';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { monthInput, money, toBn } from '@/lib/utils';
 
@@ -65,7 +66,7 @@ export default function DuesPage() {
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="muted">{t('এই মাসে কোনো বকেয়া নেই।')}</p>}
+        {!list.length && <EmptyState kind="dues">{t('এই মাসে কোনো বকেয়া নেই।')}</EmptyState>}
       </div>
     </div>
   );

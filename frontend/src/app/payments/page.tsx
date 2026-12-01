@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type PaymentRow } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { money } from '@/lib/utils';
 
@@ -115,6 +116,7 @@ export default function PaymentsPage() {
             ))}
           </tbody>
         </table>
+        {!list.length && <EmptyState kind="payments">{t('কোনো আদায় পাওয়া যায়নি।')}</EmptyState>}
       </div>
     </div>
   );
