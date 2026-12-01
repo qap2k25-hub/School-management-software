@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type PublicInfo, type PublicNotice, type RoutineData } from '@/lib/api';
+import { api, type ApiResult, type PublicInfo, type PublicNotice, type RoutineData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
 import { EmptyState, HeroDecor } from '@/components/graphics';
@@ -101,6 +101,12 @@ export default function PublicHomePage() {
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
   const [routine, setRoutine] = useState<RoutineData | null>(null);
+  // Loading flags: the sections must show "loading", NOT the "no data"
+  // empty state, while the first fetch is still in flight. On a cold start
+  // (Neon waking) the fetch can take many seconds, and the empty state
+  // shown meanwhile made it look as if there were no teachers / no routine.
+  const [infoLoading, setInfoLoading] = useState(true);
+  const [routineLoading, setRoutineLoading] = useState(true);
   const [selClass, setSelClass] = useState<string>('Eight');
   const [heroClass, setHeroClass] = useState<string>('Eight');
   const [highlightClass, setHighlightClass] = useState<string>('');
@@ -110,16 +116,40 @@ export default function PublicHomePage() {
   const [fit, setFit] = useState({ scale: 1, height: 0 });
 
   useEffect(() => {
-    api.publicInfo().then((r) => {
-      if (r.ok) setInfo(r.data);
-    });
+    let cancelled = false;
+    // One retry per call: on a cold start the first request can fail or
+    // time out while Neon wakes from scale-to-zero; the retry lands on a
+    // warm function/DB and succeeds. Without the retry the sections stayed
+    // on their "no data" empty state after a single cold-start failure.
+    const withRetry = async <T,>(
+      fn: () => Promise<ApiResult<T>>,
+      onOk: (d: T) => void,
+      setLoading: (b: boolean) => void,
+    ) => {
+      const r1 = await fn();
+      if (cancelled) return;
+      if (r1.ok) {
+        onOk(r1.data);
+        setLoading(false);
+        return;
+      }
+      await new Promise((res) => setTimeout(res, 2000));
+      if (cancelled) return;
+      const r2 = await fn();
+      if (cancelled) return;
+      if (r2.ok) onOk(r2.data);
+      setLoading(false);
+    };
+    withRetry(api.publicInfo, setInfo, setInfoLoading);
+    withRetry(api.publicRoutine, setRoutine, setRoutineLoading);
     api.publicNotices().then((r) => {
+      if (cancelled) return;
       if (r.ok) setNotices(r.data);
       else setNotices([]);
     });
-    api.publicRoutine().then((r) => {
-      if (r.ok) setRoutine(r.data);
-    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Fit-to-width: scale the routine sheet down on narrow screens (phones)
@@ -324,7 +354,9 @@ export default function PublicHomePage() {
 
       <section className="pub-section" id="teachers">
         <h2>{t('আমাদের শিক্ষকবৃন্দ')}</h2>
-        {teachers.length === 0 ? (
+        {infoLoading ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : teachers.length === 0 ? (
           <EmptyState kind="teachers">{t('কোনো শিক্ষকের তথ্য পাওয়া যায়নি।')}</EmptyState>
         ) : (
           <div className="teacher-grid">
@@ -359,7 +391,9 @@ export default function PublicHomePage() {
             </button>
           ))}
         </div>
-        {!routine ? (
+        {!routine && routineLoading ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : !routine ? (
           <EmptyState kind="generic">{t('রুটিন এখনো প্রকাশিত হয়নি।')}</EmptyState>
         ) : (
           <div

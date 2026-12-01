@@ -12,9 +12,15 @@ import { useLang } from '@/lib/i18n';
 // first run (no users yet → one-time Super Admin setup) or a normal login.
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading: authLoading, refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const { t } = useLang();
-  const [mode, setMode] = useState<'loading' | 'login' | 'setup'>('loading');
+  // The form renders immediately (login mode by default) — it does NOT
+  // wait for the status call. The status call runs in the background and
+  // only corrects the mode (to the one-time setup form, or a redirect if
+  // already logged in). On a cold start the status call can take ~26s
+  // while Neon wakes; blocking the form on it made the page look broken,
+  // and the DB warms up in the background while the user types.
+  const [mode, setMode] = useState<'login' | 'setup'>('login');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -23,20 +29,32 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (authLoading) return;
     if (user) {
       router.replace('/dashboard');
       return;
     }
+    let cancelled = false;
+    // One call, immediately — do NOT wait for the AuthProvider's /me check
+    // first. That was a second sequential call behind this one, and on a
+    // cold start (Neon waking) the two together took ~30s. /status now
+    // returns the current user too, so this single call decides everything.
     api.authStatus().then((r) => {
+      if (cancelled) return;
       if (!r.ok) {
         setErr(r.error);
         setMode('login');
         return;
       }
+      if (r.data.user) {
+        router.replace('/dashboard');
+        return;
+      }
       setMode(r.data.setupNeeded ? 'setup' : 'login');
     });
-  }, [authLoading, user, router]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, router]);
 
   const submitLogin = async () => {
     if (!username.trim() || !password) {
@@ -75,14 +93,6 @@ export default function LoginPage() {
     await refresh();
     router.replace('/dashboard');
   };
-
-  if (mode === 'loading') {
-    return (
-      <div className="login-wrap">
-        <p>{t('লোড হচ্ছে…')}</p>
-      </div>
-    );
-  }
 
   return (
     <div className="login-wrap">
@@ -137,6 +147,11 @@ export default function LoginPage() {
             <button className="btn login-submit" disabled={busy} onClick={submitLogin}>
               {busy ? t('লোড হচ্ছে…') : t('লগইন')}
             </button>
+            {busy && (
+              <p className="muted" style={{ marginTop: 8 }}>
+                {t('প্রথমবার লগইনে একটু সময় লাগতে পারে — অনুগ্রহ করে অপেক্ষা করুন।')}
+              </p>
+            )}
           </>
         )}
         <Link className="login-back" href="/">

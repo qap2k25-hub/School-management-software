@@ -1,7 +1,10 @@
-// Typed API client for the QAP backend. Contract: ../backend/API.md
-// Base URL comes from NEXT_PUBLIC_API_URL (see .env.local / .env.example).
-
-const BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+// Same-origin: /api/* is proxied to the Express backend by the rewrites in
+// next.config.js, so the session cookie is first-party (see next.config.js).
+// The backend used to be called cross-site (different vercel.app subdomain),
+// and iPhone Safari blocked that cross-site session cookie — a successful
+// login bounced back to /login with no error. BASE is empty on purpose; the
+// backend URL lives only in next.config.js now.
+const BASE = '';
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -42,7 +45,9 @@ export const api = {
   reports: (month: string) => call<ReportData>(`/api/reports?month=${encodeURIComponent(month)}`),
 
   // ---- Auth (session cookie, see backend API contract) ----
-  authStatus: () => call<{ setupNeeded: boolean }>('/api/auth/status'),
+  // authStatus also returns the current session user, so the login page
+  // needs only this one call (no separate /me first).
+  authStatus: () => call<{ setupNeeded: boolean; user: AuthUser | null }>('/api/auth/status'),
   setup: (body: { name: string; username: string; password: string }) =>
     call<{ user: AuthUser }>('/api/auth/setup', { method: 'POST', body: JSON.stringify(body) }),
   login: (body: { username: string; password: string }) =>

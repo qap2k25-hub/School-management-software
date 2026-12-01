@@ -33,6 +33,7 @@ const EN: Record<string, string> = {
   'নাইট মোড': 'Night Mode',
   // Common
   'লোড হচ্ছে…': 'Loading…',
+  'প্রথমবার লগইনে একটু সময় লাগতে পারে — অনুগ্রহ করে অপেক্ষা করুন।': 'The first login can take a few seconds — please wait.',
   'মাস': 'Month',
   'সংরক্ষণ': 'Save',
   'বাতিল': 'Cancel',

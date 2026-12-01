@@ -108,7 +108,7 @@ digest is stored server-side). All user objects returned here are
 password hash is never returned.
 
 #### `GET /api/auth/status` (public)
-- **Response `data`:** `{ "setupNeeded": true }` when no users exist yet.
+- **Response `data`:** `{ "setupNeeded": true, "user": null }` when no users exist yet; `{ "setupNeeded": false, "user": {...} | null }` otherwise (the current session user, if logged in). The login page uses this single call instead of `/me` + `/status` in sequence, so a cold start is paid only once.
 
 #### `POST /api/auth/setup` (public)
 Creates the first SUPER_ADMIN. Refused with **403** once any user exists.

@@ -13,9 +13,14 @@ import {
 
 export const authRouter = Router();
 
-authRouter.get('/api/auth/status', asyncHandler(async (_req, res) => {
-  const count = await prisma.user.count();
-  res.json(ok({ setupNeeded: count === 0 }));
+// One call gives the login page everything it needs: whether first-run
+// setup is required AND who is already logged in. The two queries run in
+// parallel inside a single serverless invocation, so a cold start (Neon
+// waking from scale-to-zero) is paid only once instead of once per call —
+// the login page used to wait for /me and then /status sequentially.
+authRouter.get('/api/auth/status', asyncHandler(async (req, res) => {
+  const [count, user] = await Promise.all([prisma.user.count(), getSessionUser(req)]);
+  res.json(ok({ setupNeeded: count === 0, user: user ? userOut(user) : null }));
 }));
 
 authRouter.post('/api/auth/setup', asyncHandler(async (req, res) => {
