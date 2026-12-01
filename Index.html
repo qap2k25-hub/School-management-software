@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>স্কুল ম্যানেজমেন্ট সফটওয়্যার — QAP</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Libre+Franklin:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--accent:#1e3a5f;--navy:#16294a;--bg:#f3f5f9;--border:#e3e8f0;--green:#1e9e62;--amber:#d9930d;--red:#d33a2c;--muted:#64748b;--radius:12px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -111,7 +110,10 @@ tr:hover td{background:#f8fafc}
 .rt-table td.cell .subj{font-weight:700}
 .rt-table td.cell .tch{font-size:12px;color:#475569}
 .rt-table td.cell .add{color:#94a3b8;font-size:13px}
-.rt-sheet{position:relative;background:#fff;border:1px solid #94a3b8;padding:18px 22px;margin-bottom:18px}
+.rt-sheet{position:relative;background:#fff;border:1px solid #94a3b8;outline:1px solid #94a3b8;outline-offset:3px;padding:18px 22px;margin-bottom:18px}
+.rt-table th.corner{position:relative;background:linear-gradient(to bottom right,#d7dee8 0%,#d7dee8 49.2%,#16294a 49.2%,#16294a 50.8%,#d7dee8 50.8%,#d7dee8 100%)}
+.rt-table th.corner .c-tr{position:absolute;top:2px;right:6px;font-size:12px}
+.rt-table th.corner .c-bl{position:absolute;bottom:2px;left:6px;font-size:12px}
 .rt-sheet .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:.07;z-index:0}
 .rt-sheet .wm img{max-width:420px;max-height:420px}
 .rt-sheet .inner{position:relative;z-index:1}
@@ -222,13 +224,13 @@ function call(fn,...args){
     _pending++;showLoader(true);
     try{
       google.script.run
-        .withSuccessHandler(res=>{_pending--;if(!_pending)showLoader(false);
+        .withSuccessHandler(res=>{_pending=Math.max(0,_pending-1);if(!_pending)showLoader(false);
           if(res&&res.ok===false){toast(res.error||'একটি সমস্যা হয়েছে',false);reject(new Error(res.error||'error'));}
           else resolve(res&&res.data!==undefined?res.data:res);})
-        .withFailureHandler(err=>{_pending--;if(!_pending)showLoader(false);
+        .withFailureHandler(err=>{_pending=Math.max(0,_pending-1);if(!_pending)showLoader(false);
           toast('সার্ভার সমস্যা: '+(err&&err.message?err.message:err),false);reject(err);})
-        [fn](...args);
-    }catch(e){_pending--;showLoader(false);toast('কল করা যায়নি: '+fn,false);reject(e);}
+        [fn](...args,S.pinToken||'');
+    }catch(e){_pending=Math.max(0,_pending-1);showLoader(false);toast('কল করা যায়নি: '+fn,false);reject(e);}
   });
 }
 function callQuiet(fn,...args){return call(fn,...args).catch(()=>null);}
@@ -295,23 +297,45 @@ function statusPill(st){if(st==='সক্রিয়')return '<span class="pil
 async function verifyPin(){
   const pin=document.getElementById('pinInput').value.trim();
   if(!pin){document.getElementById('pinErr').textContent='পিন লিখুন';return;}
-  try{const r=await call('apiVerifyPin',pin);S.pinToken=r.token;
-    document.getElementById('pinScreen').classList.remove('open');startApp();}
-  catch(e){document.getElementById('pinErr').textContent='ভুল পিন — আবার চেষ্টা করুন';}
+  let r;
+  try{r=await call('apiVerifyPin',pin);}
+  catch(e){document.getElementById('pinErr').textContent='ভুল পিন — আবার চেষ্টা করুন';return;}
+  if(!r||!r.token){document.getElementById('pinErr').textContent='ভুল পিন — আবার চেষ্টা করুন';return;}
+  S.pinToken=r.token;
+  document.getElementById('pinScreen').classList.remove('open');
+  try{
+    const boot=await call('apiBootstrap');
+    applyBoot(boot);
+    startApp();
+  }catch(e){
+    document.getElementById('pinScreen').classList.add('open');
+    document.getElementById('pinErr').textContent='লোড করা যায়নি — আবার চেষ্টা করুন';
+  }
 }
 document.getElementById('pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')verifyPin();});
-window.addEventListener('load',async()=>{
+function applyBoot(boot){
+  S.boot=boot;S.settings=boot.settings;S.logo=boot.logoDataUrl||null;
+  if(boot.logoDataUrl){document.getElementById('brandLogo').innerHTML='<img src="'+boot.logoDataUrl+'" alt="QAP">';}
+  document.getElementById('topEmail').textContent=boot.userEmail||'';
+  if(boot.settings&&boot.settings.instituteName)document.getElementById('topInst').textContent=boot.settings.instituteName;
+}
+async function runBoot(){
   const d=new Date();
-  document.getElementById('topDate').textContent=d.toLocaleDateString('bn-BD',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  try{document.getElementById('topDate').textContent=d.toLocaleDateString('bn-BD',{weekday:'long',year:'numeric',month:'long',day:'numeric'});}catch(e){document.getElementById('topDate').textContent=d.toDateString();}
+  const bootP=call('apiBootstrap');
+  const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('boot-timeout')),15000));
   try{
-    const boot=await call('apiBootstrap');S.boot=boot;S.settings=boot.settings;S.logo=boot.logoDataUrl||null;
-    if(boot.logoDataUrl){document.getElementById('brandLogo').innerHTML='<img src="'+boot.logoDataUrl+'" alt="QAP">';}
-    document.getElementById('topEmail').textContent=boot.userEmail||'';
-    if(boot.settings&&boot.settings.instituteName)document.getElementById('topInst').textContent=boot.settings.instituteName;
+    const boot=await Promise.race([bootP,timeoutP]);
+    applyBoot(boot);
     if(boot.pinLockOn){document.getElementById('pinScreen').classList.add('open');}
     else startApp();
-  }catch(e){setPage('<div class="card"><h3>লোড করা যায়নি</h3><p class="muted">সার্ভারের সাথে যুক্ত হওয়া যায়নি। পৃষ্ঠাটি রিফ্রেশ করুন।</p></div>');}
-});
+  }catch(e){
+    _pending=0;showLoader(false);
+    setPage('<div class="card"><h3>লোড করা যায়নি</h3><p class="muted">সার্ভারের সাথে যুক্ত হওয়া যায়নি। আবার চেষ্টা করুন।</p><button class="btn" onclick="runBoot()">আবার চেষ্টা করুন</button></div>');
+  }
+}
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',runBoot);}
+else{runBoot();}
 function startApp(){buildNav();initRoutineFromBoot();go('dashboard');}
 /* ================= Dashboard ================= */
 async function renderDashboard(){
@@ -383,20 +407,19 @@ function studentForm(row){
 async function saveStudent(row){
   const d={name:document.getElementById('sf_name').value.trim(),className:document.getElementById('sf_class').value,roll:document.getElementById('sf_roll').value,mobile:document.getElementById('sf_mobile').value.trim(),monthlyFee:+document.getElementById('sf_fee').value||0,admissionDate:document.getElementById('sf_adm').value,status:document.getElementById('sf_status').value,division:document.getElementById('sf_div').value,institution:document.getElementById('sf_inst').value,program:document.getElementById('sf_prog').value,dob:document.getElementById('sf_dob').value};
   if(!d.name){toast('ছাত্রের নাম লিখুন',false);return;}
-  const args=S.pinToken?[d,S.pinToken]:[d];
   try{
-    if(row){await call('apiUpdateStudent',row,d,...(S.pinToken?[S.pinToken]:[]));}
-    else{await call('apiAddStudent',d,...(S.pinToken?[S.pinToken]:[]));}
+    if(row){await call('apiUpdateStudent',row,d);}
+    else{await call('apiAddStudent',d);}
     toast('সংরক্ষণ হয়েছে',true);closeModal();await refreshBoot();renderStudents();
   }catch(e){}
 }
 async function deleteStudent(row){
   if(!confirm('এই ছাত্রকে মুছে ফেলতে চান?'))return;
-  try{const r=await call('apiDeleteStudent',row,...(S.pinToken?[S.pinToken]:[]));
+  try{const r=await call('apiDeleteStudent',row);
     if(r&&r.madeInactive)toast('বেতন আদায় আছে বলে ছাত্রকে নিষ্ক্রিয় করা হয়েছে',true);else toast('মুছে ফেলা হয়েছে',true);
     await refreshBoot();renderStudents();}catch(e){}
 }
-async function refreshBoot(){const b=await callQuiet('apiBootstrap');if(b){S.boot=b;S.settings=b.settings;S.logo=b.logoDataUrl||S.logo;}}
+async function refreshBoot(){const b=await callQuiet('apiBootstrap');if(b&&b.students!==undefined){S.boot=b;S.settings=b.settings;S.logo=b.logoDataUrl||S.logo;}}
 async function openStudent(row){
   ST.detailRow=row;ST.detailTab='overview';
   setPage(pageHead('ছাত্রের বিবরণ')+'<div class="empty">লোড হচ্ছে…</div>');
@@ -458,19 +481,19 @@ function editStudentDetails(row){
 }
 async function saveStudentDetails(row){
   const details={fatherNameBn:document.getElementById('dt_fbn').value,fatherNameEn:document.getElementById('dt_fen').value,fatherOccupation:document.getElementById('dt_foc').value,fatherMobile:document.getElementById('dt_fmo').value,motherNameBn:document.getElementById('dt_mbn').value,motherNameEn:document.getElementById('dt_men').value,emergencyGuardian:document.getElementById('dt_eg').value,emergencyMobile:document.getElementById('dt_em').value,presentVillage:document.getElementById('dt_pv').value,presentDistrict:document.getElementById('dt_pd').value,gender:document.getElementById('dt_gender').value,religion:document.getElementById('dt_rel').value};
-  try{await call('apiSaveStudentDetails',row,details,...(S.pinToken?[S.pinToken]:[]));toast('সংরক্ষণ হয়েছে',true);closeModal();openStudent(row);}catch(e){}
+  try{await call('apiSaveStudentDetails',row,details);toast('সংরক্ষণ হয়েছে',true);closeModal();openStudent(row);}catch(e){}
 }
 async function addStudentDoc(row){
   const title=document.getElementById('docTitle').value.trim(),link=document.getElementById('docLink').value.trim();
   if(!title||!link){toast('শিরোনাম ও লিংক দিন',false);return;}
-  try{await call('apiAddStudentDocument',row,title,link,...(S.pinToken?[S.pinToken]:[]));toast('নথি যোগ হয়েছে',true);openStudent(row);}catch(e){}
+  try{await call('apiAddStudentDocument',row,title,link);toast('নথি যোগ হয়েছে',true);openStudent(row);}catch(e){}
 }
-async function delStudentDoc(row,link){if(!confirm('নথিটি মুছতে চান?'))return;try{await call('apiDeleteStudentDocument',row,link,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);openStudent(row);}catch(e){}}
+async function delStudentDoc(row,link){if(!confirm('নথিটি মুছতে চান?'))return;try{await call('apiDeleteStudentDocument',row,link);toast('মুছে ফেলা হয়েছে',true);openStudent(row);}catch(e){}}
 function uploadStudentPhoto(row){
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/png,image/jpeg';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
     const b64=await fileToBase64(f);
-    try{await call('apiUploadStudentPhoto',row,b64.split(',')[1],f.name,f.type,...(S.pinToken?[S.pinToken]:[]));toast('ছবি আপলোড হয়েছে',true);openStudent(row);}catch(e){}};
+    try{await call('apiUploadStudentPhoto',row,b64.split(',')[1],f.name,f.type);toast('ছবি আপলোড হয়েছে',true);openStudent(row);}catch(e){}};
   inp.click();
 }
 function fileToBase64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f);});}
@@ -515,10 +538,10 @@ function teacherForm(row){
 async function saveTeacher(row){
   const d={name:document.getElementById('tf_name').value.trim(),mobile:document.getElementById('tf_mobile').value.trim(),email:document.getElementById('tf_email').value.trim(),designation:document.getElementById('tf_des').value,monthlySalary:+document.getElementById('tf_sal').value||0,department:document.getElementById('tf_dept').value,joinDate:document.getElementById('tf_join').value,gender:document.getElementById('tf_gender').value,bloodGroup:document.getElementById('tf_bg').value,address:document.getElementById('tf_addr').value};
   if(!d.name){toast('শিক্ষকের নাম লিখুন',false);return;}
-  try{if(row)await call('apiUpdateTeacher',row,d,...(S.pinToken?[S.pinToken]:[]));else await call('apiAddTeacher',d,...(S.pinToken?[S.pinToken]:[]));
+  try{if(row)await call('apiUpdateTeacher',row,d);else await call('apiAddTeacher',d);
     toast('সংরক্ষণ হয়েছে',true);closeModal();await refreshBoot();renderTeachers();}catch(e){}
 }
-async function deleteTeacher(row){if(!confirm('এই শিক্ষককে মুছে ফেলতে চান?'))return;try{await call('apiDeleteTeacher',row,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderTeachers();}catch(e){}}
+async function deleteTeacher(row){if(!confirm('এই শিক্ষককে মুছে ফেলতে চান?'))return;try{await call('apiDeleteTeacher',row);toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderTeachers();}catch(e){}}
 function recordTeacherSalary(row){
   const x=(S.boot.teachers||[]).find(t=>t.row===row);
   openModal(`<h2>শিক্ষক বেতন — ${esc(x?x.name:'')}</h2>
@@ -528,7 +551,7 @@ function recordTeacherSalary(row){
 }
 async function saveTeacherSalary(row){
   const d={teacherRow:row,month:document.getElementById('ts_month').value,amount:+document.getElementById('ts_amt').value||0,method:document.getElementById('ts_method').value,note:document.getElementById('ts_note').value,date:todayStr()};
-  try{await call('apiRecordTeacherSalary',d,...(S.pinToken?[S.pinToken]:[]));toast('বেতন সংরক্ষণ হয়েছে',true);closeModal();}catch(e){}
+  try{await call('apiRecordTeacherSalary',d);toast('বেতন সংরক্ষণ হয়েছে',true);closeModal();}catch(e){}
 }
 async function loadTeacherSalaries(){
   const m=(document.getElementById('salMonth')||{}).value||curMonth();
@@ -546,7 +569,7 @@ async function loadTeacherAttendance(){
 }
 async function markTeacherAttendance(){
   const d={teacherRow:+document.getElementById('ta_teacher').value,date:TC.date,status:document.getElementById('ta_status').value,time:document.getElementById('ta_time').value,reason:document.getElementById('ta_reason').value};
-  try{await call('apiMarkTeacherAttendance',d,...(S.pinToken?[S.pinToken]:[]));toast('হাজিরা সংরক্ষণ হয়েছে',true);loadTeacherAttendance();}catch(e){}
+  try{await call('apiMarkTeacherAttendance',d);toast('হাজিরা সংরক্ষণ হয়েছে',true);loadTeacherAttendance();}catch(e){}
 }
 let _teacherPerms={};
 async function loadTeacherPerms(){
@@ -563,7 +586,7 @@ async function loadTeacherPerms(){
 }
 async function saveTeacherPerm(row){
   const perms={attendance:document.getElementById('perm_'+row+'_att').checked,fees:document.getElementById('perm_'+row+'_fee').checked,timetable:document.getElementById('perm_'+row+'_tt').checked};
-  try{await call('apiSaveTeacherPermission',row,perms,...(S.pinToken?[S.pinToken]:[]));_teacherPerms[row]=perms;toast('অনুমতি সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveTeacherPermission',row,perms);_teacherPerms[row]=perms;toast('অনুমতি সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 function showGeoDistance(){
   const out=document.getElementById('geoOut');
@@ -586,8 +609,8 @@ async function renderClasses(){
   <div class="card"><h3>ক্লাস তালিকা (শিট)</h3><p class="muted">ক্লাস যোগ/মোছা সরাসরি শিটের ক্লাস তালিকায় জমা হয়। ছাত্র ভর্তি থাকলে বা ফি সেটআপে ব্যবহৃত হলে মোছা যাবে না।</p></div>`);
 }
 function classForm(){openModal(`<h2>নতুন ক্লাস</h2><div class="form-row"><div><label>ক্লাসের নাম</label><input id="cf_name" placeholder="যেমন: Eleven"></div></div><div class="flex"><button class="btn" onclick="saveClass()">সংরক্ষণ করুন</button><button class="btn ghost" onclick="closeModal()">বাতিল</button></div>`);}
-async function saveClass(){const n=document.getElementById('cf_name').value.trim();if(!n){toast('ক্লাসের নাম লিখুন',false);return;}try{await call('apiSaveClass',n,...(S.pinToken?[S.pinToken]:[]));toast('ক্লাস যোগ হয়েছে',true);closeModal();await refreshBoot();renderClasses();}catch(e){}}
-async function deleteClass(name){if(!confirm('ক্লাস "'+name+'" মুছতে চান?'))return;try{await call('apiDeleteClass',name,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderClasses();}catch(e){}}
+async function saveClass(){const n=document.getElementById('cf_name').value.trim();if(!n){toast('ক্লাসের নাম লিখুন',false);return;}try{await call('apiSaveClass',n);toast('ক্লাস যোগ হয়েছে',true);closeModal();await refreshBoot();renderClasses();}catch(e){}}
+async function deleteClass(name){if(!confirm('ক্লাস "'+name+'" মুছতে চান?'))return;try{await call('apiDeleteClass',name);toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderClasses();}catch(e){}}
 /* ================= Attendance ================= */
 let AT={cls:'Five',date:todayStr(),entries:{},loaded:false};
 async function renderAttendance(){
@@ -611,7 +634,7 @@ async function renderAttendance(){
 }
 async function saveStudentAttendance(){
   const entries=Object.keys(AT.entries).map(r=>({studentRow:+r,status:AT.entries[r].status,checkIn:AT.entries[r].checkIn,checkOut:AT.entries[r].checkOut}));
-  try{await call('apiSaveStudentAttendanceDay',AT.cls,AT.date,entries,...(S.pinToken?[S.pinToken]:[]));toast('হাজিরা সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveStudentAttendanceDay',AT.cls,AT.date,entries);toast('হাজিরা সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 
 /* ================= Fees ================= */
@@ -711,7 +734,7 @@ async function confirmPayment(){
   if(lines.some(l=>!l.amount||l.amount<=0)){toast('সব মাসের টাকা ঠিকভাবে লিখুন',false);return;}
   const d={studentRow:FE.studentRow,lines,method:FE.method,note:FE.note};
   try{
-    const r=await call('apiRecordPayment',d,...(S.pinToken?[S.pinToken]:[]));
+    const r=await call('apiRecordPayment',d);
     toast('বেতন আদায় হয়েছে',true);
     if(r&&r.smsStatus)toast('SMS: '+r.smsStatus);
     showReceipt(r.receipt||r);
@@ -776,7 +799,7 @@ async function loadReceipts(){
   el.innerHTML=rows.length?`<table><tr><th>রশিদ নং</th><th>তারিখ</th><th>ছাত্র</th><th>মাস</th><th>টাকা</th><th>অবস্থা</th><th></th></tr>${rows.map(p=>`<tr><td>${esc(p.receiptNo||'')}</td><td>${esc(p.date||'')}</td><td>${esc(p.studentName||p.name||'')}</td><td>${esc(p.month||'')}</td><td>${fmtMoney(p.amount||0)}</td><td>${p.status==='বাতিল'?'<span class="pill red">বাতিল</span>':'<span class="pill green">আদায়</span>'}</td><td style="white-space:nowrap">${p.status!=='বাতিল'?`<button class="btn sm ghost" onclick="reprintReceipt('${esc(p.receiptNo||'')}')">পুনঃমুদ্রণ</button> <button class="btn sm danger-outline" onclick="voidReceipt('${esc(p.receiptNo||'')}')">বাতিল</button>`:''}</td></tr>`).join('')}</table>`:'<div class="empty">কোনো রশিদ নেই</div>';
 }
 async function reprintReceipt(no){const rc=await callQuiet('apiGetReceipt',no);if(rc)showReceipt(rc);else toast('রশিদ পাওয়া যায়নি',false);}
-async function voidReceipt(no){if(!confirm('রশিদ '+no+' বাতিল করতে চান? বাতিল করা রশিদ নম্বর আর ব্যবহার হবে না।'))return;try{await call('apiVoidPayment',no,...(S.pinToken?[S.pinToken]:[]));toast('রশিদ বাতিল হয়েছে',true);loadReceipts();}catch(e){}}
+async function voidReceipt(no){if(!confirm('রশিদ '+no+' বাতিল করতে চান? বাতিল করা রশিদ নম্বর আর ব্যবহার হবে না।'))return;try{await call('apiVoidPayment',no);toast('রশিদ বাতিল হয়েছে',true);loadReceipts();}catch(e){}}
 function feeStructure(){
   const el=document.getElementById('feeBody');const fs=S.boot.feeSetup||{};
   el.innerHTML=`<div class="card"><h3>মাসিক বেতন (ফি সেটআপ)</h3>
@@ -785,11 +808,11 @@ function feeStructure(){
 }
 async function saveFeeSetup(c){
   const fee=+document.getElementById('fs_'+c).value||0,adm=+document.getElementById('fsa_'+c).value||0;
-  try{await call('apiSaveFeeSetup',c,fee,adm,0,...(S.pinToken?[S.pinToken]:[]));toast('ফি সেটআপ সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
+  try{await call('apiSaveFeeSetup',c,fee,adm,0);toast('ফি সেটআপ সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
 }
 async function addFeeHead(){
   const n=document.getElementById('newHead').value.trim();if(!n){toast('খাতের নাম লিখুন',false);return;}
-  try{await call('apiSaveFeeCategory',{name:n,description:document.getElementById('newHeadDesc').value},...(S.pinToken?[S.pinToken]:[]));toast('খাত যোগ হয়েছে',true);await refreshBoot();feeStructure();}catch(e){}
+  try{await call('apiSaveFeeCategory',{name:n,description:document.getElementById('newHeadDesc').value});toast('খাত যোগ হয়েছে',true);await refreshBoot();feeStructure();}catch(e){}
 }
 async function feeConcessions(){
   const el=document.getElementById('feeBody');el.innerHTML='<div class="empty">লোড হচ্ছে…</div>';
@@ -807,7 +830,7 @@ async function saveConcession(){
   const row=+document.getElementById('cc_student').value;
   const s=(S.boot.students||[]).find(x=>x.row===row);
   const d={studentRow:row,studentName:s?s.name:'',type:document.getElementById('cc_type').value,percent:+document.getElementById('cc_pct').value||0};
-  try{await call('apiSetStudentConcession',d,...(S.pinToken?[S.pinToken]:[]));toast('ছাড় সংরক্ষণ হয়েছে',true);feeConcessions();}catch(e){}
+  try{await call('apiSetStudentConcession',d);toast('ছাড় সংরক্ষণ হয়েছে',true);feeConcessions();}catch(e){}
 }
 async function feeReports(){
   const el=document.getElementById('feeBody');el.innerHTML='<div class="empty">লোড হচ্ছে…</div>';
@@ -867,7 +890,7 @@ function expenseForm(row){
     <div><label>রেফ নং</label><input id="ex_ref" value="${esc(x?x.refNo||'':'')}"></div>
   </div>
   <div class="form-row"><div><label>মন্তব্য</label><input id="ex_note" value="${esc(x?x.note||'':'')}"></div></div>
-  <div class="form-row"><div><label>রশিদের ছবি (ঐচ্ছিক)</label><input id="ex_photo" type="file" accept="image/*"><p class="small muted">ছবি আপলোড করলে প্রথমে ক্ষেত্রগুলো যাচাই করে তারপর সংরক্ষণ করুন — ছবি থেকে তথ্য স্বয়ংক্রিয়ভাবে পড়া হয় না।</p></div></div>
+  <div class="form-row"><div><label>রশিদের ছবি (ঐচ্ছিক)</label><input id="ex_photo" type="file" accept="image/png,image/jpeg"><p class="small muted">ছবি আপলোড করলে প্রথমে ক্ষেত্রগুলো যাচাই করে তারপর সংরক্ষণ করুন — ছবি থেকে তথ্য স্বয়ংক্রিয়ভাবে পড়া হয় না।</p></div></div>
   <div class="flex"><button class="btn" onclick="saveExpense(${row||0})">সংরক্ষণ করুন</button><button class="btn ghost" onclick="closeModal()">বাতিল</button></div>`);
 }
 async function saveExpense(row){
@@ -875,14 +898,14 @@ async function saveExpense(row){
   if(!d.description||!d.amount){toast('বিবরণ ও টাকা লিখুন',false);return;}
   const file=document.getElementById('ex_photo').files[0];
   if(file){
-    try{const b64=await fileToBase64(file);const up=await call('apiUploadExpensePhoto',b64.split(',')[1],file.name,file.type,...(S.pinToken?[S.pinToken]:[]));
+    try{const b64=await fileToBase64(file);const up=await call('apiUploadExpensePhoto',b64.split(',')[1],file.name,file.type);
       if(up&&up.url)d.note=(d.note?d.note+' ':'')+'ছবি: '+up.url;}catch(e){toast('ছবি আপলোড হয়নি, তবু ব্যয় সংরক্ষণ হচ্ছে',false);}
   }
-  try{if(row)await call('apiUpdateExpense',row,d,...(S.pinToken?[S.pinToken]:[]));else await call('apiAddExpense',d,...(S.pinToken?[S.pinToken]:[]));
+  try{if(row)await call('apiUpdateExpense',row,d);else await call('apiAddExpense',d);
     toast('ব্যয় সংরক্ষণ হয়েছে',true);closeModal();renderExpenses();}catch(e){}
 }
-async function deleteExpense(row){if(!confirm('এই ব্যয় মুছতে চান?'))return;try{await call('apiDeleteExpense',row,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);renderExpenses();}catch(e){}}
-async function addExpenseCategory(){const n=document.getElementById('newExpCat').value.trim();if(!n){toast('খাতের নাম লিখুন',false);return;}try{await call('apiSaveExpenseCategory',{name:n},...(S.pinToken?[S.pinToken]:[]));toast('খাত যোগ হয়েছে',true);await refreshBoot();renderExpenses();}catch(e){}}
+async function deleteExpense(row){if(!confirm('এই ব্যয় মুছতে চান?'))return;try{await call('apiDeleteExpense',row);toast('মুছে ফেলা হয়েছে',true);renderExpenses();}catch(e){}}
+async function addExpenseCategory(){const n=document.getElementById('newExpCat').value.trim();if(!n){toast('খাতের নাম লিখুন',false);return;}try{await call('apiSaveExpenseCategory',{name:n});toast('খাত যোগ হয়েছে',true);await refreshBoot();renderExpenses();}catch(e){}}
 function exportExpensesCsv(){
   const rows=[['তারিখ','বিবরণ','খাত','টাকা','ভেন্ডর','মাধ্যম','ভাউচার নং']].concat(EX.list.map(r=>[r.date,r.description,r.head,r.amount,r.vendor||'',r.method||'',r.voucherNo||'']));
   const csv=rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
@@ -917,9 +940,9 @@ function fillHwSubjects(){
 async function saveHomework(){
   const d={date:document.getElementById('hw_date').value,className:document.getElementById('hw_class').value,subject:document.getElementById('hw_subj').value,title:document.getElementById('hw_title').value.trim(),description:document.getElementById('hw_desc').value,dueDate:document.getElementById('hw_due').value,teacher:document.getElementById('hw_teacher').value};
   if(!d.title){toast('শিরোনাম লিখুন',false);return;}
-  try{await call('apiAddHomework',d,...(S.pinToken?[S.pinToken]:[]));toast('হোমওয়ার্ক যোগ হয়েছে',true);closeModal();renderHomework();}catch(e){}
+  try{await call('apiAddHomework',d);toast('হোমওয়ার্ক যোগ হয়েছে',true);closeModal();renderHomework();}catch(e){}
 }
-async function deleteHomework(row){if(!confirm('হোমওয়ার্কটি মুছতে চান?'))return;try{await call('apiDeleteHomework',row,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);renderHomework();}catch(e){}}
+async function deleteHomework(row){if(!confirm('হোমওয়ার্কটি মুছতে চান?'))return;try{await call('apiDeleteHomework',row);toast('মুছে ফেলা হয়েছে',true);renderHomework();}catch(e){}}
 /* ================= Timetable / Routine (spec §5) ================= */
 const DAY_NAMES=['শনিবার','রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার','শুক্রবার'];
 const WEEK_ORDER=[5,6,0,1,2,3,4]; /* Thu Fri Sat Sun Mon Tue Wed */
@@ -988,7 +1011,7 @@ async function saveRoutine(){
   });
   const diff={cells,cleared,periodTimes:RT.draft.periodTimes,removedPeriods,rangeDays:RT.draft.rangeDays,rangeStart:RT.draft.rangeStart};
   try{
-    const r=await call('apiSaveRoutine',diff,...(S.pinToken?[S.pinToken]:[]));
+    const r=await call('apiSaveRoutine',diff);
     const fresh=r&&r.routine?normRoutine(r.routine):RT.draft;
     RT.saved=JSON.parse(JSON.stringify(fresh));RT.draft=JSON.parse(JSON.stringify(fresh));RT.perClassDraft={};
     toast('রুটিন সংরক্ষণ হয়েছে',true);renderTimetable();
@@ -1064,7 +1087,7 @@ function routineSheetHTML(cls,rt,forPrint){
   <div class="rt-head"><div class="t1">QUEST ACADEMY, PABNA (QAP)</div><div class="t2">অনুসন্ধানী শিক্ষালয় পাবনা</div><div class="t3">আদর্শ কোচিং বিভাগ</div><div class="t4">শিবপুর, আটঘরিয়া, পাবনা</div></div>
   <p style="text-align:center"><b>শ্রেণীঃ ${cls}</b> &nbsp;·&nbsp; <b>বিভাগঃ আদর্শ কোচিং বিভাগ</b></p>
   <div class="rt-wrap"><table class="rt-table">
-  <tr><th class="hdr" style="width:110px"><span style="float:right">সময়</span><span style="float:left">বার</span><br><span style="font-size:11px">সকাল</span></th>${periods.map(()=>'<th class="hdr">সকাল</th>').join('')}</tr>
+  <tr><th class="hdr corner" style="width:110px;min-height:44px"><span class="c-tr">সময়</span><span class="c-bl">বার</span></th>${periods.map(()=>'<th class="hdr">সকাল</th>').join('')}</tr>
   <tr><th class="hdr">সময় / বার</th>${timeRow}</tr>
   <tr><th class="hdr">ঘণ্টা</th>${hourRow}</tr>
   ${rows}</table></div>
@@ -1073,7 +1096,7 @@ function routineSheetHTML(cls,rt,forPrint){
 }
 function renderWeekly(){
   const el=document.getElementById('ttBody');
-  el.innerHTML=saveBarHTML('top')+periodTimesCard()+classPickerHTML()+routineSheetHTML(RT.cls,RT.draft,false)+saveBarHTML('bottom')+
+  el.innerHTML=saveBarHTML('top')+classPickerHTML()+routineSheetHTML(RT.cls,RT.draft,false)+periodTimesCard()+saveBarHTML('bottom')+
   `<div class="flex no-print"><button class="btn ghost" onclick="printRoutine()">প্রিন্ট / PDF (সংরক্ষিত রুটিন)</button></div>`;
 }
 function renderDated(){
@@ -1096,14 +1119,14 @@ function renderDated(){
       return `<td class="cell ${changed?'changed':''}" onclick="openCellEditor(${di},${p})">${inner}</td>`;}).join('')}</tr>`;
   }).join('');
   const timeRow=periods.map(p=>{const t=RT.draft.periodTimes.find(x=>x.period===p);return `<th class="hdr">${t&&t.start?toBn(t.start)+' - '+toBn(t.end):'—'}</th>`;}).join('');
-  el.innerHTML=saveBarHTML('top')+periodTimesCard()+classPickerHTML()+
+  el.innerHTML=saveBarHTML('top')+classPickerHTML()+
   `<div class="card"><h3>তারিখভিত্তিক রুটিন</h3><div class="form-row f3"><div><label>প্রথম দিন</label><input type="date" value="${esc(RT.draft.rangeStart)}" onchange="RT.draft.rangeStart=this.value;renderTimetable()"></div><div><label>দিনের সংখ্যা (সর্বোচ্চ ৩১)</label><input type="number" min="1" max="31" value="${RT.draft.rangeDays}" onchange="RT.draft.rangeDays=Math.min(31,Math.max(1,+this.value||1));renderTimetable()"></div><div><label>&nbsp;</label><div class="flex"><button class="btn sm ghost" onclick="RT.draft.rangeDays=Math.min(31,RT.draft.rangeDays+1);renderTimetable()">+ দিন যোগ করুন</button><button class="btn sm ghost" onclick="RT.draft.rangeDays=Math.max(1,RT.draft.rangeDays-1);renderTimetable()">− দিন সরান</button></div></div></div></div>
   <div class="rt-sheet">${wm}<div class="inner">
   <div class="rt-head"><div class="t1">QUEST ACADEMY, PABNA (QAP)</div><div class="t2">অনুসন্ধানী শিক্ষালয় পাবনা</div><div class="t3">আদর্শ কোচিং বিভাগ</div><div class="t4">শিবপুর, আটঘরিয়া, পাবনা</div></div>
   <p style="text-align:center"><b>শ্রেণীঃ ${RT.cls}</b> &nbsp;·&nbsp; <b>বিভাগঃ আদর্শ কোচিং বিভাগ</b></p>
   <div class="rt-wrap"><table class="rt-table"><tr><th class="hdr" style="width:130px">সময় / বার</th>${timeRow}</tr>${rows}</table></div>
   <p class="rt-note">বিঃদ্রঃ বিশেষ প্রয়োজনে ক্লাসের সময়সূচি পরিবর্তনযোগ্য।</p></div></div>
-  `+saveBarHTML('bottom')+`<div class="flex no-print"><button class="btn ghost" onclick="printRoutine()">প্রিন্ট / PDF (সংরক্ষিত রুটিন)</button></div>`;
+  `+periodTimesCard()+saveBarHTML('bottom')+`<div class="flex no-print"><button class="btn ghost" onclick="printRoutine()">প্রিন্ট / PDF (সংরক্ষিত রুটিন)</button></div>`;
 }
 function renderTeacherWise(){
   const el=document.getElementById('ttBody');
@@ -1171,9 +1194,9 @@ function noticeForm(){
 async function saveNotice(){
   const d={date:document.getElementById('nt_date').value,title:document.getElementById('nt_title').value.trim(),description:document.getElementById('nt_desc').value,audience:document.getElementById('nt_aud').value};
   if(!d.title){toast('শিরোনাম লিখুন',false);return;}
-  try{await call('apiAddNotice',d,...(S.pinToken?[S.pinToken]:[]));toast('নোটিশ যোগ হয়েছে',true);closeModal();renderNotice();}catch(e){}
+  try{await call('apiAddNotice',d);toast('নোটিশ যোগ হয়েছে',true);closeModal();renderNotice();}catch(e){}
 }
-async function deleteNotice(row){if(!confirm('নোটিশটি মুছতে চান?'))return;try{await call('apiDeleteNotice',row,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);renderNotice();}catch(e){}}
+async function deleteNotice(row){if(!confirm('নোটিশটি মুছতে চান?'))return;try{await call('apiDeleteNotice',row);toast('মুছে ফেলা হয়েছে',true);renderNotice();}catch(e){}}
 /* ================= Communication ================= */
 function renderCommunication(){
   const tabs=[['chat','চ্যাট'],['noticeSms','নোটিশ SMS'],['resultSms','রেজাল্ট SMS'],['smsReport','SMS রিপোর্ট']];
@@ -1192,7 +1215,7 @@ async function commChat(){
 }
 async function sendChat(){
   const t=document.getElementById('chatText').value.trim();if(!t)return;
-  try{await call('apiSendChatMessage',S.boot.userEmail||'অ্যাডমিন',t,...(S.pinToken?[S.pinToken]:[]));commChat();}catch(e){}
+  try{await call('apiSendChatMessage',S.boot.userEmail||'অ্যাডমিন',t);commChat();}catch(e){}
 }
 function smsCountHTML(msg){
   const s=smsSegments(msg||'');
@@ -1223,7 +1246,7 @@ async function sendNoticeSms(){
   const to=JSON.parse((document.getElementById('ns_rcp').dataset.mobiles||'[]'));
   if(!to.length){toast('কোনো বৈধ প্রাপক নেই',false);return;}
   if(!confirm(toBn(to.length)+' জনকে SMS পাঠাতে চান?'))return;
-  try{const r=await call('apiSendSms',{type:'notice',to,message:msg,title:document.getElementById('ns_title').value},...(S.pinToken?[S.pinToken]:[]));
+  try{const r=await call('apiSendSms',{type:'notice',to,message:msg,title:document.getElementById('ns_title').value});
     toast('SMS পাঠানো হয়েছে: পাঠানো '+toBn(r&&r.sent||to.length)+'টি',true);}catch(e){}
 }
 function commResultSms(){
@@ -1251,7 +1274,7 @@ async function sendResultSms(){
   const checks=[...document.querySelectorAll('.rs_chk:checked')];
   if(!checks.length){toast('কাউকে নির্বাচন করা হয়নি',false);return;}
   const jobs=checks.map(c=>{const msg=tpl.replace(/\[name\]/g,c.dataset.name).replace(/\[exam\]/g,exam).replace(/\[gpa\]/g,c.dataset.gpa||'—').replace(/\[marks\]/g,c.dataset.marks||'—');
-    return call('apiSendSms',{type:'result',to:[normMobile(c.dataset.mobile)],message:msg,title:'রেজাল্ট SMS'},...(S.pinToken?[S.pinToken]:[])).catch(()=>null);});
+    return call('apiSendSms',{type:'result',to:[normMobile(c.dataset.mobile)],message:msg,title:'রেজাল্ট SMS'}).catch(()=>null);});
   const res=await Promise.all(jobs);
   const ok=res.filter(Boolean).length;
   toast(toBn(ok)+' জনের SMS পাঠানো হয়েছে',ok>0);
@@ -1305,13 +1328,13 @@ function subjectForm(id,name,cls){
 async function saveSubject(id){
   const d={id:id||undefined,name:document.getElementById('sub_name').value.trim(),code:document.getElementById('sub_code').value,className:document.getElementById('sub_cls').value,type:document.getElementById('sub_type').value};
   if(!d.name){toast('বিষয়ের নাম লিখুন',false);return;}
-  try{await call('apiSaveSubject',d,...(S.pinToken?[S.pinToken]:[]));toast('বিষয় সংরক্ষণ হয়েছে',true);closeModal();await refreshBoot();renderSubjects();}catch(e){}
+  try{await call('apiSaveSubject',d);toast('বিষয় সংরক্ষণ হয়েছে',true);closeModal();await refreshBoot();renderSubjects();}catch(e){}
 }
-async function deleteSubject(id){if(!confirm('এই বিষয় মুছতে চান?'))return;try{await call('apiDeleteSubject',id,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderSubjects();}catch(e){}}
+async function deleteSubject(id){if(!confirm('এই বিষয় মুছতে চান?'))return;try{await call('apiDeleteSubject',id);toast('মুছে ফেলা হয়েছে',true);await refreshBoot();renderSubjects();}catch(e){}}
 function subjClasses(){
   document.getElementById('sbBody').innerHTML=`<div class="card"><h3>ক্লাস</h3>${CLASS_ORDER.map(c=>`<p>• ${c} (${CLASS_BN[c]}) — ছাত্র ${(S.boot.students||[]).filter(s=>s.class===c).length?toBn((S.boot.students||[]).filter(s=>s.class===c).length):toBn(0)} জন · মাসিক বেতন ${fmtMoney((S.boot.feeSetup||{})[c]||0)}</p>`).join('')}<div class="flex mt"><input id="newCls" placeholder="নতুন ক্লাসের নাম" style="max-width:220px"><button class="btn" onclick="saveClass2()">ক্লাস যোগ করুন</button></div></div>`;
 }
-async function saveClass2(){const n=document.getElementById('newCls').value.trim();if(!n)return;try{await call('apiSaveClass',n,...(S.pinToken?[S.pinToken]:[]));toast('ক্লাস যোগ হয়েছে',true);await refreshBoot();renderSubjects();}catch(e){}}
+async function saveClass2(){const n=document.getElementById('newCls').value.trim();if(!n)return;try{await call('apiSaveClass',n);toast('ক্লাস যোগ হয়েছে',true);await refreshBoot();renderSubjects();}catch(e){}}
 function subjSections(){
   document.getElementById('sbBody').innerHTML=`<div class="card"><h3>সেকশন</h3><p class="muted mb">সেকশন যোগ করুন — সেকশনের নাম ও ক্লাস লিখুন।</p>
   <div class="form-row f3"><div><input id="sec_name" placeholder="সেকশন (যেমন: ক)"></div><div><select id="sec_cls">${classOptions('Five')}</select></div><div><input id="sec_note" placeholder="মন্তব্য"></div></div>
@@ -1320,14 +1343,14 @@ function subjSections(){
 async function saveSection(){
   const d={name:document.getElementById('sec_name').value.trim(),className:document.getElementById('sec_cls').value,note:document.getElementById('sec_note').value};
   if(!d.name){toast('সেকশনের নাম লিখুন',false);return;}
-  try{await call('apiSaveSection',d,...(S.pinToken?[S.pinToken]:[]));toast('সেকশন সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveSection',d);toast('সেকশন সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 function subjSessions(){
   document.getElementById('sbBody').innerHTML=`<div class="card"><h3>সেশন (শিক্ষাবর্ষ)</h3><p class="mb">বর্তমান সেশন: <b>${toBn((S.settings&&S.settings.session)||'২০২৬')}</b></p>
   <div class="flex"><input id="sess_year" type="number" value="2026" style="max-width:160px"><button class="btn" onclick="saveSession()">সেশন যোগ করুন</button><button class="btn ghost" onclick="setCurrentSession()">বর্তমান করুন</button></div></div>`;
 }
-async function saveSession(){const y=document.getElementById('sess_year').value.trim();if(!y)return;try{await call('apiSaveSession',y,...(S.pinToken?[S.pinToken]:[]));toast('সেশন সংরক্ষণ হয়েছে',true);}catch(e){}}
-async function setCurrentSession(){const y=document.getElementById('sess_year').value.trim();if(!y)return;try{await call('apiSetCurrentSession',y,...(S.pinToken?[S.pinToken]:[]));toast('বর্তমান সেশন বদলানো হয়েছে',true);await refreshBoot();}catch(e){}}
+async function saveSession(){const y=document.getElementById('sess_year').value.trim();if(!y)return;try{await call('apiSaveSession',y);toast('সেশন সংরক্ষণ হয়েছে',true);}catch(e){}}
+async function setCurrentSession(){const y=document.getElementById('sess_year').value.trim();if(!y)return;try{await call('apiSetCurrentSession',y);toast('বর্তমান সেশন বদলানো হয়েছে',true);await refreshBoot();}catch(e){}}
 /* ================= Tests & Exams ================= */
 let EX2={exam:'',cls:'Nine',subject:''};
 async function renderExams(){
@@ -1358,11 +1381,11 @@ function examForm(){
 async function saveExam(){
   const d={name:document.getElementById('ex_name').value.trim(),session:document.getElementById('ex_year').value};
   if(!d.name){toast('পরীক্ষার নাম লিখুন',false);return;}
-  try{await call('apiSaveExam',d,...(S.pinToken?[S.pinToken]:[]));toast('পরীক্ষা যোগ হয়েছে',true);closeModal();renderExams();}catch(e){}
+  try{await call('apiSaveExam',d);toast('পরীক্ষা যোগ হয়েছে',true);closeModal();renderExams();}catch(e){}
 }
 async function saveMarkDist(){
   const d={exam:document.getElementById('md_exam').value,className:document.getElementById('md_cls').value,subject:document.getElementById('md_subj').value,type:document.getElementById('md_type').value,ct:+document.getElementById('md_ct').value||0,mt:+document.getElementById('md_mt').value||0,terminal:+document.getElementById('md_term').value||0,mcq:+document.getElementById('md_mcq').value||0,written:+document.getElementById('md_wr').value||0,practical:+document.getElementById('md_pr').value||0,pass:+document.getElementById('md_pass').value||0};
-  try{await call('apiSaveMarkDistribution',d,...(S.pinToken?[S.pinToken]:[]));toast('নম্বর বণ্টন সংরক্ষণ হয়েছে',true);renderExams();}catch(e){}
+  try{await call('apiSaveMarkDistribution',d);toast('নম্বর বণ্টন সংরক্ষণ হয়েছে',true);renderExams();}catch(e){}
 }
 function fillMkSubjects(){
   const c=(document.getElementById('mk_cls')||{}).value||EX2.cls;
@@ -1377,7 +1400,7 @@ async function loadMarksGrid(){
 async function saveMarks(exam,cls,subj){
   const students=(S.boot.students||[]).filter(s=>s.class===cls&&s.status==='সক্রিয়');
   const entries=students.map(s=>({studentRow:s.row,ct:+((document.getElementById('mk_'+s.row+'_ct')||{}).value||0),mt:+((document.getElementById('mk_'+s.row+'_mt')||{}).value||0),terminal:+((document.getElementById('mk_'+s.row+'_terminal')||{}).value||0),mcq:+((document.getElementById('mk_'+s.row+'_mcq')||{}).value||0),written:+((document.getElementById('mk_'+s.row+'_written')||{}).value||0),practical:+((document.getElementById('mk_'+s.row+'_practical')||{}).value||0)}));
-  try{await call('apiSaveMarks',exam,cls,subj,entries,...(S.pinToken?[S.pinToken]:[]));toast('নম্বর সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveMarks',exam,cls,subj,entries);toast('নম্বর সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 async function loadResults(){
   const exam=document.getElementById('rs_exam2').value,cls=document.getElementById('rs_cls2').value;
@@ -1389,7 +1412,7 @@ async function loadResults(){
 async function saveExamRoutine(){
   const d={exam:document.getElementById('er_exam').value,className:document.getElementById('er_cls').value,subject:document.getElementById('er_subj').value,date:document.getElementById('er_date').value,room:document.getElementById('er_room').value,time:document.getElementById('er_time').value};
   if(!d.subject||!d.date){toast('বিষয় ও তারিখ লিখুন',false);return;}
-  try{await call('apiSaveExamRoutineEntry',d,...(S.pinToken?[S.pinToken]:[]));toast('পরীক্ষার রুটিনে যোগ হয়েছে',true);renderExams();}catch(e){}
+  try{await call('apiSaveExamRoutineEntry',d);toast('পরীক্ষার রুটিনে যোগ হয়েছে',true);renderExams();}catch(e){}
 }
 /* ================= Study Materials ================= */
 async function renderMaterials(){
@@ -1409,9 +1432,9 @@ function materialForm(){
 async function saveMaterial(){
   const d={date:document.getElementById('mt_date').value,title:document.getElementById('mt_title').value.trim(),className:document.getElementById('mt_cls').value,subject:document.getElementById('mt_subj').value,link:document.getElementById('mt_link').value,note:document.getElementById('mt_note').value};
   if(!d.title){toast('শিরোনাম লিখুন',false);return;}
-  try{await call('apiAddMaterial',d,...(S.pinToken?[S.pinToken]:[]));toast('ম্যাটেরিয়াল যোগ হয়েছে',true);closeModal();renderMaterials();}catch(e){}
+  try{await call('apiAddMaterial',d);toast('ম্যাটেরিয়াল যোগ হয়েছে',true);closeModal();renderMaterials();}catch(e){}
 }
-async function deleteMaterial(row){if(!confirm('ম্যাটেরিয়ালটি মুছতে চান?'))return;try{await call('apiDeleteMaterial',row,...(S.pinToken?[S.pinToken]:[]));toast('মুছে ফেলা হয়েছে',true);renderMaterials();}catch(e){}}
+async function deleteMaterial(row){if(!confirm('ম্যাটেরিয়ালটি মুছতে চান?'))return;try{await call('apiDeleteMaterial',row);toast('মুছে ফেলা হয়েছে',true);renderMaterials();}catch(e){}}
 /* ================= Settings ================= */
 async function renderSettings(){
   setPage(pageHead('সেটিংস')+`<div id="setBody"><div class="empty">লোড হচ্ছে…</div></div>`);
@@ -1447,26 +1470,26 @@ async function renderSettings(){
 }
 async function saveInstitute(){
   const d={instituteName:document.getElementById('st_name').value,address:document.getElementById('st_addr').value,admissionFee:+document.getElementById('st_admfee').value||0};
-  try{await call('apiSaveSettings',d,...(S.pinToken?[S.pinToken]:[]));toast('সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
+  try{await call('apiSaveSettings',d);toast('সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
 }
 async function saveFeeSetup2(c){
   const fee=+document.getElementById('setfs_'+c).value||0;
-  try{await call('apiSaveFeeSetup',c,fee,0,0,...(S.pinToken?[S.pinToken]:[]));toast('ফি সেটআপ সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
+  try{await call('apiSaveFeeSetup',c,fee,0,0);toast('ফি সেটআপ সংরক্ষণ হয়েছে',true);await refreshBoot();}catch(e){}
 }
 async function savePin(){
   const cur=document.getElementById('pin_cur').value,newPin=document.getElementById('pin_new').value,lockOn=document.getElementById('pin_on').value==='on';
   if(newPin&&newPin.length<4){toast('নতুন PIN কমপক্ষে ৪ সংখ্যার হতে হবে',false);return;}
-  try{await call('apiSetPin',cur,newPin||cur,lockOn,...(S.pinToken?[S.pinToken]:[]));toast('PIN সংরক্ষণ হয়েছে',true);renderSettings();}catch(e){}
+  try{await call('apiSetPin',cur,newPin||cur,lockOn);toast('PIN সংরক্ষণ হয়েছে',true);renderSettings();}catch(e){}
 }
 async function togglePinLock(){
   const on=document.getElementById('pin_on').value==='on';
-  try{await call('apiSetPinLockEnabled',on,...(S.pinToken?[S.pinToken]:[]));toast(on?'PIN লক চালু হয়েছে':'PIN লক বন্ধ হয়েছে',true);renderSettings();}catch(e){}
+  try{await call('apiSetPinLockEnabled',on);toast(on?'PIN লক চালু হয়েছে':'PIN লক বন্ধ হয়েছে',true);renderSettings();}catch(e){}
 }
 async function saveSmsSettings(){
   const tok=document.getElementById('sms_token').value.trim();
   const d={smsSenderId:document.getElementById('sms_sender').value,smsFeeTemplate:document.getElementById('sms_fee').value,smsAttendanceTemplate:document.getElementById('sms_att').value,smsBirthdayTemplate:document.getElementById('sms_bd').value,smsResultTemplate:document.getElementById('sms_res').value,smsAutoFee:document.getElementById('sms_auto_fee').value==='on',smsAutoAttendance:document.getElementById('sms_auto_att').value==='on',smsAutoBirthday:document.getElementById('sms_auto_bd').value==='on'};
   if(tok)d.smsToken=tok;
-  try{await call('apiSaveSettings',d,...(S.pinToken?[S.pinToken]:[]));toast('SMS সেটিংস সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveSettings',d);toast('SMS সেটিংস সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 async function checkSmsBalance(){
   const b=await callQuiet('apiGetSmsBalance');
@@ -1474,7 +1497,7 @@ async function checkSmsBalance(){
 }
 async function saveAttendanceSettings(){
   const d={attendanceLat:document.getElementById('at_lat').value,attendanceLng:document.getElementById('at_lon').value,attendanceRadius:+document.getElementById('at_rad').value||200,attendanceLate:document.getElementById('at_late').value};
-  try{await call('apiSaveSettings',d,...(S.pinToken?[S.pinToken]:[]));toast('হাজিরা সেটিংস সংরক্ষণ হয়েছে',true);}catch(e){}
+  try{await call('apiSaveSettings',d);toast('হাজিরা সেটিংস সংরক্ষণ হয়েছে',true);}catch(e){}
 }
 </script>
 </body>

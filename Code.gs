@@ -5,9 +5,12 @@
  * "QAP বেতন ব্যবস্থাপনা" (SHEET_ID)। অন্য কোনো ডেটাবেস নেই।
  *
  * সম্মতি / নিরাপত্তা:
- * - সব api* ফাংশন প্রথমে ALLOWED_EMAILS allowlist যাচাই করে।
- * - PIN লক চালু থাকলে পরিবর্তনকারী (mutating) ফাংশনগুলো বৈধ PIN সেশন
- *   টোকেন চায়। টোকেন / PIN / হ্যাশ কখনো লগ বা রিটার্ন করা হয় না।
+ * - অ্যাপটি সবার জন্য উন্মুক্ত — কোনো ইমেইল allowlist নেই; যেকোনো ডিভাইস /
+ *   ব্রাউজার / গুগল অ্যাকাউন্ট (বা অ্যাকাউন্ট ছাড়াই) থেকে খোলা যায়।
+ * - PIN লক চালু থাকলে সব api* ফাংশন (পড়া ও লেখা — apiBootstrap ও
+ *   apiVerifyPin ছাড়া) বৈধ PIN সেশন টোকেন চায়; PIN ছাড়া apiBootstrap
+ *   শুধু প্রতিষ্ঠানের সাধারণ তথ্য ফেরে, কোনো ডেটা ফেরে না। টোকেন / PIN /
+ *   হ্যাশ কখনো লগ বা রিটার্ন করা হয় না।
  * - কোনো টোকেন / PIN / হ্যাশ কোডে hardcode করা নেই।
  * - সব লেখা (write) LockService.getScriptLock() এর ভেতরে হয় — ফোন + ২টি
  *   অফিস কম্পিউটার থেকে একসাথে লেখা এলেও রসিদ নম্বর, ছাত্র আইডি বা
@@ -20,8 +23,6 @@
 
 // ============================ 0. ধ্রুবক ============================
 var SHEET_ID = '1NICflajObB4dXWEQ68RO5gFDEsp44jVBsp-DWx0rAlU';
-// মালিক এই তালিকাটি সম্পাদনা করতে পারেন — শুধু এই ইমেইলগুলোই অ্যাপটি খুলতে পারবে।
-var ALLOWED_EMAILS = ['qap2k25@gmail.com'];
 var CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 var DEFAULT_FEES = { Five: 500, Six: 600, Seven: 700, Eight: 800, Nine: 1000, Ten: 1000 };
 var GLOBAL_PERIOD_TIMES = [
@@ -135,7 +136,14 @@ function readRows(name) {
 }
 function readRowsWithRowNo(name) {
   var rows = readRows(name);
-  return rows.map(function (r, i) { return { row: i + 2, values: r }; });
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var empty = true;
+    for (var j = 0; j < r.length; j++) { if (String(r[j] || '').trim() !== '') { empty = false; break; } }
+    if (!empty) out.push({ row: i + 2, values: r });
+  }
+  return out;
 }
 function appendRow_(name, row) { getOrCreateSheet(name).appendRow(row); }
 function setCell_(name, rowNo, colNo, value) { getSheet(name).getRange(rowNo, colNo).setValue(value); }
@@ -171,10 +179,9 @@ function withLock_(fn) {
 function currentEmail_() {
   try { return s(Session.getActiveUser().getEmail()); } catch (e) { return ''; }
 }
-function checkAuth_() {
-  var email = currentEmail_();
-  if (!email || ALLOWED_EMAILS.indexOf(email) < 0) throw new Error('এই অ্যাপটি ব্যবহারের অনুমতি আপনার নেই।');
-  return email;
+function checkAuth_(token) {
+  if (pinLockOn_()) requirePinToken_(token);
+  return currentEmail_();
 }
 function getSettingsMap_() {
   var map = {};
@@ -195,10 +202,10 @@ function pinLockOn_() { return s(getSettingsMap_()['অ্যাপ PIN লক']
 function requirePinToken_(token) {
   if (!pinLockOn_()) return true;
   if (!s(token)) throw new Error('PIN প্রয়োজন — প্রথমে PIN দিয়ে প্রবেশ করুন।');
-  var email = currentEmail_();
+  var email = currentEmail_() || 'anonymous';
   var stored = null;
   try { stored = CacheService.getScriptCache().get('PIN_TOKEN_' + s(token)); } catch (e) { stored = null; }
-  if (!stored || stored !== email) throw new Error('PIN সেশন শেষ হয়েছে — আবার PIN দিয়ে প্রবেশ করুন।');
+  if (stored === null || stored === undefined || stored !== email) throw new Error('PIN সেশন শেষ হয়েছে — আবার PIN দিয়ে প্রবেশ করুন।');
   return true;
 }
 function sha256Hex_(text) {
@@ -411,24 +418,31 @@ function logoDataUrl_() {
 
 // ============================ doGet ============================
 function doGet(e) {
-  var email = currentEmail_();
-  if (!email || ALLOWED_EMAILS.indexOf(email) < 0) {
-    var denied = '<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>প্রবেশ নিষেধ</title></head>'
-      + '<body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#16294a;">'
-      + '<h1>প্রবেশের অনুমতি নেই</h1><p>এই অ্যাপটি শুধু অনুমোদিত ব্যবহারকারীদের জন্য।</p>'
-      + '<p>আপনার ইমেইল: ' + email + '</p></body></html>';
-    return HtmlService.createHtmlOutput(denied).setTitle('প্রবেশ নিষেধ');
-  }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('স্কুল ম্যানেজমেন্ট সফটওয়্যার — QAP')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 // ============================ Bootstrap ============================
-function apiBootstrap() {
+function apiBootstrap(token) {
   try {
-    var email = checkAuth_();
     var settings = getSettingsMap_();
+    var lockOn = s(settings['অ্যাপ PIN লক']) === 'চালু';
+    var publicSettings = {
+      instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
+      address: settings['ঠিকানা'] || 'শিবপুর বাজার, আটঘরিয়া, পাবনা',
+      phone: OFFICE_PHONE,
+      email: INSTITUTE_EMAIL,
+      session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR
+    };
+    if (lockOn) {
+      var authed = false;
+      try { requirePinToken_(token); authed = true; } catch (e) { authed = false; }
+      if (!authed) {
+        return ok({ userEmail: currentEmail_(), pinLockOn: true, settings: publicSettings });
+      }
+    }
+    var email = currentEmail_();
     var cached = cacheGet_();
     var data;
     if (cached) {
@@ -448,14 +462,8 @@ function apiBootstrap() {
     }
     return ok({
       userEmail: email,
-      pinLockOn: s(settings['অ্যাপ PIN লক']) === 'চালু',
-      settings: {
-        instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-        address: settings['ঠিকানা'] || 'শিবপুর বাজার, আটঘরিয়া, পাবনা',
-        phone: OFFICE_PHONE,
-        email: INSTITUTE_EMAIL,
-        session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR
-      },
+      pinLockOn: lockOn,
+      settings: publicSettings,
       classes: CLASS_ORDER.slice(),
       feeSetup: data.feeSetup,
       feeCategories: data.feeCategories,
@@ -469,16 +477,15 @@ function apiBootstrap() {
         tokenSaved: !!s(settings['SMS API টোকেন']),
         autoFee: s(settings['SMS অটো ফি']) === 'চালু',
         autoAttendance: s(settings['SMS অটো হাজিরা']) === 'চালু',
-        autoBirthday: s(settings['SMS অটো জন্মদিন']) === 'চালু'
+        autoBirthday: s(settings['SMS জন্মদিন']) === 'চালু'
       },
       logoDataUrl: data.logoDataUrl
     });
   } catch (e) { return fail(e.message); }
 }
-
-function apiGetSettings() {
+function apiGetSettings(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var m = getSettingsMap_();
     return ok({
       instituteName: m['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
@@ -512,21 +519,20 @@ function apiGetSettings() {
 // ============================ PIN ============================
 function apiVerifyPin(pin) {
   try {
-    checkAuth_();
     if (!s(pin)) return fail('PIN দিন।');
     var settings = getSettingsMap_();
     var salt = s(settings['অ্যাপ PIN সল্ট']);
     var hash = s(settings['অ্যাপ PIN হ্যাশ']);
     if (!salt || !hash) return fail('PIN এখনো সেট করা হয়নি।');
-    var okPin = sha256Hex_(salt + s(pin)) === hash || sha256Hex_(s(pin) + salt) === hash;
+    var okPin = sha256Hex_(salt + s(pin)) === hash || sha256Hex_(s(pin) + salt) === hash || sha256Hex_(salt + ':' + s(pin)) === hash;
     if (!okPin) return fail('ভুল PIN। আবার চেষ্টা করুন।');
     var token = randomToken_();
-    try { CacheService.getScriptCache().put('PIN_TOKEN_' + token, currentEmail_(), 1800); } catch (e) { /* ক্যাশ ব্যর্থ হলে টোকেন যাচাই হবে না */ }
+    try { CacheService.getScriptCache().put('PIN_TOKEN_' + token, currentEmail_() || 'anonymous', 1800); } catch (e) { /* ক্যাশ ব্যর্থ হলে টোকেন যাচাই হবে না */ }
     return ok({ token: token });
   } catch (e) { return fail(e.message); }
 }
-function apiSetPin(currentPin, newPin, lockOn) {
-  try { checkAuth_(); } catch (e) { return fail(e.message); }
+function apiSetPin(currentPin, newPin, lockOn, token) {
+  try { checkAuth_(token); } catch (e) { return fail(e.message); }
   if (!s(newPin) || s(newPin).length < 4) return fail('নতুন PIN কমপক্ষে ৪ সংখ্যার হতে হবে।');
   return withLock_(function () {
     var settings = getSettingsMap_();
@@ -548,7 +554,7 @@ function apiSetPin(currentPin, newPin, lockOn) {
 }
 function apiSetPinLockEnabled(on, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -601,9 +607,9 @@ function buildLedger_(student) {
   }
   return { admissionMonth: admissionMonth, monthlyFee: monthlyFee, months: months, paidThrough: through, totalDue: totalDue };
 }
-function apiGetLedger(studentRow) {
+function apiGetLedger(studentRow, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var st = getStudentByRow_(studentRow);
     if (!st) return fail('ছাত্র পাওয়া যায়নি।');
     return ok(buildLedger_(st));
@@ -659,9 +665,9 @@ function buildReceiptObject_(receiptNo, dateStr, student, lines, method, note) {
     logoDataUrl: logoDataUrl_()
   };
 }
-function apiGetReceipt(receiptNo) {
+function apiGetReceipt(receiptNo, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = listPayments_().filter(function (p) { return s(p.receiptNo) === s(receiptNo) && p.status !== 'বাতিল'; });
     if (!rows.length) return fail('এই নম্বরের রসিদ পাওয়া যায়নি।');
     var first = rows[0];
@@ -672,9 +678,9 @@ function apiGetReceipt(receiptNo) {
     return ok(buildReceiptObject_(first.receiptNo, first.date, student, lines, first.method, first.note));
   } catch (e) { return fail(e.message); }
 }
-function apiListPayments(filter) {
+function apiListPayments(filter, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     filter = filter || {};
     var rows = listPayments_().filter(function (p) {
       if (filter.month && s(p.date).substring(0, 7) !== s(filter.month) && p.month !== s(filter.month)) return false;
@@ -690,7 +696,7 @@ function apiListPayments(filter) {
 // ============================ পেমেন্ট ============================
 function apiRecordPayment(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !d.studentRow) return fail('ছাত্র নির্বাচন করুন।');
@@ -758,7 +764,7 @@ function apiRecordPayment(d, token) {
 }
 function apiVoidPayment(receiptNo, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!s(receiptNo)) return fail('রসিদ নম্বর দিন।');
@@ -782,7 +788,7 @@ function apiVoidPayment(receiptNo, token) {
 // ============================ ছাত্র ============================
 function apiAddStudent(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('ছাত্রের নাম দিন।');
@@ -807,7 +813,7 @@ function apiAddStudent(d, token) {
 }
 function apiUpdateStudent(row, d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('ছাত্র নির্বাচন করুন।');
@@ -838,7 +844,7 @@ function apiUpdateStudent(row, d, token) {
 }
 function apiDeleteStudent(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('ছাত্র নির্বাচন করুন।');
@@ -856,9 +862,9 @@ function apiDeleteStudent(row, token) {
     return ok({ deleted: true });
   });
 }
-function apiGetStudentDetail(row) {
+function apiGetStudentDetail(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var st = getStudentByRow_(row);
     if (!st) return fail('ছাত্র পাওয়া যায়নি।');
     var payments = listPayments_().filter(function (p) { return s(p.studentName) === s(st.name) && s(p.roll) === s(st.roll); });
@@ -883,9 +889,9 @@ function apiGetStudentDetail(row) {
 }
 
 // ============================ ড্যাশবোর্ড ============================
-function apiGetDashboard(month) {
+function apiGetDashboard(month, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var m = s(month) || currentMonthStr();
     var students = listStudents_();
     var active = students.filter(function (st) { return st.status !== 'নিষ্ক্রিয়'; });
@@ -961,7 +967,7 @@ function apiGetDashboard(month) {
 // ============================ ব্যয় ============================
 function apiAddExpense(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.description)) return fail('বিবরণ দিন।');
@@ -983,7 +989,7 @@ function apiAddExpense(d, token) {
 }
 function apiUpdateExpense(row, d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('ব্যয় নির্বাচন করুন।');
@@ -1019,7 +1025,7 @@ function apiUpdateExpense(row, d, token) {
 }
 function apiDeleteExpense(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('ব্যয় নির্বাচন করুন।');
@@ -1029,9 +1035,9 @@ function apiDeleteExpense(row, token) {
     return ok({ deleted: true });
   });
 }
-function apiListExpenses(filter) {
+function apiListExpenses(filter, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     filter = filter || {};
     var rows = listExpenses_().filter(function (e) {
       if (filter.month && s(e.date).substring(0, 7) !== s(filter.month)) return false;
@@ -1048,9 +1054,9 @@ function getOrCreateDriveFolder_(name) {
   if (folders.hasNext()) return folders.next();
   return DriveApp.createFolder(name);
 }
-function apiUploadExpensePhoto(base64, fileName, mimeType) {
+function apiUploadExpensePhoto(base64, fileName, mimeType, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (!base64) return fail('ছবি পাওয়া যায়নি।');
     var bytes = Utilities.base64Decode(String(base64).split(',').pop());
     var blob = Utilities.newBlob(bytes, mimeType || 'image/jpeg', fileName || ('receipt-' + Date.now() + '.jpg'));
@@ -1064,7 +1070,7 @@ function apiUploadExpensePhoto(base64, fileName, mimeType) {
 // ============================ শিক্ষক ============================
 function apiAddTeacher(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('শিক্ষকের নাম দিন।');
@@ -1084,7 +1090,7 @@ function apiAddTeacher(d, token) {
 }
 function apiUpdateTeacher(row, d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('শিক্ষক নির্বাচন করুন।');
@@ -1116,7 +1122,7 @@ function apiUpdateTeacher(row, d, token) {
 }
 function apiDeleteTeacher(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('শিক্ষক নির্বাচন করুন।');
@@ -1128,7 +1134,7 @@ function apiDeleteTeacher(row, token) {
 }
 function apiRecordTeacherSalary(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !d.teacherRow) return fail('শিক্ষক নির্বাচন করুন।');
@@ -1144,9 +1150,9 @@ function apiRecordTeacherSalary(d, token) {
     return ok({ row: sh.getLastRow() });
   });
 }
-function apiListTeacherSalaries(filter) {
+function apiListTeacherSalaries(filter, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     filter = filter || {};
     var rows = readRowsWithRowNo('শিক্ষক বেতন').map(function (item) {
       var r = item.values;
@@ -1167,7 +1173,7 @@ function apiListTeacherSalaries(filter) {
 }
 function apiSaveTeacherPermission(teacherRow, permissions, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -1188,9 +1194,9 @@ function apiSaveTeacherPermission(teacherRow, permissions, token) {
     return ok({});
   });
 }
-function apiGetTeacherPermissions(teacherRow) {
+function apiGetTeacherPermissions(teacherRow, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRows('শিক্ষক অনুমতি');
     for (var i = 0; i < rows.length; i++) {
       if (parseInt(rows[i][0], 10) === parseInt(teacherRow, 10)) {
@@ -1223,9 +1229,9 @@ function attendanceShiftFor_(dateStr, className) {
   }
   return def;
 }
-function apiGetStudentAttendanceDay(className, date) {
+function apiGetStudentAttendanceDay(className, date, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var cls = normalizeClass(className);
     var dStr = s(date) || todayDhaka();
     var students = listStudents_().filter(function (st) { return st.className === cls && st.status !== 'নিষ্ক্রিয়'; });
@@ -1242,7 +1248,7 @@ function apiGetStudentAttendanceDay(className, date) {
 }
 function apiSaveStudentAttendanceDay(className, date, entries, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!entries || !entries.length) return fail('কোনো হাজিরা দেওয়া হয়নি।');
@@ -1273,7 +1279,7 @@ function apiSaveStudentAttendanceDay(className, date, entries, token) {
 }
 function apiMarkTeacherAttendance(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !d.teacherRow) return fail('শিক্ষক নির্বাচন করুন।');
@@ -1300,9 +1306,9 @@ function apiMarkTeacherAttendance(d, token) {
     return ok({ status: status, date: dateStr });
   });
 }
-function apiListTeacherAttendance(date) {
+function apiListTeacherAttendance(date, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var dStr = s(date) || todayDhaka();
     var rows = readRows('শিক্ষক হাজিরা').filter(function (r) { return s(r[0]) === dStr; })
       .map(function (r) { return { date: s(r[0]), teacherName: s(r[1]), mobile: s(r[2]), time: s(r[3]), status: s(r[4]), distance: s(r[5]), reason: s(r[6]) }; });
@@ -1313,7 +1319,7 @@ function apiListTeacherAttendance(date) {
 // ============================ বিষয় / শ্রেণি / সেকশন / সেশন / গ্রেড / ছাড় ============================
 function apiSaveSubject(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('বিষয়ের নাম দিন।');
@@ -1339,7 +1345,7 @@ function apiSaveSubject(d, token) {
 }
 function apiDeleteSubject(id, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!id) return fail('বিষয় নির্বাচন করুন।');
@@ -1351,7 +1357,7 @@ function apiDeleteSubject(id, token) {
 }
 function apiSaveClass(name, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   var cls = normalizeClass(name);
@@ -1369,7 +1375,7 @@ function apiSaveClass(name, token) {
 }
 function apiDeleteClass(name, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   var cls = normalizeClass(name);
@@ -1389,7 +1395,7 @@ function apiDeleteClass(name, token) {
 }
 function apiSaveSection(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.section)) return fail('সেকশনের নাম দিন।');
@@ -1407,7 +1413,7 @@ function apiSaveSection(d, token) {
 }
 function apiSaveSession(year, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!s(year)) return fail('শিক্ষাবর্ষ দিন।');
@@ -1421,7 +1427,7 @@ function apiSaveSession(year, token) {
 }
 function apiSetCurrentSession(year, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -1440,7 +1446,7 @@ function apiSetCurrentSession(year, token) {
 }
 function apiSaveGrade(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.grade)) return fail('গ্রেড দিন।');
@@ -1456,9 +1462,9 @@ function apiSaveGrade(d, token) {
     return ok({});
   });
 }
-function apiGetGrades() {
+function apiGetGrades(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRows('গ্রেড');
     if (!rows.length) {
       return ok([
@@ -1475,7 +1481,7 @@ function apiGetGrades() {
 }
 function apiSaveConcessionType(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.type)) return fail('ছাড়ের ধরন দিন।');
@@ -1490,7 +1496,7 @@ function apiSaveConcessionType(d, token) {
 }
 function apiSetStudentConcession(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !d.studentRow) return fail('ছাত্র নির্বাচন করুন।');
@@ -1508,9 +1514,9 @@ function apiSetStudentConcession(d, token) {
     return ok({});
   });
 }
-function apiGetConcessions() {
+function apiGetConcessions(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRows('ফি ছাড়').map(function (r) { return { studentRow: s(r[0]) ? parseInt(r[0], 10) : null, studentName: s(r[1]), type: s(r[2]), percent: num(r[3]) }; });
     var types = [];
     rows.forEach(function (r) { if (r.studentRow === null && r.type && types.indexOf(r.type) < 0) types.push(r.type); });
@@ -1521,7 +1527,7 @@ function apiGetConcessions() {
 // ============================ ফি সেটআপ / ক্যাটাগরি ============================
 function apiSaveFeeSetup(className, monthlyFee, admissionFee, otherFee, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   var cls = normalizeClass(className);
@@ -1540,7 +1546,7 @@ function apiSaveFeeSetup(className, monthlyFee, admissionFee, otherFee, token) {
 }
 function apiSaveFeeCategory(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('ক্যাটাগরির নাম দিন।');
@@ -1558,7 +1564,7 @@ function apiSaveFeeCategory(d, token) {
 }
 function apiDeleteFeeCategory(name, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   var nm = s(name);
@@ -1578,7 +1584,7 @@ function apiDeleteFeeCategory(name, token) {
 }
 function apiSaveExpenseCategory(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('ক্যাটাগরির নাম দিন।');
@@ -1596,7 +1602,7 @@ function apiSaveExpenseCategory(d, token) {
 }
 function apiDeleteExpenseCategory(name, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   var nm = s(name);
@@ -1615,7 +1621,7 @@ function apiDeleteExpenseCategory(name, token) {
 }
 function apiSaveFeeAssignment(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.className)) return fail('শ্রেণি নির্বাচন করুন।');
@@ -1638,7 +1644,7 @@ function apiSaveFeeAssignment(d, token) {
 // ============================ রুটিন ============================
 function apiSaveRoutine(diff, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!diff) return fail('রুটিনের পরিবর্তন পাওয়া যায়নি।');
@@ -1742,15 +1748,15 @@ function apiSaveRoutine(diff, token) {
     return ok({ routine: buildRoutineData_() });
   });
 }
-function apiGetRoutine() {
+function apiGetRoutine(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     return ok(buildRoutineData_());
   } catch (e) { return fail(e.message); }
 }
-function apiGetTeacherRoutine(teacherName) {
+function apiGetTeacherRoutine(teacherName, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRoutineRows_().filter(function (r) { return s(r.teacher) === s(teacherName) && s(r.subject); });
     rows.sort(function (a, b) { return (a.dayIndex - b.dayIndex) || (a.period - b.period); });
     return ok(rows);
@@ -1760,7 +1766,7 @@ function apiGetTeacherRoutine(teacherName) {
 // ============================ হোমওয়ার্ক / নোটিশ / ম্যাটেরিয়াল / চ্যাট ============================
 function apiAddHomework(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.title)) return fail('শিরোনাম দিন।');
@@ -1773,14 +1779,14 @@ function apiAddHomework(d, token) {
 }
 function apiDeleteHomework(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () { getSheet('হোমওয়ার্ক').deleteRow(parseInt(row, 10)); invalidateCache_(); return ok({ deleted: true }); });
 }
-function apiListHomework(filter) {
+function apiListHomework(filter, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     filter = filter || {};
     var rows = readRowsWithRowNo('হোমওয়ার্ক').map(function (item) {
       var r = item.values;
@@ -1792,7 +1798,7 @@ function apiListHomework(filter) {
 }
 function apiAddNotice(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.title)) return fail('শিরোনাম দিন।');
@@ -1805,14 +1811,14 @@ function apiAddNotice(d, token) {
 }
 function apiDeleteNotice(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () { getSheet('নোটিশ').deleteRow(parseInt(row, 10)); invalidateCache_(); return ok({ deleted: true }); });
 }
-function apiListNotices() {
+function apiListNotices(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRowsWithRowNo('নোটিশ').map(function (item) {
       var r = item.values;
       return { row: item.row, date: s(r[0]), title: s(r[1]), description: s(r[2]), audience: s(r[3]) || 'everyone' };
@@ -1823,7 +1829,7 @@ function apiListNotices() {
 }
 function apiAddMaterial(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.title)) return fail('শিরোনাম দিন।');
@@ -1836,14 +1842,14 @@ function apiAddMaterial(d, token) {
 }
 function apiDeleteMaterial(row, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () { getSheet('স্টাডি ম্যাটেরিয়াল').deleteRow(parseInt(row, 10)); invalidateCache_(); return ok({ deleted: true }); });
 }
-function apiListMaterials(filter) {
+function apiListMaterials(filter, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     filter = filter || {};
     var rows = readRowsWithRowNo('স্টাডি ম্যাটেরিয়াল').map(function (item) {
       var r = item.values;
@@ -1855,7 +1861,7 @@ function apiListMaterials(filter) {
 }
 function apiSendChatMessage(sender, text, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!s(text)) return fail('বার্তা লিখুন।');
@@ -1866,9 +1872,9 @@ function apiSendChatMessage(sender, text, token) {
     return ok({ row: sh.getLastRow() });
   });
 }
-function apiGetChat() {
+function apiGetChat(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRows('চ্যাট').map(function (r) { return { date: s(r[0]), time: s(r[1]), sender: s(r[2]), text: s(r[3]) }; });
     return ok(rows.slice(-100));
   } catch (e) { return fail(e.message); }
@@ -1877,7 +1883,7 @@ function apiGetChat() {
 // ============================ SMS ============================
 function apiSendSms(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.message)) return fail('মেসেজ লিখুন।');
@@ -1914,9 +1920,9 @@ function fetchSmsBalance_(token) {
     return { ok: true, data: { balance: bal, raw: body } };
   } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
 }
-function apiGetSmsBalance() {
+function apiGetSmsBalance(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var token = s(getSettingsMap_()['SMS API টোকেন']);
     if (!token) return fail('SMS API টোকেন সেট করা নেই।');
     var r = fetchSmsBalance_(token);
@@ -1924,9 +1930,9 @@ function apiGetSmsBalance() {
     return ok(r.data);
   } catch (e) { return fail(e.message); }
 }
-function apiGetSmsReport() {
+function apiGetSmsReport(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var today = todayDhaka();
     var month = currentMonthStr();
     var rows = readRows('SMS লগ').map(function (r) {
@@ -1950,7 +1956,7 @@ function apiGetSmsReport() {
 // ============================ সেটিংস সংরক্ষণ ============================
 function apiSaveSettings(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d) return fail('সেটিংস পাওয়া যায়নি।');
@@ -1990,7 +1996,7 @@ function gradeForMarks_(total, grades) {
 }
 function apiSaveExam(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.name)) return fail('পরীক্ষার নাম দিন।');
@@ -2004,7 +2010,7 @@ function apiSaveExam(d, token) {
 }
 function apiDeleteExam(name, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -2020,7 +2026,7 @@ function apiDeleteExam(name, token) {
 }
 function apiSaveMarkDistribution(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.exam) || !s(d.className) || !s(d.subject)) return fail('পরীক্ষা, শ্রেণি ও বিষয় দিন।');
@@ -2040,7 +2046,7 @@ function apiSaveMarkDistribution(d, token) {
 }
 function apiSaveMarks(exam, className, subject, entries, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!s(exam) || !s(className) || !s(subject)) return fail('পরীক্ষা, শ্রেণি ও বিষয় দিন।');
@@ -2068,7 +2074,7 @@ function apiSaveMarks(exam, className, subject, entries, token) {
 }
 function apiSaveExamRoutineEntry(d, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!d || !s(d.exam) || !s(d.subject)) return fail('পরীক্ষা ও বিষয় দিন।');
@@ -2088,7 +2094,7 @@ function apiSaveExamRoutineEntry(d, token) {
 }
 function apiDeleteExamRoutineEntry(exam, className, subject, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -2104,10 +2110,10 @@ function apiDeleteExamRoutineEntry(exam, className, subject, token) {
     return ok({ deleted: true });
   });
 }
-function apiGetExamData() {
+function apiGetExamData(token) {
   try {
-    checkAuth_();
-    var gradesRes = apiGetGrades();
+    checkAuth_(token);
+    var gradesRes = apiGetGrades(token);
     return ok({
       exams: readRows('পরীক্ষা').map(function (r) { return { name: s(r[0]), session: s(r[1]) }; }),
       distributions: readRows('নম্বর বণ্টন').map(function (r) {
@@ -2118,11 +2124,11 @@ function apiGetExamData() {
     });
   } catch (e) { return fail(e.message); }
 }
-function apiGetResults(exam, className) {
+function apiGetResults(exam, className, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var cls = normalizeClass(className);
-    var gradesRes = apiGetGrades();
+    var gradesRes = apiGetGrades(token);
     var grades = gradesRes.ok ? gradesRes.data : [];
     var distributions = {};
     readRows('নম্বর বণ্টন').forEach(function (r) {
@@ -2165,10 +2171,10 @@ function apiGetResults(exam, className) {
 }
 function apiSendResultSms(exam, className, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
-  var resultsRes = apiGetResults(exam, className);
+  var resultsRes = apiGetResults(exam, className, token);
   if (!resultsRes.ok) return resultsRes;
   var settings = getSettingsMap_();
   var smsToken = s(settings['SMS API টোকেন']);
@@ -2220,7 +2226,7 @@ function saveStudentDetailsRaw_(row, details) {
 }
 function apiSaveStudentDetails(row, details, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row) return fail('ছাত্র নির্বাচন করুন।');
@@ -2234,7 +2240,7 @@ function apiSaveStudentDetails(row, details, token) {
 }
 function apiAddStudentDocument(row, title, link, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row || !s(title) || !s(link)) return fail('শিরোনাম ও লিংক দিন।');
@@ -2247,7 +2253,7 @@ function apiAddStudentDocument(row, title, link, token) {
 }
 function apiDeleteStudentDocument(row, link, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   return withLock_(function () {
@@ -2265,7 +2271,7 @@ function apiDeleteStudentDocument(row, link, token) {
 }
 function apiUploadStudentPhoto(row, base64, fileName, mimeType, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     if (pinLockOn_()) requirePinToken_(token);
   } catch (e) { return fail(e.message); }
   if (!row || !base64) return fail('ছাত্র ও ছবি নির্বাচন করুন।');
@@ -2287,9 +2293,9 @@ function apiUploadStudentPhoto(row, base64, fileName, mimeType, token) {
 }
 
 // ============================ রিপোর্ট ============================
-function apiGetReports(month) {
+function apiGetReports(month, token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var m = s(month) || currentMonthStr();
     var payments = listPayments_().filter(function (p) { return p.status !== 'বাতিল' && s(p.date).substring(0, 7) === m; });
     payments.sort(function (a, b) { return s(a.date).localeCompare(s(b.date)); });
@@ -2319,7 +2325,7 @@ function apiGetReports(month) {
     readRows('পরীক্ষা').forEach(function (r) {
       var examName = s(r[0]);
       CLASS_ORDER.forEach(function (cls) {
-        var res = apiGetResults(examName, cls);
+        var res = apiGetResults(examName, cls, token);
         if (res.ok && res.data.results.length) examResults.push({ exam: examName, className: cls, students: res.data.results.length, passed: res.data.results.filter(function (x) { return x.passed; }).length });
       });
     });
@@ -2330,9 +2336,9 @@ function apiGetReports(month) {
     return ok({ dayBook: dayBook, classReport: classReport, defaulters: defaulters, ledger: ledgerAll, attendanceReport: attendanceReport, examResults: examResults, month: m });
   } catch (e) { return fail(e.message); }
 }
-function apiGetUsers() {
+function apiGetUsers(token) {
   try {
-    checkAuth_();
+    checkAuth_(token);
     var rows = readRows('ব্যবহারকারী').map(function (r) { return { name: s(r[0]), mobile: s(r[1]), email: s(r[2]), role: s(r[3]), status: s(r[4]) }; });
     return ok(rows);
   } catch (e) { return fail(e.message); }
