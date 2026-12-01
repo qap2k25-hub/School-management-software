@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Expense } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { useLang } from '@/lib/i18n';
 import { fmtDateBn, money, monthInput, todayStr, toBn } from '@/lib/utils';
 
 interface ExpenseForm {
@@ -31,6 +32,7 @@ const empty: ExpenseForm = {
 
 export default function ExpensesPage() {
   const { bootstrap } = useBootstrap();
+  const { t } = useLang();
   const [month, setMonth] = useState(monthInput());
   const [list, setList] = useState<Expense[]>([]);
   const [form, setForm] = useState<ExpenseForm | null>(null);
@@ -63,7 +65,7 @@ export default function ExpensesPage() {
       setErr(r.error);
       return;
     }
-    setMsg(editRow ? 'আপডেট হয়েছে।' : 'ব্যয় যোগ হয়েছে।');
+    setMsg(editRow ? t('আপডেট হয়েছে।') : t('ব্যয় যোগ হয়েছে।'));
     setForm(null);
     setEditRow(null);
     setPhotoUrl('');
@@ -74,7 +76,7 @@ export default function ExpensesPage() {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     if (!['image/png', 'image/jpeg'].includes(f.type)) {
-      setErr('শুধু PNG বা JPEG ছবি দেওয়া যাবে।');
+      setErr(t('শুধু PNG বা JPEG ছবি দেওয়া যাবে।'));
       return;
     }
     setPhotoBusy(true);
@@ -96,11 +98,11 @@ export default function ExpensesPage() {
       return;
     }
     setPhotoUrl(r.data.url || r.data.fileName || '');
-    setMsg('ছবি আপলোড হয়েছে — পর্যালোচনা করে সংরক্ষণ করুন।');
+    setMsg(t('ছবি আপলোড হয়েছে — পর্যালোচনা করে সংরক্ষণ করুন।'));
   };
 
   const del = async (row: number) => {
-    if (!confirm('এই ব্যয় মুছবেন?')) return;
+    if (!confirm(t('এই ব্যয় মুছবেন?'))) return;
     const r = await api.del<{ deleted: boolean }>('/api/expenses/' + row);
     if (!r.ok) {
       setErr(r.error);
@@ -117,16 +119,16 @@ export default function ExpensesPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>ব্যয়ের হিসাব</h1>
+      <h1 style={{ fontSize: 19 }}>{t('ব্যয়ের হিসাব')}</h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div className="row">
         <div>
-          <label>মাস</label>
+          <label>{t('মাস')}</label>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
         <div>
-          <label>মোট ব্যয়</label>
+          <label>{t('মোট ব্যয়')}</label>
           <div style={{ fontSize: 20, fontWeight: 800 }}>{money(total)}</div>
         </div>
         <div style={{ flex: '0 0 auto' }}>
@@ -138,24 +140,24 @@ export default function ExpensesPage() {
               setPhotoUrl('');
             }}
           >
-            ＋ নতুন ব্যয়
+            {t('＋ নতুন ব্যয়')}
           </button>
         </div>
       </div>
       {form && (
         <div className="panel">
-          <h2>{editRow ? 'ব্যয় সম্পাদনা' : 'নতুন ব্যয়'}</h2>
+          <h2>{editRow ? t('ব্যয় সম্পাদনা') : t('নতুন ব্যয়')}</h2>
           <div className="row">
             <div>
-              <label>তারিখ</label>
+              <label>{t('তারিখ')}</label>
               <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
             </div>
             <div>
-              <label>বিবরণ *</label>
+              <label>{t('বিবরণ *')}</label>
               <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <div>
-              <label>খাত</label>
+              <label>{t('খাত')}</label>
               <select value={form.head} onChange={(e) => setForm({ ...form, head: e.target.value })}>
                 {cats.map((c) => (
                   <option key={c} value={c}>
@@ -167,48 +169,48 @@ export default function ExpensesPage() {
           </div>
           <div className="row">
             <div>
-              <label>টাকা</label>
+              <label>{t('টাকা')}</label>
               <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             </div>
             <div>
-              <label>ভেন্ডর</label>
+              <label>{t('ভেন্ডর')}</label>
               <input value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
             </div>
             <div>
-              <label>মাধ্যম</label>
+              <label>{t('মাধ্যম')}</label>
               <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
-                <option>নগদ</option>
-                <option>বিকাশ</option>
-                <option>Nagad</option>
-                <option>ব্যাংক</option>
+                <option value="নগদ">{t('নগদ')}</option>
+                <option value="বিকাশ">{t('বিকাশ')}</option>
+                <option value="Nagad">Nagad</option>
+                <option value="ব্যাংক">{t('ব্যাংক')}</option>
               </select>
             </div>
             <div>
-              <label>ভাউচার নং</label>
+              <label>{t('ভাউচার নং')}</label>
               <input value={form.voucherNo} onChange={(e) => setForm({ ...form, voucherNo: e.target.value })} />
             </div>
           </div>
           <div>
-            <label>মন্তব্য</label>
+            <label>{t('মন্তব্য')}</label>
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
           <div>
-            <label>রশিদের ছবি (PNG/JPEG)</label>
+            <label>{t('রশিদের ছবি (PNG/JPEG)')}</label>
             <input type="file" accept="image/png,image/jpeg" onChange={onPhoto} />
-            {photoBusy && <span className="muted">আপলোড হচ্ছে…</span>}
+            {photoBusy && <span className="muted">{t('আপলোড হচ্ছে…')}</span>}
             {photoUrl && (
               <div>
                 <img src={photoUrl} alt="receipt" style={{ maxWidth: 220, marginTop: 8, border: '1px solid #d7dee8' }} />
-                <div className="muted">ছবি পর্যালোচনা করুন — সংরক্ষণ করলে ব্যয়ের সাথে যুক্ত হবে।</div>
+                <div className="muted">{t('ছবি পর্যালোচনা করুন — সংরক্ষণ করলে ব্যয়ের সাথে যুক্ত হবে।')}</div>
               </div>
             )}
           </div>
           <div style={{ marginTop: 12 }}>
             <button className="btn" onClick={save}>
-              সংরক্ষণ
+              {t('সংরক্ষণ')}
             </button>{' '}
             <button className="btn secondary" onClick={() => setForm(null)}>
-              বাতিল
+              {t('বাতিল')}
             </button>
           </div>
         </div>
@@ -222,12 +224,12 @@ export default function ExpensesPage() {
             <table>
               <thead>
                 <tr>
-                  <th>বিবরণ</th>
-                  <th>খাত</th>
-                  <th>ভেন্ডর</th>
-                  <th>টাকা</th>
-                  <th>মাধ্যম</th>
-                  <th>ভাউচার</th>
+                  <th>{t('বিবরণ')}</th>
+                  <th>{t('খাত')}</th>
+                  <th>{t('ভেন্ডর')}</th>
+                  <th>{t('টাকা')}</th>
+                  <th>{t('মাধ্যম')}</th>
+                  <th>{t('ভাউচার')}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -241,7 +243,7 @@ export default function ExpensesPage() {
                     <td>{x.head}</td>
                     <td>{x.vendor || '-'}</td>
                     <td>{money(x.amount)}</td>
-                    <td>{x.method}</td>
+                    <td>{t(x.method)}</td>
                     <td>{x.voucherNo || '-'}</td>
                     <td>
                       <button
@@ -252,10 +254,10 @@ export default function ExpensesPage() {
                           setPhotoUrl(x.photoUrl || x.dataUrl || '');
                         }}
                       >
-                        সম্পাদনা
+                        {t('সম্পাদনা')}
                       </button>{' '}
                       <button className="btn small danger" onClick={() => del(x.row)}>
-                        মুছুন
+                        {t('মুছুন')}
                       </button>
                     </td>
                   </tr>
@@ -264,8 +266,8 @@ export default function ExpensesPage() {
             </table>
           </div>
         ))}
-      {!list.length && <p className="muted">এই মাসে কোনো ব্যয় নেই।</p>}
-      <p className="muted">মোট {toBn(list.length)}টি ব্যয় — {money(total)}</p>
+      {!list.length && <p className="muted">{t('এই মাসে কোনো ব্যয় নেই।')}</p>}
+      <p className="muted">{t('মোট {n}টি ব্যয় — {total}', { n: toBn(list.length), total: money(total) })}</p>
     </div>
   );
 }

@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type PendingFee } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { monthInput, money, toBn } from '@/lib/utils';
 
 export default function DuesPage() {
+  const { t } = useLang();
   const [month, setMonth] = useState(monthInput());
   const [list, setList] = useState<PendingFee[]>([]);
   const [err, setErr] = useState('');
@@ -19,11 +21,11 @@ export default function DuesPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>বকেয়া তালিকা</h1>
+      <h1 style={{ fontSize: 19 }}>{t('বকেয়া তালিকা')}</h1>
       {err && <div className="err">{err}</div>}
       <div className="row">
         <div>
-          <label>মাস</label>
+          <label>{t('মাস')}</label>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
       </div>
@@ -31,13 +33,13 @@ export default function DuesPage() {
         <table>
           <thead>
             <tr>
-              <th>নাম</th>
-              <th>শ্রেণি</th>
-              <th>রোল</th>
-              <th>মোবাইল</th>
-              <th>মাসিক ফি</th>
-              <th>বকেয়া</th>
-              <th>পরিশোধিত পর্যন্ত</th>
+              <th>{t('নাম')}</th>
+              <th>{t('শ্রেণি')}</th>
+              <th>{t('রোল')}</th>
+              <th>{t('মোবাইল')}</th>
+              <th>{t('মাসিক ফি')}</th>
+              <th>{t('বকেয়া')}</th>
+              <th>{t('পরিশোধিত পর্যন্ত')}</th>
               <th></th>
             </tr>
           </thead>
@@ -53,17 +55,17 @@ export default function DuesPage() {
                 <td>{p.paidThrough || '-'}</td>
                 <td>
                   <Link className="btn small" href={`/collect?studentRow=${p.row}`}>
-                    আদায়
+                    {t('আদায়')}
                   </Link>{' '}
                   <Link className="btn small secondary" href={`/students/${p.row}`}>
-                    লেজার
+                    {t('লেজার')}
                   </Link>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="muted">এই মাসে কোনো বকেয়া নেই।</p>}
+        {!list.length && <p className="muted">{t('এই মাসে কোনো বকেয়া নেই।')}</p>}
       </div>
     </div>
   );

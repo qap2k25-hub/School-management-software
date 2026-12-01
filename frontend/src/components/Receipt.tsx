@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReceiptData } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 
 function Copy({ r, label }: { r: ReceiptData; label: string }) {
   return (
@@ -116,7 +117,8 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
 }
 
 export default function Receipt({ receipt }: { receipt: ReceiptData | null }) {
-  if (!receipt) return <p className="muted">রশিদ পাওয়া যায়নি।</p>;
+  const { t } = useLang();
+  if (!receipt) return <p className="muted">{t('রশিদ পাওয়া যায়নি।')}</p>;
   return (
     <div className="receipt-area print-area">
       <div className="receipt-copies">

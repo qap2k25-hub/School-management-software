@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type SalaryRecord, type Teacher } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
@@ -33,6 +34,7 @@ const empty: TeacherForm = {
 };
 
 export default function TeachersPage() {
+  const { t } = useLang();
   const [list, setList] = useState<Teacher[]>([]);
   const [form, setForm] = useState<TeacherForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
@@ -67,14 +69,14 @@ export default function TeachersPage() {
       setErr(r.error);
       return;
     }
-    setMsg(editRow ? 'আপডেট হয়েছে।' : 'শিক্ষক যোগ হয়েছে। Employee ID: ' + (r.data.employeeId || ''));
+    setMsg(editRow ? t('আপডেট হয়েছে।') : t('শিক্ষক যোগ হয়েছে। Employee ID: {id}', { id: r.data.employeeId || '' }));
     setForm(null);
     setEditRow(null);
     load();
   };
 
   const del = async (row: number) => {
-    if (!confirm('এই শিক্ষককে মুছবেন?')) return;
+    if (!confirm(t('এই শিক্ষককে মুছবেন?'))) return;
     const r = await api.del<{ deleted: boolean }>('/api/teachers/' + row);
     if (!r.ok) {
       setErr(r.error);
@@ -83,12 +85,12 @@ export default function TeachersPage() {
     load();
   };
 
-  const paySalary = async (t: Teacher) => {
-    const s = sal[t.row] || {};
-    const r = await api.post<{ row: number }>('/api/teachers/' + t.row + '/salary', {
+  const paySalary = async (tc: Teacher) => {
+    const s = sal[tc.row] || {};
+    const r = await api.post<{ row: number }>('/api/teachers/' + tc.row + '/salary', {
       date: s.date || todayStr(),
       month: s.month || monthInput(),
-      amount: Number(s.amount || t.monthlySalary),
+      amount: Number(s.amount || tc.monthlySalary),
       method: s.method || 'নগদ',
       note: s.note || '',
     });
@@ -96,13 +98,13 @@ export default function TeachersPage() {
       setErr(r.error);
       return;
     }
-    setMsg(t.name + '-এর বেতন সংরক্ষিত হয়েছে।');
+    setMsg(t('{name}-এর বেতন সংরক্ষিত হয়েছে।', { name: tc.name }));
     loadHist(hMonth);
   };
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>শিক্ষক</h1>
+      <h1 style={{ fontSize: 19 }}>{t('শিক্ষক')}</h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <button
@@ -112,63 +114,63 @@ export default function TeachersPage() {
           setEditRow(null);
         }}
       >
-        ＋ নতুন শিক্ষক
+        {t('＋ নতুন শিক্ষক')}
       </button>
       {form && (
         <div className="panel" style={{ marginTop: 14 }}>
-          <h2>{editRow ? 'শিক্ষক সম্পাদনা' : 'নতুন শিক্ষক'}</h2>
+          <h2>{editRow ? t('শিক্ষক সম্পাদনা') : t('নতুন শিক্ষক')}</h2>
           <div className="row">
             <div>
-              <label>নাম *</label>
+              <label>{t('নাম *')}</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
-              <label>পদবি</label>
+              <label>{t('পদবি')}</label>
               <input value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
             </div>
             <div>
-              <label>মোবাইল</label>
+              <label>{t('মোবাইল')}</label>
               <input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
             </div>
           </div>
           <div className="row">
             <div>
-              <label>ইমেইল</label>
+              <label>{t('ইমেইল')}</label>
               <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
-              <label>মাসিক বেতন</label>
+              <label>{t('মাসিক বেতন')}</label>
               <input type="number" value={form.monthlySalary} onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })} />
             </div>
             <div>
-              <label>বিভাগ</label>
+              <label>{t('বিভাগ')}</label>
               <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </div>
           </div>
           <div className="row">
             <div>
-              <label>যোগদানের তারিখ</label>
+              <label>{t('যোগদানের তারিখ')}</label>
               <input type="date" value={form.joiningDate} onChange={(e) => setForm({ ...form, joiningDate: e.target.value })} />
             </div>
             <div>
-              <label>লিঙ্গ</label>
+              <label>{t('লিঙ্গ')}</label>
               <input value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} />
             </div>
             <div>
-              <label>রক্তের গ্রুপ</label>
+              <label>{t('রক্তের গ্রুপ')}</label>
               <input value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })} />
             </div>
           </div>
           <div>
-            <label>ঠিকানা</label>
+            <label>{t('ঠিকানা')}</label>
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
           <div style={{ marginTop: 12 }}>
             <button className="btn" onClick={save}>
-              সংরক্ষণ
+              {t('সংরক্ষণ')}
             </button>{' '}
             <button className="btn secondary" onClick={() => setForm(null)}>
-              বাতিল
+              {t('বাতিল')}
             </button>
           </div>
         </div>
@@ -177,45 +179,45 @@ export default function TeachersPage() {
         <table>
           <thead>
             <tr>
-              <th>নাম</th>
-              <th>পদবি</th>
-              <th>মোবাইল</th>
-              <th>ইমেইল</th>
-              <th>বেতন</th>
-              <th>বেতন দিন</th>
+              <th>{t('নাম')}</th>
+              <th>{t('পদবি')}</th>
+              <th>{t('মোবাইল')}</th>
+              <th>{t('ইমেইল')}</th>
+              <th>{t('বেতন')}</th>
+              <th>{t('বেতন দিন')}</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {list.map((t) => {
-              const s = sal[t.row] || {};
+            {list.map((tc) => {
+              const s = sal[tc.row] || {};
               return (
-                <tr key={t.row}>
+                <tr key={tc.row}>
                   <td>
-                    {t.name}
-                    <div className="muted">{t.employeeId || ''}</div>
+                    {tc.name}
+                    <div className="muted">{tc.employeeId || ''}</div>
                   </td>
-                  <td>{t.designation}</td>
-                  <td>{t.mobile}</td>
-                  <td>{t.email}</td>
-                  <td>{money(t.monthlySalary)}</td>
+                  <td>{tc.designation}</td>
+                  <td>{tc.mobile}</td>
+                  <td>{tc.email}</td>
+                  <td>{money(tc.monthlySalary)}</td>
                   <td>
                     <div style={{ display: 'flex', gap: 4 }}>
                       <input
                         type="month"
                         style={{ width: 130 }}
                         value={s.month || monthInput()}
-                        onChange={(e) => setSal({ ...sal, [t.row]: { ...s, month: e.target.value } })}
+                        onChange={(e) => setSal({ ...sal, [tc.row]: { ...s, month: e.target.value } })}
                       />
                       <input
                         type="number"
                         style={{ width: 100 }}
-                        placeholder="টাকা"
-                        value={s.amount ?? t.monthlySalary}
-                        onChange={(e) => setSal({ ...sal, [t.row]: { ...s, amount: e.target.value } })}
+                        placeholder={t('টাকা')}
+                        value={s.amount ?? tc.monthlySalary}
+                        onChange={(e) => setSal({ ...sal, [tc.row]: { ...s, amount: e.target.value } })}
                       />
-                      <button className="btn small" onClick={() => paySalary(t)}>
-                        বেতন দিন
+                      <button className="btn small" onClick={() => paySalary(tc)}>
+                        {t('বেতন দিন')}
                       </button>
                     </div>
                   </td>
@@ -223,14 +225,14 @@ export default function TeachersPage() {
                     <button
                       className="btn small secondary"
                       onClick={() => {
-                        setForm({ ...empty, ...t, monthlySalary: String(t.monthlySalary || '') });
-                        setEditRow(t.row);
+                        setForm({ ...empty, ...tc, monthlySalary: String(tc.monthlySalary || '') });
+                        setEditRow(tc.row);
                       }}
                     >
-                      সম্পাদনা
+                      {t('সম্পাদনা')}
                     </button>{' '}
-                    <button className="btn small danger" onClick={() => del(t.row)}>
-                      মুছুন
+                    <button className="btn small danger" onClick={() => del(tc.row)}>
+                      {t('মুছুন')}
                     </button>
                   </td>
                 </tr>
@@ -240,21 +242,21 @@ export default function TeachersPage() {
         </table>
       </div>
       <div className="panel">
-        <h2>বেতনের ইতিহাস</h2>
+        <h2>{t('বেতনের ইতিহাস')}</h2>
         <div className="row">
           <div>
-            <label>মাস</label>
+            <label>{t('মাস')}</label>
             <input type="month" value={hMonth} onChange={(e) => setHMonth(e.target.value)} />
           </div>
         </div>
         <table>
           <thead>
             <tr>
-              <th>তারিখ</th>
-              <th>শিক্ষক</th>
-              <th>মাস</th>
-              <th>টাকা</th>
-              <th>মাধ্যম</th>
+              <th>{t('তারিখ')}</th>
+              <th>{t('শিক্ষকের নাম')}</th>
+              <th>{t('মাস')}</th>
+              <th>{t('টাকা')}</th>
+              <th>{t('মাধ্যম')}</th>
             </tr>
           </thead>
           <tbody>
@@ -264,7 +266,7 @@ export default function TeachersPage() {
                 <td>{h.teacherName}</td>
                 <td>{h.month}</td>
                 <td>{money(h.amount)}</td>
-                <td>{h.method}</td>
+                <td>{t(h.method)}</td>
               </tr>
             ))}
           </tbody>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type Subject } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { CLASS_ORDER, classBn, toBn } from '@/lib/utils';
 
 interface SubjectForm {
@@ -14,6 +15,7 @@ interface SubjectForm {
 const emptyForm: SubjectForm = { name: '', code: '', className: 'Five', type: 'Theory' };
 
 export default function SubjectsPage() {
+  const { t } = useLang();
   const [list, setList] = useState<Subject[]>([]);
   const [cls, setCls] = useState('');
   const [err, setErr] = useState('');
@@ -37,14 +39,14 @@ export default function SubjectsPage() {
       setErr(r.error);
       return;
     }
-    setMsg('সংরক্ষিত হয়েছে।');
+    setMsg(t('সংরক্ষিত হয়েছে।'));
     setForm(emptyForm);
     setEditId(null);
     load();
   };
 
   const del = async (id: number) => {
-    if (!confirm('এই বিষয় মুছবেন?')) return;
+    if (!confirm(t('এই বিষয় মুছবেন?'))) return;
     const r = await api.del<{ deleted: boolean }>('/api/subjects/' + encodeURIComponent(id));
     if (!r.ok) {
       setErr(r.error);
@@ -55,14 +57,14 @@ export default function SubjectsPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>বিষয় ও শ্রেণি</h1>
+      <h1 style={{ fontSize: 19 }}>{t('বিষয় ও শ্রেণি')}</h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div className="row">
         <div>
-          <label>শ্রেণি দিয়ে ফিল্টার</label>
+          <label>{t('শ্রেণি দিয়ে ফিল্টার')}</label>
           <select value={cls} onChange={(e) => setCls(e.target.value)}>
-            <option value="">সব শ্রেণি</option>
+            <option value="">{t('সব শ্রেণি')}</option>
             {CLASS_ORDER.map((c) => (
               <option key={c} value={c}>
                 {c} ({classBn(c)})
@@ -71,23 +73,23 @@ export default function SubjectsPage() {
           </select>
         </div>
         <div>
-          <label>মোট বিষয়</label>
+          <label>{t('মোট বিষয়')}</label>
           <div style={{ fontSize: 20, fontWeight: 800 }}>{toBn(list.length)}</div>
         </div>
       </div>
       <div className="panel">
-        <h2>{editId ? 'বিষয় সম্পাদনা' : 'নতুন বিষয়'}</h2>
+        <h2>{editId ? t('বিষয় সম্পাদনা') : t('নতুন বিষয়')}</h2>
         <div className="row">
           <div>
-            <label>বিষয়ের নাম *</label>
+            <label>{t('বিষয়ের নাম *')}</label>
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </div>
           <div>
-            <label>কোড</label>
+            <label>{t('কোড')}</label>
             <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           </div>
           <div>
-            <label>শ্রেণি</label>
+            <label>{t('শ্রেণি')}</label>
             <select value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })}>
               {CLASS_ORDER.map((c) => (
                 <option key={c} value={c}>
@@ -97,16 +99,16 @@ export default function SubjectsPage() {
             </select>
           </div>
           <div>
-            <label>ধরন</label>
+            <label>{t('ধরন')}</label>
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-              <option>Theory</option>
-              <option>Practical</option>
+              <option value="Theory">Theory</option>
+              <option value="Practical">Practical</option>
             </select>
           </div>
         </div>
         <div style={{ marginTop: 12 }}>
           <button className="btn" onClick={save}>
-            সংরক্ষণ
+            {t('সংরক্ষণ')}
           </button>{' '}
           {editId && (
             <button
@@ -116,7 +118,7 @@ export default function SubjectsPage() {
                 setForm(emptyForm);
               }}
             >
-              বাতিল
+              {t('বাতিল')}
             </button>
           )}
         </div>
@@ -125,10 +127,10 @@ export default function SubjectsPage() {
         <table>
           <thead>
             <tr>
-              <th>নাম</th>
-              <th>কোড</th>
-              <th>শ্রেণি</th>
-              <th>ধরন</th>
+              <th>{t('নাম')}</th>
+              <th>{t('কোড')}</th>
+              <th>{t('শ্রেণি')}</th>
+              <th>{t('ধরন')}</th>
               <th></th>
             </tr>
           </thead>
@@ -138,7 +140,7 @@ export default function SubjectsPage() {
                 <td>{s.name}</td>
                 <td>{s.code}</td>
                 <td>{s.className}</td>
-                <td>{s.type}</td>
+                <td>{t(s.type || 'Theory')}</td>
                 <td>
                   <button
                     className="btn small secondary"
@@ -147,17 +149,17 @@ export default function SubjectsPage() {
                       setEditId(s.id);
                     }}
                   >
-                    সম্পাদনা
+                    {t('সম্পাদনা')}
                   </button>{' '}
                   <button className="btn small danger" onClick={() => del(s.id)}>
-                    মুছুন
+                    {t('মুছুন')}
                   </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!list.length && <p className="muted">কোনো বিষয় পাওয়া যায়নি।</p>}
+        {!list.length && <p className="muted">{t('কোনো বিষয় পাওয়া যায়নি।')}</p>}
       </div>
     </div>
   );

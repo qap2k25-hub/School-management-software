@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type ReceiptData, type StudentDetailData } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { useLang } from '@/lib/i18n';
 import Ledger from '@/components/Ledger';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
@@ -12,6 +13,7 @@ import { classBn, money, toBn } from '@/lib/utils';
 export default function StudentDetailPage({ params }: { params: { row: string } }) {
   const row = params.row;
   const { bootstrap } = useBootstrap();
+  const { t } = useLang();
   const [d, setD] = useState<StudentDetailData | null>(null);
   const [err, setErr] = useState('');
   const [collectMonth, setCollectMonth] = useState<string | null>(null);
@@ -28,47 +30,47 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
   }, [row]);
 
   if (err) return <div className="err">{err}</div>;
-  if (!d) return <p>লোড হচ্ছে…</p>;
+  if (!d) return <p>{t('লোড হচ্ছে…')}</p>;
   const s = d.student;
 
   return (
     <div>
       <Link className="btn secondary small" href="/students">
-        ← ছাত্র তালিকা
+        {t('← ছাত্র তালিকা')}
       </Link>
       <h1 style={{ fontSize: 19 }}>
-        {s.name} — {s.className} ({classBn(s.className)}), রোল {toBn(s.roll)}
+        {s.name} — {s.className} ({classBn(s.className)}), {t('রোল')} {toBn(s.roll)}
       </h1>
       <div className="panel">
         <div className="rc-grid">
           <div>
-            <b>Unique ID:</b> {s.uniqueId}
+            <b>{t('Unique ID:')}</b> {s.uniqueId}
           </div>
           <div>
-            <b>মোবাইল:</b> {s.mobile}
+            <b>{t('মোবাইল:')}</b> {s.mobile}
           </div>
           <div>
-            <b>ভর্তি:</b> {s.admissionDate}
+            <b>{t('ভর্তি:')}</b> {s.admissionDate}
           </div>
           <div>
-            <b>মাসিক ফি:</b> {money(s.monthlyFee)}
+            <b>{t('মাসিক ফি:')}</b> {money(s.monthlyFee)}
           </div>
           <div>
-            <b>বিভাগ:</b> {s.division}
+            <b>{t('বিভাগ:')}</b> {s.division}
           </div>
           <div>
-            <b>প্রতিষ্ঠান:</b> {s.institution}
+            <b>{t('প্রতিষ্ঠান:')}</b> {s.institution}
           </div>
           <div>
-            <b>প্রোগ্রাম:</b> {s.program}
+            <b>{t('প্রোগ্রাম:')}</b> {s.program}
           </div>
           <div>
-            <b>মোট পরিশোধ:</b> {money(d.totalPaid)} • <b>মোট বকেয়া:</b> {money(d.totalDue)}
+            <b>{t('মোট পরিশোধ:')}</b> {money(d.totalPaid)} • <b>{t('মোট বকেয়া:')}</b> {money(d.totalDue)}
           </div>
         </div>
       </div>
       <div className="panel">
-        <h2>১২ মাসের লেজার</h2>
+        <h2>{t('১২ মাসের লেজার')}</h2>
         <Ledger
           ledger={d.ledger}
           onCollect={(m) => {
@@ -92,28 +94,30 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
       )}
       {receipt && (
         <div className="panel">
-          <h2>রশিদ — {receipt.receiptNo}</h2>
+          <h2>
+            {t('রশিদ')} — {receipt.receiptNo}
+          </h2>
           <Receipt receipt={receipt} />
           <div style={{ marginTop: 10 }}>
             <button className="btn" onClick={() => window.print()}>
-              প্রিন্ট
+              {t('প্রিন্ট')}
             </button>{' '}
             <Link className="btn secondary" href={`/receipt/${receipt.receiptNo}`}>
-              রশিদ পাতা
+              {t('রশিদ পাতা')}
             </Link>
           </div>
         </div>
       )}
       <div className="panel">
-        <h2>আদায়ের ইতিহাস</h2>
+        <h2>{t('আদায়ের ইতিহাস')}</h2>
         <table>
           <thead>
             <tr>
-              <th>রশিদ</th>
-              <th>তারিখ</th>
-              <th>মাস</th>
-              <th>খাত</th>
-              <th>টাকা</th>
+              <th>{t('রশিদ')}</th>
+              <th>{t('তারিখ')}</th>
+              <th>{t('মাস')}</th>
+              <th>{t('খাত')}</th>
+              <th>{t('টাকা')}</th>
             </tr>
           </thead>
           <tbody>

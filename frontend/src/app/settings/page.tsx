@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { api, type FeeSetupRow, type Settings } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
-import { CLASS_ORDER } from '@/lib/utils';
+import { useLang, type Lang } from '@/lib/i18n';
 
 export default function SettingsPage() {
   const { bootstrap, reload } = useBootstrap();
+  const { t, lang, setLang } = useLang();
   const [s, setS] = useState<Settings | null>(null);
   const [fees, setFees] = useState<FeeSetupRow[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
@@ -35,7 +36,7 @@ export default function SettingsPage() {
       setErr(r.error);
       return;
     }
-    setMsg('সেটিংস সংরক্ষিত হয়েছে।');
+    setMsg(t('সেটিংস সংরক্ষিত হয়েছে।'));
     reload();
   };
 
@@ -50,7 +51,7 @@ export default function SettingsPage() {
       setErr(r.error);
       return;
     }
-    setMsg(row.className + '-এর ফি সংরক্ষিত হয়েছে।');
+    setMsg(t('{cls}-এর ফি সংরক্ষিত হয়েছে।', { cls: row.className }));
     load();
   };
 
@@ -66,7 +67,7 @@ export default function SettingsPage() {
   };
 
   const delClass = async (n: string) => {
-    if (!confirm(n + ' শ্রেণি মুছবেন?')) return;
+    if (!confirm(n + ' ' + t('শ্রেণি মুছবেন?'))) return;
     const r = await api.del<{ deleted: boolean }>('/api/classes/' + encodeURIComponent(n));
     if (!r.ok) {
       setErr(r.error);
@@ -75,60 +76,76 @@ export default function SettingsPage() {
     load();
   };
 
-  if (!s) return <p>লোড হচ্ছে…</p>;
+  if (!s) return <p>{t('লোড হচ্ছে…')}</p>;
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>সেটিংস</h1>
+      <h1 style={{ fontSize: 19 }}>{t('সেটিংস')}</h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <p>
-        ডেটা মোড: <span className="badge">{bootstrap?.mode === 'postgres' ? 'PostgreSQL (নিজস্ব ডেটাবেস)' : bootstrap?.mode || '—'}</span>{' '}
-        <span className="muted">— এই ওয়েবসাইটের তথ্য নিজস্ব PostgreSQL-এ থাকে; Google Sheet-এর সাথে সিঙ্ক হয় না।</span>
+        {t('ডেটা মোড:')}{' '}
+        <span className="badge">{bootstrap?.mode === 'postgres' ? t('PostgreSQL (নিজস্ব ডেটাবেস)') : bootstrap?.mode || '—'}</span>{' '}
+        <span className="muted">{t('— এই ওয়েবসাইটের তথ্য নিজস্ব PostgreSQL-এ থাকে; Google Sheet-এর সাথে সিঙ্ক হয় না।')}</span>
       </p>
       <div className="panel">
-        <h2>প্রতিষ্ঠান</h2>
+        <h2>{t('ভাষা')}</h2>
+        <p className="muted">{t('ভাষা পরিবর্তন করলে পুরো ওয়েবসাইটের ভাষা বদলে যাবে।')}</p>
+        <p>
+          {t('বর্তমান ভাষা')}: <b>{lang === 'bn' ? 'বাংলা' : 'English'}</b>
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className={lang === 'bn' ? 'btn' : 'btn secondary'} onClick={() => setLang('bn' as Lang)}>
+            বাংলা
+          </button>
+          <button className={lang === 'en' ? 'btn' : 'btn secondary'} onClick={() => setLang('en' as Lang)}>
+            English
+          </button>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>{t('প্রতিষ্ঠান')}</h2>
         <div className="row">
           <div>
-            <label>প্রতিষ্ঠানের নাম</label>
+            <label>{t('প্রতিষ্ঠানের নাম')}</label>
             <input value={s.instituteName} onChange={(e) => setS({ ...s, instituteName: e.target.value })} />
           </div>
           <div>
-            <label>ঠিকানা</label>
+            <label>{t('ঠিকানা')}</label>
             <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
           </div>
         </div>
         <div className="row">
           <div>
-            <label>ফোন</label>
+            <label>{t('ফোন')}</label>
             <input value={s.phone} readOnly />
           </div>
           <div>
-            <label>ইমেইল</label>
+            <label>{t('ইমেইল')}</label>
             <input value={s.email} readOnly />
           </div>
           <div>
-            <label>শিক্ষাবর্ষ</label>
+            <label>{t('শিক্ষাবর্ষ')}</label>
             <input value={s.session} onChange={(e) => setS({ ...s, session: e.target.value })} />
           </div>
           <div>
-            <label>ভর্তি ফি</label>
+            <label>{t('ভর্তি ফি')}</label>
             <input type="number" value={s.admissionFee || 0} onChange={(e) => setS({ ...s, admissionFee: Number(e.target.value) })} />
           </div>
         </div>
         <button className="btn" onClick={save}>
-          সংরক্ষণ
+          {t('সংরক্ষণ')}
         </button>
       </div>
       <div className="panel">
-        <h2>ফি সেটআপ (মাসিক টিউশন ফি)</h2>
+        <h2>{t('ফি সেটআপ (মাসিক টিউশন ফি)')}</h2>
         <table>
           <thead>
             <tr>
-              <th>শ্রেণি</th>
-              <th>মাসিক ফি</th>
-              <th>ভর্তি ফি</th>
-              <th>অন্যান্য</th>
+              <th>{t('শ্রেণি')}</th>
+              <th>{t('মাসিক ফি')}</th>
+              <th>{t('ভর্তি ফি')}</th>
+              <th>{t('অন্যান্য')}</th>
               <th></th>
             </tr>
           </thead>
@@ -159,7 +176,7 @@ export default function SettingsPage() {
                 </td>
                 <td>
                   <button className="btn small" onClick={() => saveFee(f)}>
-                    সংরক্ষণ
+                    {t('সংরক্ষণ')}
                   </button>
                 </td>
               </tr>
@@ -168,7 +185,7 @@ export default function SettingsPage() {
         </table>
       </div>
       <div className="panel">
-        <h2>শ্রেণি তালিকা</h2>
+        <h2>{t('শ্রেণি তালিকা')}</h2>
         {classes.map((c) => (
           <span key={c} className="tag" style={{ margin: 3 }}>
             {c}{' '}
@@ -179,20 +196,20 @@ export default function SettingsPage() {
         ))}
         <div className="row" style={{ marginTop: 10 }}>
           <div>
-            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder="নতুন শ্রেণির নাম" />
+            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম')} />
           </div>
           <div style={{ flex: '0 0 auto' }}>
             <button className="btn" onClick={addClass}>
-              যোগ করুন
+              {t('যোগ করুন')}
             </button>
           </div>
         </div>
       </div>
       <div className="panel">
-        <h2>রুটিনের সেটিংস</h2>
+        <h2>{t('রুটিনের সেটিংস')}</h2>
         <div className="row">
           <div>
-            <label>দিন সংখ্যা (১–৩১)</label>
+            <label>{t('দিন সংখ্যা (১–৩১)')}</label>
             <input
               type="number"
               min="1"
@@ -202,62 +219,59 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label>প্রথম দিন</label>
+            <label>{t('প্রথম দিন')}</label>
             <input type="date" value={s.rangeStart} onChange={(e) => setS({ ...s, rangeStart: e.target.value })} />
           </div>
         </div>
         <button className="btn" onClick={save}>
-          সংরক্ষণ
+          {t('সংরক্ষণ')}
         </button>
       </div>
       <div className="panel">
-        <h2>SMS সেটিংস</h2>
-        <p className="err">
-          SMS পাঠানো কনফিগার করা হয়নি — কোনো SMS টোকেন সংরক্ষিত নেই, তাই এই অ্যাপ থেকে SMS পাঠানো হবে না। নিচের ফিল্ডগুলো শুধু
-          টেমপ্লেট/সেটিংস সংরক্ষণের জন্য।
-        </p>
+        <h2>{t('SMS সেটিংস')}</h2>
+        <p className="err">{t('SMS পাঠানো কনফিগার করা হয়নি — কোনো SMS টোকেন সংরক্ষিত নেই, তাই এই অ্যাপ থেকে SMS পাঠানো হবে না। নিচের ফিল্ডগুলো শুধু টেমপ্লেট/সেটিংস সংরক্ষণের জন্য।')}</p>
         <div className="row">
           <div>
-            <label>Sender ID</label>
+            <label>{t('Sender ID')}</label>
             <input value={s.smsSenderId || 'QAP'} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
           </div>
           <div>
-            <label>টোকেন সংরক্ষিত?</label>
-            <input value={s.smsTokenSaved ? 'হ্যাঁ' : 'না'} readOnly />
+            <label>{t('টোকেন সংরক্ষিত?')}</label>
+            <input value={s.smsTokenSaved ? t('হ্যাঁ') : t('না')} readOnly />
           </div>
         </div>
-        <label>ফি টেমপ্লেট</label>
+        <label>{t('ফি টেমপ্লেট')}</label>
         <textarea rows={2} value={s.smsFeeTemplate || ''} onChange={(e) => setS({ ...s, smsFeeTemplate: e.target.value })} />
-        <label>চেক-ইন টেমপ্লেট</label>
+        <label>{t('চেক-ইন টেমপ্লেট')}</label>
         <textarea rows={2} value={s.smsCheckInTemplate || ''} onChange={(e) => setS({ ...s, smsCheckInTemplate: e.target.value })} />
-        <label>চেক-আউট টেমপ্লেট</label>
+        <label>{t('চেক-আউট টেমপ্লেট')}</label>
         <textarea rows={2} value={s.smsCheckOutTemplate || ''} onChange={(e) => setS({ ...s, smsCheckOutTemplate: e.target.value })} />
-        <label>জন্মদিন টেমপ্লেট</label>
+        <label>{t('জন্মদিন টেমপ্লেট')}</label>
         <textarea rows={2} value={s.smsBirthdayTemplate || ''} onChange={(e) => setS({ ...s, smsBirthdayTemplate: e.target.value })} />
-        <label>রেজাল্ট টেমপ্লেট</label>
+        <label>{t('রেজাল্ট টেমপ্লেট')}</label>
         <textarea rows={2} value={s.smsResultTemplate || ''} onChange={(e) => setS({ ...s, smsResultTemplate: e.target.value })} />
         <div className="row">
           <div>
             <label>
-              <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoFee} onChange={(e) => setS({ ...s, autoFee: e.target.checked })} /> অটো
-              ফি SMS
+              <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoFee} onChange={(e) => setS({ ...s, autoFee: e.target.checked })} />{' '}
+              {t('অটো ফি SMS')}
             </label>
           </div>
           <div>
             <label>
               <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoAttendance} onChange={(e) => setS({ ...s, autoAttendance: e.target.checked })} />{' '}
-              অটো হাজিরা SMS
+              {t('অটো হাজিরা SMS')}
             </label>
           </div>
           <div>
             <label>
               <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoBirthday} onChange={(e) => setS({ ...s, autoBirthday: e.target.checked })} />{' '}
-              অটো জন্মদিন SMS
+              {t('অটো জন্মদিন SMS')}
             </label>
           </div>
         </div>
         <button className="btn" onClick={save}>
-          সংরক্ষণ
+          {t('সংরক্ষণ')}
         </button>
       </div>
     </div>

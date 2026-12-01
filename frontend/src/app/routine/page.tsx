@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 
 const key = (c: string, d: number, p: number) => c + '|' + d + '|' + p;
@@ -25,6 +26,7 @@ interface DatedRow {
 }
 
 export default function RoutinePage() {
+  const { t } = useLang();
   const [saved, setSaved] = useState<RoutineCell[] | null>(null);
   const [draft, setDraft] = useState<Record<string, DraftCell>>({});
   const [savedTimes, setSavedTimes] = useState<PeriodTime[]>([]);
@@ -121,7 +123,7 @@ export default function RoutinePage() {
     if (!edit) return;
     const conf = conflictFor(edit.dayIndex, edit.period, edit.teacher, cls);
     if (conf) {
-      setErr('শিক্ষক-সংঘর্ষ: ' + edit.teacher + ' একই সময়ে ' + conf + ' শ্রেণিতেও আছেন।');
+      setErr(t('শিক্ষক-সংঘর্ষ: {t} একই সময়ে {c} শ্রেণিতেও আছেন।', { t: edit.teacher, c: conf }));
       return;
     }
     setDraft({ ...draft, [key(cls, edit.dayIndex, edit.period)]: { subject: edit.subject, teacher: edit.teacher } });
@@ -187,12 +189,12 @@ export default function RoutinePage() {
       setErr(r.error);
       return;
     }
-    setMsg('রুটিন সংরক্ষিত হয়েছে।');
+    setMsg(t('রুটিন সংরক্ষিত হয়েছে।'));
     load();
   };
 
   const discard = () => {
-    if (!confirm('অসংরক্ষিত সব পরিবর্তন বাতিল করবেন?')) return;
+    if (!confirm(t('অসংরক্ষিত সব পরিবর্তন বাতিল করবেন?'))) return;
     load();
     setEdit(null);
     setMsg('');
@@ -228,7 +230,7 @@ export default function RoutinePage() {
           <tr key={'ex-' + idx}>
             {dayCell}
             <td className="off" colSpan={periods.length}>
-              পরীক্ষা
+              {t('পরীক্ষা')}
             </td>
           </tr>
         );
@@ -237,7 +239,7 @@ export default function RoutinePage() {
           <tr key={'off-' + idx}>
             {dayCell}
             <td className="off" colSpan={periods.length}>
-              ছুটি
+              {t('ছুটি')}
             </td>
           </tr>
         );
@@ -276,16 +278,16 @@ export default function RoutinePage() {
     return rows;
   };
 
-  if (!saved) return <p>লোড হচ্ছে…</p>;
+  if (!saved) return <p>{t('লোড হচ্ছে…')}</p>;
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>রুটিন</h1>
+      <h1 style={{ fontSize: 19 }}>{t('রুটিন')}</h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div className="row no-print">
         <div>
-          <label>শ্রেণি</label>
+          <label>{t('শ্রেণি')}</label>
           <select
             value={cls}
             onChange={(e) => {
@@ -302,42 +304,42 @@ export default function RoutinePage() {
           </select>
         </div>
         <div>
-          <label>ভিউ</label>
+          <label>{t('ভিউ')}</label>
           <select value={view} onChange={(e) => setView(e.target.value as 'weekly' | 'dated')}>
-            <option value="weekly">সাপ্তাহিক</option>
-            <option value="dated">তারিখভিত্তিক</option>
+            <option value="weekly">{t('সাপ্তাহিক')}</option>
+            <option value="dated">{t('তারিখভিত্তিক')}</option>
           </select>
         </div>
         <div>
-          <label>প্রথম দিন</label>
+          <label>{t('প্রথম দিন')}</label>
           <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} />
         </div>
         <div>
-          <label>দিন সংখ্যা (১–৩১)</label>
+          <label>{t('দিন সংখ্যা (১–৩১)')}</label>
           <input type="number" min="1" max="31" value={rangeDays} onChange={(e) => setRangeDays(Number(e.target.value))} />
         </div>
       </div>
       {dirtyCount > 0 && (
-        <div className="okmsg" style={{ background: '#fff8e1', borderColor: '#e8cf7a', color: '#6b4e00' }}>
-          <span className="dirty-mark">● অসংরক্ষিত পরিবর্তন: {toBn(dirtyCount)}টি</span> — Save Routine চাপলে সংরক্ষিত হবে। প্রিন্ট/PDF-এ শুধু
-          সংরক্ষিত তথ্য দেখাবে।
+        <div className="okmsg dirty-banner">
+          <span className="dirty-mark">● {t('অসংরক্ষিত পরিবর্তন: {n}টি', { n: toBn(dirtyCount) })}</span> —{' '}
+          {t('Save Routine চাপলে সংরক্ষিত হবে। প্রিন্ট/PDF-এ শুধু সংরক্ষিত তথ্য দেখাবে।')}
         </div>
       )}
       <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
-          Save Routine {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
         </button>
         <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
-          Discard
+          {t('পরিবর্তন বাতিল')}
         </button>
         <button className="btn secondary" onClick={addPeriod}>
-          ＋ Add Period ({cls})
+          {t('＋ পিরিয়ড যোগ করুন')} ({cls})
         </button>
         <button className="btn secondary" onClick={removePeriod}>
-          {confirmRemove ? 'নিশ্চিত? আবার চাপুন — শেষ পিরিয়ড মুছবে' : '− Remove Period'}
+          {confirmRemove ? t('নিশ্চিত? আবার চাপুন — শেষ পিরিয়ড মুছবে') : t('− পিরিয়ড মুছুন')}
         </button>
         <button className="btn secondary" onClick={() => window.print()}>
-          প্রিন্ট / PDF
+          {t('প্রিন্ট / PDF')}
         </button>
       </div>
       <div className="routine-wrap">
@@ -347,14 +349,14 @@ export default function RoutinePage() {
           </div>
           <div className="routine-head">
             <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
-            <div style={{ fontWeight: 700 }}>অনুসন্ধানী শিক্ষালয় পাবনা</div>
-            <div>আদর্শ কোচিং বিভাগ</div>
-            <div>শিবপুর, আটঘরিয়া, পাবনা</div>
+            <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+            <div>{t('আদর্শ কোচিং বিভাগ')}</div>
+            <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
             <div style={{ marginTop: 6 }}>
-              শ্রেণীঃ {cls} ({classBn(cls)}) &nbsp;&nbsp; বিভাগঃ — &nbsp;&nbsp;{' '}
+              {t('শ্রেণীঃ')} {cls} ({classBn(cls)}) &nbsp;&nbsp; {t('বিভাগঃ')} — &nbsp;&nbsp;{' '}
               {view === 'dated'
-                ? 'তারিখ: ' + fmtDateBn(rangeStart) + ' থেকে ' + toBn(rangeDays) + ' দিন'
-                : 'সাপ্তাহিক রুটিন'}
+                ? t('তারিখ: {start} থেকে {days} দিন', { start: fmtDateBn(rangeStart), days: toBn(rangeDays) })
+                : t('সাপ্তাহিক রুটিন')}
             </div>
           </div>
           <table className="routine-table">
@@ -362,42 +364,42 @@ export default function RoutinePage() {
               <tr>
                 <th style={{ width: 110 }}>
                   <div className="corner">
-                    <span className="t">সময়</span>
-                    <span className="b">বার</span>
+                    <span className="t">{t('সময়')}</span>
+                    <span className="b">{t('বার')}</span>
                   </div>
                 </th>
                 {periods.map((p) => {
-                  const t = timeFor(p);
+                  const t2 = timeFor(p);
                   return (
                     <th key={p}>
-                      {toBn(t.start)}-{toBn(t.end)}
+                      {toBn(t2.start)}-{toBn(t2.end)}
                       <br />
-                      <span style={{ fontWeight: 400 }}>{toBn(p)}ম ঘণ্টা</span>
+                      <span style={{ fontWeight: 400 }}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</span>
                     </th>
                   );
                 })}
               </tr>
               <tr>
-                <th>সকাল</th>
+                <th>{t('সকাল')}</th>
                 {periods.map((p) => (
-                  <th key={p}>{toBn(p)}ম ঘণ্টা</th>
+                  <th key={p}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</th>
                 ))}
               </tr>
             </thead>
             <tbody>{view === 'weekly' ? renderRows(WEEK_ORDER.map((di) => ({ di }))) : renderRows(datedRows())}</tbody>
           </table>
-          <p style={{ marginTop: 10 }}>বিঃদ্রঃ রুটিন পরিবর্তনশীল; পরীক্ষার দিন ও ছুটির দিনে ক্লাস হবে না।</p>
+          <p style={{ marginTop: 10 }}>{t('বিঃদ্রঃ রুটিন পরিবর্তনশীল; পরীক্ষার দিন ও ছুটির দিনে ক্লাস হবে না।')}</p>
         </div>
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
-        <h2>Period Times (সব শ্রেণির জন্য একই)</h2>
-        {times.map((t, i) => (
-          <div className="row" key={t.period}>
+        <h2>{t('Period Times (সব শ্রেণির জন্য একই)')}</h2>
+        {times.map((tm, i) => (
+          <div className="row" key={tm.period}>
             <div>
-              <label>পিরিয়ড {toBn(t.period)} — শুরু</label>
+              <label>{t('পিরিয়ড {n} — শুরু', { n: toBn(tm.period) })}</label>
               <input
                 type="time"
-                value={t.start}
+                value={tm.start}
                 onChange={(e) => {
                   const nt = [...times];
                   nt[i] = { ...nt[i], start: e.target.value };
@@ -406,10 +408,10 @@ export default function RoutinePage() {
               />
             </div>
             <div>
-              <label>পিরিয়ড {toBn(t.period)} — শেষ</label>
+              <label>{t('পিরিয়ড {n} — শেষ', { n: toBn(tm.period) })}</label>
               <input
                 type="time"
-                value={t.end}
+                value={tm.end}
                 onChange={(e) => {
                   const nt = [...times];
                   nt[i] = { ...nt[i], end: e.target.value };
@@ -419,18 +421,16 @@ export default function RoutinePage() {
             </div>
           </div>
         ))}
-        <p className="muted">সময় পরিবর্তন করলে সব শ্রেণির একই পিরিয়ডের সময় বদলে যাবে — Save Routine চাপলে সংরক্ষিত হবে।</p>
+        <p className="muted">{t('সময় পরিবর্তন করলে সব শ্রেণির একই পিরিয়ডের সময় বদলে যাবে — Save Routine চাপলে সংরক্ষিত হবে।')}</p>
       </div>
       {edit && (
         <div className="panel">
-          <h2>
-            সেল সম্পাদনা — {DAY_NAMES[edit.dayIndex]}, পিরিয়ড {toBn(edit.period)} ({cls})
-          </h2>
+          <h2>{t('সেল সম্পাদনা — {day}, পিরিয়ড {p} ({cls})', { day: DAY_NAMES[edit.dayIndex], p: toBn(edit.period), cls })}</h2>
           <div className="row">
             <div>
-              <label>বিষয়</label>
+              <label>{t('বিষয়')}</label>
               <select value={edit.subject} onChange={(e) => setEdit({ ...edit, subject: e.target.value })}>
-                <option value="">— খালি —</option>
+                <option value="">{t('— খালি —')}</option>
                 {subjectOptions().map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -439,24 +439,26 @@ export default function RoutinePage() {
               </select>
             </div>
             <div>
-              <label>শিক্ষক (তালিকা বা নিজে লিখুন)</label>
+              <label>{t('শিক্ষক (তালিকা বা নিজে লিখুন)')}</label>
               <input
                 list="tlist"
                 value={edit.teacher}
                 onChange={(e) => setEdit({ ...edit, teacher: e.target.value })}
-                placeholder="শিক্ষকের নাম"
+                placeholder={t('শিক্ষকের নাম')}
               />
               <datalist id="tlist">
-                {teachers.map((t) => (
-                  <option key={t.row} value={t.name} />
+                {teachers.map((tc) => (
+                  <option key={tc.row} value={tc.name} />
                 ))}
               </datalist>
             </div>
           </div>
           {edit.teacher && conflictFor(edit.dayIndex, edit.period, edit.teacher, cls) && (
             <div className="err">
-              শিক্ষক-সংঘর্ষ: {edit.teacher} একই সময়ে {conflictFor(edit.dayIndex, edit.period, edit.teacher, cls)} শ্রেণিতে আছেন — এই শিক্ষক নেওয়া
-              যাবে না।
+              {t('শিক্ষক-সংঘর্ষ: {t} একই সময়ে {c} শ্রেণিতে আছেন — এই শিক্ষক নেওয়া যাবে না।', {
+                t: edit.teacher,
+                c: conflictFor(edit.dayIndex, edit.period, edit.teacher, cls) || '',
+              })}
             </div>
           )}
           <div style={{ marginTop: 12 }}>
@@ -465,23 +467,23 @@ export default function RoutinePage() {
               disabled={!!(edit.teacher && conflictFor(edit.dayIndex, edit.period, edit.teacher, cls))}
               onClick={saveCell}
             >
-              সেলে বসান (ড্রাফট)
+              {t('সেলে বসান (ড্রাফট)')}
             </button>{' '}
             <button className="btn secondary" onClick={() => setEdit({ ...edit, subject: '', teacher: '' })}>
-              Clear
+              {t('খালি করুন')}
             </button>{' '}
             <button className="btn secondary" onClick={() => setEdit(null)}>
-              বন্ধ
+              {t('বন্ধ')}
             </button>
           </div>
         </div>
       )}
       <div className="no-print" style={{ display: 'flex', gap: 8, margin: '10px 0' }}>
         <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
-          Save Routine {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
         </button>
         <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
-          Discard
+          {t('পরিবর্তন বাতিল')}
         </button>
       </div>
     </div>

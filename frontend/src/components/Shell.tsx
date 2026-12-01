@@ -4,32 +4,52 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { useLang } from '@/lib/i18n';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
 const THEME_KEY = 'qap-theme';
 
+function readStoredTheme(): 'light' | 'dark' {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function applyTheme(next: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    /* storage unavailable — theme still applies for this visit */
+  }
+}
+
 function ThemeToggle() {
+  const { t } = useLang();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mounted, setMounted] = useState(false);
 
+  // Self-heal on mount: the <head> script normally sets data-theme before
+  // first paint, but if it ever misses (cached page, blocked script), the
+  // stored choice is applied here so the toggle icon and the page can never
+  // disagree — that disagreement is what made the toggle look broken.
   useEffect(() => {
+    const stored = readStoredTheme();
+    document.documentElement.setAttribute('data-theme', stored);
+    setTheme(stored);
     setMounted(true);
-    try {
-      setTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
-    } catch {
-      setTheme('light');
-    }
   }, []);
 
   const toggle = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+    // The DOM attribute is the source of truth, not the React state, so the
+    // toggle always flips the theme the page is actually showing.
+    const current =
+      document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
     setTheme(next);
-    document.documentElement.setAttribute('data-theme', next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* storage unavailable — theme still applies for this visit */
-    }
   };
 
   const isDark = mounted && theme === 'dark';
@@ -38,8 +58,8 @@ function ThemeToggle() {
       type="button"
       className="theme-toggle"
       onClick={toggle}
-      aria-label={isDark ? 'লাইট মোড' : 'নাইট মোড'}
-      title={isDark ? 'লাইট মোড' : 'নাইট মোড'}
+      aria-label={isDark ? t('লাইট মোড') : t('নাইট মোড')}
+      title={isDark ? t('লাইট মোড') : t('নাইট মোড')}
     >
       {isDark ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -55,27 +75,13 @@ function ThemeToggle() {
   );
 }
 
-export const NAV: [string, string][] = [
-  ['/', 'ড্যাশবোর্ড'],
-  ['/students', 'ছাত্রছাত্রী'],
-  ['/collect', 'ফি আদায়'],
-  ['/dues', 'বকেয়া তালিকা'],
-  ['/payments', 'আদায়ের ইতিহাস'],
-  ['/expenses', 'ব্যয়ের হিসাব'],
-  ['/teachers', 'শিক্ষক'],
-  ['/routine', 'রুটিন'],
-  ['/subjects', 'বিষয় ও শ্রেণি'],
-  ['/reports', 'রিপোর্ট'],
-  ['/settings', 'সেটিংস'],
-];
-
-export const TITLES: Record<string, string> = {
+const NAV_HREFS = ['/', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/subjects', '/reports', '/settings'];
+const NAV_LABELS: Record<string, string> = {
   '/': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
   '/collect': 'ফি আদায়',
   '/dues': 'বকেয়া তালিকা',
   '/payments': 'আদায়ের ইতিহাস',
-  '/receipt': 'ফি রশিদ',
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
   '/routine': 'রুটিন',
@@ -83,10 +89,15 @@ export const TITLES: Record<string, string> = {
   '/reports': 'রিপোর্ট',
   '/settings': 'সেটিংস',
 };
+const TITLE_LABELS: Record<string, string> = {
+  ...NAV_LABELS,
+  '/receipt': 'ফি রশিদ',
+};
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { bootstrap } = useBootstrap();
+  const { t } = useLang();
   const [navOpen, setNavOpen] = useState(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
@@ -104,10 +115,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [navOpen]);
 
-  const titleKey = Object.keys(TITLES)
+  const titleKey = Object.keys(TITLE_LABELS)
     .filter((k) => k !== '/')
     .find((k) => pathname === k || pathname.startsWith(k + '/'));
-  const title = titleKey ? TITLES[titleKey] : TITLES['/'];
+  const title = titleKey ? t(TITLE_LABELS[titleKey]) : t(TITLE_LABELS['/']);
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -120,29 +131,29 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="layout">
       {navOpen && <div className="nav-overlay" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <aside className={`sidebar no-print${navOpen ? ' open' : ''}`}>
-        <button type="button" className="nav-close" onClick={() => setNavOpen(false)} aria-label="মেনু বন্ধ করুন">
+        <button type="button" className="nav-close" onClick={() => setNavOpen(false)} aria-label={t('মেনু বন্ধ করুন')}>
           ✕
         </button>
         <div className="brand">
           <img src="/qap-logo.png" alt="QAP logo" />
           <div>
-            <b>{bootstrap?.settings?.instituteName || 'অনুসন্ধানী শিক্ষালয় পাবনা'}</b>
+            <b>{bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
             <small>
-              আদর্শ কোচিং বিভাগ
+              {t('আদর্শ কোচিং বিভাগ')}
               <br />
-              শিবপুর বাজার, আটঘরিয়া, পাবনা
+              {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}
             </small>
           </div>
         </div>
         <nav className="nav">
-          {NAV.map(([href, label]) => (
+          {NAV_HREFS.map((href) => (
             <Link key={href} href={href} className={isActive(href) ? 'active' : ''}>
-              {label}
+              {t(NAV_LABELS[href])}
             </Link>
           ))}
         </nav>
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
-          স্কুল ম্যানেজমেন্ট সফটওয়্যার
+          {t('স্কুল ম্যানেজমেন্ট সফটওয়্যার')}
           <br />
           Quest Academy Pabna (QAP)
         </div>
@@ -154,7 +165,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               type="button"
               className="menu-btn"
               onClick={() => setNavOpen(true)}
-              aria-label="মেনু"
+              aria-label={t('মেনু')}
               aria-expanded={navOpen}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

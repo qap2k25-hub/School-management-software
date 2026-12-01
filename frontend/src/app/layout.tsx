@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { BootstrapProvider } from '@/components/BootstrapProvider';
+import { LanguageProvider } from '@/lib/i18n';
 import Shell from '@/components/Shell';
 
 export const metadata: Metadata = {
@@ -8,19 +9,25 @@ export const metadata: Metadata = {
   description: 'Quest Academy Pabna — স্কুল ম্যানেজমেন্ট (বেতন, রশিদ, রুটিন, শিক্ষক, ব্যয়)',
 };
 
+// The theme script MUST live in <head> so it runs before any CSS or body
+// content is parsed — that is what prevents a flash of the wrong theme.
+// suppressHydrationWarning on <html> is the standard Next.js pattern for
+// theme scripts: the server renders <html> without data-theme, the script
+// adds it on the client, and React must not treat that as a mismatch.
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="bn">
+    <html lang="bn" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
-        {/* Apply the saved theme before first paint so there is no flash. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`,
-          }}
-        />
-        <BootstrapProvider>
-          <Shell>{children}</Shell>
-        </BootstrapProvider>
+        <LanguageProvider>
+          <BootstrapProvider>
+            <Shell>{children}</Shell>
+          </BootstrapProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

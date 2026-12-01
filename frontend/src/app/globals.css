@@ -138,6 +138,9 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .corner .b { position: absolute; bottom: 2px; left: 4px; font-size: 12px; }
 .corner::after { content: ''; position: absolute; left: 0; top: 0; width: 141%; height: 1px; background: #16294a; transform: rotate(24deg); transform-origin: top left; }
 .dirty-mark { color: #b97e00; font-weight: 700; }
+/* Unsaved-changes banner — adapts to night mode (was a hardcoded light inline style). */
+.dirty-banner { background: #fff8e1; border-color: #e8cf7a; color: #6b4e00; }
+html[data-theme='dark'] .dirty-banner { background: #3d3410; border-color: #6b5a1f; color: #f0d48a; }
 
 /* Receipt print */
 .receipt-area { background: #fff; }

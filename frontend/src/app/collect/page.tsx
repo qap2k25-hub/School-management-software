@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, type LedgerData, type ReceiptData, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
+import { useLang } from '@/lib/i18n';
 import Ledger from '@/components/Ledger';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
@@ -13,6 +14,7 @@ function CollectFeeInner() {
   const searchParams = useSearchParams();
   const presetRow = searchParams.get('studentRow');
   const { bootstrap } = useBootstrap();
+  const { t } = useLang();
   const [q, setQ] = useState('');
   const [list, setList] = useState<Student[]>([]);
   const [sel, setSel] = useState<Student | null>(null);
@@ -47,22 +49,22 @@ function CollectFeeInner() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>ফি আদায়</h1>
+      <h1 style={{ fontSize: 19 }}>{t('ফি আদায়')}</h1>
       {err && <div className="err">{err}</div>}
       <div className="panel">
-        <label>ছাত্র খুঁজুন</label>
+        <label>{t('ছাত্র খুঁজুন')}</label>
         <input
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             search(e.target.value);
           }}
-          placeholder="নাম বা রোল লিখুন"
+          placeholder={t('নাম বা রোল লিখুন')}
         />
         <div style={{ marginTop: 8 }}>
           {list.slice(0, 8).map((s) => (
             <button key={s.row} className="btn small secondary" style={{ margin: '2px' }} onClick={() => pick(s)}>
-              {s.name} — {s.className}, রোল {toBn(s.roll)}
+              {s.name} — {s.className}, {t('রোল')} {toBn(s.roll)}
             </button>
           ))}
         </div>
@@ -70,7 +72,7 @@ function CollectFeeInner() {
       {sel && (
         <div className="panel">
           <h2>
-            {sel.name} ({sel.className}, রোল {toBn(sel.roll)}) — {sel.uniqueId}
+            {sel.name} ({sel.className}, {t('রোল')} {toBn(sel.roll)}) — {sel.uniqueId}
           </h2>
           <Ledger ledger={ledger} onCollect={(m) => setPreset(m)} />
         </div>
@@ -92,11 +94,13 @@ function CollectFeeInner() {
       )}
       {receipt && (
         <div className="panel">
-          <h2>রশিদ — {receipt.receiptNo}</h2>
+          <h2>
+            {t('রশিদ')} — {receipt.receiptNo}
+          </h2>
           <Receipt receipt={receipt} />
           <div style={{ marginTop: 10 }}>
             <button className="btn" onClick={() => window.print()}>
-              প্রিন্ট / PDF
+              {t('প্রিন্ট / PDF')}
             </button>
           </div>
         </div>
@@ -106,8 +110,9 @@ function CollectFeeInner() {
 }
 
 export default function CollectFeePage() {
+  const { t } = useLang();
   return (
-    <Suspense fallback={<p>লোড হচ্ছে…</p>}>
+    <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <CollectFeeInner />
     </Suspense>
   );
