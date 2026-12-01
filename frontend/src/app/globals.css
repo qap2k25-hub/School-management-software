@@ -116,13 +116,16 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; background: #e3ecf5; }
 .tag.paid { background: #cdeeda; } .tag.due { background: #f8d0d0; } .tag.partly { background: #f7e8b0; } .tag.upcoming { background: #d7dee8; } .tag.not-admitted { background: #ddd; }
 
-/* Routine */
-.routine-wrap { position: relative; overflow: auto; }
+/* Routine sheet fit-to-width: on narrow screens the sheet is scaled down so the
+   whole A4 sheet is visible (nothing cut off); desktop is untouched (scale 1). */
+.routine-fit { position: relative; }
+.routine-fit.fitted { overflow: hidden; padding: 6px; box-sizing: border-box; }
 .routine-sheet { position: relative; background: #fff; border: 3px double #16294a; outline: 1px solid #16294a; outline-offset: 4px; padding: 14px; min-width: 760px; }
 .routine-sheet .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
 .routine-sheet .wm img { width: 340px; height: 340px; opacity: .06; object-fit: contain; }
 .routine-sheet > * { position: relative; z-index: 1; }
-.routine-head { text-align: center; border-bottom: 2px solid #16294a; padding-bottom: 8px; margin-bottom: 10px; }
+.routine-head { text-align: center; padding-bottom: 8px; }
+.routine-classline { text-align: left; font-weight: 700; margin: 2px 0 10px; }
 .routine-head .en { font-weight: 800; letter-spacing: 1px; }
 .routine-table { width: 100%; border-collapse: collapse; }
 .routine-table th, .routine-table td { border: 1px solid #16294a; padding: 6px; text-align: center; }
@@ -133,10 +136,12 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .routine-table td.cell.dirty { background: #fff3cd; outline: 2px solid #d99a00; outline-offset: -2px; }
 .routine-table td.cell .subj { font-weight: 700; }
 .routine-table td.cell .tchr { font-size: 12px; color: #33465f; }
-.corner { position: relative; height: 44px; }
-.corner .t { position: absolute; top: 2px; right: 4px; font-size: 12px; }
-.corner .b { position: absolute; bottom: 2px; left: 4px; font-size: 12px; }
-.corner::after { content: ''; position: absolute; left: 0; top: 0; width: 141%; height: 1px; background: #16294a; transform: rotate(24deg); transform-origin: top left; }
+/* Diagonal corner cell (সময় top-right / বার bottom-left). The diagonal is a
+   background gradient so it always spans the cell, however tall it is
+   (the cell spans the 3 header rows). */
+.routine-table th.corner-cell { position: relative; background-image: linear-gradient(to bottom right, transparent calc(50% - .5px), #16294a calc(50% - .5px), #16294a calc(50% + .5px), transparent calc(50% + .5px)); }
+.corner-cell .c-tr { position: absolute; top: 4px; right: 6px; font-size: 12px; font-weight: 700; }
+.corner-cell .c-bl { position: absolute; bottom: 4px; left: 6px; font-size: 12px; font-weight: 700; }
 .dirty-mark { color: #b97e00; font-weight: 700; }
 /* Unsaved-changes banner — adapts to night mode (was a hardcoded light inline style). */
 .dirty-banner { background: #fff8e1; border-color: #e8cf7a; color: #6b4e00; }
@@ -166,6 +171,9 @@ html[data-theme='dark'] .dirty-banner { background: #3d3410; border-color: #6b5a
   .print-area { position: absolute !important; left: 0; top: 0; width: 100%; }
   .print-area .receipt-copies { border-color: #000; }
   .no-print { display: none !important; }
+  /* The on-screen fit-to-width scale must not affect print (A4). */
+  .routine-fit { overflow: visible !important; padding: 0 !important; height: auto !important; }
+  .routine-sheet { transform: none !important; }
 }
 @page { size: A4 landscape; margin: 10mm; }
 
@@ -212,13 +220,12 @@ html[data-theme='dark'] .tag.upcoming { background: #2a3f5f; }
 html[data-theme='dark'] .tag.not-admitted { background: #333a45; color: #c6d2e4; }
 /* Routine sheet in night mode (screen only — print stays black-on-white, see below) */
 html[data-theme='dark'] .routine-sheet { background: #16294a; border-color: #c6d2e4; outline-color: #c6d2e4; }
-html[data-theme='dark'] .routine-head { border-bottom-color: #c6d2e4; }
 html[data-theme='dark'] .routine-table th, html[data-theme='dark'] .routine-table td { border-color: #3a4f6e; }
 html[data-theme='dark'] .routine-table th { background: #1e3a5f; color: #dbe4f0; }
 html[data-theme='dark'] .routine-table td.daycol, html[data-theme='dark'] .routine-table td.off { background: #1e3a5f; }
 html[data-theme='dark'] .routine-table td.cell .tchr { color: #9fb0c8; }
 html[data-theme='dark'] .routine-table td.cell.dirty { background: #3d3410; }
-html[data-theme='dark'] .corner::after { background: #c6d2e4; }
+html[data-theme='dark'] .routine-table th.corner-cell { background-image: linear-gradient(to bottom right, transparent calc(50% - .5px), #c6d2e4 calc(50% - .5px), #c6d2e4 calc(50% + .5px), transparent calc(50% + .5px)); }
 html[data-theme='dark'] .dirty-mark { color: #e8b93a; }
 /* Receipts stay black-on-white paper on screen too */
 html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
@@ -228,11 +235,80 @@ html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
   html[data-theme='dark'] body { background: #fff !important; color: #000 !important; }
   html[data-theme='dark'] .print-area { background: #fff !important; color: #000 !important; }
   html[data-theme='dark'] .print-area .routine-sheet { background: #fff !important; color: #000 !important; border-color: #16294a !important; outline-color: #16294a !important; }
-  html[data-theme='dark'] .print-area .routine-head { border-bottom-color: #16294a !important; }
   html[data-theme='dark'] .print-area .routine-table th, html[data-theme='dark'] .print-area .routine-table td { border-color: #16294a !important; }
   html[data-theme='dark'] .print-area .routine-table th, html[data-theme='dark'] .print-area .routine-table td.daycol, html[data-theme='dark'] .print-area .routine-table td.off { background: #d7dee8 !important; color: #16294a !important; }
   html[data-theme='dark'] .print-area .routine-table td.cell .tchr { color: #33465f !important; }
   html[data-theme='dark'] .print-area .routine-table td.cell.dirty { background: #fff !important; outline: none !important; }
-  html[data-theme='dark'] .print-area .corner::after { background: #16294a !important; }
+  html[data-theme='dark'] .print-area .routine-table th.corner-cell { background-image: linear-gradient(to bottom right, transparent calc(50% - .5px), #16294a calc(50% - .5px), #16294a calc(50% + .5px), transparent calc(50% + .5px)) !important; }
   html[data-theme='dark'] .print-area .receipt-area { background: #fff !important; color: #000 !important; }
+}
+
+/* ---- Dashboard (professional redesign) ---- */
+.dashboard .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.dashboard .dash-title { font-size: 24px; font-weight: 800; margin: 0; color: #16294a; line-height: 1.2; }
+.dashboard .dash-sub { margin: 4px 0 0; color: #5b6b82; font-size: 14px; }
+.dashboard .dash-month { min-width: 210px; }
+.dashboard .dash-month label { margin: 0 0 4px; }
+.dashboard .dash-month input { margin: 0; }
+.dashboard .cards { grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.dashboard .card { border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(22,41,74,.07), 0 4px 14px rgba(22,41,74,.04); }
+.dashboard .card h3 { margin: 0; font-size: 14px; font-weight: 600; color: #33465f; }
+.dashboard .card .big { font-size: 30px; line-height: 1.15; margin: 10px 0 4px; }
+.stat-head { display: flex; align-items: center; gap: 10px; }
+.stat-ic { width: 38px; height: 38px; min-width: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.stat-ic svg { width: 20px; height: 20px; display: block; }
+.ic-navy { background: #e3ecf5; color: #1e3a5f; }
+.ic-teal { background: #e6f4f1; color: #0f766e; }
+.ic-green { background: #e6f4ea; color: #2e7d46; }
+.ic-amber { background: #fdf0e0; color: #b45309; }
+.dashboard .panel { padding: 18px; }
+.dashboard .panel h2 { font-size: 16px; margin: 0 0 12px; }
+.dashboard .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.dashboard .panel-head h2 { margin: 0; }
+.chart-legend { display: flex; gap: 14px; align-items: center; font-size: 13px; color: #5b6b82; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.dot-collected { background: #1e3a5f; }
+.dot-pending { background: #d9930d; }
+.dashboard .bar-chart { height: 170px; }
+.fill-stack { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 4px 4px 0 0; overflow: hidden; }
+.fill-stack .seg { width: 100%; }
+.seg-collected { background: #1e3a5f; }
+.seg-pending { background: #d9930d; }
+.seg-empty { background: #d7dee8; height: 3px; }
+.dashboard table th { font-size: 12px; font-weight: 700; color: #5b6b82; background: transparent; border-bottom: 1px solid #d7dee8; padding: 8px 10px; }
+.dashboard table td { padding: 10px; border-bottom: 1px solid #e6ebf2; }
+.dashboard table tbody tr:hover td { background: #f7fafc; }
+.dashboard table tbody tr:last-child td { border-bottom: 0; }
+
+/* Dashboard in night mode */
+html[data-theme='dark'] .dashboard .dash-title { color: #fff; }
+html[data-theme='dark'] .dashboard .dash-sub { color: #9fb0c8; }
+html[data-theme='dark'] .dashboard .card { box-shadow: none; }
+html[data-theme='dark'] .dashboard .card h3 { color: #c6d2e4; }
+html[data-theme='dark'] .ic-navy { background: #1e3a5f; color: #9db8d9; }
+html[data-theme='dark'] .ic-teal { background: #134e4a; color: #5eead4; }
+html[data-theme='dark'] .ic-green { background: #12351f; color: #a8e6b8; }
+html[data-theme='dark'] .ic-amber { background: #3d2a10; color: #f0c674; }
+html[data-theme='dark'] .dot-collected { background: #4a7ab8; }
+html[data-theme='dark'] .seg-collected { background: #4a7ab8; }
+html[data-theme='dark'] .seg-pending { background: #d9930d; }
+html[data-theme='dark'] .seg-empty { background: #2a3f5f; }
+html[data-theme='dark'] .chart-legend { color: #9fb0c8; }
+html[data-theme='dark'] .dashboard table th { background: transparent; color: #9fb0c8; border-bottom-color: #2a3f5f; }
+html[data-theme='dark'] .dashboard table td { border-bottom-color: #2a3f5f; }
+html[data-theme='dark'] .dashboard table tbody tr:hover td { background: #1a2c47; }
+
+/* Dashboard on smaller screens: 2-column stat cards, compact chart labels. */
+@media (max-width: 900px) {
+  .dashboard .cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+@media (max-width: 767px) {
+  .dashboard .dash-title { font-size: 20px; }
+  .dashboard .card { padding: 14px; }
+  .dashboard .card .big { font-size: 24px; }
+  .dashboard .panel { padding: 14px 12px; }
+  .dashboard .bar-chart { height: 150px; }
+  .dashboard .bar-chart .bar-val { display: none; }
+  .dashboard .dash-month { min-width: 0; flex: 1; }
 }

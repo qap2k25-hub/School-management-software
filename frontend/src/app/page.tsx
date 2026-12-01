@@ -4,7 +4,39 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type DashboardData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { monthInput, money, toBn } from '@/lib/utils';
+import { monthInput, monthLabelBn, money, toBn } from '@/lib/utils';
+
+const icStudents = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+    <circle cx="17" cy="9" r="2.8" />
+    <path d="M15.8 14.3c2.2.4 3.8 1.9 4.2 4.7" />
+  </svg>
+);
+
+const icTeacher = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5.5 19c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" />
+  </svg>
+);
+
+const icCollected = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2.5" y="7" width="19" height="10" rx="2" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M6 9.6h.01M18 14.4h.01" />
+  </svg>
+);
+
+const icDue = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4 2.8 19.5h18.4L12 4z" />
+    <path d="M12 10v4" />
+    <path d="M12 17.2h.01" />
+  </svg>
+);
 
 export default function DashboardPage() {
   const { t } = useLang();
@@ -20,48 +52,104 @@ export default function DashboardPage() {
   }, [month]);
 
   if (!d) return <p>{t('লোড হচ্ছে…')}</p>;
-  const max = Math.max(1, ...(d.feeByMonth || []).map((x) => Math.max(x.collected, x.pending)));
+  const max = Math.max(1, ...(d.feeByMonth || []).map((x) => x.collected + x.pending));
 
   return (
-    <div>
+    <div className="dashboard">
       {err && <div className="err">{err}</div>}
-      <div className="row" style={{ marginBottom: 12 }}>
+      <div className="dash-head">
         <div>
+          <h1 className="dash-title">{t('ড্যাশবোর্ড')}</h1>
+          <p className="dash-sub">{monthLabelBn(month)}</p>
+        </div>
+        <div className="dash-month">
           <label>{t('মাস')}</label>
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
       </div>
       <div className="cards">
-        <div className="card">
-          <h3>{t('মোট ছাত্র')}</h3>
+        <div className="card stat">
+          <div className="stat-head">
+            <span className="stat-ic ic-navy" aria-hidden="true">
+              {icStudents}
+            </span>
+            <h3>{t('মোট ছাত্র')}</h3>
+          </div>
           <div className="big">{toBn(d.activeStudents)}</div>
           <div className="muted">{t('সক্রিয় / মোট {n}', { n: toBn(d.totalStudents) })}</div>
         </div>
-        <div className="card">
-          <h3>{t('মোট শিক্ষক')}</h3>
+        <div className="card stat">
+          <div className="stat-head">
+            <span className="stat-ic ic-teal" aria-hidden="true">
+              {icTeacher}
+            </span>
+            <h3>{t('মোট শিক্ষক')}</h3>
+          </div>
           <div className="big">{toBn(d.totalTeachers)}</div>
+          <div className="muted">&nbsp;</div>
         </div>
-        <div className="card">
-          <h3>{t('এই মাসের আদায়')}</h3>
+        <div className="card stat">
+          <div className="stat-head">
+            <span className="stat-ic ic-green" aria-hidden="true">
+              {icCollected}
+            </span>
+            <h3>{t('এই মাসের আদায়')}</h3>
+          </div>
           <div className="big">{money(d.collected)}</div>
           <div className="muted">{t('প্রত্যাশিত {n}', { n: money(d.expected) })}</div>
         </div>
-        <div className="card">
-          <h3>{t('মোট বকেয়া')}</h3>
+        <div className="card stat">
+          <div className="stat-head">
+            <span className="stat-ic ic-amber" aria-hidden="true">
+              {icDue}
+            </span>
+            <h3>{t('মোট বকেয়া')}</h3>
+          </div>
           <div className="big">{money(d.totalDueAmount)}</div>
           <div className="muted">{t('বকেয়া ছাত্র {n} জন', { n: toBn(d.dueCount) })}</div>
         </div>
       </div>
       <div className="panel">
-        <h2>{t('মাসিক ফি আদায় (১২ মাস)')}</h2>
+        <div className="panel-head">
+          <h2>{t('মাসিক ফি আদায় (১২ মাস)')}</h2>
+          <div className="chart-legend">
+            <span className="legend-item">
+              <i className="legend-dot dot-collected" />
+              {t('আদায়')}
+            </span>
+            <span className="legend-item">
+              <i className="legend-dot dot-pending" />
+              {t('বকেয়া')}
+            </span>
+          </div>
+        </div>
         <div className="bar-chart">
-          {(d.feeByMonth || []).map((x) => (
-            <div className="bar" key={x.month} title={t('আদায় {c} / বকেয়া {p}', { c: x.collected, p: x.pending })}>
-              <div className="fill" style={{ height: Math.max(3, (x.collected / max) * 110) + 'px' }}></div>
-              <div className="lbl">{x.labelBn}</div>
-              <div className="lbl">{toBn(x.collected)}</div>
-            </div>
-          ))}
+          {(d.feeByMonth || []).map((x) => {
+            const total = x.collected + x.pending;
+            const h = total > 0 ? Math.max(4, (total / max) * 110) : 3;
+            const cp = total > 0 ? (x.collected / total) * 100 : 0;
+            const pp = total > 0 ? (x.pending / total) * 100 : 0;
+            return (
+              <div
+                className="bar"
+                key={x.month}
+                title={t('আদায় {c} / বকেয়া {p}', { c: toBn(x.collected), p: toBn(x.pending) })}
+              >
+                <div className="fill-stack" style={{ height: h + 'px' }}>
+                  {total === 0 ? (
+                    <div className="seg seg-empty" />
+                  ) : (
+                    <>
+                      {pp > 0 && <div className="seg seg-pending" style={{ height: pp + '%' }} />}
+                      {cp > 0 && <div className="seg seg-collected" style={{ height: cp + '%' }} />}
+                    </>
+                  )}
+                </div>
+                <div className="lbl bar-lbl">{x.labelBn}</div>
+                <div className="lbl bar-val">{toBn(x.collected)}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
       <div className="grid2">

@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+
+// Layout effect on the client only (avoids the SSR useLayoutEffect warning).
+// Used to measure the routine sheet before paint so it never flashes unscaled.
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const key = (c: string, d: number, p: number) => c + '|' + d + '|' + p;
 const WEEK_ORDER = [5, 6, 0, 1, 2, 3, 4]; // বৃহস্পতিবার..বুধবার
@@ -45,6 +49,9 @@ export default function RoutinePage() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const fitRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState({ scale: 1, height: 0 });
 
   const load = async () => {
     const r = await api.get<RoutineData>('/api/routine');
@@ -81,6 +88,36 @@ export default function RoutinePage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fit-to-width: scale the A4 routine sheet down on narrow screens (phones)
+  // so the whole sheet is visible with nothing cut off. When the sheet fits
+  // (desktop), scale stays 1 and no height is forced — desktop is untouched.
+  useIsomorphicLayoutEffect(() => {
+    const measure = () => {
+      const wrap = fitRef.current;
+      const sheet = sheetRef.current;
+      if (!wrap || !sheet) return;
+      const wrapW = wrap.clientWidth;
+      const sheetW = sheet.scrollWidth;
+      if (sheetW <= wrapW) {
+        setFit((f) => (f.scale === 1 ? f : { scale: 1, height: 0 }));
+        return;
+      }
+      const scale = Math.max(0.2, Math.min(1, (wrapW - 12) / sheetW));
+      setFit({ scale, height: Math.ceil(sheet.offsetHeight * scale) + 12 });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (fitRef.current) ro.observe(fitRef.current);
+    if (sheetRef.current) ro.observe(sheetRef.current);
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [saved]);
 
   const dirtyKeys = useMemo(() => {
     if (!saved) return new Set<string>();
@@ -168,6 +205,22 @@ export default function RoutinePage() {
       if (v.subject || v.teacher)
         cells.push({ className: c, dayIndex: Number(di), period: Number(p), subject: v.subject, teacher: v.teacher });
       else cleared.push({ className: c, dayIndex: Number(di), period: Number(p) });
+    });
+    // Persist newly added (still empty) periods. A class's period count is
+    // derived from its saved cells, so an added period with no edited cell
+    // would vanish on reload. Send one empty placeholder cell per new period
+    // so the count survives (the row itself renders as an empty cell).
+    const cellKeys = new Set(cells.map((c) => c.className + '|' + c.dayIndex + '|' + c.period));
+    CLASS_ORDER.forEach((c) => {
+      const sc = savedCounts[c] || 3;
+      const nc = periodCounts[c] || 3;
+      for (let p = sc + 1; p <= nc; p++) {
+        const pk = c + '|0|' + p;
+        if (!cellKeys.has(pk)) {
+          cells.push({ className: c, dayIndex: 0, period: p, subject: '', teacher: '' });
+          cellKeys.add(pk);
+        }
+      }
     });
     const removedPeriods: { className: string; period: number }[] = [];
     CLASS_ORDER.forEach((c) => {
@@ -342,8 +395,16 @@ export default function RoutinePage() {
           {t('প্রিন্ট / PDF')}
         </button>
       </div>
-      <div className="routine-wrap">
-        <div className="routine-sheet print-area">
+      <div
+        className={'routine-fit' + (fit.scale < 1 ? ' fitted' : '')}
+        ref={fitRef}
+        style={fit.scale < 1 ? { height: fit.height } : undefined}
+      >
+        <div
+          className="routine-sheet print-area"
+          ref={sheetRef}
+          style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
+        >
           <div className="wm">
             <img src="/qap-logo.png" alt="" />
           </div>
@@ -352,35 +413,30 @@ export default function RoutinePage() {
             <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
             <div>{t('আদর্শ কোচিং বিভাগ')}</div>
             <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
-            <div style={{ marginTop: 6 }}>
-              {t('শ্রেণীঃ')} {cls} ({classBn(cls)}) &nbsp;&nbsp; {t('বিভাগঃ')} — &nbsp;&nbsp;{' '}
-              {view === 'dated'
-                ? t('তারিখ: {start} থেকে {days} দিন', { start: fmtDateBn(rangeStart), days: toBn(rangeDays) })
-                : t('সাপ্তাহিক রুটিন')}
-            </div>
+          </div>
+          <div className="routine-classline">
+            {t('শ্রেণীঃ')} {cls}
           </div>
           <table className="routine-table">
             <thead>
               <tr>
-                <th style={{ width: 110 }}>
-                  <div className="corner">
-                    <span className="t">{t('সময়')}</span>
-                    <span className="b">{t('বার')}</span>
-                  </div>
+                <th rowSpan={3} className="corner-cell" style={{ width: 110 }}>
+                  <span className="c-tr">{t('সময়')}</span>
+                  <span className="c-bl">{t('বার')}</span>
                 </th>
+                <th colSpan={periods.length}>{t('সকাল')}</th>
+              </tr>
+              <tr>
                 {periods.map((p) => {
                   const t2 = timeFor(p);
                   return (
                     <th key={p}>
                       {toBn(t2.start)}-{toBn(t2.end)}
-                      <br />
-                      <span style={{ fontWeight: 400 }}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</span>
                     </th>
                   );
                 })}
               </tr>
               <tr>
-                <th>{t('সকাল')}</th>
                 {periods.map((p) => (
                   <th key={p}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</th>
                 ))}
