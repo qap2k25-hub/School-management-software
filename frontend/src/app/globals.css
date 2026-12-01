@@ -111,3 +111,69 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
   .no-print { display: none !important; }
 }
 @page { size: A4 landscape; margin: 10mm; }
+
+/* Theme toggle button (topbar) */
+.theme-toggle { width: 36px; height: 36px; min-width: 36px; border-radius: 50%; border: 1px solid #c9d4e2; background: #fff; color: #1e3a5f; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.theme-toggle svg { display: block; }
+
+/* Night Mode — deep navy palette (choice stored in localStorage 'qap-theme') */
+html[data-theme='dark'] { color-scheme: dark; }
+html[data-theme='dark'] body { background: #0d1b30; color: #e6edf7; }
+html[data-theme='dark'] a { color: #9db8d9; }
+html[data-theme='dark'] .topbar { background: #16294a; border-bottom-color: #2a3f5f; }
+html[data-theme='dark'] .topbar h1 { color: #fff; }
+html[data-theme='dark'] .topbar span { color: #dbe4f0; }
+html[data-theme='dark'] .badge { background: #1e3a5f; color: #dbe4f0; }
+html[data-theme='dark'] .theme-toggle { background: #1e3a5f; border-color: #2a3f5f; color: #ffd97a; }
+html[data-theme='dark'] .card, html[data-theme='dark'] .panel { background: #16294a; border-color: #2a3f5f; }
+html[data-theme='dark'] .card h3 { color: #9fb0c8; }
+html[data-theme='dark'] .card .big { color: #fff; }
+html[data-theme='dark'] .panel h2 { color: #fff; }
+html[data-theme='dark'] th { background: #1e3a5f; color: #dbe4f0; }
+html[data-theme='dark'] th, html[data-theme='dark'] td { border-bottom-color: #2a3f5f; }
+html[data-theme='dark'] input, html[data-theme='dark'] select, html[data-theme='dark'] textarea { background: #0d1b30; border-color: #2a3f5f; color: #e6edf7; }
+html[data-theme='dark'] label { color: #c6d2e4; }
+html[data-theme='dark'] .btn.secondary { background: #1e3a5f; color: #fff; }
+html[data-theme='dark'] .muted { color: #9fb0c8; }
+html[data-theme='dark'] .err { background: #3d1a1a; color: #ffb4b4; border-color: #6b2b2b; }
+html[data-theme='dark'] .okmsg { background: #12351f; color: #a8e6b8; border-color: #2a6b3f; }
+html[data-theme='dark'] .bar-chart .fill { background: #4a7ab8; }
+html[data-theme='dark'] .bar-chart .lbl { color: #9fb0c8; }
+html[data-theme='dark'] .ledger .m { background: #16294a; border-color: #2a3f5f; }
+html[data-theme='dark'] .ledger .m.paid { background: #12351f; border-color: #2a6b3f; }
+html[data-theme='dark'] .ledger .m.due { background: #3d1a1a; border-color: #6b2b2b; }
+html[data-theme='dark'] .ledger .m.not-admitted { background: #1a2436; color: #8a9ab0; }
+html[data-theme='dark'] .ledger .m.partly { background: #3d3410; border-color: #6b5a1f; }
+html[data-theme='dark'] .ledger .m.upcoming { background: #1e3a5f; }
+html[data-theme='dark'] .tag { background: #1e3a5f; color: #dbe4f0; }
+html[data-theme='dark'] .tag.paid { background: #1d4d2c; }
+html[data-theme='dark'] .tag.due { background: #5c2020; }
+html[data-theme='dark'] .tag.partly { background: #5c4d14; }
+html[data-theme='dark'] .tag.upcoming { background: #2a3f5f; }
+html[data-theme='dark'] .tag.not-admitted { background: #333a45; color: #c6d2e4; }
+/* Routine sheet in night mode (screen only — print stays black-on-white, see below) */
+html[data-theme='dark'] .routine-sheet { background: #16294a; border-color: #c6d2e4; outline-color: #c6d2e4; }
+html[data-theme='dark'] .routine-head { border-bottom-color: #c6d2e4; }
+html[data-theme='dark'] .routine-table th, html[data-theme='dark'] .routine-table td { border-color: #3a4f6e; }
+html[data-theme='dark'] .routine-table th { background: #1e3a5f; color: #dbe4f0; }
+html[data-theme='dark'] .routine-table td.daycol, html[data-theme='dark'] .routine-table td.off { background: #1e3a5f; }
+html[data-theme='dark'] .routine-table td.cell .tchr { color: #9fb0c8; }
+html[data-theme='dark'] .routine-table td.cell.dirty { background: #3d3410; }
+html[data-theme='dark'] .corner::after { background: #c6d2e4; }
+html[data-theme='dark'] .dirty-mark { color: #e8b93a; }
+/* Receipts stay black-on-white paper on screen too */
+html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
+
+/* Print in night mode: force black-on-white paper */
+@media print {
+  html[data-theme='dark'] body { background: #fff !important; color: #000 !important; }
+  html[data-theme='dark'] .print-area { background: #fff !important; color: #000 !important; }
+  html[data-theme='dark'] .print-area .routine-sheet { background: #fff !important; color: #000 !important; border-color: #16294a !important; outline-color: #16294a !important; }
+  html[data-theme='dark'] .print-area .routine-head { border-bottom-color: #16294a !important; }
+  html[data-theme='dark'] .print-area .routine-table th, html[data-theme='dark'] .print-area .routine-table td { border-color: #16294a !important; }
+  html[data-theme='dark'] .print-area .routine-table th, html[data-theme='dark'] .print-area .routine-table td.daycol, html[data-theme='dark'] .print-area .routine-table td.off { background: #d7dee8 !important; color: #16294a !important; }
+  html[data-theme='dark'] .print-area .routine-table td.cell .tchr { color: #33465f !important; }
+  html[data-theme='dark'] .print-area .routine-table td.cell.dirty { background: #fff !important; outline: none !important; }
+  html[data-theme='dark'] .print-area .corner::after { background: #16294a !important; }
+  html[data-theme='dark'] .print-area .receipt-area { background: #fff !important; color: #000 !important; }
+}
