@@ -27,7 +27,8 @@ button { font-family: inherit; cursor: pointer; }
 .card { background: #fff; border: 1px solid #d7dee8; border-radius: 12px; padding: 16px; }
 .card h3 { margin: 0 0 6px; font-size: 14px; color: #5b6b82; font-weight: 600; }
 .card .big { font-size: 28px; font-weight: 800; color: #16294a; }
-.panel { background: #fff; border: 1px solid #d7dee8; border-radius: 12px; padding: 16px; margin-bottom: 18px; }
+img { max-width: 100%; }
+.panel { background: #fff; border: 1px solid #d7dee8; border-radius: 12px; padding: 16px; margin-bottom: 18px; overflow-x: auto; }
 .panel h2 { margin: 0 0 12px; font-size: 17px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e6ebf2; text-align: left; vertical-align: top; }
@@ -45,7 +46,60 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .okmsg { background: #e6f4ea; color: #14532d; border: 1px solid #b7dfc2; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 .muted { color: #5b6b82; font-size: 13px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } .sidebar { width: 180px; } }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+
+/* ---- Responsive: phones & tablets (desktop layout unchanged) ---- */
+.menu-btn { display: none; }
+.nav-close { display: none; }
+.nav-overlay { display: none; }
+.topbar-left { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.topbar-left h1 { min-width: 0; }
+
+/* Tablet and below: sidebar becomes an off-canvas drawer with a hamburger. */
+@media (max-width: 1023px) {
+  .menu-btn { display: inline-flex; width: 44px; height: 44px; min-width: 44px; border-radius: 10px; border: 1px solid #c9d4e2; background: #fff; color: #1e3a5f; align-items: center; justify-content: center; padding: 0; }
+  .nav-close { display: inline-flex; position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; min-width: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; align-items: center; justify-content: center; padding: 0; font-size: 16px; }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: 260px; max-width: 85vw; transform: translateX(-100%); transition: transform .25s ease; }
+  .sidebar.open { transform: translateX(0); box-shadow: 0 0 40px rgba(0,0,0,.45); }
+  .nav-overlay { display: block; position: fixed; inset: 0; background: rgba(13,27,48,.45); z-index: 50; }
+}
+
+/* Phones: tighter spacing, 44px touch targets, smaller table text. */
+@media (max-width: 767px) {
+  .content { padding: 14px 12px; }
+  .topbar { padding: 8px 12px; gap: 8px; }
+  .topbar h1 { font-size: 17px; }
+  .theme-toggle { width: 44px; height: 44px; min-width: 44px; }
+  .btn { min-height: 44px; padding: 10px 16px; }
+  .btn.small { min-height: 36px; padding: 8px 12px; }
+  input, select, textarea { min-height: 44px; padding: 10px 12px; }
+  table { font-size: 13px; }
+  th, td { padding: 7px 8px; }
+  .nav a { padding: 12px 14px; }
+  .panel { padding: 14px 12px; }
+  .bar-chart { gap: 3px; }
+  .bar-chart .lbl { font-size: 10px; }
+  .card .big { font-size: 24px; }
+}
+
+/* Very small phones: hide the date in the topbar to keep toggle + title visible. */
+@media (max-width: 520px) {
+  .top-date { display: none; }
+  .row > * { min-width: 140px; }
+}
+
+/* Receipt on small screens: the two copies stack instead of squeezing side by side. */
+@media screen and (max-width: 700px) {
+  .receipt-copies { grid-template-columns: 1fr; }
+  .receipt-copy { border-right: 0; border-bottom: 1px solid #000; }
+  .receipt-copy:last-child { border-bottom: 0; }
+}
+@media screen and (max-width: 600px) {
+  .rc-head { grid-template-columns: 1fr; gap: 4px; }
+  .rc-head .l, .rc-head .r { text-align: center; }
+  .rc-head img { margin: 0 auto; }
+  .rc-foot { flex-wrap: wrap; gap: 10px; }
+}
 
 .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding-top: 10px; }
 .bar-chart .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
@@ -125,6 +179,8 @@ html[data-theme='dark'] .topbar h1 { color: #fff; }
 html[data-theme='dark'] .topbar span { color: #dbe4f0; }
 html[data-theme='dark'] .badge { background: #1e3a5f; color: #dbe4f0; }
 html[data-theme='dark'] .theme-toggle { background: #1e3a5f; border-color: #2a3f5f; color: #ffd97a; }
+html[data-theme='dark'] .menu-btn { background: #1e3a5f; border-color: #2a3f5f; color: #dbe4f0; }
+html[data-theme='dark'] .nav-close { border-color: rgba(255,255,255,.3); color: #fff; }
 html[data-theme='dark'] .card, html[data-theme='dark'] .panel { background: #16294a; border-color: #2a3f5f; }
 html[data-theme='dark'] .card h3 { color: #9fb0c8; }
 html[data-theme='dark'] .card .big { color: #fff; }

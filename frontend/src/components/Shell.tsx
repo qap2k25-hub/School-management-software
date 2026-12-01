@@ -87,8 +87,22 @@ export const TITLES: Record<string, string> = {
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { bootstrap } = useBootstrap();
+  const [navOpen, setNavOpen] = useState(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
+
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
+  // Lock background scroll while the mobile drawer is open.
+  useEffect(() => {
+    document.body.style.overflow = navOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [navOpen]);
 
   const titleKey = Object.keys(TITLES)
     .filter((k) => k !== '/')
@@ -104,7 +118,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="layout">
-      <aside className="sidebar no-print">
+      {navOpen && <div className="nav-overlay" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+      <aside className={`sidebar no-print${navOpen ? ' open' : ''}`}>
+        <button type="button" className="nav-close" onClick={() => setNavOpen(false)} aria-label="মেনু বন্ধ করুন">
+          ✕
+        </button>
         <div className="brand">
           <img src="/qap-logo.png" alt="QAP logo" />
           <div>
@@ -131,10 +149,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="main">
         <header className="topbar no-print">
-          <h1>{title}</h1>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="menu-btn"
+              onClick={() => setNavOpen(true)}
+              aria-label="মেনু"
+              aria-expanded={navOpen}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <h1>{title}</h1>
+          </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
             <ThemeToggle />
-            <span>{dateBn}</span>
+            <span className="top-date">{dateBn}</span>
             {bootstrap && <span className="badge">● {bootstrap.mode === 'postgres' ? 'PostgreSQL' : bootstrap.mode}</span>}
           </div>
         </header>
