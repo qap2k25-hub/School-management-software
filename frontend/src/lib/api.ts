@@ -65,6 +65,8 @@ export const api = {
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
+  sendMessage: (body: MessageInput) =>
+    call<{ id: number }>('/api/public/messages', { method: 'POST', body: JSON.stringify(body) }),
 
   // ---- Notices (admin) ----
   listNotices: () => call<NoticeAdmin[]>('/api/notices'),
@@ -73,6 +75,12 @@ export const api = {
   updateNotice: (id: number, body: Partial<NoticeInput>) =>
     call<{ row: number }>(`/api/notices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteNotice: (id: number) => call<{ deleted: boolean }>(`/api/notices/${id}`, { method: 'DELETE' }),
+
+  // ---- Messages (admin inbox) ----
+  listMessages: () => call<MessageAdmin[]>('/api/messages'),
+  updateMessage: (id: number, body: Partial<Pick<MessageAdmin, 'read' | 'replied'>>) =>
+    call<MessageAdmin>(`/api/messages/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMessage: (id: number) => call<{ deleted: boolean }>(`/api/messages/${id}`, { method: 'DELETE' }),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -233,6 +241,22 @@ export interface NoticeInput {
   active: boolean;
   category: string;
   downloadable: boolean;
+}
+
+export interface MessageAdmin {
+  id: number;
+  name: string;
+  phone: string;
+  message: string;
+  read: boolean;
+  replied: boolean;
+  createdAt: string;
+}
+
+export interface MessageInput {
+  name: string;
+  phone: string;
+  message: string;
 }
 
 export interface Bootstrap {

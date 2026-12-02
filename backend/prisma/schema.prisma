@@ -228,3 +228,16 @@ model Notice {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+// Visitor messages sent from the public website (name + phone + message).
+// Read and answered in the admin inbox (/messages). Not linked to students.
+model Message {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String
+  message   String
+  read      Boolean  @default(false)
+  replied   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

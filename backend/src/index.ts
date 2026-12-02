@@ -12,6 +12,7 @@ import { expensesRouter } from './routes/expenses';
 import { routineRouter } from './routes/routine';
 import { catalogRouter } from './routes/catalog';
 import { noticesRouter } from './routes/notices';
+import { messagesRouter } from './routes/messages';
 import { authRouter } from './routes/auth';
 import { publicRouter } from './routes/public';
 import { requireAuth } from './lib/auth';
@@ -49,6 +50,7 @@ app.use(expensesRouter);
 app.use(routineRouter);
 app.use(catalogRouter);
 app.use(noticesRouter);
+app.use(messagesRouter);
 
 app.use(notFound);
 app.use(errorMiddleware);

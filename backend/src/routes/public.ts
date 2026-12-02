@@ -64,6 +64,22 @@ publicRouter.get('/api/public/notices/:id', asyncHandler(async (req, res) => {
   }));
 }));
 
+// Visitor message submit — public, no login. The admin reads and answers
+// these in the inbox (/messages). Name, phone and message are all required.
+publicRouter.post('/api/public/messages', asyncHandler(async (req, res) => {
+  const d = req.body || {};
+  const name = s(d.name);
+  const phone = s(d.phone);
+  const message = s(d.message);
+  if (!name) throw new Error('আপনার নাম দিন।');
+  if (!phone) throw new Error('মোবাইল নম্বর দিন।');
+  if (!message) throw new Error('মেসেজ লিখুন।');
+  const created = await prisma.message.create({
+    data: { name, phone, message },
+  });
+  res.json(ok({ id: created.id }));
+}));
+
 publicRouter.get('/api/public/routine', asyncHandler(async (_req, res) => {
   const meta = await getRoutineMeta(prisma);
   const rows = await prisma.routineCell.findMany();
