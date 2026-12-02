@@ -63,6 +63,7 @@ export const api = {
   // ---- Public (no login needed) ----
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
+  publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
   sendMessage: (body: MessageInput) =>
@@ -75,6 +76,14 @@ export const api = {
   updateNotice: (id: number, body: Partial<NoticeInput>) =>
     call<{ row: number }>(`/api/notices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteNotice: (id: number) => call<{ deleted: boolean }>(`/api/notices/${id}`, { method: 'DELETE' }),
+
+  // ---- Testimonials (admin) ----
+  listTestimonials: () => call<TestimonialAdmin[]>('/api/testimonials'),
+  createTestimonial: (body: TestimonialInput) =>
+    call<{ row: number; id: number }>('/api/testimonials', { method: 'POST', body: JSON.stringify(body) }),
+  updateTestimonial: (id: number, body: Partial<TestimonialInput>) =>
+    call<{ row: number }>(`/api/testimonials/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteTestimonial: (id: number) => call<{ deleted: boolean }>(`/api/testimonials/${id}`, { method: 'DELETE' }),
 
   // ---- Messages (admin inbox) ----
   listMessages: () => call<MessageAdmin[]>('/api/messages'),
@@ -225,6 +234,37 @@ export interface PublicNotice {
   date: string;
   category: string;
   downloadable: boolean;
+}
+
+export interface PublicTestimonial {
+  id: number;
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+}
+
+export interface TestimonialAdmin {
+  row: number;
+  id: number;
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface TestimonialInput {
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+  active: boolean;
+  sortOrder?: number;
 }
 
 export interface NoticeAdmin {

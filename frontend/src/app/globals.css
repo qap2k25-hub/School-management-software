@@ -672,6 +672,37 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-map { margin-top: 18px; }
 .pub-map iframe { width: 100%; height: 320px; border: 0; border-radius: 16px; display: block; }
 .pub-map-directions { display: inline-block; margin-top: 12px; background: #1cab55; color: #fff; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 999px; text-decoration: none; }
+/* ---- Testimonials (10 Minute School style, bottom of the homepage) ---- */
+.testi { background: #000; padding: 52px 0 60px; overflow: hidden; }
+.testi-stars { display: flex; justify-content: center; gap: 8px; color: #f59e0b; margin-bottom: 18px; }
+.testi-stars svg { width: 26px; height: 26px; display: block; }
+.testi-heading { text-align: center; color: #fff; font-size: 34px; line-height: 1.45; font-weight: 800; margin: 0 auto 34px; padding: 0 20px; max-width: 900px; }
+.testi-grad { background: linear-gradient(90deg, #38bdf8, #22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+.testi-track { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; padding: 6px 0 10px; cursor: grab; touch-action: pan-x; }
+.testi-track::-webkit-scrollbar { display: none; }
+.testi-track:active { cursor: grabbing; }
+.testi-card { flex: 0 0 370px; max-width: 370px; min-height: 410px; border-radius: 32px; padding: 35px; display: flex; flex-direction: column; scroll-snap-align: start; box-sizing: border-box; }
+.tg-maroon { background: linear-gradient(160deg, #5a1f30 0%, #4b1828 48%, #1c0a11 100%); }
+.tg-olive { background: linear-gradient(160deg, #3d4d29 0%, #2f3b21 48%, #141d0e 100%); }
+.tg-navy { background: linear-gradient(160deg, #282842 0%, #1c1c2f 48%, #0e0e18 100%); }
+.tg-teal { background: linear-gradient(160deg, #28463b 0%, #1c302a 48%, #0e1a15 100%); }
+.tg-magenta { background: linear-gradient(160deg, #732c47 0%, #5a2035 48%, #230a15 100%); }
+.testi-comment { margin: 0; color: #fff; font-size: 17px; line-height: 1.85; text-align: left; white-space: pre-wrap; }
+.testi-more { align-self: flex-start; margin-top: 14px; padding: 0; border: 0; background: none; color: #4ade80; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.testi-more:hover { text-decoration: underline; }
+.testi-foot { margin-top: auto; padding-top: 26px; display: flex; gap: 12px; align-items: center; min-width: 0; }
+.testi-avatar { width: 50px; height: 50px; min-width: 50px; border-radius: 50%; overflow: hidden; display: block; background: rgba(255,255,255,.08); }
+.testi-avatar svg { width: 50px; height: 50px; display: block; }
+.testi-who { min-width: 0; }
+.testi-who b { display: block; color: #fff; font-size: 17px; line-height: 1.4; }
+.testi-who small { display: block; color: #9ca3af; font-size: 14px; line-height: 1.55; }
+@media (max-width: 767px) {
+  .testi { padding: 40px 0 48px; }
+  .testi-heading { font-size: 24px; margin-bottom: 26px; }
+  .testi-stars svg { width: 20px; height: 20px; }
+  .testi-card { flex-basis: min(82vw, 340px); max-width: min(82vw, 340px); min-height: 380px; padding: 28px 26px; border-radius: 28px; }
+  .testi-comment { font-size: 16px; }
+}
 .pub-footer { background: var(--nv-800); color: #dbe4f0; margin-top: 44px; padding: 28px 20px 18px; }
 .pub-footer-inner { max-width: 1100px; margin: 0 auto; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; line-height: 1.7; }
 .pub-footer b { color: #fff; }

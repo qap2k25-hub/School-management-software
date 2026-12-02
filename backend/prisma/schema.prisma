@@ -242,3 +242,19 @@ model Message {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Student testimonials shown on the public homepage (bottom section,
+// 10 Minute School style). Demo rows are seeded by the migration; the
+// admin edits/replaces them later from the testimonials panel (/testimonials).
+model Testimonial {
+  id         Int      @id @default(autoincrement())
+  name       String
+  classLabel String   @default("") // শ্রেণি/স্কুল, e.g. "নবম শ্রেণি"
+  comment    String   @default("")
+  avatarKind String   @default("male") // "male" | "female" — flat illustration avatar
+  gradient   String   @default("maroon") // maroon | olive | navy | teal | magenta
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

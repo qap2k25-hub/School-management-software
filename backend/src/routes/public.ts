@@ -55,6 +55,19 @@ publicRouter.get('/api/public/notices', asyncHandler(async (_req, res) => {
   }))));
 }));
 
+// Public testimonials for the homepage bottom section (10 Minute School
+// style). Only active ones, in admin order. No private fields.
+publicRouter.get('/api/public/testimonials', asyncHandler(async (_req, res) => {
+  const rows = await prisma.testimonial.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  res.json(ok(rows.map((t) => ({
+    id: t.id, name: t.name, classLabel: s(t.classLabel), comment: s(t.comment),
+    avatarKind: s(t.avatarKind) || 'male', gradient: s(t.gradient) || 'maroon',
+  }))));
+}));
+
 // Single notice for the print/PDF page — only when it is active AND
 // downloadable (the admin's per-notice toggle). Otherwise 404, so a
 // non-downloadable notice can never be fetched as a PDF.

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type PublicInfo, type PublicNotice, type RoutineData } from '@/lib/api';
+import { api, type ApiResult, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
@@ -184,12 +184,83 @@ const icDownload = (
   </svg>
 );
 
+// Testimonials (10 Minute School style, bottom of the homepage). The three
+// demo rows below are the initial state AND the fallback: the section shows
+// them immediately (they are SSR'd into the HTML), and the public API
+// replaces them with the admin-managed rows when it returns data. The admin
+// edits/replaces them later from the testimonials panel (/testimonials).
+const DEMO_TESTIMONIALS: PublicTestimonial[] = [
+  {
+    id: -1,
+    name: 'তুসার',
+    classLabel: 'নবম শ্রেণি',
+    comment:
+      'QAP-এ ভর্তি হওয়ার পর পড়াশোনায় অনেক আত্মবিশ্বাস বেড়েছে। শিক্ষকরা প্রতিটা বিষয় খুব যত্ন নিয়ে পড়ান, আর নিয়মিত মডেল টেস্টের কারণে পরীক্ষার ভয়টাই চলে গেছে। এখন কঠিন বিষয়গুলোও সহজ মনে হয়।',
+    avatarKind: 'male',
+    gradient: 'maroon',
+  },
+  {
+    id: -2,
+    name: 'ফাতিমা',
+    classLabel: 'অষ্টম শ্রেণি',
+    comment:
+      'নূরানী কোরআন ক্লাসে আমি খুব উপকৃত হয়েছি। ধাপে ধাপে সহজভাবে শেখানো হয়েছে, তাজবিদ এখন অনেক সহজ লাগছে।',
+    avatarKind: 'female',
+    gradient: 'olive',
+  },
+  {
+    id: -3,
+    name: 'রাফি',
+    classLabel: 'দশম শ্রেণি',
+    comment:
+      'আদর্শ কোচিং বিভাগের মডেল টেস্টগুলো একদম পরীক্ষার মতো। নিয়মিত মডেল টেস্টের মাধ্যমে নিজেকে যাচাই করতে পারছি, এখন আত্মবিশ্বাস অনেক বেড়েছে। শিক্ষকরা দুর্বল বিষয়ে আলাদা গুরুত্ব দেন।',
+    avatarKind: 'male',
+    gradient: 'navy',
+  },
+];
+// Long comments collapse after this many characters; the green "আরও দেখুন"
+// expands that card in place. Short comments show in full, no link.
+const TESTI_TRUNC = 140;
+
+const icStar = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.5l2.95 5.98 6.6.96-4.78 4.66 1.13 6.59L12 17.57l-5.9 3.12 1.13-6.59L2.45 9.44l6.6-.96L12 2.5z" />
+  </svg>
+);
+
+// Flat-illustration avatars (10 Minute School style): male — short brown
+// hair, blue shirt + tie; female — brown bob, blue top. Not real photos.
+const avatarMale = (
+  <svg viewBox="0 0 50 50" aria-hidden="true">
+    <path d="M10 50c0-8 6-13 15-13s15 5 15 13z" fill="#2b6cb0" />
+    <path d="M21 38l4-3 4 3-4 2z" fill="#fff" />
+    <path d="M25 39l-2 4 2 5 2-5z" fill="#1e3a8a" />
+    <circle cx="25" cy="22" r="11" fill="#f2c9a0" />
+    <path d="M14 21c0-6.5 5-11 11-11s11 4.5 11 11c-2-4.5-5.5-6.5-11-6.5S16 16.5 14 21z" fill="#6b4423" />
+  </svg>
+);
+const avatarFemale = (
+  <svg viewBox="0 0 50 50" aria-hidden="true">
+    <path d="M10 50c0-8 6-13 15-13s15 5 15 13z" fill="#2b6cb0" />
+    <circle cx="25" cy="21" r="13" fill="#6b4423" />
+    <circle cx="25" cy="23" r="10" fill="#f2c9a0" />
+    <path d="M15 22c0-6 4.5-10 10-10s10 4 10 10c-1.5-4-4.5-6-10-6s-8.5 2-10 6z" fill="#6b4423" />
+  </svg>
+);
+
 export default function PublicHomePage() {
   const { t, lang, setLang } = useLang();
   const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
   const [showAllNotices, setShowAllNotices] = useState(false);
+  // Testimonials start as the demo rows (SSR'd into the HTML) and are
+  // replaced by the admin-managed rows when the public API returns data.
+  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>(DEMO_TESTIMONIALS);
+  const [expandedTesti, setExpandedTesti] = useState<Record<number, boolean>>({});
+  const testiTrackRef = useRef<HTMLDivElement | null>(null);
+  const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
+  const testiInitRef = useRef(false);
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   // Loading flags: the sections must show "loading", NOT the "no data"
   // empty state, while the first fetch is still in flight. On a cold start
@@ -270,6 +341,10 @@ export default function PublicHomePage() {
       if (cancelled) return;
       if (r.ok) setNotices(r.data);
       else setNotices([]);
+    });
+    api.publicTestimonials().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data.length) setTestimonials(r.data);
     });
     return () => {
       cancelled = true;
@@ -358,6 +433,60 @@ export default function PublicHomePage() {
     setSelClass(c);
     setHighlightClass(c);
     scrollToId('routine');
+  };
+
+  // Testimonials carousel: mouse drag (touch scrolls natively). On release
+  // the track snaps to the nearest card. The first view starts half a card
+  // in, so a partial card peeks from the left edge like 10 Minute School.
+  useIsomorphicLayoutEffect(() => {
+    const track = testiTrackRef.current;
+    if (!track || testiInitRef.current) return;
+    testiInitRef.current = true;
+    const first = track.querySelector<HTMLElement>('.testi-card');
+    if (!first) return;
+    track.scrollLeft = Math.round((first.offsetWidth + 20) / 2);
+  }, [testimonials]);
+
+  const testiCardStep = () => {
+    const track = testiTrackRef.current;
+    const first = track?.querySelector<HTMLElement>('.testi-card');
+    return first ? first.offsetWidth + 20 : 390;
+  };
+
+  const onTestiPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const track = testiTrackRef.current;
+    if (!track) return;
+    testiDragRef.current = { dragging: true, moved: false, startX: e.clientX, startScroll: track.scrollLeft };
+    track.setPointerCapture(e.pointerId);
+  };
+
+  const onTestiPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = testiDragRef.current;
+    const track = testiTrackRef.current;
+    if (!d.dragging || !track) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 6) d.moved = true;
+    track.scrollLeft = d.startScroll - dx;
+  };
+
+  const onTestiPointerUp = () => {
+    const d = testiDragRef.current;
+    const track = testiTrackRef.current;
+    if (!d.dragging) return;
+    d.dragging = false;
+    if (!track || !d.moved) return;
+    const idx = Math.round(track.scrollLeft / testiCardStep());
+    track.scrollTo({ left: idx * testiCardStep(), behavior: 'smooth' });
+  };
+
+  // A drag must not trigger the card's "আরও দেখুন" button underneath it.
+  const onTestiClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (testiDragRef.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      testiDragRef.current.moved = false;
+    }
   };
 
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
@@ -886,6 +1015,59 @@ export default function PublicHomePage() {
         <p className="pub-director">
           {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
         </p>
+      </section>
+
+      {/* Testimonials — very bottom of the homepage, just above the footer
+          (10 Minute School style: black section, orange stars, gradient
+          heading, full-bleed drag/swipe carousel, dark-gradient cards). */}
+      <section className="testi" id="testimonials">
+        <div className="testi-stars" aria-hidden="true">
+          {icStar}{icStar}{icStar}{icStar}{icStar}
+        </div>
+        <h2 className="testi-heading">
+          {t('কেন আমরাই শিক্ষার্থী')} <span className="testi-grad">{t('ও')}</span>
+          <br />
+          {t('অভিভাবকদের প্রথম')} <span className="testi-grad">{t('পছন্দ?')}</span>
+        </h2>
+        <div
+          className="testi-track"
+          ref={testiTrackRef}
+          onPointerDown={onTestiPointerDown}
+          onPointerMove={onTestiPointerMove}
+          onPointerUp={onTestiPointerUp}
+          onPointerCancel={onTestiPointerUp}
+          onClickCapture={onTestiClickCapture}
+        >
+          {testimonials.map((tm) => {
+            const long = tm.comment.length > TESTI_TRUNC;
+            const open = !!expandedTesti[tm.id];
+            const text = long && !open ? tm.comment.slice(0, TESTI_TRUNC).trimEnd() + '...' : tm.comment;
+            return (
+              <article className={`testi-card tg-${tm.gradient || 'maroon'}`} key={tm.id}>
+                <p className="testi-comment">{text}</p>
+                {long && (
+                  <button
+                    type="button"
+                    className="testi-more"
+                    onClick={() => setExpandedTesti((prev) => ({ ...prev, [tm.id]: !prev[tm.id] }))}
+                    aria-expanded={open}
+                  >
+                    {open ? t('কম দেখুন') : t('আরও দেখুন')}
+                  </button>
+                )}
+                <div className="testi-foot">
+                  <span className="testi-avatar" aria-hidden="true">
+                    {tm.avatarKind === 'female' ? avatarFemale : avatarMale}
+                  </span>
+                  <span className="testi-who">
+                    <b>{tm.name}</b>
+                    <small>{tm.classLabel}</small>
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </section>
 
       <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
