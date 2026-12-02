@@ -444,9 +444,15 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-dd-btn:hover { background: #e3ecf5; }
 .pub-chev { width: 16px; height: 16px; transition: transform .15s; }
 .pub-dd-btn[aria-expanded="true"] .pub-chev { transform: rotate(180deg); }
-.pub-dd-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 210px; background: #fff; border: 1px solid #d7dee8; border-radius: 12px; box-shadow: 0 10px 30px rgba(22,41,74,.18); padding: 6px; z-index: 50; display: flex; flex-direction: column; }
-.pub-dd-menu button { text-align: left; padding: 11px 12px; border-radius: 8px; background: transparent; border: 0; cursor: pointer; font-size: 15px; font-family: inherit; color: #1e3a5f; }
-.pub-dd-menu button:hover { background: #e3ecf5; }
+/* Open nav menu as a full-width bar below the nav row (a flex item inside
+   the sticky header, NOT inside the scrolling .pub-navrow). The old
+   absolutely-positioned .pub-dd-menu was clipped invisible because
+   .pub-navrow's overflow-x: auto makes overflow-y compute to auto.
+   The bar is positioned (z-index 50) so it stays above the fixed backdrop
+   (z-index 45) and its items stay tappable. Items wrap on narrow phones. */
+.pub-dd-bar { flex-basis: 100%; position: relative; z-index: 50; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 4px 10px; border-top: 1px solid #d7dee8; background: #fff; }
+.pub-dd-bar button, .pub-dd-bar a { text-align: left; padding: 11px 14px; border-radius: 8px; background: transparent; border: 0; cursor: pointer; font-size: 15px; font-family: inherit; color: #1e3a5f; text-decoration: none; white-space: nowrap; }
+.pub-dd-bar button:hover, .pub-dd-bar a:hover { background: #e3ecf5; }
 .pub-dd-backdrop { position: fixed; inset: 0; background: transparent; border: 0; padding: 0; cursor: default; z-index: 45; }
 /* ---- Entry animation (10 Minute School style, genuinely smooth) ----
    One keyframe, eased with cubic-bezier(.22,1,.36,1) so opacity and the
@@ -682,9 +688,9 @@ html[data-theme='dark'] .pub-icon-btn:hover { background: #274b7a; }
 html[data-theme='dark'] .pub-login-btn.secondary { color: #dbe4f0; border-color: #2a3f5f; }
 html[data-theme='dark'] .pub-dd-btn { color: #dbe4f0; }
 html[data-theme='dark'] .pub-dd-btn:hover { background: #193a6b; }
-html[data-theme='dark'] .pub-dd-menu { background: #141c47; border-color: #2a3f5f; }
-html[data-theme='dark'] .pub-dd-menu button { color: #dbe4f0; }
-html[data-theme='dark'] .pub-dd-menu button:hover { background: #193a6b; }
+html[data-theme='dark'] .pub-dd-bar { background: #141c47; border-top-color: #2a3f5f; }
+html[data-theme='dark'] .pub-dd-bar button, html[data-theme='dark'] .pub-dd-bar a { color: #dbe4f0; }
+html[data-theme='dark'] .pub-dd-bar button:hover, html[data-theme='dark'] .pub-dd-bar a:hover { background: #193a6b; }
 html[data-theme='dark'] .pub-sub, html[data-theme='dark'] .class-en, html[data-theme='dark'] .class-subjects, html[data-theme='dark'] .class-fee small { color: #9fb0c8; }
 html[data-theme='dark'] .class-card, html[data-theme='dark'] .feat-card, html[data-theme='dark'] .teacher-card, html[data-theme='dark'] .notice-card, html[data-theme='dark'] .contact-card, html[data-theme='dark'] .div-card, html[data-theme='dark'] .div-steps li, html[data-theme='dark'] .div-course-card { background: var(--nv-800); border-color: var(--nv-line); }
 html[data-theme='dark'] .div-about { color: #dbe4f0; }
@@ -749,6 +755,8 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-icon-btn svg { width: 18px; height: 18px; }
   .pub-login-btn { font-size: 13px; padding: 8px 12px; }
   .pub-dd-btn { padding: 9px 10px; font-size: 14px; }
+  .pub-dd-bar { padding: 6px 2px 8px; }
+  .pub-dd-bar button, .pub-dd-bar a { padding: 10px 12px; font-size: 14px; }
 }
 /* Very small phones: tighten the public top bar further so brand + actions stay on one row. */
 @media (max-width: 400px) {

@@ -407,9 +407,6 @@ export default function PublicHomePage() {
           </div>
         )}
         <nav className="pub-navrow">
-          {openMenu && (
-            <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
-          )}
           <div className="pub-dd">
             <button
               type="button"
@@ -419,19 +416,6 @@ export default function PublicHomePage() {
             >
               {t('ক্লাস ৫-১০')} {icChevron}
             </button>
-            {openMenu === 'classes' && (
-              <div className="pub-dd-menu">
-                {CLASS_ORDER.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => { setSelClass(c); setHighlightClass(c); setOpenMenu(null); scrollToId('classes'); }}
-                  >
-                    {classLabel(c, lang, t)}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
           <div className="pub-dd">
             <button
@@ -442,15 +426,6 @@ export default function PublicHomePage() {
             >
               {t('বিভাগ')} {icChevron}
             </button>
-            {openMenu === 'divisions' && (
-              <div className="pub-dd-menu">
-                {DIVISIONS.map((d) => (
-                  <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
-                    {d.name} {d.sub}
-                  </Link>
-                ))}
-              </div>
-            )}
           </div>
           <div className="pub-dd">
             <button
@@ -461,12 +436,6 @@ export default function PublicHomePage() {
             >
               {t('ইংলিশ')} {icChevron}
             </button>
-            {openMenu === 'lang' && (
-              <div className="pub-dd-menu">
-                <button type="button" onClick={() => { setLang('bn'); setOpenMenu(null); }}>বাংলা</button>
-                <button type="button" onClick={() => { setLang('en'); setOpenMenu(null); }}>English</button>
-              </div>
-            )}
           </div>
           <div className="pub-dd">
             <button
@@ -477,15 +446,48 @@ export default function PublicHomePage() {
             >
               {t('অন্যান্য')} {icChevron}
             </button>
-            {openMenu === 'others' && (
-              <div className="pub-dd-menu">
-                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('routine'); }}>{t('রুটিন')}</button>
-                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
-                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
-              </div>
-            )}
           </div>
         </nav>
+        {/* Open nav menu as a full-width bar below the nav row (a flex item
+            inside the sticky header, NOT inside the scrolling .pub-navrow).
+            The old absolutely-positioned .pub-dd-menu was clipped invisible
+            because .pub-navrow's overflow-x: auto makes overflow-y compute
+            to auto. The bar is positioned (z-index 50) so it stays above
+            the fixed backdrop (z-index 45) and its items stay tappable. */}
+        {openMenu && (
+          <>
+            <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
+            <div className="pub-dd-bar">
+              {openMenu === 'classes' && CLASS_ORDER.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => { setSelClass(c); setHighlightClass(c); setOpenMenu(null); scrollToId('classes'); }}
+                >
+                  {classLabel(c, lang, t)}
+                </button>
+              ))}
+              {openMenu === 'divisions' && DIVISIONS.map((d) => (
+                <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
+                  {d.name} {d.sub}
+                </Link>
+              ))}
+              {openMenu === 'lang' && (
+                <>
+                  <button type="button" onClick={() => { setLang('bn'); setOpenMenu(null); }}>বাংলা</button>
+                  <button type="button" onClick={() => { setLang('en'); setOpenMenu(null); }}>English</button>
+                </>
+              )}
+              {openMenu === 'others' && (
+                <>
+                  <button type="button" onClick={() => { setOpenMenu(null); scrollToId('routine'); }}>{t('রুটিন')}</button>
+                  <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
+                  <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </header>
 
       <section className="pub-hero" id="top">
