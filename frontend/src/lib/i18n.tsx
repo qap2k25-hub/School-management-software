@@ -329,6 +329,8 @@ const EN: Record<string, string> = {
   'আনন্দে শিখি,': 'Learn with joy,',
   'আত্মবিশ্বাসে এগিয়ে যাই': 'Move ahead with confidence',
   'এক জায়গায় পঞ্চম থেকে দশম শ্রেণি, নূরানী কোরআন ও কম্পিউটার শিক্ষা!': 'Everything in one place — Classes Five to Ten, Nurani Quran and Computer Training!',
+  'নতুন ব্যাচে ভর্তি চলছে!': 'Admissions open for the new batch!',
+  'পঞ্চম থেকে দশম শ্রেণি': 'Classes Five to Ten',
   'ক্লাস ৫-১০': 'Classes 5–10',
   'ইংলিশ': 'English',
   'কোনো ক্লাস পাওয়া যায়নি।': 'No class found.',

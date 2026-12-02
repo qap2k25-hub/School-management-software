@@ -284,6 +284,9 @@ export default function PublicHomePage() {
   const [msgSending, setMsgSending] = useState(false);
   const [msgSent, setMsgSent] = useState(false);
   const [msgError, setMsgError] = useState('');
+  // Admission banner (red strip below the header): the X hides it for
+  // this visit; it comes back on the next page load.
+  const [bannerOpen, setBannerOpen] = useState(true);
 
   const sendMessage = async () => {
     if (!msgName.trim() || !msgPhone.trim() || !msgText.trim()) {
@@ -635,6 +638,36 @@ export default function PublicHomePage() {
           </>
         )}
       </header>
+
+      {/* Admission banner — red strip directly below the header, above the
+          hero. Real QAP logo (perfectly circular, never squished). The X
+          hides it for this visit. */}
+      {bannerOpen && (
+        <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
+          <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
+          <div className="ad-left">
+            <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
+            <span className="ad-dept">
+              <small>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</small>
+              <b>{t('আদর্শ কোচিং বিভাগ')}</b>
+            </span>
+          </div>
+          <div className="ad-mid">
+            <b className="ad-headline">{t('নতুন ব্যাচে ভর্তি চলছে!')}</b>
+            <span className="ad-sub"><span className="ad-dot" aria-hidden="true" />{t('পঞ্চম থেকে দশম শ্রেণি')}</span>
+          </div>
+          <div className="ad-actions">
+            <a className="ad-btn ad-btn-green" href={PHONE_TEL}>
+              <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
+              {t('ভর্তি হতে যোগাযোগ করুন')}
+            </a>
+            <a className="ad-btn ad-btn-red" href={PHONE_TEL}>
+              <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
+              {t('কল করুন')} {phone}
+            </a>
+          </div>
+        </div>
+      )}
 
       <section className="pub-hero" id="top">
         <div className="pub-hero-stars" aria-hidden="true" />
