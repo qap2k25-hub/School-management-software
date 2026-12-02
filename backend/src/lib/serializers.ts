@@ -27,6 +27,7 @@ export function teacherOut(t: Teacher) {
     employeeId: t.employeeId ?? '', email: t.email, designation: t.designation,
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,
+    qualifications: t.qualifications,
   };
 }
 

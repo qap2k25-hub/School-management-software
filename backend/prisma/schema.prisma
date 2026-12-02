@@ -71,6 +71,7 @@ model Teacher {
   bloodGroup    String          @default("")
   address       String          @default("")
   photo         String          @default("")
+  qualifications String         @default("") // শিক্ষাগত যোগ্যতা — shown on the public teachers section, edited from the teacher panel
   salaries      TeacherSalary[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt

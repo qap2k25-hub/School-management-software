@@ -492,6 +492,9 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-hero::before, .pub-hero::after, .pub-hero-stars, .pub-hero-arc { display: none; }
 .pub-hero-logo { display: block; margin: 0 auto; width: 96px; height: 96px; border-radius: 50%; background: #fff; object-fit: cover; border: 3px solid rgba(255,255,255,.55); position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) both; }
 .pub-hero-badge { display: inline-block; margin-top: 16px; background: #f59e0b; color: #16294a; font-weight: 800; font-size: 14px; padding: 7px 16px; border-radius: 20px; position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) .08s both; }
+/* "QAP" wordmark in the logo's own font (white on the dark hero), in place
+   of the old orange "ভর্তি চলছে" pill. */
+.pub-hero-qap { height: 62px; width: auto; margin-top: 16px; position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) .08s both; }
 .pub-hero h1 { font-size: 34px; line-height: 1.35; margin: 14px auto 10px; max-width: 720px; position: relative; z-index: 1; animation: qap-fade-up .7s cubic-bezier(.22,1,.36,1) .16s both; }
 .pub-hero h1 .h1-amber { color: #1cab55; }
 .pub-hero-sub { font-size: 16px; color: #999db2; max-width: 640px; margin: 0 auto 22px; line-height: 1.7; position: relative; z-index: 1; animation: qap-fade-up .6s cubic-bezier(.22,1,.36,1) .34s both; }
@@ -576,9 +579,31 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .feat-card p { margin: 0; font-size: 14px; color: #999db2; line-height: 1.6; }
 .feat-ic { width: 44px; height: 44px; border-radius: 12px; background: #193a6b; color: #9db8d9; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
 .feat-ic svg { width: 22px; height: 22px; display: block; }
+/* "আমাদের বৈশিষ্ট্য" — heading + icon-bulleted list, no cards. */
+.feat-list { display: flex; flex-direction: column; gap: 16px; max-width: 860px; margin: 0 auto; }
+.feat-item { display: flex; gap: 12px; align-items: flex-start; }
+.feat-item p { margin: 0; font-size: 16px; line-height: 1.8; color: #fff; }
+.feat-item b { font-weight: 800; color: #fff; }
+.feat-link-ic { flex-shrink: 0; width: 24px; height: 24px; color: #fff; margin-top: 3px; }
+.feat-link-ic svg { width: 24px; height: 24px; display: block; }
 .teacher-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-.teacher-card { background: #141c47; border: 1px solid #2a3f5f; border-radius: 14px; padding: 16px; display: flex; gap: 12px; align-items: center; }
+.teacher-card { background: #141c47; border: 1px solid #2a3f5f; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
 .teacher-card b { font-size: 16px; display: block; color: #fff; }
+.teacher-head { display: flex; gap: 12px; align-items: center; width: 100%; background: transparent; border: 0; padding: 0; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
+.teacher-head.static { cursor: default; }
+.teacher-photo { width: 44px; height: 44px; min-width: 44px; border-radius: 50%; object-fit: cover; display: block; }
+.teacher-chev { margin-left: auto; color: #9db8d9; display: inline-flex; }
+.teacher-chev svg { width: 20px; height: 20px; display: block; }
+.teacher-chev.open svg { transform: rotate(180deg); }
+.teacher-details { margin-top: 14px; padding-top: 14px; border-top: 1px solid #2a3f5f; display: flex; flex-direction: column; gap: 12px; }
+.teacher-detail { display: flex; gap: 10px; align-items: flex-start; }
+.teacher-detail small { display: block; font-size: 12px; color: #999db2; margin-bottom: 2px; }
+.teacher-detail p { margin: 0; font-size: 14px; line-height: 1.7; color: #dbe4f0; }
+.teacher-detail.td-link { text-decoration: none; }
+.teacher-detail.td-link:hover p { text-decoration: underline; }
+.td-ic { width: 34px; height: 34px; min-width: 34px; border-radius: 10px; background: #193a6b; color: #9db8d9; display: inline-flex; align-items: center; justify-content: center; }
+.td-ic svg { width: 18px; height: 18px; display: block; }
+.td-ic.wa { background: #25d366; color: #fff; }
 .teacher-ic { width: 44px; height: 44px; min-width: 44px; border-radius: 50%; background: #193a6b; color: #9db8d9; display: inline-flex; align-items: center; justify-content: center; }
 .teacher-ic svg { width: 22px; height: 22px; display: block; }
 .pub-class-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -607,6 +632,13 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .nb-pdf { flex-shrink: 0; align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 2px solid #dbe4f0; color: #dbe4f0; background: transparent; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .nb-pdf:hover { background: #dbe4f0; color: #141c47; }
 .nb-pdf svg { width: 16px; height: 16px; }
+/* Notice board "আরও দেখুন" — only the latest 2 notices show until tapped. */
+.notice-more { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; margin-top: 14px; padding: 14px 18px; border-radius: 999px; border: 0; background: #dbeafe; color: #1e3a8a; font-family: inherit; cursor: pointer; }
+.notice-more-main { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 800; }
+.notice-more-chev { display: inline-flex; }
+.notice-more-chev svg { width: 22px; height: 22px; display: block; }
+.notice-more-chev.open svg { transform: rotate(180deg); }
+.notice-more-sub { font-size: 13px; font-weight: 600; color: #33465f; }
 /* ---- Notice letter (print / PDF page) ---- */
 .notice-letter { max-width: 760px; margin: 0 auto; background: #fff; color: #16294a; border: 1px solid #d7dee8; border-radius: 8px; padding: 32px 36px; }
 .notice-letter-head { display: flex; gap: 16px; align-items: center; }
@@ -745,6 +777,16 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .div-ic svg { width: 20px; height: 20px; }
   .div-name { font-size: 12px; line-height: 1.35; }
   .div-sub { font-size: 11px; }
+  .pub-hero-qap { height: 46px; margin-top: 12px; }
+  /* Classes: two cards per line on phones (desktop unchanged). */
+  .class-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .class-card { padding: 12px; gap: 2px; }
+  .class-ic { width: 36px; height: 36px; margin-bottom: 4px; }
+  .class-ic svg { width: 18px; height: 18px; }
+  .class-name { font-size: 15px; }
+  .class-fee { font-size: 15px; margin-top: 4px; }
+  .class-fee small { font-size: 12px; }
+  .feat-item p { font-size: 15px; }
   .div-banner img { height: 200px; }
   .div-banner-text { left: 30px; right: 30px; bottom: 16px; }
   .div-banner-text h1 { font-size: 22px; }

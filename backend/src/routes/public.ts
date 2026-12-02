@@ -1,7 +1,9 @@
 // Public routes — no login required. Only public-safe data leaves here:
-// institute info, class fees, teacher names/designations, active notices
-// and the routine (subjects + teacher names only). No student, payment,
-// salary, mobile or other private fields.
+// institute info, class fees, teacher names/designations/photos/
+// qualifications/mobile (the teacher mobile is shown publicly with a
+// WhatsApp link, at the user's instruction), active notices and the routine
+// (subjects + teacher names only). No student, payment, salary or other
+// private fields.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
@@ -31,7 +33,10 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
       monthlyFee: fees[cls] || 0,
       admissionFee: admissionByClass[cls] || 0,
     })),
-    teachers: teachers.map((t) => ({ name: t.name, designation: t.designation, department: t.department })),
+    // Public teachers section: photo, qualifications and mobile (the mobile
+    // is shown with a WhatsApp link when the name is tapped). No salary or
+    // other private fields.
+    teachers: teachers.map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
     rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
     rangeStart: meta['rangeStart'] || '2026-12-15',
   }));

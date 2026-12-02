@@ -139,6 +139,7 @@ export interface Teacher {
   bloodGroup: string;
   address: string;
   photo: string;
+  qualifications: string;
 }
 
 export interface Subject {
@@ -200,6 +201,9 @@ export interface PublicTeacherInfo {
   name: string;
   designation?: string;
   department?: string;
+  photo?: string;
+  qualifications?: string;
+  mobile?: string;
 }
 
 export interface PublicInfo {

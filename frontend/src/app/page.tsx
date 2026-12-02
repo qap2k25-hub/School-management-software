@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
+import { QAP_TEXT_WHITE } from '@/lib/qapText';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -47,29 +48,32 @@ const icTeacher = (
   </svg>
 );
 
-const icBatch = (
+// External-link bullet used for the "আমাদের বৈশিষ্ট্য" list (the icon the
+// user picked: a square outline with an up-right arrow).
+const icExternalLink = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
-    <circle cx="17" cy="9" r="2.8" />
-    <path d="M15.8 14.3c2.2.4 3.8 1.9 4.2 4.7" />
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
   </svg>
 );
 
-const icExam = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 4v15.5h16" />
-    <path d="M8.5 16v-5M12.5 16V8M16.5 16v-3" />
+// WhatsApp brand glyph (filled) — the teacher mobile number links to wa.me.
+const icWhatsApp = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
   </svg>
 );
 
-const icRoutine = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
-    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
-    <path d="M7.5 13.5h.01M11 13.5h.01M14.5 13.5h.01M7.5 17h.01M11 17h.01" />
-  </svg>
-);
+// Bengali digits → ASCII, then a wa.me link for a Bangladeshi mobile
+// (০১৩০০-৯৪৯২৫১ → https://wa.me/8801300949251).
+const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+const waLink = (mobile: string) => {
+  const d = mobile.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');
+  if (!d) return '';
+  const intl = d.startsWith('880') ? d : d.startsWith('0') ? '880' + d.slice(1) : '880' + d;
+  return 'https://wa.me/' + intl;
+};
 
 const icPhone = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -127,11 +131,20 @@ const icPin = (
   </svg>
 );
 
-const FEATURES = [
-  { icon: icTeacher, title: 'অভিজ্ঞ শিক্ষক', text: 'প্রতিটি বিষয়ে অভিজ্ঞ ও যত্নশীল শিক্ষক।' },
-  { icon: icBatch, title: 'ছোট ব্যাচে পড়ানো', text: 'ছোট ব্যাচে প্রত্যেক ছাত্রের প্রতি আলাদা নজর।' },
-  { icon: icExam, title: 'নিয়মিত পরীক্ষা', text: 'সাপ্তাহিক ও মাসিক পরীক্ষায় নিয়মিত মূল্যায়ন।' },
-  { icon: icRoutine, title: 'সাপ্তাহিক রুটিন', text: 'সপ্তাহজুড়ে সাজানো রুটিনে ধারাবাহিক পড়াশোনা।' },
+// "আমাদের বৈশিষ্ট্য" — heading + icon-bulleted list (no cards, no icons
+// per feature). Items in the user's order; title is bold, text follows.
+const FEATURES: { title?: string; text: string }[] = [
+  { title: 'অভিজ্ঞ শিক্ষক', text: 'প্রতিটি বিষয়ে অভিজ্ঞ ও যত্নশীল শিক্ষক।' },
+  { title: 'ছোট ব্যাচে পড়ানো', text: 'ছোট ব্যাচে প্রত্যেক ছাত্রের প্রতি আলাদা নজর।' },
+  { title: 'সাপ্তাহিক রুটিন', text: 'সপ্তাহজুড়ে সাজানো রুটিনে ধারাবাহিক পড়াশোনা।' },
+  { title: 'সাপ্তাহিক ও মাসিক পরীক্ষার ব্যবস্থা', text: 'নিয়মিত মূল্যায়ন।' },
+  { text: 'পাঠ্য বইয়ের প্রতিটি অধ্যায়ের উপর স্পেশাল শীট প্রদান।' },
+  { text: 'সাপ্তাহিক ও মাসিক পরীক্ষায় ৮০% এর বেশি নম্বর পাওয়া শিক্ষার্থীদের পুরস্কৃত করা।' },
+  { text: 'শিক্ষার্থীদের প্রতিটি পরীক্ষায় ন্যূনতম ৫০% নম্বর পাওয়া বাধ্যতামূলক। অন্যথায় নিয়ম অনুযায়ী শাস্তিমূলক ব্যবস্থা গ্রহণ করা হবে।' },
+  { text: 'অভিভাবকের মতামত গ্রহণ।' },
+  { text: 'শান্ত ও নিরিবিলি পরিবেশে পাঠদান।' },
+  { text: 'শিক্ষার্থীদের দুর্বল বিষয়গুলোতে গুরুত্ব প্রদান।' },
+  { text: 'শিক্ষার্থীদের কাঙ্ক্ষিত ফলাফল না হওয়ার কারণ অনুসন্ধান পূর্বক যথাযথ ব্যবস্থা নেওয়া।' },
 ];
 
 // Hero division blocks, in DOM order for the 2x2 grid:
@@ -177,6 +190,7 @@ export default function PublicHomePage() {
   const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
+  const [showAllNotices, setShowAllNotices] = useState(false);
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   // Loading flags: the sections must show "loading", NOT the "no data"
   // empty state, while the first fetch is still in flight. On a cold start
@@ -185,6 +199,7 @@ export default function PublicHomePage() {
   const [infoLoading, setInfoLoading] = useState(true);
   const [routineLoading, setRoutineLoading] = useState(true);
   const [selClass, setSelClass] = useState<string>('Eight');
+  const [openTeacher, setOpenTeacher] = useState<number | null>(null);
   const [highlightClass, setHighlightClass] = useState<string>('');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -497,7 +512,7 @@ export default function PublicHomePage() {
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
-        <div className="pub-hero-badge">{t('ভর্তি চলছে')}</div>
+        <img className="pub-hero-qap" src={QAP_TEXT_WHITE} alt="QAP" />
         <h1>
           <span>{t('আনন্দে শিখি,')}</span>
           <br />
@@ -534,7 +549,8 @@ export default function PublicHomePage() {
               <span>{t('সর্বমোট {n}টি নোটিশ', { n: toBn(notices.length) })}</span>
             </div>
             <div className="notice-list">
-              {notices.map((n, i) => {
+              {(showAllNotices ? notices : notices.slice(0, 2)).map((n) => {
+                const i = notices.indexOf(n);
                 const dp = noticeDateParts(n.date);
                 const catCls = CATEGORY_CLASS[n.category] || 'cat-other';
                 return (
@@ -560,6 +576,24 @@ export default function PublicHomePage() {
                 );
               })}
             </div>
+            {notices.length > 2 && (
+              <button
+                type="button"
+                className="notice-more"
+                onClick={() => setShowAllNotices(!showAllNotices)}
+                aria-expanded={showAllNotices}
+              >
+                <span className="notice-more-main">
+                  <span className={'notice-more-chev' + (showAllNotices ? ' open' : '')}>{icChevron}</span>
+                  {showAllNotices ? t('কম দেখুন') : t('আরও দেখুন')}
+                </span>
+                {!showAllNotices && (
+                  <span className="notice-more-sub">
+                    {t('এ যাবৎকালের আরও {n}টি নোটিশ দেখতে ক্লিক করুন', { n: toBn(notices.length - 2) })}
+                  </span>
+                )}
+              </button>
+            )}
           </>
         )}
       </section>
@@ -599,13 +633,16 @@ export default function PublicHomePage() {
       </section>
 
       <section className="pub-section pub-why">
-        <h2>{t('কেন QAP')}</h2>
-        <div className="feat-grid">
-          {FEATURES.map((f) => (
-            <div className="feat-card" key={f.title}>
-              <span className="feat-ic" aria-hidden="true">{f.icon}</span>
-              <h3>{t(f.title)}</h3>
-              <p>{t(f.text)}</p>
+        <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
+        <div className="feat-list">
+          {FEATURES.map((f, i) => (
+            <div className="feat-item" key={i}>
+              <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
+              <p>
+                {f.title ? <b>{t(f.title)}</b> : null}
+                {f.title ? ' — ' : null}
+                {t(f.text)}
+              </p>
             </div>
           ))}
         </div>
@@ -619,19 +656,72 @@ export default function PublicHomePage() {
           <EmptyState kind="teachers">{t('কোনো শিক্ষকের তথ্য পাওয়া যায়নি।')}</EmptyState>
         ) : (
           <div className="teacher-grid">
-            {teachers.map((tc, i) => (
-              <div className="teacher-card" key={tc.name + '-' + i}>
-                <span className="teacher-ic" aria-hidden="true">{icTeacher}</span>
-                <div>
-                  <b>{tc.name}</b>
-                  {(tc.designation || tc.department) && (
-                    <div className="muted">
-                      {[tc.designation, tc.department].filter(Boolean).join(' • ')}
+            {teachers.map((tc, i) => {
+              const hasDetails = !!(tc.qualifications || tc.mobile);
+              const open = openTeacher === i;
+              const wa = tc.mobile ? waLink(tc.mobile) : '';
+              return (
+                <div className="teacher-card" key={tc.name + '-' + i}>
+                  {hasDetails ? (
+                    <button
+                      type="button"
+                      className="teacher-head"
+                      onClick={() => setOpenTeacher(open ? null : i)}
+                      aria-expanded={open}
+                    >
+                      {tc.photo ? (
+                        <img className="teacher-photo" src={tc.photo} alt="" loading="lazy" />
+                      ) : (
+                        <span className="teacher-ic" aria-hidden="true">{icTeacher}</span>
+                      )}
+                      <b>{tc.name}</b>
+                      <span className={'teacher-chev' + (open ? ' open' : '')} aria-hidden="true">{icChevron}</span>
+                    </button>
+                  ) : (
+                    <div className="teacher-head static">
+                      {tc.photo ? (
+                        <img className="teacher-photo" src={tc.photo} alt="" loading="lazy" />
+                      ) : (
+                        <span className="teacher-ic" aria-hidden="true">{icTeacher}</span>
+                      )}
+                      <b>{tc.name}</b>
+                    </div>
+                  )}
+                  {open && hasDetails && (
+                    <div className="teacher-details">
+                      {tc.qualifications && (
+                        <div className="teacher-detail">
+                          <span className="td-ic" aria-hidden="true">{icTeacher}</span>
+                          <div>
+                            <small>{t('শিক্ষাগত যোগ্যতা')}</small>
+                            <p>{tc.qualifications}</p>
+                          </div>
+                        </div>
+                      )}
+                      {tc.mobile && (
+                        wa ? (
+                          <a className="teacher-detail td-link" href={wa} target="_blank" rel="noreferrer">
+                            <span className="td-ic wa" aria-hidden="true">{icWhatsApp}</span>
+                            <div>
+                              <small>{t('মোবাইল')}</small>
+                              <p>{tc.mobile}</p>
+                            </div>
+                          </a>
+                        ) : (
+                          <div className="teacher-detail">
+                            <span className="td-ic wa" aria-hidden="true">{icWhatsApp}</span>
+                            <div>
+                              <small>{t('মোবাইল')}</small>
+                              <p>{tc.mobile}</p>
+                            </div>
+                          </div>
+                        )
+                      )}
                     </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

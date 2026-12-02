@@ -18,6 +18,7 @@ interface TeacherForm {
   bloodGroup: string;
   address: string;
   photo: string;
+  qualifications: string;
 }
 
 const empty: TeacherForm = {
@@ -32,6 +33,7 @@ const empty: TeacherForm = {
   bloodGroup: '',
   address: '',
   photo: '',
+  qualifications: '',
 };
 
 export default function TeachersPage() {
@@ -165,6 +167,33 @@ export default function TeachersPage() {
           <div>
             <label>{t('ঠিকানা')}</label>
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ফটো URL')}</label>
+            <input
+              value={form.photo}
+              onChange={(e) => setForm({ ...form, photo: e.target.value })}
+              placeholder="https://…"
+              inputMode="url"
+            />
+            {form.photo ? (
+              <img
+                src={form.photo}
+                alt=""
+                style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginTop: 8 }}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            ) : null}
+          </div>
+          <div>
+            <label>{t('শিক্ষাগত যোগ্যতা')}</label>
+            <textarea
+              value={form.qualifications}
+              onChange={(e) => setForm({ ...form, qualifications: e.target.value })}
+              rows={3}
+              placeholder={t('যেমন: অনার্স (অধ্যয়নরত), রাষ্ট্রবিজ্ঞান বিভাগ, সরকারি এডওয়ার্ড কলেজ, পাবনা')}
+              style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10 }}
+            />
           </div>
           <div style={{ marginTop: 12 }}>
             <button className="btn" onClick={save}>
