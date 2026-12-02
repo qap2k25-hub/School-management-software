@@ -7,6 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
+import { PublicFooter } from '@/components/PublicChrome';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -350,7 +351,6 @@ export default function PublicHomePage() {
   const phone = info?.phone || PHONE_BN;
   const email = info?.email || EMAIL;
   const teachers = info?.teachers || [];
-  const year = toBn(new Date().getFullYear());
 
   return (
     <div className="pub">
@@ -445,9 +445,9 @@ export default function PublicHomePage() {
             {openMenu === 'divisions' && (
               <div className="pub-dd-menu">
                 {DIVISIONS.map((d) => (
-                  <button key={d.key} type="button" onClick={() => { setOpenMenu(null); scrollToId('divisions'); }}>
+                  <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
                     {d.name} {d.sub}
-                  </button>
+                  </Link>
                 ))}
               </div>
             )}
@@ -503,12 +503,12 @@ export default function PublicHomePage() {
         </p>
         <div className="div-grid" id="divisions">
           {DIVISIONS.map((d) => (
-            <div key={d.key} className={`div-block ${d.cls}`}>
+            <Link key={d.key} href={`/division/${d.key}`} className={`div-block ${d.cls}`}>
               <img className="div-photo" src={d.img} alt={d.name} loading="lazy" />
               <span className="div-ic" aria-hidden="true">{d.icon}</span>
               <div className="div-name">{d.name}</div>
               <div className="div-sub">{d.sub}</div>
-            </div>
+            </Link>
           ))}
         </div>
         <a className="pub-hero-cta-call" href={PHONE_TEL}>
@@ -797,57 +797,7 @@ export default function PublicHomePage() {
         </p>
       </section>
 
-      <footer className="pub-footer">
-        <div className="pub-footer-inner">
-          <div className="pub-footer-brand">
-            <img src="/qap-logo.png" alt="QAP logo" />
-            <b>{instituteName}</b>
-            <small>Quest Academy Pabna</small>
-            <div className="pub-social">
-              <a href="https://www.facebook.com/Questacademypabna" target="_blank" rel="noreferrer" aria-label="Facebook" title="Facebook" style={{ background: '#1877F2' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></svg>
-              </a>
-              <a href="#" aria-label="Twitter" title="Twitter" style={{ background: '#1DA1F2' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3z" /></svg>
-              </a>
-              <a href="#" aria-label="Instagram" title="Instagram" style={{ background: '#E1306C' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" y1="6.5" x2="17.51" y2="6.5" /></svg>
-              </a>
-              <a href="#" aria-label="YouTube" title="YouTube" style={{ background: '#FF0000' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" /><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="#fff" stroke="none" /></svg>
-              </a>
-              <a href="#" aria-label="TikTok" title="TikTok" style={{ background: '#000000', border: '1px solid rgba(255,255,255,.35)' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-              </a>
-              <a href="https://wa.me/8801776997688" target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp" style={{ background: '#25D366' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
-              </a>
-            </div>
-          </div>
-          <div className="pub-footer-cols">
-            <div>
-              <b>{t('শ্রেণিসমূহ')}</b>
-              <a href="#classes">{t('পঞ্চম শ্রেণি')}</a>
-              <a href="#classes">{t('ষষ্ঠ শ্রেণি')}</a>
-              <a href="#classes">{t('সপ্তম শ্রেণি')}</a>
-              <a href="#classes">{t('অষ্টম শ্রেণি')}</a>
-              <a href="#classes">{t('নবম শ্রেণি')}</a>
-              <a href="#classes">{t('দশম শ্রেণি')}</a>
-            </div>
-            <div>
-              <b>{t('দ্রুত লিংক')}</b>
-              <a href="#notices">{t('নোটিশ')}</a>
-              <a href="#routine">{t('রুটিন')}</a>
-              <a href="#contact">{t('যোগাযোগ')}</a>
-              <Link href="/login">{t('লগইন')}</Link>
-            </div>
-          </div>
-        </div>
-        <div className="pub-footer-contact">
-          {t('ফোন')}: {phone} • {t('ইমেইল')}: {email} • {address}
-        </div>
-        <div className="pub-copy">© {year} {instituteName} — {t('সব অধিকার সংরক্ষিত')}</div>
-      </footer>
+      <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
 
       {/* Floating message button — opens the direct-message form. */}
       <button
