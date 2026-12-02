@@ -77,7 +77,7 @@ function ThemeToggle() {
   );
 }
 
-const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/subjects', '/reports', '/users', '/settings'];
+const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/notices', '/subjects', '/reports', '/users', '/settings'];
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
@@ -87,6 +87,7 @@ const NAV_LABELS: Record<string, string> = {
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
   '/routine': 'রুটিন',
+  '/notices': 'নোটিশ বোর্ড',
   '/subjects': 'বিষয় ও শ্রেণি',
   '/reports': 'রিপোর্ট',
   '/users': 'ব্যবহারকারী',
@@ -175,7 +176,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <small>
               {t('আদর্শ কোচিং বিভাগ')}
               <br />
-              {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}
+              {t('শিবপুর, আটঘরিয়া, পাবনা')}
             </small>
           </div>
         </div>

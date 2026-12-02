@@ -27,7 +27,7 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
     mode: 'postgres',
     settings: {
       instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-      address: settings['ঠিকানা'] || 'শিবপুর বাজার, আটঘরিয়া, পাবনা',
+      address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
       phone: OFFICE_PHONE,
       email: INSTITUTE_EMAIL,
       session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
@@ -49,7 +49,7 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
   const meta = await getRoutineMeta(prisma);
   res.json(ok({
     instituteName: m['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: m['ঠিকানা'] || 'শিবপুর বাজার, আটঘরিয়া, পাবনা',
+    address: m['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
     phone: OFFICE_PHONE,
     email: INSTITUTE_EMAIL,
     session: m['শিক্ষাবর্ষ'] || SESSION_YEAR,

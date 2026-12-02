@@ -28,6 +28,8 @@
   --orange-soft: #ffedd5;
   --purple: #7c3aed;
   --purple-soft: #ede9fe;
+  --red: #dc2626;
+  --red-soft: #fee2e2;
   --page: #edf1f7;
   --line: #d7dee8;
   --muted: #5b6b82;
@@ -289,6 +291,11 @@ html[data-theme='dark'] .receipt-area { background: #fff; color: #000; }
   html[data-theme='dark'] .print-area .routine-table td.cell.dirty { background: #fff !important; outline: none !important; }
   html[data-theme='dark'] .print-area .routine-table th.corner-cell { background-image: linear-gradient(to bottom left, transparent calc(50% - .5px), #16294a calc(50% - .5px), #16294a calc(50% + .5px), transparent calc(50% + .5px)) !important; }
   html[data-theme='dark'] .print-area .receipt-area { background: #fff !important; color: #000 !important; }
+  html[data-theme='dark'] .print-area .notice-letter { background: #fff !important; color: #16294a !important; border-color: #d7dee8 !important; }
+}
+@media print {
+  /* The notice letter prints as a plain white page (no card shadow/border). */
+  .print-area .notice-letter { border: none !important; border-radius: 0 !important; box-shadow: none !important; }
 }
 
 /* ---- Dashboard (professional redesign) ---- */
@@ -489,6 +496,45 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .notice-card p { margin: 8px 0 0; line-height: 1.7; white-space: pre-wrap; }
 .notice-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
 .notice-head b { font-size: 16px; }
+/* ---- Notice board (approved template v4) ---- */
+.notice-toolbar { background: #fff; border: 1px solid #d7dee8; border-radius: 14px; padding: 12px 18px; margin-bottom: 12px; font-size: 15px; font-weight: 600; color: var(--nv-700); }
+.nb-card { display: flex; gap: 16px; align-items: flex-start; padding: 18px; }
+.nb-date { flex-shrink: 0; width: 78px; height: 78px; border-radius: 14px; background: var(--nv-800); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.nb-date b { font-size: 28px; line-height: 1; }
+.nb-date span { font-size: 13px; color: var(--amber); line-height: 1.2; }
+.nb-body { flex: 1; min-width: 0; }
+.nb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.nb-tag { display: inline-block; padding: 4px 12px; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.nb-tag.cat-urgent { background: var(--red); }
+.nb-tag.cat-dues { background: var(--orange); }
+.nb-tag.cat-admission { background: var(--green); }
+.nb-tag.cat-routine { background: var(--purple); }
+.nb-tag.cat-other { background: var(--nv-600); }
+.nb-no { font-size: 13px; white-space: nowrap; }
+.nb-title { display: block; font-size: 17px; margin-top: 8px; }
+.nb-card p { margin: 6px 0 0; }
+.nb-pdf { flex-shrink: 0; align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--nv-800); color: var(--nv-800); background: transparent; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.nb-pdf:hover { background: var(--nv-800); color: #fff; }
+.nb-pdf svg { width: 16px; height: 16px; }
+/* ---- Notice letter (print / PDF page) ---- */
+.notice-letter { max-width: 760px; margin: 0 auto; background: #fff; color: #16294a; border: 1px solid #d7dee8; border-radius: 8px; padding: 32px 36px; }
+.notice-letter-head { display: flex; gap: 16px; align-items: center; }
+.notice-letter-head img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+.notice-letter-head b { font-size: 20px; display: block; line-height: 1.3; }
+.notice-letter-head small { font-size: 14px; color: #5b6b82; display: block; line-height: 1.5; }
+.notice-letter-rule { border: none; border-top: 3px double #16294a; margin: 18px 0; }
+.notice-letter-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: #33465f; }
+.notice-letter h1 { font-size: 21px; margin: 18px 0 10px; line-height: 1.5; }
+.notice-letter-body { font-size: 16px; line-height: 1.9; white-space: pre-wrap; }
+.notice-letter-sign { margin-top: 44px; text-align: right; line-height: 1.7; font-size: 15px; }
+.notice-letter-sign .sig-line { display: inline-block; border-top: 1px solid #16294a; padding-top: 4px; min-width: 190px; text-align: center; }
+@media (max-width: 640px) {
+  .nb-card { flex-wrap: wrap; }
+  .nb-pdf { align-self: flex-start; margin-left: 94px; }
+  .notice-letter { padding: 22px 18px; }
+  .notice-letter-head img { width: 56px; height: 56px; }
+  .notice-letter-head b { font-size: 17px; }
+}
 .contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .contact-card { background: #fff; border: 1px solid #d7dee8; border-radius: 14px; padding: 16px; display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
 .contact-card small { display: block; font-size: 13px; color: #5b6b82; }
@@ -533,6 +579,12 @@ html[data-theme='dark'] .pub-dd-menu button { color: #dbe4f0; }
 html[data-theme='dark'] .pub-dd-menu button:hover { background: #1e3a5f; }
 html[data-theme='dark'] .pub-sub, html[data-theme='dark'] .class-en, html[data-theme='dark'] .class-subjects, html[data-theme='dark'] .class-fee small { color: #9fb0c8; }
 html[data-theme='dark'] .class-card, html[data-theme='dark'] .feat-card, html[data-theme='dark'] .teacher-card, html[data-theme='dark'] .notice-card, html[data-theme='dark'] .contact-card { background: var(--nv-800); border-color: var(--nv-line); }
+html[data-theme='dark'] .notice-toolbar { background: var(--nv-800); border-color: var(--nv-line); color: #e6edf7; }
+html[data-theme='dark'] .nb-pdf { border-color: #dbe4f0; color: #dbe4f0; }
+html[data-theme='dark'] .nb-pdf:hover { background: #dbe4f0; color: var(--nv-800); }
+/* The notice letter stays black-on-white paper on screen too (like the receipt). */
+html[data-theme='dark'] .notice-letter { background: #fff; color: #16294a; }
+html[data-theme='dark'] .notice-letter-head small, html[data-theme='dark'] .notice-letter-meta { color: #5b6b82; }
 html[data-theme='dark'] .class-card.cc-0 { --cc-bg: #14532d; }
 html[data-theme='dark'] .class-card.cc-1 { --cc-bg: #172554; }
 html[data-theme='dark'] .class-card.cc-2 { --cc-bg: #4c1d95; }

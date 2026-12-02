@@ -22,7 +22,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   feeSetupRows.forEach((r) => { admissionByClass[r.className] = num(r.admissionFee); });
   res.json(ok({
     instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: settings['ঠিকানা'] || 'শিবপুর বাজার, আটঘরিয়া, পাবনা',
+    address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
     phone: OFFICE_PHONE,
     email: INSTITUTE_EMAIL,
     session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
@@ -38,11 +38,30 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
 }));
 
 publicRouter.get('/api/public/notices', asyncHandler(async (_req, res) => {
+  // Oldest first, so the board reads like the approved v4 template
+  // (notice numbers increase down the list, নং ০১ at the top).
   const rows = await prisma.notice.findMany({
     where: { active: true },
-    orderBy: { id: 'desc' },
+    orderBy: { id: 'asc' },
   });
-  res.json(ok(rows.map((n) => ({ id: n.id, title: n.title, body: n.body, date: s(n.date) }))));
+  res.json(ok(rows.map((n) => ({
+    id: n.id, title: n.title, body: n.body, date: s(n.date),
+    category: s(n.category), downloadable: !!n.downloadable,
+  }))));
+}));
+
+// Single notice for the print/PDF page — only when it is active AND
+// downloadable (the admin's per-notice toggle). Otherwise 404, so a
+// non-downloadable notice can never be fetched as a PDF.
+publicRouter.get('/api/public/notices/:id', asyncHandler(async (req, res) => {
+  const id = parseInt(s(req.params.id), 10);
+  if (Number.isNaN(id)) throw new Error('সঠিক নম্বর দিন।');
+  const n = await prisma.notice.findUnique({ where: { id } });
+  if (!n || !n.active || !n.downloadable) throw new Error('নোটিশ পাওয়া যায়নি।');
+  res.json(ok({
+    id: n.id, title: n.title, body: n.body, date: s(n.date),
+    category: s(n.category), downloadable: true,
+  }));
 }));
 
 publicRouter.get('/api/public/routine', asyncHandler(async (_req, res) => {

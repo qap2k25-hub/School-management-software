@@ -22,7 +22,7 @@ const FALLBACK_FEES: Record<string, number> = {
 const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
 const PHONE_TEL = 'tel:01776997688';
 const EMAIL = 'qap2k25@gmail.com';
-const ADDRESS_BN = 'শিবপুর বাজার, আটঘরিয়া, পাবনা';
+const ADDRESS_BN = 'শিবপুর, আটঘরিয়া, পাবনা';
 
 const scrollToId = (id: string) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -142,6 +142,34 @@ const DIVISIONS = [
   { key: 'coaching', name: 'আদর্শ কোচিং', sub: 'বিভাগ', img: '/divisions/coaching.webp', cls: 'div-coaching', icon: icTeacher },
   { key: 'computer', name: 'কম্পিউটার', sub: 'ট্রেনিং', img: '/divisions/computer.webp', cls: 'div-computer', icon: icMonitor },
 ];
+
+// Notice board (approved template v4): short month names for the navy date
+// block, and the category → tag colour class.
+const MONTHS_SHORT_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+const CATEGORY_CLASS: Record<string, string> = {
+  'জরুরি': 'cat-urgent',
+  'বকেয়া': 'cat-dues',
+  'ভর্তি': 'cat-admission',
+  'রুটিন': 'cat-routine',
+  'অন্যান্য': 'cat-other',
+};
+const noticeDateParts = (ymd: string) => {
+  const p = String(ymd || '').slice(0, 10).split('-');
+  if (p.length < 3) return { day: '—', monthYear: '' };
+  const m = parseInt(p[1], 10);
+  return {
+    day: toBn(parseInt(p[2], 10)),
+    monthYear: (MONTHS_SHORT_BN[m - 1] || '') + ' ' + toBn(p[0]),
+  };
+};
+
+const icDownload = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3v11" />
+    <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </svg>
+);
 
 export default function PublicHomePage() {
   const { t, lang, setLang } = useLang();
@@ -456,9 +484,52 @@ export default function PublicHomePage() {
         </a>
       </section>
 
+      {/* Notice board — right after the four-division group (approved v4).
+          Only a downloadable notice shows its "PDF ডাউনলোড" button; the
+          per-notice toggle is controlled from the backend/admin. */}
+      <section className="pub-section" id="notices">
+        <h2>{t('নোটিশ বোর্ড')}</h2>
+        {!notices || notices.length === 0 ? (
+          <EmptyState kind="generic">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</EmptyState>
+        ) : (
+          <>
+            <div className="notice-toolbar">
+              <span>{t('সর্বমোট {n}টি নোটিশ', { n: toBn(notices.length) })}</span>
+            </div>
+            <div className="notice-list">
+              {notices.map((n, i) => {
+                const dp = noticeDateParts(n.date);
+                const catCls = CATEGORY_CLASS[n.category] || 'cat-other';
+                return (
+                  <article className="notice-card nb-card" key={n.id}>
+                    <div className="nb-date" aria-hidden="true">
+                      <b>{dp.day}</b>
+                      <span>{dp.monthYear}</span>
+                    </div>
+                    <div className="nb-body">
+                      <div className="nb-top">
+                        {n.category ? <span className={`nb-tag ${catCls}`}>{t(n.category)}</span> : <span />}
+                        <span className="nb-no muted">{t('নোটিশ নং {no}', { no: toBn(i + 1) })}</span>
+                      </div>
+                      <b className="nb-title">{n.title}</b>
+                      <p>{n.body}</p>
+                    </div>
+                    {n.downloadable && (
+                      <a className="nb-pdf" href={`/notice/${n.id}`} target="_blank" rel="noopener noreferrer">
+                        {icDownload} {t('PDF ডাউনলোড')}
+                      </a>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </section>
+
       <section className="pub-section" id="classes">
         <h2>{t('শ্রেণিসমূহ')}</h2>
-        <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}</p>
+        <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর, আটঘরিয়া, পাবনা')}</p>
         <div className="class-grid">
           {visibleClasses.length === 0 && (
             <p className="muted">{t('কোনো ক্লাস পাওয়া যায়নি।')}</p>
@@ -649,25 +720,6 @@ export default function PublicHomePage() {
               </table>
               <p style={{ marginTop: 10 }}>{t('বিঃদ্রঃ রুটিন পরিবর্তনশীল; পরীক্ষার দিন ও ছুটির দিনে ক্লাস হবে না।')}</p>
             </div>
-          </div>
-        )}
-      </section>
-
-      <section className="pub-section" id="notices">
-        <h2>{t('নোটিশ বোর্ড')}</h2>
-        {!notices || notices.length === 0 ? (
-          <EmptyState kind="generic">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</EmptyState>
-        ) : (
-          <div className="notice-list">
-            {notices.map((n) => (
-              <article className="notice-card" key={n.id}>
-                <div className="notice-head">
-                  <b>{n.title}</b>
-                  <span className="muted">{n.date ? fmtDateBn(n.date) || n.date : ''}</span>
-                </div>
-                <p>{n.body}</p>
-              </article>
-            ))}
           </div>
         )}
       </section>

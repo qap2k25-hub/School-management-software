@@ -88,6 +88,12 @@ export const NavIcons: Record<string, ReactNode> = {
       <path d="M12 6.5v13" />
     </Svg>
   ),
+  '/notices': (
+    <Svg>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 9h10M7 13h6" />
+    </Svg>
+  ),
   '/reports': (
     <Svg>
       <path d="M4 4v15.5h16" />

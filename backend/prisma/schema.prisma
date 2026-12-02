@@ -218,11 +218,13 @@ model Session {
 }
 
 model Notice {
-  id        Int      @id @default(autoincrement())
-  title     String
-  body      String   @default("")
-  date      String   @default("") // "YYYY-MM-DD"
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           Int      @id @default(autoincrement())
+  title        String
+  body         String   @default("")
+  date         String   @default("") // "YYYY-MM-DD"
+  active       Boolean  @default(true)
+  category     String   @default("") // জরুরি | বকেয়া | ভর্তি | রুটিন | অন্যান্য
+  downloadable Boolean  @default(false) // admin toggle: when true, the public board shows a "PDF ডাউনলোড" button for this notice
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
