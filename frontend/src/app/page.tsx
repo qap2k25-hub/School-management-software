@@ -8,7 +8,6 @@ import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
-import { QAP_TEXT_WHITE } from '@/lib/qapText';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -512,11 +511,8 @@ export default function PublicHomePage() {
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
-        <img className="pub-hero-qap" src={QAP_TEXT_WHITE} alt="QAP" />
-        <h1>
-          <span>{t('আনন্দে শিখি,')}</span>
-          <br />
-          <span className="h1-amber">{t('আত্মবিশ্বাসে এগিয়ে যাই')}</span>
+        <h1 className="pub-hero-slogan">
+          <span className="slogan-line">{t('সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান')}</span>
         </h1>
         <p className="pub-hero-sub">
           {t('এক জায়গায় পঞ্চম থেকে দশম শ্রেণি, নূরানী কোরআন ও কম্পিউটার শিক্ষা!')}

@@ -323,6 +323,7 @@ const EN: Record<string, string> = {
   'নোটিশ': 'Notices',
   'যোগাযোগ': 'Contact',
   'আনন্দে শিখি, আত্মবিশ্বাসে এগিয়ে যাই': 'Learn with joy, move ahead with confidence',
+  'সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান': 'Hidden talent – Anushandhan',
   'পঞ্চম থেকে দশম শ্রেণি পর্যন্ত — অভিজ্ঞ শিক্ষকদের তত্ত্বাবধানে নিয়মিত ক্লাস, পরীক্ষা ও রুটিন। শিবপুর, আটঘরিয়া, পাবনা।': 'Classes Five to Ten — regular classes, exams and routines under experienced teachers. Shibpur, Atgharia, Pabna.',
   'ভর্তি চলছে': 'Admissions Open',
   'আনন্দে শিখি,': 'Learn with joy,',

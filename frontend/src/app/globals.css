@@ -492,9 +492,13 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-hero::before, .pub-hero::after, .pub-hero-stars, .pub-hero-arc { display: none; }
 .pub-hero-logo { display: block; margin: 0 auto; width: 96px; height: 96px; border-radius: 50%; background: #fff; object-fit: cover; border: 3px solid rgba(255,255,255,.55); position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) both; }
 .pub-hero-badge { display: inline-block; margin-top: 16px; background: #f59e0b; color: #16294a; font-weight: 800; font-size: 14px; padding: 7px 16px; border-radius: 20px; position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) .08s both; }
-/* "QAP" wordmark in the logo's own font (white on the dark hero), in place
-   of the old orange "ভর্তি চলছে" pill. */
-.pub-hero-qap { height: 62px; width: auto; margin-top: 16px; position: relative; z-index: 1; animation: qap-fade-up .55s cubic-bezier(.22,1,.36,1) .08s both; }
+/* Hero slogan: bold artistic Bengali type (Noto Serif Bengali 800) with a
+   teal -> white -> orange gradient fill, like the user's reference art.
+   ONE line (the user confirmed the one-line mockup): fluid type so the
+   full slogan fits on a single line on phones and desktops, never wraps.
+   No QAP wordmark in the hero. */
+.pub-hero h1.pub-hero-slogan { font-family: 'Noto Serif Bengali', 'Noto Sans Bengali', serif; font-style: normal; font-weight: 800; line-height: 1.35; margin: 18px auto 10px; max-width: 880px; filter: drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
+.pub-hero h1.pub-hero-slogan .slogan-line { display: block; width: fit-content; max-width: 100%; margin: 0 auto; white-space: nowrap; font-size: clamp(17px, 5.4vw, 40px); background: linear-gradient(95deg, #2dd4bf 0%, #99f6e4 18%, #ffffff 42%, #ffffff 58%, #fdba74 82%, #fb923c 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
 .pub-hero h1 { font-size: 34px; line-height: 1.35; margin: 14px auto 10px; max-width: 720px; position: relative; z-index: 1; animation: qap-fade-up .7s cubic-bezier(.22,1,.36,1) .16s both; }
 .pub-hero h1 .h1-amber { color: #1cab55; }
 .pub-hero-sub { font-size: 16px; color: #999db2; max-width: 640px; margin: 0 auto 22px; line-height: 1.7; position: relative; z-index: 1; animation: qap-fade-up .6s cubic-bezier(.22,1,.36,1) .34s both; }
@@ -762,7 +766,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .feat-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 767px) {
-  .pub-hero { padding: 36px 16px 70px; margin: 10px; border-radius: 18px; min-height: 600px; background: linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68)), url('/qap-hero-bg.webp') 15% 0/200% auto no-repeat, #141c47; }
+  .pub-hero { padding: 36px 8px 70px; margin: 10px; border-radius: 18px; min-height: 600px; background: linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68)), url('/qap-hero-bg.webp') 15% 0/200% auto no-repeat, #141c47; }
   .pub-hero h1 { font-size: 26px; }
   .pub-hero-sub { font-size: 15px; }
   .pub-hero-arc { top: 210px; }
@@ -777,7 +781,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .div-ic svg { width: 20px; height: 20px; }
   .div-name { font-size: 12px; line-height: 1.35; }
   .div-sub { font-size: 11px; }
-  .pub-hero-qap { height: 46px; margin-top: 12px; }
+  .pub-hero h1.pub-hero-slogan { margin-top: 14px; }
   /* Classes: two cards per line on phones (desktop unchanged). */
   .class-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .class-card { padding: 12px; gap: 2px; }
