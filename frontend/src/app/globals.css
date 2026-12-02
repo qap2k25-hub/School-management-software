@@ -730,7 +730,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .feat-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 767px) {
-  .pub-hero { padding: 36px 16px 70px; margin: 10px; border-radius: 18px; min-height: 600px; }
+  .pub-hero { padding: 36px 16px 70px; margin: 10px; border-radius: 18px; min-height: 600px; background: linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68)), url('/qap-hero-bg.webp') 15% 0/200% auto no-repeat, #141c47; }
   .pub-hero h1 { font-size: 26px; }
   .pub-hero-sub { font-size: 15px; }
   .pub-hero-arc { top: 210px; }
