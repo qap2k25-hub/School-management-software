@@ -408,7 +408,7 @@ export default function RoutinePage() {
           style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
         >
           <div className="wm">
-            <img src="/qap-logo.png" alt="" />
+            <img src="/qap-logo.webp" alt="" />
           </div>
           <div className="routine-head">
             <div className="en">QUEST ACADEMY, PABNA (QAP)</div>

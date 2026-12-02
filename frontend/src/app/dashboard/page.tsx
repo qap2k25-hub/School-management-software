@@ -62,7 +62,7 @@ export default function DashboardPage() {
       {err && <div className="err">{err}</div>}
       <div className="dash-hero">
         <div className="dash-hero-brand">
-          <img src="/qap-logo.png" alt="QAP logo" />
+          <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
             <div className="dash-hero-name">
               {bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}

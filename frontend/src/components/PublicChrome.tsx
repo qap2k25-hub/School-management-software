@@ -13,7 +13,7 @@ export function PublicTopbar({ instituteName }: { instituteName: string }) {
   return (
     <header className="pub-topbar">
       <Link className="pub-brand" href="/">
-        <img src="/qap-logo.png" alt="QAP logo" />
+        <img src="/qap-logo.webp" alt="QAP logo" />
         <span>
           <b>{instituteName}</b>
           <small>Quest Academy Pabna</small>
@@ -48,7 +48,7 @@ export function PublicFooter({
     <footer className="pub-footer">
       <div className="pub-footer-inner">
         <div className="pub-footer-brand">
-          <img src="/qap-logo.png" alt="QAP logo" />
+          <img src="/qap-logo.webp" alt="QAP logo" />
           <b>{instituteName}</b>
           <small>Quest Academy Pabna</small>
           <div className="pub-social">

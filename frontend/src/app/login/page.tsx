@@ -98,7 +98,7 @@ export default function LoginPage() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-brand">
-          <img src="/qap-logo.png" alt="QAP logo" />
+          <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
             <b>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
             <small>{t('আদর্শ কোচিং বিভাগ')}</small>

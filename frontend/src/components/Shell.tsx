@@ -171,7 +171,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           ✕
         </button>
         <div className="brand">
-          <img src="/qap-logo.png" alt="QAP logo" />
+          <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
             <b>{bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
             <small>

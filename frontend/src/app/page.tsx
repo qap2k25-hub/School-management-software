@@ -354,9 +354,12 @@ export default function PublicHomePage() {
 
   return (
     <div className="pub">
+      {/* Preload the hero background photo so the browser fetches it immediately
+          instead of only after the CSS is parsed — it is the page's LCP image. */}
+      <link rel="preload" as="image" href="/qap-hero-bg.webp" />
       <header className="pub-topbar">
         <a className="pub-brand" href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-          <img src="/qap-logo.png" alt="QAP logo" />
+          <img src="/qap-logo.webp" alt="QAP logo" />
           <span>
             <b>{instituteName}</b>
             <small>Quest Academy Pabna</small>
@@ -493,7 +496,7 @@ export default function PublicHomePage() {
       <section className="pub-hero" id="top">
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
-        <img className="pub-hero-logo" src="/qap-logo.png" alt="QAP logo" />
+        <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
         <div className="pub-hero-badge">{t('ভর্তি চলছে')}</div>
         <h1>
           <span>{t('আনন্দে শিখি,')}</span>
@@ -663,7 +666,7 @@ export default function PublicHomePage() {
               style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
             >
               <div className="wm">
-                <img src="/qap-logo.png" alt="" />
+                <img src="/qap-logo.webp" alt="" />
               </div>
               <div className="routine-head">
                 <div className="en">QUEST ACADEMY, PABNA (QAP)</div>

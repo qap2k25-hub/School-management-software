@@ -21,7 +21,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           <br />
           {r.sessionBn}
         </div>
-        <img src="/qap-logo.png" alt="QAP logo" />
+        <img src="/qap-logo.webp" alt="QAP logo" />
         <div className="r">
           <b>{r.instituteNameEn}</b>
           <br />
