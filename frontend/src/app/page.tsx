@@ -327,7 +327,7 @@ export default function PublicHomePage() {
           <img src="/qap-logo.png" alt="QAP logo" />
           <span>
             <b>{instituteName}</b>
-            <small>{t('আদর্শ কোচিং বিভাগ')}</small>
+            <small>{t('কোয়েস্ট একাডেমি পাবনা')}</small>
           </span>
         </a>
         <div className="pub-top-actions">
@@ -748,6 +748,17 @@ export default function PublicHomePage() {
               <b>{address}</b>
             </span>
           </div>
+        </div>
+        <div className="pub-map">
+          <iframe
+            title={t('আমাদের অবস্থান')}
+            src="https://www.google.com/maps?q=24.0569908,89.3527286&z=16&output=embed"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <a className="pub-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=24.0569908,89.3527286" target="_blank" rel="noreferrer">
+            {t('Google Maps-এ দিকনির্দেশনা')}
+          </a>
         </div>
         <p className="pub-director">
           {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
