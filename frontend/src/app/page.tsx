@@ -6,7 +6,7 @@ import { api, type ApiResult, type PublicInfo, type PublicNotice, type RoutineDa
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
-import { EmptyState, HeroDecor } from '@/components/graphics';
+import { EmptyState } from '@/components/graphics';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -76,6 +76,42 @@ const icPhone = (
   </svg>
 );
 
+const icSearch = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.8-3.8" />
+  </svg>
+);
+
+const icChevron = (
+  <svg className="pub-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+const icMosque = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.6c.35 1.05-.4 1.7-1.25 1.9C9 5.2 7.5 7 7.5 9.2v.8h9v-.8c0-2.2-1.5-4-3.25-4.7-.85-.2-1.6-.85-1.25-1.9z" />
+    <rect x="5" y="10" width="14" height="9.4" rx="1" />
+    <rect x="2.4" y="7" width="1.9" height="12.4" rx=".95" />
+    <rect x="19.7" y="7" width="1.9" height="12.4" rx=".95" />
+  </svg>
+);
+
+const icCrescent = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 13.5A8.5 8.5 0 0 1 10.5 4 8.5 8.5 0 1 0 20 13.5z" />
+    <path d="M17.6 3.4l.65 1.7 1.7.65-1.7.65-.65 1.7-.65-1.7-1.7-.65 1.7-.65.65-1.7z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+const icMonitor = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M9 20h6M12 16v4" />
+  </svg>
+);
+
 const icMail = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
@@ -97,6 +133,16 @@ const FEATURES = [
   { icon: icRoutine, title: 'সাপ্তাহিক রুটিন', text: 'সপ্তাহজুড়ে সাজানো রুটিনে ধারাবাহিক পড়াশোনা।' },
 ];
 
+// Hero division blocks, in DOM order for the 2x2 grid:
+// row 1: আধুনিক মাদ্রাসা | নূরানী কোরআন — row 2: আদর্শ কোচিং | কম্পিউটার.
+// Division names stay in Bengali in both languages (proper names).
+const DIVISIONS = [
+  { key: 'madrasa', name: 'আধুনিক মাদ্রাসা', sub: 'বিভাগ', img: '/divisions/madrasa.webp', cls: 'div-madrasa', icon: icMosque },
+  { key: 'quran', name: 'নূরানী কোরআন', sub: 'শিক্ষা', img: '/divisions/quran.webp', cls: 'div-quran', icon: icCrescent },
+  { key: 'coaching', name: 'আদর্শ কোচিং', sub: 'বিভাগ', img: '/divisions/coaching.webp', cls: 'div-coaching', icon: icTeacher },
+  { key: 'computer', name: 'কম্পিউটার', sub: 'ট্রেনিং', img: '/divisions/computer.webp', cls: 'div-computer', icon: icMonitor },
+];
+
 export default function PublicHomePage() {
   const { t, lang, setLang } = useLang();
   const { user, logout } = useAuth();
@@ -110,9 +156,10 @@ export default function PublicHomePage() {
   const [infoLoading, setInfoLoading] = useState(true);
   const [routineLoading, setRoutineLoading] = useState(true);
   const [selClass, setSelClass] = useState<string>('Eight');
-  const [heroClass, setHeroClass] = useState<string>('Eight');
   const [highlightClass, setHighlightClass] = useState<string>('');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [classQuery, setClassQuery] = useState('');
   const fitRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ scale: 1, height: 0 });
@@ -191,6 +238,13 @@ export default function PublicHomePage() {
 
   const feeFor = (c: string) => classes.find((x) => x.className === c)?.monthlyFee ?? FALLBACK_FEES[c] ?? 0;
 
+  // Top-bar search: filter the class cards by class name (English or Bengali).
+  const visibleClasses = useMemo(() => {
+    const q = classQuery.trim().toLowerCase();
+    if (!q) return CLASS_ORDER;
+    return CLASS_ORDER.filter((c) => c.toLowerCase().includes(q) || classBn(c).includes(classQuery.trim()));
+  }, [classQuery]);
+
   // Distinct subjects per class, from the published routine cells.
   const subjectCount = (c: string) => {
     if (!routine) return 0;
@@ -225,12 +279,6 @@ export default function PublicHomePage() {
     return rows;
   };
 
-  const pickClassFromHero = () => {
-    setSelClass(heroClass);
-    setHighlightClass(heroClass);
-    scrollToId('classes');
-  };
-
   const pickClassCard = (c: string) => {
     setSelClass(c);
     setHighlightClass(c);
@@ -254,81 +302,169 @@ export default function PublicHomePage() {
             <small>{t('আদর্শ কোচিং বিভাগ')}</small>
           </span>
         </a>
-        <button
-          type="button"
-          className="pub-menu-btn"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label={t('মেনু')}
-          aria-expanded={menuOpen}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-        <nav className={`pub-nav${menuOpen ? ' open' : ''}`}>
-          <a href="#classes" onClick={() => setMenuOpen(false)}>{t('শ্রেণিসমূহ')}</a>
-          <a href="#routine" onClick={() => setMenuOpen(false)}>{t('রুটিন')}</a>
-          <a href="#notices" onClick={() => setMenuOpen(false)}>{t('নোটিশ')}</a>
-          <a href="#contact" onClick={() => setMenuOpen(false)}>{t('যোগাযোগ')}</a>
+        <div className="pub-top-actions">
           <button
             type="button"
-            onClick={() => { setLang(lang === 'bn' ? 'en' : 'bn'); setMenuOpen(false); }}
+            className="pub-icon-btn"
+            onClick={() => setSearchOpen(!searchOpen)}
+            aria-label={t('অনুসন্ধান')}
+            aria-expanded={searchOpen}
           >
-            {lang === 'bn' ? 'English' : 'বাংলা'}
+            {icSearch}
           </button>
+          <a className="pub-icon-btn" href={PHONE_TEL} aria-label={t('ফোন')}>
+            {icPhone}
+          </a>
           {user ? (
             <>
-              <Link href="/dashboard" onClick={() => setMenuOpen(false)}>{t('ড্যাশবোর্ড')}</Link>
+              <Link className="pub-login-btn" href="/dashboard">{t('ড্যাশবোর্ড')}</Link>
               <button
                 type="button"
-                onClick={async () => { await logout(); setMenuOpen(false); }}
+                className="pub-login-btn secondary"
+                onClick={async () => { await logout(); }}
               >
                 {t('লগআউট')}
               </button>
             </>
           ) : (
-            <Link href="/login" onClick={() => setMenuOpen(false)}>{t('লগইন')}</Link>
+            <Link className="pub-login-btn" href="/login">{t('লগইন')}</Link>
           )}
+        </div>
+        {searchOpen && (
+          <div className="pub-search-row">
+            <input
+              type="search"
+              autoFocus
+              value={classQuery}
+              onChange={(e) => setClassQuery(e.target.value)}
+              placeholder={t('খুঁজুন')}
+              aria-label={t('খুঁজুন')}
+              onKeyDown={(e) => { if (e.key === 'Enter') scrollToId('classes'); }}
+            />
+            <button type="button" className="btn" onClick={() => scrollToId('classes')}>
+              {t('খুঁজুন')}
+            </button>
+          </div>
+        )}
+        <nav className="pub-navrow">
+          {openMenu && (
+            <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
+          )}
+          <div className="pub-dd">
+            <button
+              type="button"
+              className="pub-dd-btn"
+              onClick={() => setOpenMenu(openMenu === 'classes' ? null : 'classes')}
+              aria-expanded={openMenu === 'classes'}
+            >
+              {t('ক্লাস ৫-১০')} {icChevron}
+            </button>
+            {openMenu === 'classes' && (
+              <div className="pub-dd-menu">
+                {CLASS_ORDER.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => { setSelClass(c); setHighlightClass(c); setOpenMenu(null); scrollToId('classes'); }}
+                  >
+                    {classLabel(c, lang, t)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="pub-dd">
+            <button
+              type="button"
+              className="pub-dd-btn"
+              onClick={() => setOpenMenu(openMenu === 'divisions' ? null : 'divisions')}
+              aria-expanded={openMenu === 'divisions'}
+            >
+              {t('বিভাগ')} {icChevron}
+            </button>
+            {openMenu === 'divisions' && (
+              <div className="pub-dd-menu">
+                {DIVISIONS.map((d) => (
+                  <button key={d.key} type="button" onClick={() => { setOpenMenu(null); scrollToId('divisions'); }}>
+                    {d.name} {d.sub}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="pub-dd">
+            <button
+              type="button"
+              className="pub-dd-btn"
+              onClick={() => setOpenMenu(openMenu === 'lang' ? null : 'lang')}
+              aria-expanded={openMenu === 'lang'}
+            >
+              {t('ইংলিশ')} {icChevron}
+            </button>
+            {openMenu === 'lang' && (
+              <div className="pub-dd-menu">
+                <button type="button" onClick={() => { setLang('bn'); setOpenMenu(null); }}>বাংলা</button>
+                <button type="button" onClick={() => { setLang('en'); setOpenMenu(null); }}>English</button>
+              </div>
+            )}
+          </div>
+          <div className="pub-dd">
+            <button
+              type="button"
+              className="pub-dd-btn"
+              onClick={() => setOpenMenu(openMenu === 'others' ? null : 'others')}
+              aria-expanded={openMenu === 'others'}
+            >
+              {t('অন্যান্য')} {icChevron}
+            </button>
+            {openMenu === 'others' && (
+              <div className="pub-dd-menu">
+                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('routine'); }}>{t('রুটিন')}</button>
+                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
+                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
+              </div>
+            )}
+          </div>
         </nav>
       </header>
 
       <section className="pub-hero" id="top">
-        <div className="pub-hero-decor" aria-hidden="true">
-          <HeroDecor />
-        </div>
+        <div className="pub-hero-stars" aria-hidden="true" />
+        <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.png" alt="QAP logo" />
         <div className="pub-hero-badge">{t('ভর্তি চলছে')}</div>
-        <h1>{t('আনন্দে শিখি, আত্মবিশ্বাসে এগিয়ে যাই')}</h1>
+        <h1>
+          <span>{t('আনন্দে শিখি,')}</span>
+          <br />
+          <span className="h1-amber">{t('আত্মবিশ্বাসে এগিয়ে যাই')}</span>
+        </h1>
         <p className="pub-hero-sub">
-          {t('পঞ্চম থেকে দশম শ্রেণি পর্যন্ত — অভিজ্ঞ শিক্ষকদের তত্ত্বাবধানে নিয়মিত ক্লাস, পরীক্ষা ও রুটিন। শিবপুর, আটঘরিয়া, পাবনা।')}
+          {t('এক জায়গায় পঞ্চম থেকে দশম শ্রেণি, নূরানী কোরআন ও কম্পিউটার শিক্ষা!')}
         </p>
-        <div className="pub-hero-cta">
-          <a className="btn pub-cta-call" href={PHONE_TEL}>
-            {icPhone} {t('ভর্তি হতে যোগাযোগ করুন')} — {phone}
-          </a>
-          <div className="pub-hero-search">
-            <label htmlFor="hero-class">{t('শ্রেণি বেছে নিন')}</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <select id="hero-class" value={heroClass} onChange={(e) => setHeroClass(e.target.value)}>
-                {CLASS_ORDER.map((c) => (
-                  <option key={c} value={c}>
-                    {classLabel(c, lang, t)}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="btn" onClick={pickClassFromHero}>
-                {t('রুটিন দেখুন')}
-              </button>
+        <div className="div-grid" id="divisions">
+          {DIVISIONS.map((d) => (
+            <div key={d.key} className={`div-block ${d.cls}`}>
+              <img className="div-photo" src={d.img} alt={d.name} loading="lazy" />
+              <span className="div-ic" aria-hidden="true">{d.icon}</span>
+              <div className="div-name">{d.name}</div>
+              <div className="div-sub">{d.sub}</div>
             </div>
-          </div>
+          ))}
         </div>
+        <a className="pub-hero-cta-call" href={PHONE_TEL}>
+          {t('ভর্তি হতে যোগাযোগ করুন')} - {phone}
+        </a>
       </section>
 
       <section className="pub-section" id="classes">
         <h2>{t('শ্রেণিসমূহ')}</h2>
         <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর বাজার, আটঘরিয়া, পাবনা')}</p>
         <div className="class-grid">
-          {CLASS_ORDER.map((c, i) => {
+          {visibleClasses.length === 0 && (
+            <p className="muted">{t('কোনো ক্লাস পাওয়া যায়নি।')}</p>
+          )}
+          {visibleClasses.map((c) => {
+            const i = CLASS_ORDER.indexOf(c);
             const n = subjectCount(c);
             return (
               <button
