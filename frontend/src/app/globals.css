@@ -738,10 +738,13 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-section h2 { font-size: 20px; }
   .feat-grid { grid-template-columns: 1fr; }
   .pub-hero-cta-call { font-size: 14px; padding: 12px 18px; }
-  .div-grid { gap: 10px; }
-  .div-photo { height: 120px; }
-  .div-name { font-size: 17px; }
-  .div-sub { font-size: 13px; }
+  .div-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .div-block { border-radius: 16px; padding: 6px 6px 10px; }
+  .div-photo { height: 60px; border-radius: 12px; }
+  .div-ic { margin-top: 8px; }
+  .div-ic svg { width: 20px; height: 20px; }
+  .div-name { font-size: 12px; line-height: 1.35; }
+  .div-sub { font-size: 11px; }
   .div-banner img { height: 200px; }
   .div-banner-text { left: 30px; right: 30px; bottom: 16px; }
   .div-banner-text h1 { font-size: 22px; }
