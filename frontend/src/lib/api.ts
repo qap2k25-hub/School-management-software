@@ -63,7 +63,16 @@ export const api = {
   // ---- Public (no login needed) ----
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
+  publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
+
+  // ---- Notices (admin) ----
+  listNotices: () => call<NoticeAdmin[]>('/api/notices'),
+  createNotice: (body: NoticeInput) =>
+    call<{ row: number; id: number }>('/api/notices', { method: 'POST', body: JSON.stringify(body) }),
+  updateNotice: (id: number, body: Partial<NoticeInput>) =>
+    call<{ row: number }>(`/api/notices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteNotice: (id: number) => call<{ deleted: boolean }>(`/api/notices/${id}`, { method: 'DELETE' }),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -202,6 +211,28 @@ export interface PublicNotice {
   title: string;
   body: string;
   date: string;
+  category: string;
+  downloadable: boolean;
+}
+
+export interface NoticeAdmin {
+  row: number;
+  id: number;
+  title: string;
+  body: string;
+  date: string;
+  active: boolean;
+  category: string;
+  downloadable: boolean;
+}
+
+export interface NoticeInput {
+  title: string;
+  body: string;
+  date: string;
+  active: boolean;
+  category: string;
+  downloadable: boolean;
 }
 
 export interface Bootstrap {
