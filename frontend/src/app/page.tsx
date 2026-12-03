@@ -713,6 +713,12 @@ export default function PublicHomePage() {
                 alt={t('QAP-এর শিক্ষার্থীরা')}
                 onError={(e) => { (e.currentTarget.parentElement as HTMLElement | null)?.remove(); }}
               />
+              <img
+                className="ad-photo-cutout"
+                src="/qap-banner-children-cutout.png"
+                alt=""
+                aria-hidden="true"
+              />
             </div>
             <div className="ad-actions">
               <div className="ad-act">

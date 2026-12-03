@@ -510,6 +510,10 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
    aspect ratio is never stretched or squished. */
 .ad-photo-wrap { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
 .ad-photo { height: 60px; width: auto; max-width: 100%; object-fit: cover; border-radius: 8px; display: block; }
+/* Cutout version of the children (transparent background): hidden on
+   desktop, shown on phones so the children stand directly on the
+   ribbon with its graphics visible around them. */
+.ad-photo-cutout { display: none; }
 .ad-actions { display: flex; flex-direction: row; gap: 10px; }
 .ad-act { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .ad-act-label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,.9); line-height: 1.2; white-space: nowrap; }
@@ -556,7 +560,11 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
   .ad-line1, .ad-line3 { font-size: 8px; }
   .ad-badge { font-size: 10px; padding: 1px 6px; }
   .ad-photo-wrap { order: 0; flex: 1 1 auto; min-width: 40px; }
-  .ad-photo { width: 100%; height: 44px; object-fit: cover; object-position: center 30%; border-radius: 6px; }
+  /* Phone: rectangular photo off, cutout on — the children stand on the
+     ribbon with its graphics around them, exactly like the mockup.
+     contain (not cover) so the cutout is never cropped. */
+  .ad-photo { display: none; }
+  .ad-photo-cutout { display: block; width: 100%; height: 44px; object-fit: contain; }
   .ad-actions { order: 0; flex: 0 0 auto; flex-direction: row; gap: 4px; align-items: flex-start; }
   .ad-act { align-items: center; }
   .ad-act-label { display: block; font-size: 8px; }
