@@ -75,12 +75,12 @@ export function PublicFooter({
         <div className="pub-footer-cols">
           <div>
             <b>{t('শ্রেণিসমূহ')}</b>
-            <a href="/#classes">{t('পঞ্চম শ্রেণি')}</a>
-            <a href="/#classes">{t('ষষ্ঠ শ্রেণি')}</a>
-            <a href="/#classes">{t('সপ্তম শ্রেণি')}</a>
-            <a href="/#classes">{t('অষ্টম শ্রেণি')}</a>
-            <a href="/#classes">{t('নবম শ্রেণি')}</a>
-            <a href="/#classes">{t('দশম শ্রেণি')}</a>
+            <a href="/division/coaching">{t('পঞ্চম শ্রেণি')}</a>
+            <a href="/division/coaching">{t('ষষ্ঠ শ্রেণি')}</a>
+            <a href="/division/coaching">{t('সপ্তম শ্রেণি')}</a>
+            <a href="/division/coaching">{t('অষ্টম শ্রেণি')}</a>
+            <a href="/division/coaching">{t('নবম শ্রেণি')}</a>
+            <a href="/division/coaching">{t('দশম শ্রেণি')}</a>
           </div>
           <div>
             <b>{t('দ্রুত লিংক')}</b>
