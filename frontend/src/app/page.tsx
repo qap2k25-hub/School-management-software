@@ -5,21 +5,13 @@ import Link from 'next/link';
 import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
-import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
+import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const FALLBACK_FEES: Record<string, number> = {
-  Five: 500,
-  Six: 600,
-  Seven: 700,
-  Eight: 800,
-  Nine: 1000,
-  Ten: 1000,
-};
 const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
 const PHONE_TEL = 'tel:01776997688';
 const EMAIL = 'qap2k25@gmail.com';
@@ -31,13 +23,6 @@ const scrollToId = (id: string) => {
 
 const classLabel = (c: string, lang: string, t: (s: string) => string) =>
   lang === 'bn' ? classBn(c) + ' ' + t('শ্রেণি') : 'Class ' + c;
-
-const icBook = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 6.5C10.5 4.8 8 4 4.5 4v13c3.5 0 6 .8 7.5 2.5C13.5 17.8 16 17 19.5 17V4c-3.5 0-6 .8-7.5 2.5z" />
-    <path d="M12 6.5v13" />
-  </svg>
-);
 
 const icTeacher = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -89,13 +74,6 @@ const telLink = (phone: string) => {
 const icPhone = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z" />
-  </svg>
-);
-
-const icSearch = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.8-3.8" />
   </svg>
 );
 
@@ -282,10 +260,7 @@ export default function PublicHomePage() {
   const [routineLoading, setRoutineLoading] = useState(true);
   const [selClass, setSelClass] = useState<string>('Eight');
   const [openTeacher, setOpenTeacher] = useState<number | null>(null);
-  const [highlightClass, setHighlightClass] = useState<string>('');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [classQuery, setClassQuery] = useState('');
   const fitRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ scale: 1, height: 0 });
@@ -407,7 +382,7 @@ export default function PublicHomePage() {
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [info, notices, testimonials, infoLoading, showAllNotices, classQuery]);
+  }, [info, notices, testimonials, infoLoading, showAllNotices]);
 
   // Fit-to-width: scale the routine sheet down on narrow screens (phones)
   // so the whole sheet is visible with nothing cut off — same behaviour as
@@ -439,27 +414,6 @@ export default function PublicHomePage() {
     };
   }, [routine, selClass]);
 
-  const classes = useMemo(() => {
-    if (info?.classes?.length) return info.classes;
-    return CLASS_ORDER.map((c) => ({ className: c, monthlyFee: FALLBACK_FEES[c] }));
-  }, [info]);
-
-  const feeFor = (c: string) => classes.find((x) => x.className === c)?.monthlyFee ?? FALLBACK_FEES[c] ?? 0;
-
-  // Top-bar search: filter the class cards by class name (English or Bengali).
-  const visibleClasses = useMemo(() => {
-    const q = classQuery.trim().toLowerCase();
-    if (!q) return CLASS_ORDER;
-    return CLASS_ORDER.filter((c) => c.toLowerCase().includes(q) || classBn(c).includes(classQuery.trim()));
-  }, [classQuery]);
-
-  // Distinct subjects per class, from the published routine cells.
-  const subjectCount = (c: string) => {
-    if (!routine) return 0;
-    const s = new Set(routine.savedCells.filter((x) => x.className === c && x.subject).map((x) => x.subject));
-    return s.size;
-  };
-
   const periods = useMemo(() => {
     if (!routine) return [1, 2, 3];
     const maxP = Math.max(
@@ -485,12 +439,6 @@ export default function PublicHomePage() {
       rows.push({ di: dayIndexFromDate(d), date: d });
     }
     return rows;
-  };
-
-  const pickClassCard = (c: string) => {
-    setSelClass(c);
-    setHighlightClass(c);
-    scrollToId('routine');
   };
 
   // Testimonials carousel: mouse drag (touch scrolls natively). On release
@@ -583,15 +531,6 @@ export default function PublicHomePage() {
           </span>
         </a>
         <div className="pub-top-actions">
-          <button
-            type="button"
-            className="pub-icon-btn"
-            onClick={() => setSearchOpen(!searchOpen)}
-            aria-label={t('অনুসন্ধান')}
-            aria-expanded={searchOpen}
-          >
-            {icSearch}
-          </button>
           <a className="pub-icon-btn" href={PHONE_TEL} aria-label={t('ফোন')}>
             {icPhone}
           </a>
@@ -610,22 +549,6 @@ export default function PublicHomePage() {
             <Link className="pub-login-btn" href="/login">{t('লগইন')}</Link>
           )}
         </div>
-        {searchOpen && (
-          <div className="pub-search-row">
-            <input
-              type="search"
-              autoFocus
-              value={classQuery}
-              onChange={(e) => setClassQuery(e.target.value)}
-              placeholder={t('খুঁজুন')}
-              aria-label={t('খুঁজুন')}
-              onKeyDown={(e) => { if (e.key === 'Enter') scrollToId('classes'); }}
-            />
-            <button type="button" className="btn" onClick={() => scrollToId('classes')}>
-              {t('খুঁজুন')}
-            </button>
-          </div>
-        )}
         <nav className="pub-navrow">
           <div className="pub-dd">
             <button
@@ -679,13 +602,13 @@ export default function PublicHomePage() {
             <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
             <div className="pub-dd-bar">
               {openMenu === 'classes' && CLASS_ORDER.map((c) => (
-                <button
+                <Link
                   key={c}
-                  type="button"
-                  onClick={() => { setSelClass(c); setHighlightClass(c); setOpenMenu(null); scrollToId('classes'); }}
+                  href="/division/coaching"
+                  onClick={() => setOpenMenu(null)}
                 >
                   {classLabel(c, lang, t)}
-                </button>
+                </Link>
               ))}
               {openMenu === 'divisions' && DIVISIONS.map((d) => (
                 <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
@@ -859,41 +782,6 @@ export default function PublicHomePage() {
             )}
           </>
         )}
-      </section>
-
-      <section className="pub-section reveal" id="classes">
-        <h2>{t('শ্রেণিসমূহ')}</h2>
-        <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর, আটঘরিয়া, পাবনা')}</p>
-        <div className="class-grid">
-          {visibleClasses.length === 0 && (
-            <p className="muted">{t('কোনো ক্লাস পাওয়া যায়নি।')}</p>
-          )}
-          {visibleClasses.map((c) => {
-            const i = CLASS_ORDER.indexOf(c);
-            const n = subjectCount(c);
-            return (
-              <button
-                type="button"
-                key={c}
-                className={`class-card cc-${i} reveal${highlightClass === c ? ' selected' : ''}`}
-                style={{ transitionDelay: `${i * 60}ms` }}
-                onClick={() => pickClassCard(c)}
-              >
-                <span className="class-ic" aria-hidden="true">{icBook}</span>
-                <span className="class-name">{classLabel(c, lang, t)}</span>
-                <span className="class-en">{c}</span>
-                <span className="class-fee">
-                  {money(feeFor(c))} <small>/ {t('প্রতি মাসে')}</small>
-                </span>
-                {n > 0 && (
-                  <span className="class-subjects">
-                    {toBn(n)} {t('বিষয়')}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       <section className="pub-section pub-why reveal">
