@@ -779,6 +779,18 @@ export default function PublicHomePage() {
         <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
       </div>
 
+      {/* Floating WhatsApp button — opens WhatsApp chat with the academy (01776997688). */}
+      <a
+        className="pub-wa-fab"
+        href="https://wa.me/8801776997688"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="WhatsApp"
+        title="WhatsApp"
+      >
+        <img src="/whatsapp-icon.png" alt="WhatsApp" width="56" height="56" />
+      </a>
+
       {/* Floating message button — opens the direct-message form. */}
       <button
         type="button"
