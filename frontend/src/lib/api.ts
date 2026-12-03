@@ -64,6 +64,7 @@ export const api = {
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
+  publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
   sendMessage: (body: MessageInput) =>
@@ -84,6 +85,18 @@ export const api = {
   updateTestimonial: (id: number, body: Partial<TestimonialInput>) =>
     call<{ row: number }>(`/api/testimonials/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteTestimonial: (id: number) => call<{ deleted: boolean }>(`/api/testimonials/${id}`, { method: 'DELETE' }),
+
+  // ---- Banners (admin) ----
+  // Uploaded homepage banner images (base64 data URL, max ~500KB). The
+  // active one is shown on the homepage instead of the HTML admission banner.
+  listBanners: () => call<BannerAdmin[]>('/api/banners'),
+  createBanner: (body: BannerInput) =>
+    call<{ row: number; id: number }>('/api/banners', { method: 'POST', body: JSON.stringify(body) }),
+  updateBanner: (id: number, body: Partial<BannerInput>) =>
+    call<{ row: number }>(`/api/banners/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  activateBanner: (id: number) =>
+    call<{ row: number }>(`/api/banners/${id}/activate`, { method: 'POST', body: '{}' }),
+  deleteBanner: (id: number) => call<{ deleted: boolean }>(`/api/banners/${id}`, { method: 'DELETE' }),
 
   // ---- Messages (admin inbox) ----
   listMessages: () => call<MessageAdmin[]>('/api/messages'),
@@ -263,6 +276,31 @@ export interface TestimonialInput {
   comment: string;
   avatarKind: string;
   gradient: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface PublicBanner {
+  id: number;
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
+}
+
+export interface BannerAdmin {
+  row: number;
+  id: number;
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface BannerInput {
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
   active: boolean;
   sortOrder?: number;
 }

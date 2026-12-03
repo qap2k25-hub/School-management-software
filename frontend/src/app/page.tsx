@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
+import { api, type ApiResult, type PublicBanner, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
@@ -287,6 +287,9 @@ export default function PublicHomePage() {
   // Admission banner (red strip below the header): the X hides it for
   // this visit; it comes back on the next page load.
   const [bannerOpen, setBannerOpen] = useState(true);
+  // Uploaded banner from the admin panel (null = none active → the built-in
+  // HTML admission banner below is shown instead).
+  const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(null);
 
   const sendMessage = async () => {
     if (!msgName.trim() || !msgPhone.trim() || !msgText.trim()) {
@@ -349,10 +352,42 @@ export default function PublicHomePage() {
       if (cancelled) return;
       if (r.ok && r.data.length) setTestimonials(r.data);
     });
+    api.publicActiveBanner().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data) setActiveBanner(r.data);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // Scroll reveal: light fade-in + slight slide-up as sections/cards enter
+  // the viewport (transform + opacity only, no layout thrash). The observer
+  // adds .reveal-in; the CSS handles the transition and respects
+  // prefers-reduced-motion. Re-runs when async data lands (or the notice
+  // list / class search changes) so freshly mounted cards are observed too.
+  // Elements already revealed are skipped (.reveal:not(.reveal-in)).
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>('.reveal:not(.reveal-in)'));
+    if (!els.length) return;
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('reveal-in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            (entry.target as HTMLElement).classList.add('reveal-in');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [info, notices, testimonials, infoLoading, showAllNotices, classQuery]);
 
   // Fit-to-width: scale the routine sheet down on narrow screens (phones)
   // so the whole sheet is visible with nothing cut off — same behaviour as
@@ -639,37 +674,67 @@ export default function PublicHomePage() {
         )}
       </header>
 
-      {/* Admission banner — red strip directly below the header, above the
-          hero. Real QAP logo (perfectly circular, never squished). The X
-          hides it for this visit. */}
+      {/* Admission banner — thin red strip directly below the header, above
+          the hero (10 Minute School style, confirmed design v16): real QAP
+          logo (perfectly circular, never squished), three-line text block
+          vertically centred in the strip, the QAP children photo in the
+          middle, two buttons with a small label above each. Real HTML text
+          and real buttons — nothing baked into an image, so nothing looks
+          squished/flat the way the AI mockups did. The X hides it for this
+          visit. When the admin has uploaded an active banner image from the
+          banners panel (/banners), that image is shown here instead. */}
       {bannerOpen && (
-        <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
-          <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
-          <div className="ad-left">
-            <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
-            <span className="ad-dept">
-              <small>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</small>
-              <b>{t('আদর্শ কোচিং বিভাগ')}</b>
-            </span>
+        activeBanner ? (
+          <div className="ad-banner ad-banner-img" role="region" aria-label={activeBanner.title || t('ব্যানার')}>
+            <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
+            {activeBanner.linkUrl ? (
+              <a href={activeBanner.linkUrl} target="_blank" rel="noreferrer">
+                <img className="ad-uploaded-img" src={activeBanner.imageUrl} alt={activeBanner.title || t('ব্যানার')} />
+              </a>
+            ) : (
+              <img className="ad-uploaded-img" src={activeBanner.imageUrl} alt={activeBanner.title || t('ব্যানার')} />
+            )}
           </div>
-          <div className="ad-mid">
-            <b className="ad-headline">{t('নতুন ব্যাচে ভর্তি চলছে!')}</b>
-            <span className="ad-sub"><span className="ad-dot" aria-hidden="true" />{t('পঞ্চম থেকে দশম শ্রেণি')}</span>
+        ) : (
+          <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
+            <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
+            <div className="ad-left">
+              <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
+              <div className="ad-text">
+                <span className="ad-line1">{t('আদর্শ কোচিং বিভাগে')}</span>
+                <span className="ad-badge">{t('ভর্তি চলছে!')}</span>
+                <span className="ad-line3">{t('পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত')}</span>
+              </div>
+            </div>
+            <div className="ad-photo-wrap">
+              <img
+                className="ad-photo"
+                src="/qap-banner-children.webp"
+                alt={t('QAP-এর শিক্ষার্থীরা')}
+                onError={(e) => { (e.currentTarget.parentElement as HTMLElement | null)?.remove(); }}
+              />
+            </div>
+            <div className="ad-actions">
+              <div className="ad-act">
+                <span className="ad-act-label">{t('ভর্তি হতে')}</span>
+                <a className="ad-btn ad-btn-green" href={PHONE_TEL}>
+                  <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
+                  {t('ভর্তি হতে যোগাযোগ করুন')}
+                </a>
+              </div>
+              <div className="ad-act">
+                <span className="ad-act-label">{t('কল করুন')}</span>
+                <a className="ad-btn ad-btn-red" href={PHONE_TEL}>
+                  <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
+                  {t('কল করুন')} {phone}
+                </a>
+              </div>
+            </div>
           </div>
-          <div className="ad-actions">
-            <a className="ad-btn ad-btn-green" href={PHONE_TEL}>
-              <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-              {t('ভর্তি হতে যোগাযোগ করুন')}
-            </a>
-            <a className="ad-btn ad-btn-red" href={PHONE_TEL}>
-              <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-              {t('কল করুন')} {phone}
-            </a>
-          </div>
-        </div>
+        )
       )}
 
-      <section className="pub-hero" id="top">
+      <section className="pub-hero reveal" id="top">
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
@@ -697,7 +762,7 @@ export default function PublicHomePage() {
       {/* Notice board — right after the four-division group (approved v4).
           Only a downloadable notice shows its "PDF ডাউনলোড" button; the
           per-notice toggle is controlled from the backend/admin. */}
-      <section className="pub-section" id="notices">
+      <section className="pub-section reveal" id="notices">
         <h2>{t('নোটিশ বোর্ড')}</h2>
         {!notices || notices.length === 0 ? (
           <EmptyState kind="generic">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</EmptyState>
@@ -756,7 +821,7 @@ export default function PublicHomePage() {
         )}
       </section>
 
-      <section className="pub-section" id="classes">
+      <section className="pub-section reveal" id="classes">
         <h2>{t('শ্রেণিসমূহ')}</h2>
         <p className="pub-sub">{t('আদর্শ কোচিং বিভাগ')} — {t('শিবপুর, আটঘরিয়া, পাবনা')}</p>
         <div className="class-grid">
@@ -770,7 +835,8 @@ export default function PublicHomePage() {
               <button
                 type="button"
                 key={c}
-                className={`class-card cc-${i}${highlightClass === c ? ' selected' : ''}`}
+                className={`class-card cc-${i} reveal${highlightClass === c ? ' selected' : ''}`}
+                style={{ transitionDelay: `${i * 60}ms` }}
                 onClick={() => pickClassCard(c)}
               >
                 <span className="class-ic" aria-hidden="true">{icBook}</span>
@@ -790,11 +856,11 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      <section className="pub-section pub-why">
+      <section className="pub-section pub-why reveal">
         <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
         <div className="feat-list">
           {FEATURES.map((f, i) => (
-            <div className="feat-item" key={i}>
+            <div className="feat-item reveal" key={i} style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}>
               <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
               <p>
                 {f.title ? <b>{t(f.title)}</b> : null}
@@ -806,7 +872,7 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      <section className="pub-section" id="teachers">
+      <section className="pub-section reveal" id="teachers">
         <h2>{t('আমাদের শিক্ষকবৃন্দ')}</h2>
         {infoLoading ? (
           <p className="muted">{t('লোড হচ্ছে…')}</p>
@@ -819,7 +885,7 @@ export default function PublicHomePage() {
               const open = openTeacher === i;
               const wa = tc.mobile ? waLink(tc.mobile) : '';
               return (
-                <div className="teacher-card" key={tc.name + '-' + i}>
+                <div className="teacher-card reveal" key={tc.name + '-' + i} style={{ transitionDelay: `${i * 70}ms` }}>
                   {hasDetails ? (
                     <button
                       type="button"
@@ -884,7 +950,7 @@ export default function PublicHomePage() {
         )}
       </section>
 
-      <section className="pub-section" id="routine">
+      <section className="pub-section reveal" id="routine">
         <h2>{t('ক্লাসের রুটিন')}</h2>
         <div className="pub-class-pills">
           {CLASS_ORDER.map((c) => (
@@ -1009,7 +1075,7 @@ export default function PublicHomePage() {
         )}
       </section>
 
-      <section className="pub-section" id="contact">
+      <section className="pub-section reveal" id="contact">
         <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
         <div className="contact-grid">
           <a className="contact-card" href={PHONE_TEL}>
@@ -1053,7 +1119,7 @@ export default function PublicHomePage() {
       {/* Testimonials — very bottom of the homepage, just above the footer
           (10 Minute School style: black section, orange stars, gradient
           heading, full-bleed drag/swipe carousel, dark-gradient cards). */}
-      <section className="testi" id="testimonials">
+      <section className="testi reveal" id="testimonials">
         <div className="testi-stars" aria-hidden="true">
           {icStar}{icStar}{icStar}{icStar}{icStar}
         </div>
@@ -1071,12 +1137,12 @@ export default function PublicHomePage() {
           onPointerCancel={onTestiPointerUp}
           onClickCapture={onTestiClickCapture}
         >
-          {testimonials.map((tm) => {
+          {testimonials.map((tm, ti) => {
             const long = tm.comment.length > TESTI_TRUNC;
             const open = !!expandedTesti[tm.id];
             const text = long && !open ? tm.comment.slice(0, TESTI_TRUNC).trimEnd() + '...' : tm.comment;
             return (
-              <article className={`testi-card tg-${tm.gradient || 'maroon'}`} key={tm.id}>
+              <article className={`testi-card tg-${tm.gradient || 'maroon'} reveal`} key={tm.id} style={{ transitionDelay: `${ti * 60}ms` }}>
                 <p className="testi-comment">{text}</p>
                 {long && (
                   <button
@@ -1103,7 +1169,9 @@ export default function PublicHomePage() {
         </div>
       </section>
 
-      <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
+      <div className="reveal">
+        <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
+      </div>
 
       {/* Floating message button — opens the direct-message form. */}
       <button

@@ -68,6 +68,24 @@ publicRouter.get('/api/public/testimonials', asyncHandler(async (_req, res) => {
   }))));
 }));
 
+// Public active banner for the homepage (uploaded from the admin banners
+// panel). Returns the single active banner, or null when none is active —
+// the homepage then shows the built-in HTML admission banner instead.
+// The image is a base64 data URL stored in the Banner row.
+publicRouter.get('/api/public/banners/active', asyncHandler(async (_req, res) => {
+  const b = await prisma.banner.findFirst({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  if (!b) {
+    res.json(ok(null));
+    return;
+  }
+  res.json(ok({
+    id: b.id, imageUrl: s(b.imageUrl), linkUrl: s(b.linkUrl), title: s(b.title),
+  }));
+}));
+
 // Single notice for the print/PDF page — only when it is active AND
 // downloadable (the admin's per-notice toggle). Otherwise 404, so a
 // non-downloadable notice can never be fetched as a PDF.

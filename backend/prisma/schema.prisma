@@ -258,3 +258,21 @@ model Testimonial {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
+
+// Uploaded homepage banners (image banners below the header). The admin
+// uploads a banner image from the banners panel (/banners); the active one
+// is shown on the public homepage INSTEAD of the built-in HTML admission
+// banner. Only one banner is active at a time — activating one deactivates
+// the others. The image is stored as a base64 data URL (Vercel has no
+// persistent filesystem); uploads are capped at ~500KB. No rows are seeded
+// — with no active banner the HTML admission banner is the fallback.
+model Banner {
+  id        Int      @id @default(autoincrement())
+  imageUrl  String   // data:image/(jpeg|png|webp);base64,... (max ~500KB image)
+  linkUrl   String   @default("") // optional: tap the banner to open this link
+  title     String   @default("") // optional admin label, e.g. "ভর্তি ব্যানার"
+  active    Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

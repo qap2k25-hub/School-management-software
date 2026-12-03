@@ -13,6 +13,7 @@ import { routineRouter } from './routes/routine';
 import { catalogRouter } from './routes/catalog';
 import { noticesRouter } from './routes/notices';
 import { testimonialsRouter } from './routes/testimonials';
+import { bannersRouter } from './routes/banners';
 import { messagesRouter } from './routes/messages';
 import { authRouter } from './routes/auth';
 import { publicRouter } from './routes/public';
@@ -52,6 +53,7 @@ app.use(routineRouter);
 app.use(catalogRouter);
 app.use(noticesRouter);
 app.use(testimonialsRouter);
+app.use(bannersRouter);
 app.use(messagesRouter);
 
 app.use(notFound);
