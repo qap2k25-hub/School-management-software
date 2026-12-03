@@ -7,6 +7,24 @@ import { useLang } from '@/lib/i18n';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 
+// Book icon — same as the homepage class cards.
+const icBook = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 6.5C10.5 4.8 8 4 4.5 4v13c3.5 0 6 .8 7.5 2.5C13.5 17.8 16 17 19.5 17V4c-3.5 0-6 .8-7.5 2.5z" />
+    <path d="M12 6.5v13" />
+  </svg>
+);
+
+// English names for the coaching classes (the homepage class cards show them).
+const COACHING_EN: Record<string, string> = {
+  'পঞ্চম শ্রেণি': 'Five',
+  'ষষ্ঠ শ্রেণি': 'Six',
+  'সপ্তম শ্রেণি': 'Seven',
+  'অষ্টম শ্রেণি': 'Eight',
+  'নবম শ্রেণি': 'Nine',
+  'দশম শ্রেণি': 'Ten',
+};
+
 // Public division detail page — opened by tapping a division card on the
 // homepage or a name in the "বিভাগ" nav dropdown. Renders bare (no admin
 // Shell) via AppFrame, with the same public header/footer as the homepage.
@@ -95,19 +113,36 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         </ol>
 
         <h2>{t('কোর্স ও শ্রেণি')}</h2>
-        <div className="div-course-grid">
-          {d.courses.map((c, i) => (
-            <div className="div-course-card" key={i}>
-              <b>{c.name}</b>
-              <p>{c.detail}</p>
-              {c.fee && (
-                <span className="div-course-fee">
-                  {t('মাসিক ফি')}: {c.fee}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
+        {d.key === 'coaching' ? (
+          <div className="class-grid">
+            {d.courses.map((c, i) => (
+              <div className={`class-card cc-${i}`} key={i}>
+                <span className="class-ic" aria-hidden="true">{icBook}</span>
+                <span className="class-name">{c.name}</span>
+                <span className="class-en">{COACHING_EN[c.name] || ''}</span>
+                {c.fee && (
+                  <span className="class-fee">
+                    {c.fee} <small>/ {t('প্রতি মাসে')}</small>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="div-course-grid">
+            {d.courses.map((c, i) => (
+              <div className="div-course-card" key={i}>
+                <b>{c.name}</b>
+                <p>{c.detail}</p>
+                {c.fee && (
+                  <span className="div-course-fee">
+                    {t('মাসিক ফি')}: {c.fee}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {d.key !== 'coaching' && (
           <p className="muted">{t('মাসিক ফি')}: {t('বিস্তারিত জানতে অফিসে যোগাযোগ করুন।')}</p>
         )}
