@@ -85,7 +85,7 @@ export function PublicFooter({
           <div>
             <b>{t('দ্রুত লিংক')}</b>
             <a href="/#notices">{t('নোটিশ')}</a>
-            <a href="/#routine">{t('রুটিন')}</a>
+            <a href="/division/coaching">{t('রুটিন')}</a>
             <a href="/#contact">{t('যোগাযোগ')}</a>
             <Link href="/login">{t('লগইন')}</Link>
           </div>

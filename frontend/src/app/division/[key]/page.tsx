@@ -6,6 +6,7 @@ import { api, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
+import PublicRoutine from '@/components/PublicRoutine';
 
 // Book icon — same as the homepage class cards.
 const icBook = (
@@ -178,6 +179,8 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         <div className="div-card">
           <p>{d.schedule}</p>
         </div>
+
+        {d.key === 'coaching' && <PublicRoutine />}
 
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
