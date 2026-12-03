@@ -541,28 +541,29 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 @media (max-width: 767px) {
   /* Phone: ONE thin ribbon, exactly like the desktop and the approved
      mockup — a single row, never stacked. Logo + 3-line text, children
-     photo (fixed width so it stays visible), two SMALL buttons side by
-     side with their labels above, close X. The ribbon keeps the
-     desktop's graphics (gradient + glow + sparkles from .ad-banner).
+     photo, two SMALL buttons side by side with their labels above,
+     close X. The ribbon keeps the desktop's graphics (gradient + glow
+     + sparkles from .ad-banner). The photo is flexible: it takes the
+     leftover width and shrinks first (down to 40px), so the buttons
+     are never clipped and the full phone number always shows.
      Button text is shortened on phones only (the label above each
-     button carries "ভর্তি হতে"/"কল করুন") so both buttons fit side by
-     side; desktop keeps the full text. */
-  .ad-banner { flex-wrap: nowrap; gap: 5px; padding: 6px 30px 6px 8px; }
-  .ad-close { top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
-  .ad-left { order: 0; flex: 0 0 auto; gap: 6px; }
-  .ad-logo { width: 24px; height: 24px; min-width: 24px; }
+     button carries "ভর্তি হতে"/"কল করুন"); desktop keeps the full text. */
+  .ad-banner { flex-wrap: nowrap; gap: 4px; padding: 6px 28px 6px 8px; }
+  .ad-close { top: 50%; transform: translateY(-50%); width: 22px; height: 22px; }
+  .ad-left { order: 0; flex: 0 0 auto; gap: 5px; }
+  .ad-logo { width: 22px; height: 22px; min-width: 22px; }
   .ad-text { gap: 1px; }
   .ad-line1, .ad-line3 { font-size: 8px; }
   .ad-badge { font-size: 10px; padding: 1px 6px; }
-  .ad-photo-wrap { order: 0; flex: 0 0 68px; min-width: 68px; }
+  .ad-photo-wrap { order: 0; flex: 1 1 auto; min-width: 40px; }
   .ad-photo { width: 100%; height: 44px; object-fit: cover; object-position: center 30%; border-radius: 6px; }
-  .ad-actions { order: 0; flex: 0 0 auto; flex-direction: row; gap: 5px; align-items: flex-start; }
+  .ad-actions { order: 0; flex: 0 0 auto; flex-direction: row; gap: 4px; align-items: flex-start; }
   .ad-act { align-items: center; }
   .ad-act-label { display: block; font-size: 8px; }
-  .ad-btn { font-size: 9px; padding: 4px 7px; gap: 3px; }
+  .ad-btn { font-size: 8px; padding: 3px 6px; gap: 2px; }
   .ad-btn-full { display: none; }
   .ad-btn-short { display: inline; }
-  .ad-btn-ic svg { width: 11px; height: 11px; }
+  .ad-btn-ic svg { width: 10px; height: 10px; }
 }
 .pub-hero { position: relative; overflow: hidden; background: linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68)), url('/qap-hero-bg.webp') center 62%/cover no-repeat, #141c47; color: #fff; text-align: center; padding: 44px 20px 80px; margin: 16px; border-radius: 24px; min-height: 600px; }
 .pub-hero::before { content: ''; position: absolute; left: 50%; top: -260px; width: 900px; height: 520px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(235,32,38,.38), rgba(235,32,38,.14) 55%, transparent 75%); pointer-events: none; animation: qap-fade-in 1.2s ease-out both; }
