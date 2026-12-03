@@ -535,20 +535,27 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
   .ad-btn { font-size: 13px; padding: 8px 13px; }
 }
 @media (max-width: 767px) {
-  /* Phone: three compact rows — logo + text, children photo, buttons.
-     Everything stays readable; nothing overflows or clips. */
-  .ad-banner { gap: 8px; padding: 8px 40px 8px 12px; }
-  .ad-close { top: 8px; transform: none; width: 26px; height: 26px; }
-  .ad-left { order: 1; flex: 1 1 100%; }
-  .ad-logo { width: 34px; height: 34px; min-width: 34px; }
-  .ad-line1, .ad-line3 { font-size: 12px; }
-  .ad-badge { font-size: 14px; }
-  .ad-photo-wrap { order: 2; flex: 1 1 100%; }
-  .ad-photo { height: 52px; }
-  .ad-actions { order: 3; flex: 1 1 100%; gap: 8px; }
-  .ad-act { flex: 1; min-width: 0; }
-  .ad-btn { flex: 1; min-width: 0; font-size: 12px; padding: 8px 6px; white-space: normal; text-align: center; line-height: 1.25; }
-  .ad-btn-ic { display: none; }
+  /* Phone: ONE thin ribbon, exactly like the desktop — a single row,
+     never stacked. Logo + 3-line text, children photo, two buttons in a
+     compact column on the right (the full button texts cannot sit side
+     by side on a phone), close X. The ribbon keeps the desktop's
+     graphics (gradient + glow + sparkles come from .ad-banner).
+     The photo flexes: it takes whatever width is left and crops to the
+     children (object-position centre), so nothing ever overflows. */
+  .ad-banner { flex-wrap: nowrap; gap: 6px; padding: 6px 32px 6px 8px; }
+  .ad-close { top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
+  .ad-left { order: 0; flex: 0 0 auto; gap: 6px; }
+  .ad-logo { width: 26px; height: 26px; min-width: 26px; }
+  .ad-text { gap: 1px; }
+  .ad-line1, .ad-line3 { font-size: 9px; }
+  .ad-badge { font-size: 11px; padding: 1px 6px; }
+  .ad-photo-wrap { order: 0; flex: 1 1 auto; min-width: 0; }
+  .ad-photo { width: 100%; height: 44px; object-fit: cover; object-position: center 30%; border-radius: 6px; }
+  .ad-actions { order: 0; flex: 0 0 auto; flex-direction: column; gap: 4px; align-items: stretch; }
+  .ad-act { align-items: stretch; }
+  .ad-act-label { display: none; }
+  .ad-btn { font-size: 10px; padding: 5px 9px; gap: 4px; justify-content: center; }
+  .ad-btn-ic svg { width: 12px; height: 12px; }
 }
 .pub-hero { position: relative; overflow: hidden; background: linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68)), url('/qap-hero-bg.webp') center 62%/cover no-repeat, #141c47; color: #fff; text-align: center; padding: 44px 20px 80px; margin: 16px; border-radius: 24px; min-height: 600px; }
 .pub-hero::before { content: ''; position: absolute; left: 50%; top: -260px; width: 900px; height: 520px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(235,32,38,.38), rgba(235,32,38,.14) 55%, transparent 75%); pointer-events: none; animation: qap-fade-in 1.2s ease-out both; }
