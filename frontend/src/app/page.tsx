@@ -719,14 +719,16 @@ export default function PublicHomePage() {
                 <span className="ad-act-label">{t('ভর্তি হতে')}</span>
                 <a className="ad-btn ad-btn-green" href={PHONE_TEL}>
                   <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-                  {t('ভর্তি হতে যোগাযোগ করুন')}
+                  <span className="ad-btn-full">{t('ভর্তি হতে যোগাযোগ করুন')}</span>
+                  <span className="ad-btn-short">{t('যোগাযোগ করুন')}</span>
                 </a>
               </div>
               <div className="ad-act">
                 <span className="ad-act-label">{t('কল করুন')}</span>
                 <a className="ad-btn ad-btn-red" href={PHONE_TEL}>
                   <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-                  {t('কল করুন')} {phone}
+                  <span className="ad-btn-full">{t('কল করুন')} {phone}</span>
+                  <span className="ad-btn-short">{phone}</span>
                 </a>
               </div>
             </div>

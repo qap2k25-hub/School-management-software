@@ -343,6 +343,7 @@ const EN: Record<string, string> = {
   'খুঁজুন': 'Search',
   'অনুসন্ধান': 'Search',
   'ভর্তি হতে যোগাযোগ করুন': 'Contact Us for Admission',
+  'যোগাযোগ করুন': 'Contact Us',
   'শ্রেণি বেছে নিন': 'Choose a Class',
   'রুটিন দেখুন': 'View Routine',
   'কেন QAP': 'Why QAP',
