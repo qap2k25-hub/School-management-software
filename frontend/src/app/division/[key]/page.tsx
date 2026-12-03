@@ -15,6 +15,15 @@ const icBook = (
   </svg>
 );
 
+// External-link bullet — same as the homepage "আমাদের বৈশিষ্ট্য" list.
+const icExternalLink = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>
+);
+
 // English names for the coaching classes (the homepage class cards show them).
 const COACHING_EN: Record<string, string> = {
   'পঞ্চম শ্রেণি': 'Five',
@@ -145,6 +154,24 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         )}
         {d.key !== 'coaching' && (
           <p className="muted">{t('মাসিক ফি')}: {t('বিস্তারিত জানতে অফিসে যোগাযোগ করুন।')}</p>
+        )}
+
+        {d.features && (
+          <>
+            <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
+            <div className="feat-list">
+              {d.features.map((f, i) => (
+                <div className="feat-item reveal" key={i} style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}>
+                  <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
+                  <p>
+                    {f.title ? <b>{t(f.title)}</b> : null}
+                    {f.title ? ' — ' : null}
+                    {t(f.text)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         <h2>{t('ক্লাসের সময়')}</h2>

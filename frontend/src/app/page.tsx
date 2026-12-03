@@ -32,16 +32,6 @@ const icTeacher = (
   </svg>
 );
 
-// External-link bullet used for the "আমাদের বৈশিষ্ট্য" list (the icon the
-// user picked: a square outline with an up-right arrow).
-const icExternalLink = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-    <polyline points="15 3 21 3 21 9" />
-    <line x1="10" y1="14" x2="21" y2="3" />
-  </svg>
-);
-
 // WhatsApp brand glyph (filled) — the teacher mobile number links to wa.me.
 const icWhatsApp = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -119,22 +109,6 @@ const icPin = (
     <circle cx="12" cy="10" r="3" />
   </svg>
 );
-
-// "আমাদের বৈশিষ্ট্য" — heading + icon-bulleted list (no cards, no icons
-// per feature). Items in the user's order; title is bold, text follows.
-const FEATURES: { title?: string; text: string }[] = [
-  { title: 'অভিজ্ঞ শিক্ষক', text: 'প্রতিটি বিষয়ে অভিজ্ঞ ও যত্নশীল শিক্ষক।' },
-  { title: 'ছোট ব্যাচে পড়ানো', text: 'ছোট ব্যাচে প্রত্যেক ছাত্রের প্রতি আলাদা নজর।' },
-  { title: 'সাপ্তাহিক রুটিন', text: 'সপ্তাহজুড়ে সাজানো রুটিনে ধারাবাহিক পড়াশোনা।' },
-  { title: 'সাপ্তাহিক ও মাসিক পরীক্ষার ব্যবস্থা', text: 'নিয়মিত মূল্যায়ন।' },
-  { text: 'পাঠ্য বইয়ের প্রতিটি অধ্যায়ের উপর স্পেশাল শীট প্রদান।' },
-  { text: 'সাপ্তাহিক ও মাসিক পরীক্ষায় ৮০% এর বেশি নম্বর পাওয়া শিক্ষার্থীদের পুরস্কৃত করা।' },
-  { text: 'শিক্ষার্থীদের প্রতিটি পরীক্ষায় ন্যূনতম ৫০% নম্বর পাওয়া বাধ্যতামূলক। অন্যথায় নিয়ম অনুযায়ী শাস্তিমূলক ব্যবস্থা গ্রহণ করা হবে।' },
-  { text: 'অভিভাবকের মতামত গ্রহণ।' },
-  { text: 'শান্ত ও নিরিবিলি পরিবেশে পাঠদান।' },
-  { text: 'শিক্ষার্থীদের দুর্বল বিষয়গুলোতে গুরুত্ব প্রদান।' },
-  { text: 'শিক্ষার্থীদের কাঙ্ক্ষিত ফলাফল না হওয়ার কারণ অনুসন্ধান পূর্বক যথাযথ ব্যবস্থা নেওয়া।' },
-];
 
 // Hero division blocks, in DOM order for the 2x2 grid:
 // row 1: আধুনিক মাদ্রাসা | নূরানী কোরআন — row 2: আদর্শ কোচিং | কম্পিউটার.
@@ -782,22 +756,6 @@ export default function PublicHomePage() {
             )}
           </>
         )}
-      </section>
-
-      <section className="pub-section pub-why reveal">
-        <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
-        <div className="feat-list">
-          {FEATURES.map((f, i) => (
-            <div className="feat-item reveal" key={i} style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}>
-              <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
-              <p>
-                {f.title ? <b>{t(f.title)}</b> : null}
-                {f.title ? ' — ' : null}
-                {t(f.text)}
-              </p>
-            </div>
-          ))}
-        </div>
       </section>
 
       <section className="pub-section reveal" id="teachers">
