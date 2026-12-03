@@ -543,28 +543,24 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
   .ad-btn { font-size: 13px; padding: 8px 13px; }
 }
 @media (max-width: 767px) {
-  /* Phone: ONE thin ribbon, exactly like the desktop and the approved
-     mockup — a single row, never stacked. Logo + 3-line text, children
-     photo, two SMALL buttons side by side with their labels above,
-     close X. The ribbon keeps the desktop's graphics (gradient + glow
-     + sparkles from .ad-banner). The photo is flexible: it takes the
-     leftover width and shrinks first (down to 40px), so the buttons
-     are never clipped and the full phone number always shows.
-     Button text is shortened on phones only (the label above each
-     button carries "ভর্তি হতে"/"কল করুন"); desktop keeps the full text. */
+  /* Phone: ONE thin ribbon, exactly like the desktop — a single row,
+     never stacked. Logo + 3-line text, two SMALL buttons side by side
+     with their labels above, close X. NO photo on phones (removed at
+     the user's word) — the ribbon's background graphics (red gradient
+     + glow + sparkles from .ad-banner, boosted here) show across the
+     whole strip instead. Desktop is UNCHANGED (photo still shows
+     there). Button text is shortened on phones only (the label above
+     each button carries "ভর্তি হতে"/"কল করুন"); desktop keeps the
+     full text. */
   .ad-banner { flex-wrap: nowrap; gap: 4px; padding: 6px 28px 6px 8px; }
+  .ad-banner::before { opacity: .85; }
   .ad-close { top: 50%; transform: translateY(-50%); width: 22px; height: 22px; }
   .ad-left { order: 0; flex: 0 0 auto; gap: 5px; }
   .ad-logo { width: 22px; height: 22px; min-width: 22px; }
   .ad-text { gap: 1px; }
   .ad-line1, .ad-line3 { font-size: 8px; }
   .ad-badge { font-size: 10px; padding: 1px 6px; }
-  .ad-photo-wrap { order: 0; flex: 1 1 auto; min-width: 40px; }
-  /* Phone: rectangular photo off, cutout on — the children stand on the
-     ribbon with its graphics around them, exactly like the mockup.
-     contain (not cover) so the cutout is never cropped. */
-  .ad-photo { display: none; }
-  .ad-photo-cutout { display: block; width: 100%; height: 44px; object-fit: contain; }
+  .ad-photo-wrap { display: none; }
   .ad-actions { order: 0; flex: 0 0 auto; flex-direction: row; gap: 4px; align-items: flex-start; }
   .ad-act { align-items: center; }
   .ad-act-label { display: block; font-size: 8px; }
