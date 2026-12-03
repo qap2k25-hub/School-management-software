@@ -276,3 +276,23 @@ model Banner {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// HTML admission banner text settings (the red strip below the header).
+// The admin edits these from the banner-settings panel (/banner-settings);
+// the homepage loads them from /api/public/banner-settings. A single row
+// (id=1). No row is seeded — with no row the API returns the built-in
+// defaults below, so the banner keeps working before the admin ever saves.
+model BannerSettings {
+  id         Int      @id @default(1)
+  isActive   Boolean  @default(true) // show/hide the whole HTML banner
+  line1      String   @default("আদর্শ কোচিং বিভাগে")
+  badge      String   @default("ভর্তি চলছে!")
+  line3      String   @default("পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত")
+  greenLabel String   @default("ভর্তি হতে")
+  greenText  String   @default("ভর্তি হতে যোগাযোগ করুন")
+  redLabel   String   @default("কল করুন")
+  phone      String   @default("০১৭৭৬-৯৯৭৬৮৮") // display text (Bengali digits OK)
+  showPhoto  Boolean  @default(true) // desktop photo on/off (mobile photo is already off via CSS)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

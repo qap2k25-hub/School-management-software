@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type PublicBanner, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
+import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicInfo, type PublicNotice, type PublicTestimonial, type RoutineData } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, money, toBn } from '@/lib/utils';
@@ -72,6 +72,18 @@ const waLink = (mobile: string) => {
   if (!d) return '';
   const intl = d.startsWith('880') ? d : d.startsWith('0') ? '880' + d.slice(1) : '880' + d;
   return 'https://wa.me/' + intl;
+};
+
+// Banner phone → tel: link (০১৭৭৬-৯৯৭৬৮৮ → tel:+8801776997688). A leading
+// '+' is kept as-is; a leading 01 becomes +880.
+const telLink = (phone: string) => {
+  const hasPlus = phone.trim().startsWith('+');
+  const d = phone.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');
+  if (!d) return '';
+  if (hasPlus) return 'tel:+' + d;
+  if (d.startsWith('880')) return 'tel:+' + d;
+  if (d.startsWith('0')) return 'tel:+880' + d.slice(1);
+  return 'tel:+880' + d;
 };
 
 const icPhone = (
@@ -290,6 +302,10 @@ export default function PublicHomePage() {
   // Uploaded banner from the admin panel (null = none active → the built-in
   // HTML admission banner below is shown instead).
   const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(null);
+  // HTML admission banner text settings from the admin panel (null = not
+  // loaded yet, or the fetch failed → the hardcoded defaults below are used
+  // so the banner still shows exactly as before).
+  const [bannerSettings, setBannerSettings] = useState<BannerSettings | null>(null);
 
   const sendMessage = async () => {
     if (!msgName.trim() || !msgPhone.trim() || !msgText.trim()) {
@@ -355,6 +371,10 @@ export default function PublicHomePage() {
     api.publicActiveBanner().then((r) => {
       if (cancelled) return;
       if (r.ok && r.data) setActiveBanner(r.data);
+    });
+    api.publicBannerSettings().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data) setBannerSettings(r.data);
     });
     return () => {
       cancelled = true;
@@ -533,6 +553,22 @@ export default function PublicHomePage() {
   const email = info?.email || EMAIL;
   const teachers = info?.teachers || [];
 
+  // HTML admission banner text — from the admin's banner settings when
+  // loaded, otherwise the hardcoded defaults (the banner looks exactly as
+  // before). The text goes through t() so the English translations of the
+  // default strings still work; admin-entered text shows as-is.
+  const bs = bannerSettings;
+  const bLine1 = bs?.line1 ?? 'আদর্শ কোচিং বিভাগে';
+  const bBadge = bs?.badge ?? 'ভর্তি চলছে!';
+  const bLine3 = bs?.line3 ?? 'পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত';
+  const bGreenLabel = bs?.greenLabel ?? 'ভর্তি হতে';
+  const bGreenText = bs?.greenText ?? 'ভর্তি হতে যোগাযোগ করুন';
+  const bRedLabel = bs?.redLabel ?? 'কল করুন';
+  const bPhone = bs?.phone ? bs.phone : PHONE_BN;
+  const bPhoneTel = (bs?.phone ? telLink(bs.phone) : '') || PHONE_TEL;
+  const bShowPhoto = bs?.showPhoto ?? true;
+  const bIsActive = bs?.isActive ?? true;
+
   return (
     <div className="pub">
       {/* Preload the hero background photo so the browser fetches it immediately
@@ -695,45 +731,47 @@ export default function PublicHomePage() {
               <img className="ad-uploaded-img" src={activeBanner.imageUrl} alt={activeBanner.title || t('ব্যানার')} />
             )}
           </div>
-        ) : (
+        ) : bIsActive ? (
           <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
             <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
             <div className="ad-left">
               <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
               <div className="ad-text">
-                <span className="ad-line1">{t('আদর্শ কোচিং বিভাগে')}</span>
-                <span className="ad-badge">{t('ভর্তি চলছে!')}</span>
-                <span className="ad-line3">{t('পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত')}</span>
+                <span className="ad-line1">{t(bLine1)}</span>
+                <span className="ad-badge">{t(bBadge)}</span>
+                <span className="ad-line3">{t(bLine3)}</span>
               </div>
             </div>
-            <div className="ad-photo-wrap">
-              <img
-                className="ad-photo"
-                src="/qap-banner-children.webp"
-                alt={t('QAP-এর শিক্ষার্থীরা')}
-                onError={(e) => { (e.currentTarget.parentElement as HTMLElement | null)?.remove(); }}
-              />
-            </div>
+            {bShowPhoto && (
+              <div className="ad-photo-wrap">
+                <img
+                  className="ad-photo"
+                  src="/qap-banner-children.webp"
+                  alt={t('QAP-এর শিক্ষার্থীরা')}
+                  onError={(e) => { (e.currentTarget.parentElement as HTMLElement | null)?.remove(); }}
+                />
+              </div>
+            )}
             <div className="ad-actions">
               <div className="ad-act">
-                <span className="ad-act-label">{t('ভর্তি হতে')}</span>
-                <a className="ad-btn ad-btn-green" href={PHONE_TEL}>
+                <span className="ad-act-label">{t(bGreenLabel)}</span>
+                <a className="ad-btn ad-btn-green" href={bPhoneTel}>
                   <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-                  <span className="ad-btn-full">{t('ভর্তি হতে যোগাযোগ করুন')}</span>
+                  <span className="ad-btn-full">{t(bGreenText)}</span>
                   <span className="ad-btn-short">{t('যোগাযোগ করুন')}</span>
                 </a>
               </div>
               <div className="ad-act">
-                <span className="ad-act-label">{t('কল করুন')}</span>
-                <a className="ad-btn ad-btn-red" href={PHONE_TEL}>
+                <span className="ad-act-label">{t(bRedLabel)}</span>
+                <a className="ad-btn ad-btn-red" href={bPhoneTel}>
                   <span className="ad-btn-ic" aria-hidden="true">{icPhone}</span>
-                  <span className="ad-btn-full">{t('কল করুন')} {phone}</span>
-                  <span className="ad-btn-short">{phone}</span>
+                  <span className="ad-btn-full">{t(bRedLabel)} {bPhone}</span>
+                  <span className="ad-btn-short">{bPhone}</span>
                 </a>
               </div>
             </div>
           </div>
-        )
+        ) : null
       )}
 
       <section className="pub-hero reveal" id="top">

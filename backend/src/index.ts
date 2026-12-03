@@ -14,6 +14,7 @@ import { catalogRouter } from './routes/catalog';
 import { noticesRouter } from './routes/notices';
 import { testimonialsRouter } from './routes/testimonials';
 import { bannersRouter } from './routes/banners';
+import { bannerSettingsRouter } from './routes/bannerSettings';
 import { messagesRouter } from './routes/messages';
 import { authRouter } from './routes/auth';
 import { publicRouter } from './routes/public';
@@ -54,6 +55,7 @@ app.use(catalogRouter);
 app.use(noticesRouter);
 app.use(testimonialsRouter);
 app.use(bannersRouter);
+app.use(bannerSettingsRouter);
 app.use(messagesRouter);
 
 app.use(notFound);

@@ -65,6 +65,7 @@ export const api = {
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
+  publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
   sendMessage: (body: MessageInput) =>
@@ -97,6 +98,14 @@ export const api = {
   activateBanner: (id: number) =>
     call<{ row: number }>(`/api/banners/${id}/activate`, { method: 'POST', body: '{}' }),
   deleteBanner: (id: number) => call<{ deleted: boolean }>(`/api/banners/${id}`, { method: 'DELETE' }),
+
+  // ---- Banner text settings (admin) ----
+  // The HTML admission banner's text (lines, badge, button labels, phone)
+  // is edited from /banner-settings; the homepage reads the same values
+  // from the public route above.
+  getBannerSettings: () => call<BannerSettings>('/api/admin/banner-settings'),
+  updateBannerSettings: (body: BannerSettingsInput) =>
+    call<BannerSettings>('/api/admin/banner-settings', { method: 'PUT', body: JSON.stringify(body) }),
 
   // ---- Messages (admin inbox) ----
   listMessages: () => call<MessageAdmin[]>('/api/messages'),
@@ -303,6 +312,33 @@ export interface BannerInput {
   title: string;
   active: boolean;
   sortOrder?: number;
+}
+
+// HTML admission banner text settings — the single row (id=1) edited from
+// /banner-settings and read by the homepage from /api/public/banner-settings.
+export interface BannerSettings {
+  id: number;
+  isActive: boolean;
+  line1: string;
+  badge: string;
+  line3: string;
+  greenLabel: string;
+  greenText: string;
+  redLabel: string;
+  phone: string;
+  showPhoto: boolean;
+}
+
+export interface BannerSettingsInput {
+  isActive?: boolean;
+  line1?: string;
+  badge?: string;
+  line3?: string;
+  greenLabel?: string;
+  greenText?: string;
+  redLabel?: string;
+  phone?: string;
+  showPhoto?: boolean;
 }
 
 export interface NoticeAdmin {
