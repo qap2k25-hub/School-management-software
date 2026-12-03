@@ -7,6 +7,7 @@ import { useLang } from '@/lib/i18n';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicRoutine from '@/components/PublicRoutine';
+import PublicTeachers from '@/components/PublicTeachers';
 
 // Book icon — same as the homepage class cards.
 const icBook = (
@@ -162,7 +163,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
             <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
             <div className="feat-list">
               {d.features.map((f, i) => (
-                <div className="feat-item reveal" key={i} style={{ transitionDelay: `${Math.min(i, 8) * 40}ms` }}>
+                <div className="feat-item" key={i}>
                   <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
                   <p>
                     {f.title ? <b>{t(f.title)}</b> : null}
@@ -181,6 +182,8 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         </div>
 
         {d.key === 'coaching' && <PublicRoutine />}
+
+        {d.key === 'coaching' && <PublicTeachers />}
 
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
