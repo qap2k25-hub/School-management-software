@@ -20,10 +20,11 @@ const MAX_IMAGE_B64_CHARS = 1450000;
 const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 const eventOut = (e: {
-  id: number; title: string; eventDate: string; image: string;
-  active: boolean; sortOrder: number;
+  id: number; title: string; eventDate: string; description: string | null;
+  image: string; active: boolean; sortOrder: number;
 }) => ({
   row: e.id, id: e.id, title: s(e.title), eventDate: s(e.eventDate),
+  description: e.description === null ? null : s(e.description),
   image: s(e.image), active: e.active, sortOrder: num(e.sortOrder),
 });
 
@@ -51,6 +52,7 @@ eventsRouter.post('/api/events', guard, asyncHandler(async (req, res) => {
     data: {
       title: s(d.title),
       eventDate: s(d.eventDate),
+      description: d.description === undefined ? null : s(d.description) || null,
       image,
       active: d.active === undefined ? true : !!d.active,
       sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (maxOrder._max.sortOrder || 0) + 1,
@@ -64,9 +66,10 @@ eventsRouter.put('/api/events/:row', guard, asyncHandler(async (req, res) => {
   const d = req.body || {};
   const cur = await prisma.event.findUnique({ where: { id: row } });
   if (!cur) throw new Error('ইভেন্ট পাওয়া যায়নি।');
-  const patch: Record<string, string | boolean | number> = {};
+  const patch: Record<string, string | boolean | number | null> = {};
   if (d.title !== undefined) patch.title = s(d.title);
   if (d.eventDate !== undefined) patch.eventDate = s(d.eventDate);
+  if (d.description !== undefined) patch.description = s(d.description) || null;
   if (d.image !== undefined) patch.image = validateImage(d.image);
   if (d.active !== undefined) patch.active = !!d.active;
   if (d.sortOrder !== undefined) patch.sortOrder = num(d.sortOrder);

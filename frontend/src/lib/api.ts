@@ -356,6 +356,7 @@ export interface PublicEvent {
   id: number;
   title: string;
   eventDate: string;
+  description?: string | null;
   image: string;
 }
 
@@ -364,6 +365,7 @@ export interface EventAdmin {
   id: number;
   title: string;
   eventDate: string;
+  description?: string | null;
   image: string;
   active: boolean;
   sortOrder: number;
@@ -372,6 +374,7 @@ export interface EventAdmin {
 export interface EventInput {
   title: string;
   eventDate: string;
+  description?: string | null;
   image: string;
   active: boolean;
   sortOrder?: number;

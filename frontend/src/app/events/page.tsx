@@ -9,14 +9,16 @@ import { useLang } from '@/lib/i18n';
 // The photos are stored as base64 data URLs (Vercel has no persistent
 // filesystem), the same as director photos; JPG/PNG/WebP, max ~1MB. The
 // marquee shows the photos only, like Ten Minute School's gallery wall —
-// the title and date below are the admin's labels for managing the list.
-// With no active events the homepage shows its placeholder images instead.
+// tapping a photo opens a popup with the title, date and the description
+// written here. With no active events the homepage shows its placeholder
+// images instead.
 const MAX_IMAGE_BYTES = 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface EventForm {
   title: string;
   eventDate: string;
+  description: string;
   image: string;
   active: boolean;
 }
@@ -24,6 +26,7 @@ interface EventForm {
 const empty: EventForm = {
   title: '',
   eventDate: '',
+  description: '',
   image: '',
   active: true,
 };
@@ -129,6 +132,7 @@ export default function EventsPage() {
     setForm({
       title: e.title || '',
       eventDate: e.eventDate || '',
+      description: e.description || '',
       image: e.image || '',
       active: e.active,
     });
@@ -142,7 +146,7 @@ export default function EventsPage() {
     <div>
       <h1 style={{ fontSize: 19 }}>{t('ইভেন্টসমূহ')}</h1>
       <p className="muted">
-        {t('এখান থেকে প্রথম পাতার ইভেন্ট মার্কির ছবিগুলো বদলানো যায়। ছবিগুলো দুই লাইনে উল্টো দিকে চলতে থাকে — টেন মিনিট স্কুলের গ্যালারির মতো। কোনো সক্রিয় ইভেন্ট না থাকলে সাইটের নিজের ছবিগুলো দেখাবে।')}
+        {t('এখান থেকে প্রথম পাতার ইভেন্ট মার্কির ছবিগুলো বদলানো যায়। ছবিগুলো দুই লাইনে উল্টো দিকে চলতে থাকে — টেন মিনিট স্কুলের গ্যালারির মতো। কোনো ছবিতে ট্যাপ করলে পপআপে নাম, তারিখ আর বিবরণ দেখাবে। কোনো সক্রিয় ইভেন্ট না থাকলে সাইটের নিজের ছবিগুলো দেখাবে।')}
       </p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
@@ -174,6 +178,19 @@ export default function EventsPage() {
                 onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
                 placeholder={t('যেমন: ১২ ডিসেম্বর ২০২৬')}
               />
+            </div>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <label>{t('বিবরণ')}</label>
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder={t('যেমন: বার্ষিক ক্রীড়া প্রতিযোগিতায় পঞ্চম থেকে দশম শ্রেণির শিক্ষার্থীরা অংশ নেয়।')}
+              rows={3}
+              style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' }}
+            />
+            <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>
+              {t('প্রথম পাতায় ছবিতে ট্যাপ করলে এই বিবরণ পপআপে দেখাবে।')}
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
@@ -258,6 +275,9 @@ export default function EventsPage() {
                 <div style={{ minWidth: 0 }}>
                   <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title || t('নাম নেই')}</b>
                   <span className="muted">{e.eventDate || t('তারিখ নেই')}{!e.active ? ` · ${t('নিষ্ক্রিয়')}` : ''}</span>
+                  {e.description && (
+                    <span className="muted" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>{e.description}</span>
+                  )}
                 </div>
               </div>
               <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

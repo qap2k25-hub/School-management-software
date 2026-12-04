@@ -138,18 +138,20 @@ const DIRECTORS_FALLBACK: PublicDirector[] = [
 
 // Events marquee (approved 2026-12-04, Ten Minute School gallery style):
 // two rows of event photos scrolling forever in opposite directions. The
-// titles/dates below are the admin's labels — the marquee shows the photos
-// only, like 10 Minute School's gallery wall. This is the FALLBACK — the
-// live list comes from /api/public/events (the admin edits it from
-// /events) and replaces this when it loads. The fallback uses the site's
-// own images as placeholders until the admin adds real event photos.
+// titles/dates/descriptions below are the admin's labels — the marquee
+// shows the photos only, like 10 Minute School's gallery wall, and
+// tapping a photo opens a popup with its title, date and description.
+// This is the FALLBACK — the live list comes from /api/public/events (the
+// admin edits it from /events) and replaces this when it loads. The
+// fallback uses the site's own images as placeholders until the admin
+// adds real event photos.
 const EVENTS_FALLBACK: PublicEvent[] = [
-  { id: -1, title: 'বার্ষিক ক্রীড়া প্রতিযোগিতা', eventDate: '১২ ডিসেম্বর ২০২৬', image: '/qap-banner-children.webp' },
-  { id: -2, title: 'পুরস্কার বিতরণী অনুষ্ঠান', eventDate: '০৫ ডিসেম্বর ২০২৬', image: '/qap-hero-bg.webp' },
-  { id: -3, title: 'সাংস্কৃতিক অনুষ্ঠান', eventDate: '২৮ নভেম্বর ২০২৬', image: '/divisions/coaching.webp' },
-  { id: -4, title: 'শিক্ষা সফর', eventDate: '২০ নভেম্বর ২০২৬', image: '/divisions/madrasa.webp' },
-  { id: -5, title: 'নবীন বরণ', eventDate: '১৫ নভেম্বর ২০২৬', image: '/divisions/quran.webp' },
-  { id: -6, title: 'কোরআন তিলাওয়াত প্রতিযোগিতা', eventDate: '০৮ নভেম্বর ২০২৬', image: '/divisions/computer.webp' },
+  { id: -1, title: 'বার্ষিক ক্রীড়া প্রতিযোগিতা', eventDate: '১২ ডিসেম্বর ২০২৬', description: 'পঞ্চম থেকে দশম শ্রেণির শিক্ষার্থীদের বার্ষিক ক্রীড়া প্রতিযোগিতা — দৌড়, লাফ ও খেলাধুলার নানা আয়োজন।', image: '/qap-banner-children.webp' },
+  { id: -2, title: 'পুরস্কার বিতরণী অনুষ্ঠান', eventDate: '০৫ ডিসেম্বর ২০২৬', description: 'বছরের মেধাবী শিক্ষার্থীদের পুরস্কার বিতরণী অনুষ্ঠান।', image: '/qap-hero-bg.webp' },
+  { id: -3, title: 'সাংস্কৃতিক অনুষ্ঠান', eventDate: '২৮ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের গান, কবিতা ও নাটকের সাংস্কৃতিক অনুষ্ঠান।', image: '/divisions/coaching.webp' },
+  { id: -4, title: 'শিক্ষা সফর', eventDate: '২০ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের শিক্ষা সফর — বইয়ের বাইরে শেখার আনন্দ।', image: '/divisions/madrasa.webp' },
+  { id: -5, title: 'নবীন বরণ', eventDate: '১৫ নভেম্বর ২০২৬', description: 'নতুন শিক্ষার্থীদের বরণ অনুষ্ঠান।', image: '/divisions/quran.webp' },
+  { id: -6, title: 'কোরআন তিলাওয়াত প্রতিযোগিতা', eventDate: '০৮ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের কোরআন তিলাওয়াত প্রতিযোগিতা।', image: '/divisions/computer.webp' },
 ];
 
 // A marquee half must be wider than the viewport, otherwise a gap opens at
@@ -272,6 +274,16 @@ export default function PublicHomePage() {
   // Events marquee — from /api/public/events when it loads, otherwise the
   // hardcoded fallback above (the site's own images as placeholders).
   const [events, setEvents] = useState<PublicEvent[]>(EVENTS_FALLBACK);
+  // Tap-to-open event popup: the tapped photo's full details. While it is
+  // open the marquee is paused (see the pub-events-paused class below).
+  const [openEvent, setOpenEvent] = useState<PublicEvent | null>(null);
+  // Escape closes the event popup (the message popup has no Escape key).
+  useEffect(() => {
+    if (!openEvent) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenEvent(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openEvent]);
   const testiTrackRef = useRef<HTMLDivElement | null>(null);
   const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
   const testiInitRef = useRef(false);
@@ -868,29 +880,50 @@ export default function PublicHomePage() {
           row moves right-to-left, the bottom row left-to-right; hovering
           pauses both. Each row's photo list is duplicated so the -50% loop
           is seamless; the bottom row is rotated by half so the two rows
-          show different photos. Photos only, no captions — like 10MS. */}
-      <section className="pub-events reveal" id="events">
+          show different photos. Photos only, no captions — like 10MS.
+          Tapping a photo opens a popup with its title, date and
+          description (the admin's text from /events); while the popup is
+          open the marquee pauses. */}
+      <section className={`pub-events reveal${openEvent ? ' pub-events-paused' : ''}`} id="events">
         <h2 className="pub-events-title">{t('আমাদের ইভেন্টসমূহ')}</h2>
         <p className="pub-events-sub">{t('প্রতিষ্ঠানের বিভিন্ন অনুষ্ঠানের মুহূর্তগুলো')}</p>
         <div className="events-row">
           <div className="events-track events-track-l">
             {[...repeatTo(events, 6), ...repeatTo(events, 6)].map((e, i) => (
-              <span className="events-item" key={`a-${i}`}>
-                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" />
-              </span>
+              <button type="button" className="events-item" key={`a-${i}`} onClick={() => setOpenEvent(e)} aria-label={e.title || t('ইভেন্টের ছবি')}>
+                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" draggable={false} />
+              </button>
             ))}
           </div>
         </div>
         <div className="events-row">
           <div className="events-track events-track-r">
             {[...repeatTo([...events.slice(3), ...events.slice(0, 3)], 6), ...repeatTo([...events.slice(3), ...events.slice(0, 3)], 6)].map((e, i) => (
-              <span className="events-item" key={`b-${i}`}>
-                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" />
-              </span>
+              <button type="button" className="events-item" key={`b-${i}`} onClick={() => setOpenEvent(e)} aria-label={e.title || t('ইভেন্টের ছবি')}>
+                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" draggable={false} />
+              </button>
             ))}
           </div>
         </div>
       </section>
+
+      {/* Event popup — tapping a marquee photo shows its full details:
+          photo, title, date and the admin's description from /events.
+          Same overlay/modal pattern as the message popup. Closes on the
+          backdrop, the X button, or the Escape key. */}
+      {openEvent && (
+        <div className="pub-msg-overlay" onClick={() => setOpenEvent(null)}>
+          <div className="pub-msg-modal pub-event-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={openEvent.title || t('ইভেন্টের ছবি')}>
+            <img className="pub-event-photo" src={openEvent.image} alt={openEvent.title || t('ইভেন্টের ছবি')} />
+            <button type="button" className="pub-event-close" aria-label={t('বন্ধ করুন')} onClick={() => setOpenEvent(null)}>✕</button>
+            <div className="pub-event-body">
+              <b className="pub-event-title">{openEvent.title || t('ইভেন্টের ছবি')}</b>
+              {openEvent.eventDate && <span className="pub-event-date">{openEvent.eventDate}</span>}
+              {openEvent.description && <p className="pub-event-desc">{openEvent.description}</p>}
+            </div>
+          </div>
+        </div>
+      )}
 
       <section className="pub-section reveal" id="contact">
         <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>

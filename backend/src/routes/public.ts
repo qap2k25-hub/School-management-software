@@ -84,9 +84,10 @@ publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
 }));
 
 // Public events for the homepage Events marquee (below the notice board).
-// Only active ones with a photo, in admin order. The title/date are the
-// admin's labels; the marquee shows the photos only, like Ten Minute
-// School's gallery wall. An empty list means the homepage shows its
+// Only active ones with a photo, in admin order. The title/date/description
+// are the admin's labels; the marquee shows the photos only, like Ten Minute
+// School's gallery wall, and tapping a photo opens a popup with the title,
+// date and description. An empty list means the homepage shows its
 // placeholder images instead.
 publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
   const rows = await prisma.event.findMany({
@@ -96,7 +97,9 @@ publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
   res.json(ok(rows
     .filter((e) => s(e.image))
     .map((e) => ({
-      id: e.id, title: s(e.title), eventDate: s(e.eventDate), image: s(e.image),
+      id: e.id, title: s(e.title), eventDate: s(e.eventDate),
+      description: e.description === null ? null : s(e.description),
+      image: s(e.image),
     }))));
 }));
 
