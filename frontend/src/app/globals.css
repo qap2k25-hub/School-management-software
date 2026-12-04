@@ -646,31 +646,33 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 /* Director Panel (approved radiant mockup, 2026-12-04) — homepage, above
    the notice board. Dark showcase section; all three directors in one row
    on desktop and mobile. */
-.pub-directors { position: relative; overflow: hidden; background: linear-gradient(180deg, #080a12, #121836 55%, #0a0f24); color: #fff; text-align: center; padding: 40px 16px 0; margin: 16px; border-radius: 24px; }
+.pub-directors { position: relative; overflow: hidden; background: linear-gradient(180deg, #080a12, #121836 55%, #0a0f24); color: #fff; text-align: center; padding: 20px 16px 0; margin: 16px; border-radius: 24px; }
 .pub-dir-stars { position: absolute; inset: 0; pointer-events: none; opacity: .8; background-image: radial-gradient(1.5px 1.5px at 8% 10%, #fff, transparent), radial-gradient(1px 1px at 18% 26%, rgba(255,255,255,.6), transparent), radial-gradient(2px 2px at 30% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 42% 22%, rgba(255,255,255,.8), transparent), radial-gradient(1px 1px at 55% 10%, rgba(235,32,38,.9), transparent), radial-gradient(2px 2px at 68% 24%, #fff, transparent), radial-gradient(1.5px 1.5px at 80% 8%, rgba(255,255,255,.8), transparent), radial-gradient(1px 1px at 92% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 12% 44%, rgba(255,255,255,.7), transparent), radial-gradient(2px 2px at 88% 42%, #93c5fd, transparent); }
 .pub-dir-arc { position: absolute; left: -30%; top: 300px; width: 160%; height: 300px; border: 2px solid rgba(235,32,38,.5); border-radius: 50%; box-shadow: 0 0 42px rgba(235,32,38,.3), inset 0 0 42px rgba(235,32,38,.1); pointer-events: none; }
-.pub-dir-title { position: relative; z-index: 1; font-size: clamp(30px, 7vw, 48px); font-weight: 800; margin: 0 0 24px; color: #fff; }
+.pub-dir-title { position: relative; z-index: 1; font-size: clamp(30px, 7vw, 48px); font-weight: 800; margin: 0 0 12px; color: #fff; }
 .pub-dir-grid { position: relative; z-index: 1; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -ms-overflow-style: none; padding: 6px 2px 12px; cursor: grab; touch-action: pan-x; max-width: 1100px; margin: 0 auto; }
 .pub-dir-grid::-webkit-scrollbar { display: none; }
 .pub-dir-grid:active { cursor: grabbing; }
-.pub-dir-card { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid rgba(229,231,235,.6); background: linear-gradient(135deg, #3a52be 0%, #24368f 40%, #18266e 65%, #0d1338 100%); box-shadow: 0 10px 24px rgba(0,0,0,.35); padding: 14px 14px 18px; display: flex; flex-direction: column; align-items: center; flex: 0 0 min(72vw, 280px); scroll-snap-align: center; box-sizing: border-box; }
+.pub-dir-card { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid rgba(229,231,235,.6); background: linear-gradient(135deg, #3a52be 0%, #24368f 40%, #18266e 65%, #0d1338 100%); box-shadow: 0 10px 24px rgba(0,0,0,.35); padding: 10px 10px 14px; display: flex; flex-direction: column; align-items: center; flex: 0 0 min(52vw, 200px); scroll-snap-align: center; box-sizing: border-box; }
 .pub-dir-card::before { content: ''; position: absolute; left: 50%; top: 90px; width: 220px; height: 220px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(120,150,255,.35), transparent 75%); pointer-events: none; }
 .pub-dir-photo { position: relative; z-index: 1; width: 100%; aspect-ratio: 4/3; border-radius: 18px; overflow: hidden; border: 3px solid #f97316; box-shadow: 0 0 0 2px rgba(235,32,38,.85); }
 .pub-dir-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pub-dir-photo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: #f97316; }
 .pub-dir-initial { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #263260; color: #fff; font-size: clamp(36px, 10vw, 72px); font-weight: 800; }
-.pub-dir-name { position: relative; z-index: 1; font-size: clamp(12px, 3.4vw, 20px); font-weight: 800; line-height: 1.5; margin: 14px 0 0; color: #fff; }
-.pub-dir-role { position: relative; z-index: 1; display: inline-block; margin-top: 10px; background: #1cab55; color: #fff; font-weight: 700; font-size: clamp(10px, 2.8vw, 14px); padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); }
-.pub-dir-wave { position: relative; z-index: 1; margin: 36px -16px 0; height: 170px; background: linear-gradient(180deg, #eb2026, #b4143c); border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 3px solid #d4af37; overflow: hidden; }
-.pub-dir-wave::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(3px 3px at 12% 60%, rgba(212,175,55,.9), transparent), radial-gradient(2px 2px at 28% 75%, rgba(212,175,55,.7), transparent), radial-gradient(3px 3px at 45% 55%, rgba(212,175,55,.9), transparent), radial-gradient(2px 2px at 62% 70%, rgba(212,175,55,.7), transparent), radial-gradient(3px 3px at 78% 58%, rgba(212,175,55,.9), transparent), radial-gradient(2px 2px at 90% 72%, rgba(212,175,55,.7), transparent); }
-.pub-dir-wave-logo { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 110px; height: 110px; opacity: .12; }
+.pub-dir-name { position: relative; z-index: 1; font-size: clamp(12px, 3.4vw, 20px); font-weight: 800; line-height: 1.5; margin: 8px 0 0; color: #fff; }
+.pub-dir-role { position: relative; z-index: 1; display: inline-block; margin-top: 8px; background: #1cab55; color: #fff; font-weight: 700; font-size: clamp(10px, 2.8vw, 14px); padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); }
+.pub-dir-wave { position: relative; z-index: 1; margin: 16px -16px 0; height: 80px; background: radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,.14), transparent 55%), repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 26px), linear-gradient(180deg, #d62828, #7f1d1d); border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 3px solid #d4af37; overflow: hidden; }
+.pub-dir-wave::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(2.5px 2.5px at 6% 62%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 13% 68%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 20% 72%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 27% 75%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 34% 76%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 41% 75%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 48% 72%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 55% 68%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 62% 64%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 69% 60%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 76% 58%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 83% 60%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 90% 64%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 96% 70%, rgba(212,175,55,.9), transparent), radial-gradient(2px 2px at 18% 52%, rgba(255,255,255,.9), transparent), radial-gradient(2px 2px at 62% 48%, rgba(255,255,255,.9), transparent), radial-gradient(2px 2px at 82% 72%, rgba(255,255,255,.85), transparent); }
+.pub-dir-wave::after { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 100%; border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 2px solid rgba(245,215,110,.5); pointer-events: none; }
 @media (min-width: 1024px) {
   .pub-directors { padding: 48px 24px 0; }
   .pub-dir-grid { gap: 24px; }
+  .pub-dir-title { margin-bottom: 24px; }
   .pub-dir-card { flex: 0 0 min(80vw, 340px); padding: 24px 20px 28px; border-radius: 28px; }
   .pub-dir-photo { aspect-ratio: 4/5; border-radius: 20px; }
+  .pub-dir-name { margin-top: 14px; }
+  .pub-dir-role { margin-top: 10px; }
   .pub-dir-wave { height: 200px; margin-top: 44px; }
-  .pub-dir-wave-logo { width: 140px; height: 140px; }
 }
 .pub-section { max-width: 1100px; margin: 0 auto; padding: 40px 20px 8px; }
 .pub-section h2 { font-size: 24px; margin: 0 0 6px; color: #fff; }

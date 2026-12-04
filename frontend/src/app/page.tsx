@@ -698,9 +698,7 @@ export default function PublicHomePage() {
             </article>
           ))}
         </div>
-        <div className="pub-dir-wave" aria-hidden="true">
-          <img className="pub-dir-wave-logo" src="/qap-logo.webp" alt="" />
-        </div>
+        <div className="pub-dir-wave" aria-hidden="true" />
       </section>
 
       {/* Notice board — right after the four-division group (approved v4).
