@@ -471,8 +471,15 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
    backdrop blur + a diagonal glass shine + a gold bottom line. Only the
    nav row is coloured; the top bar and brand are untouched. overflow is
    visible (never auto) so the anchored .pub-dd-menu panel below is never
-   clipped — the 3 buttons fit 320px+ screens without scrolling. */
-.pub-navrow { flex-basis: 100%; display: flex; gap: 4px; overflow: visible; background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 34%), linear-gradient(180deg, rgba(30,58,107,.92), rgba(20,28,71,.92)); border-radius: 12px; padding: 4px 6px; border-bottom: 2px solid #d4af37; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 14px rgba(10,16,40,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+   clipped — the 3 buttons fit 320px+ screens without scrolling.
+   STACKING (fixed 2026-12-05): the backdrop-filter below creates a stacking
+   context on this row, which TRAPS the menu's z-index 50 inside it — so the
+   fixed .pub-dd-backdrop (z-index 45, a sibling of this row inside the
+   sticky topbar) used to paint ABOVE the whole row and swallow every tap
+   on the menu items (menu just closed, no navigation). position + z-index
+   46 here lifts the entire row — menu included — above the backdrop, while
+   the backdrop still covers the rest of the page for outside taps. */
+.pub-navrow { flex-basis: 100%; display: flex; gap: 4px; overflow: visible; position: relative; z-index: 46; background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 34%), linear-gradient(180deg, rgba(30,58,107,.92), rgba(20,28,71,.92)); border-radius: 12px; padding: 4px 6px; border-bottom: 2px solid #d4af37; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 14px rgba(10,16,40,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .pub-dd { position: relative; flex-shrink: 0; }
 .pub-dd-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 8px; font-size: 15px; font-weight: 700; color: #fff; background: transparent; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
 .pub-dd-btn:hover { background: rgba(255,255,255,.14); }
@@ -481,8 +488,9 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-dd-btn[aria-expanded="true"] .pub-chev { transform: rotate(180deg); }
 /* Nav dropdown panel (10 Minute School style, approved v2 mockup
    2026-12-04): a compact white panel anchored under its own nav button
-   (absolute inside .pub-dd, z-index 50 so it stays above the fixed
-   backdrop at 45). AUTO-SIZING (user's rule): width: max-content so the
+   (absolute inside .pub-dd, z-index 50 within the nav row — the row itself
+   sits at z-index 46, above the fixed backdrop at 45, so the panel stays
+   tappable; see the STACKING note on .pub-navrow). AUTO-SIZING (user's rule): width: max-content so the
    panel is only as wide as its longest line, height: auto so it
    grows/shrinks with the number of rows — NO fixed width/height
    anywhere, so adding/removing rows later resizes the panel
