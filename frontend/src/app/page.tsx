@@ -223,6 +223,10 @@ export default function PublicHomePage() {
   const testiTrackRef = useRef<HTMLDivElement | null>(null);
   const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
   const testiInitRef = useRef(false);
+  // Director Panel carousel: same swipe/drag pattern as testimonials.
+  const dirTrackRef = useRef<HTMLDivElement | null>(null);
+  const dirDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
+  const dirInitRef = useRef(false);
   // Loading flags: the sections must show "loading", NOT the "no data"
   // empty state, while the first fetch is still in flight. On a cold start
   // (Neon waking) the fetch can take many seconds, and the empty state
@@ -401,6 +405,42 @@ export default function PublicHomePage() {
       e.stopPropagation();
       testiDragRef.current.moved = false;
     }
+  };
+
+  // Director Panel carousel: swipe/drag left-right like the testimonials.
+  // The middle director (তাওহীদুল ইসলাম, মধ্যপরিচালক) starts centred, with
+  // the other two peeking from the sides. Cards snap to centre (CSS
+  // scroll-snap: mandatory + scroll-snap-align: center), so no JS snap is
+  // needed — the drag only moves the track and the browser centres a card.
+  useIsomorphicLayoutEffect(() => {
+    const track = dirTrackRef.current;
+    if (!track || dirInitRef.current) return;
+    dirInitRef.current = true;
+    const cards = track.querySelectorAll<HTMLElement>('.pub-dir-card');
+    const mid = cards[1];
+    if (!mid) return;
+    track.scrollLeft = Math.round(mid.offsetLeft - (track.clientWidth - mid.offsetWidth) / 2);
+  }, []);
+
+  const onDirPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    const track = dirTrackRef.current;
+    if (!track) return;
+    dirDragRef.current = { dragging: true, moved: false, startX: e.clientX, startScroll: track.scrollLeft };
+    track.setPointerCapture(e.pointerId);
+  };
+
+  const onDirPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dirDragRef.current;
+    const track = dirTrackRef.current;
+    if (!d.dragging || !track) return;
+    const dx = e.clientX - d.startX;
+    if (Math.abs(dx) > 6) d.moved = true;
+    track.scrollLeft = d.startScroll - dx;
+  };
+
+  const onDirPointerUp = () => {
+    dirDragRef.current.dragging = false;
   };
 
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
@@ -636,8 +676,14 @@ export default function PublicHomePage() {
         <div className="pub-dir-stars" aria-hidden="true" />
         <div className="pub-dir-arc" aria-hidden="true" />
         <h2 className="pub-dir-title">{t('পরিচালক প্যানেল')}</h2>
-        <p className="pub-dir-sub">{t('আদর্শ কোচিং বিভাগের পরিচালকবৃন্দ')}</p>
-        <div className="pub-dir-grid">
+        <div
+          className="pub-dir-grid"
+          ref={dirTrackRef}
+          onPointerDown={onDirPointerDown}
+          onPointerMove={onDirPointerMove}
+          onPointerUp={onDirPointerUp}
+          onPointerLeave={onDirPointerUp}
+        >
           {DIRECTORS.map((d) => (
             <article className="pub-dir-card" key={d.key}>
               <div className="pub-dir-photo">

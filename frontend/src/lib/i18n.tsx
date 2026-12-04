@@ -414,7 +414,6 @@ const EN: Record<string, string> = {
   'বিস্তারিত জানতে অফিসে যোগাযোগ করুন।': 'Contact the office for details.',
   'পরিচালক': 'Director',
   'পরিচালক প্যানেল': 'Director Panel',
-  'আদর্শ কোচিং বিভাগের পরিচালকবৃন্দ': 'Directors of the Adarsha Coaching Division',
   'নির্বাহী পরিচালক': 'Executive Director',
   'মধ্যপরিচালক': 'Middle Director',
   'ব্যবস্থাপনা পরিচালক': 'Managing Director',
