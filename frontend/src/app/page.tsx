@@ -107,6 +107,17 @@ const DIVISIONS = [
   { key: 'computer', name: 'কম্পিউটার', sub: 'ট্রেনিং', img: '/divisions/computer.webp', cls: 'div-computer', icon: icMonitor },
 ];
 
+// Director Panel (approved radiant mockup, 2026-12-04): three directors,
+// desktop and mobile both show all three in one row. Titles come from the
+// QAP admission leaflet. Photos: Rakibul's profile photo is a real file;
+// Tawhid and Abu Talha have no photo on file yet, so an initial is shown
+// until their photos are added.
+const DIRECTORS = [
+  { key: 'rakibul', name: 'মোঃ রাকিবুল ইসলাম', role: 'নির্বাহী পরিচালক', img: '/directors/rakibul.jpg', initial: 'রা' },
+  { key: 'tawhid', name: 'তাওহীদুল ইসলাম', role: 'মধ্যপরিচালক', img: null, initial: 'ত' },
+  { key: 'talha', name: 'আবু তালহা মুহাম্মদ সিগাতুল্লাহ', role: 'ব্যবস্থাপনা পরিচালক', img: null, initial: 'আ' },
+];
+
 // Notice board (approved template v4): short month names for the navy date
 // block, and the category → tag colour class.
 const MONTHS_SHORT_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
@@ -616,6 +627,34 @@ export default function PublicHomePage() {
         <a className="pub-hero-cta-call" href={PHONE_TEL}>
           {t('ভর্তি হতে যোগাযোগ করুন')} - {phone}
         </a>
+      </section>
+
+      {/* Director Panel — above the notice board (approved radiant mockup,
+          2026-12-04). Dark section, radiant gradient cards, red wave shape
+          below. All three directors in one row on desktop and mobile. */}
+      <section className="pub-directors reveal" id="directors">
+        <div className="pub-dir-stars" aria-hidden="true" />
+        <div className="pub-dir-arc" aria-hidden="true" />
+        <h2 className="pub-dir-title">{t('পরিচালক প্যানেল')}</h2>
+        <p className="pub-dir-sub">{t('আদর্শ কোচিং বিভাগের পরিচালকবৃন্দ')}</p>
+        <div className="pub-dir-grid">
+          {DIRECTORS.map((d) => (
+            <article className="pub-dir-card" key={d.key}>
+              <div className="pub-dir-photo">
+                {d.img ? (
+                  <img src={d.img} alt={d.name} loading="lazy" />
+                ) : (
+                  <span className="pub-dir-initial" aria-hidden="true">{d.initial}</span>
+                )}
+              </div>
+              <div className="pub-dir-name">{d.name}</div>
+              <span className="pub-dir-role">{t(d.role)}</span>
+            </article>
+          ))}
+        </div>
+        <div className="pub-dir-wave" aria-hidden="true">
+          <img className="pub-dir-wave-logo" src="/qap-logo.webp" alt="" />
+        </div>
       </section>
 
       {/* Notice board — right after the four-division group (approved v4).
