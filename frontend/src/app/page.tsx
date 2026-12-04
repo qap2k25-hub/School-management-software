@@ -280,7 +280,8 @@ export default function PublicHomePage() {
   // hardcoded fallback above (the site's own images as placeholders).
   const [events, setEvents] = useState<PublicEvent[]>(EVENTS_FALLBACK);
   // Tap-to-open event popup: the tapped photo's full details. While it is
-  // open the marquee is paused (see the pub-events-paused class below).
+  // open the marquee is paused (see the imperative pub-events-paused
+  // toggle below — it must NOT live in the section's React className).
   const [openEvent, setOpenEvent] = useState<PublicEvent | null>(null);
   // Escape closes the event popup (the message popup has no Escape key).
   useEffect(() => {
@@ -288,6 +289,16 @@ export default function PublicHomePage() {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenEvent(null); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [openEvent]);
+  // Pause the marquee while the event popup is open. The paused class is
+  // toggled imperatively on the section element (NOT in its React
+  // className): the scroll-reveal observer adds .reveal-in to this element
+  // directly, and a React className rewrite would wipe it — the section
+  // would fall back to .reveal (opacity 0) and stay black after the popup
+  // closes. Toggling imperatively keeps .reveal-in intact.
+  const eventsSectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    eventsSectionRef.current?.classList.toggle('pub-events-paused', !!openEvent);
   }, [openEvent]);
   const testiTrackRef = useRef<HTMLDivElement | null>(null);
   const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
@@ -897,7 +908,7 @@ export default function PublicHomePage() {
           Tapping a photo opens a popup with its title, date and
           description (the admin's text from /events); while the popup is
           open the marquee pauses. */}
-      <section className={`pub-events reveal${openEvent ? ' pub-events-paused' : ''}`} id="events">
+      <section className="pub-events reveal" id="events" ref={eventsSectionRef}>
         <h2 className="pub-events-title">{t('আমাদের ইভেন্টসমূহ')}</h2>
         <p className="pub-events-sub">{t('প্রতিষ্ঠানের বিভিন্ন অনুষ্ঠানের মুহূর্তগুলো')}</p>
         <div className="events-row">
