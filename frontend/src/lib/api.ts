@@ -65,6 +65,7 @@ export const api = {
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
+  publicEvents: () => call<PublicEvent[]>('/api/public/events'),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
@@ -95,6 +96,17 @@ export const api = {
   updateDirector: (id: number, body: Partial<DirectorInput>) =>
     call<{ row: number }>(`/api/directors/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteDirector: (id: number) => call<{ deleted: boolean }>(`/api/directors/${id}`, { method: 'DELETE' }),
+
+  // ---- Events (admin) ----
+  // Event photos for the homepage Events marquee (base64 data URL, max
+  // ~1MB). The public homepage reads the active ones from
+  // /api/public/events; with none active it shows placeholder images.
+  listEvents: () => call<EventAdmin[]>('/api/events'),
+  createEvent: (body: EventInput) =>
+    call<{ row: number; id: number }>('/api/events', { method: 'POST', body: JSON.stringify(body) }),
+  updateEvent: (id: number, body: Partial<EventInput>) =>
+    call<{ row: number }>(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteEvent: (id: number) => call<{ deleted: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -330,6 +342,37 @@ export interface DirectorInput {
   mobile: string;
   qualifications: string;
   photo: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Events — the homepage Events marquee (two photo rows scrolling in
+// opposite directions, like Ten Minute School's gallery wall). The public
+// version is what the homepage renders; the marquee shows the photos only
+// (title/date are the admin's labels for managing the list). The image is
+// a base64 data URL (uploaded, ≤1MB). With no active events the homepage
+// shows its placeholder images instead.
+export interface PublicEvent {
+  id: number;
+  title: string;
+  eventDate: string;
+  image: string;
+}
+
+export interface EventAdmin {
+  row: number;
+  id: number;
+  title: string;
+  eventDate: string;
+  image: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface EventInput {
+  title: string;
+  eventDate: string;
+  image: string;
   active: boolean;
   sortOrder?: number;
 }

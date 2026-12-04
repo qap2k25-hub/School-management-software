@@ -318,3 +318,21 @@ model Director {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
+
+// Event photos shown in the homepage Events marquee (below the notice
+// board, above the testimonials). Two rows of photos scroll forever in
+// opposite directions, like Ten Minute School's gallery wall. The admin
+// adds / changes / reorders the photos from the events panel (/events).
+// The image is a base64 data URL (uploaded, ≤1MB). The public homepage
+// loads the active ones from /api/public/events; with no active events it
+// falls back to the site's own images as placeholders. No rows are seeded.
+model Event {
+  id        Int      @id @default(autoincrement())
+  title     String   @default("") // admin label, e.g. "বার্ষিক ক্রীড়া প্রতিযোগিতা"
+  eventDate String   @default("") // display date, e.g. "১২ ডিসেম্বর ২০২৬"
+  image     String   @default("") // data:image/(jpeg|png|webp);base64,... (max ~1MB image)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicDirector, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
+import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicDirector, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { classBn, CLASS_ORDER, toBn } from '@/lib/utils';
@@ -136,6 +136,33 @@ const DIRECTORS_FALLBACK: PublicDirector[] = [
   { id: 3, name: 'আবু তালহা মুহাম্মদ সিগাতুল্লাহ', role: 'ব্যবস্থাপনা পরিচালক', mobile: '', qualifications: 'ফাযিল (অধ্যয়নরত), তাহা ইসলামিয়া ফাযিল (ডিগ্রী) মাদ্রাসা, শিবপুর, আটঘরিয়া, পাবনা', photo: '' },
 ];
 
+// Events marquee (approved 2026-12-04, Ten Minute School gallery style):
+// two rows of event photos scrolling forever in opposite directions. The
+// titles/dates below are the admin's labels — the marquee shows the photos
+// only, like 10 Minute School's gallery wall. This is the FALLBACK — the
+// live list comes from /api/public/events (the admin edits it from
+// /events) and replaces this when it loads. The fallback uses the site's
+// own images as placeholders until the admin adds real event photos.
+const EVENTS_FALLBACK: PublicEvent[] = [
+  { id: -1, title: 'বার্ষিক ক্রীড়া প্রতিযোগিতা', eventDate: '১২ ডিসেম্বর ২০২৬', image: '/qap-banner-children.webp' },
+  { id: -2, title: 'পুরস্কার বিতরণী অনুষ্ঠান', eventDate: '০৫ ডিসেম্বর ২০২৬', image: '/qap-hero-bg.webp' },
+  { id: -3, title: 'সাংস্কৃতিক অনুষ্ঠান', eventDate: '২৮ নভেম্বর ২০২৬', image: '/divisions/coaching.webp' },
+  { id: -4, title: 'শিক্ষা সফর', eventDate: '২০ নভেম্বর ২০২৬', image: '/divisions/madrasa.webp' },
+  { id: -5, title: 'নবীন বরণ', eventDate: '১৫ নভেম্বর ২০২৬', image: '/divisions/quran.webp' },
+  { id: -6, title: 'কোরআন তিলাওয়াত প্রতিযোগিতা', eventDate: '০৮ নভেম্বর ২০২৬', image: '/divisions/computer.webp' },
+];
+
+// A marquee half must be wider than the viewport, otherwise a gap opens at
+// the end of the -50% loop. Repeat a short list until it has at least `min`
+// photos (the fallback always has 6; this only matters if the admin keeps
+// very few active events).
+const repeatTo = (items: PublicEvent[], min: number): PublicEvent[] => {
+  if (items.length === 0) return items;
+  const out: PublicEvent[] = [];
+  while (out.length < min) out.push(...items);
+  return out.slice(0, Math.max(min, items.length));
+};
+
 // Notice board (approved template v4): short month names for the navy date
 // block, and the category → tag colour class.
 const MONTHS_SHORT_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
@@ -242,6 +269,9 @@ export default function PublicHomePage() {
   // hardcoded fallback above. Tapping a card expands it (openDirector).
   const [directors, setDirectors] = useState<PublicDirector[]>(DIRECTORS_FALLBACK);
   const [openDirector, setOpenDirector] = useState<number | null>(null);
+  // Events marquee — from /api/public/events when it loads, otherwise the
+  // hardcoded fallback above (the site's own images as placeholders).
+  const [events, setEvents] = useState<PublicEvent[]>(EVENTS_FALLBACK);
   const testiTrackRef = useRef<HTMLDivElement | null>(null);
   const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
   const testiInitRef = useRef(false);
@@ -336,6 +366,10 @@ export default function PublicHomePage() {
     api.publicDirectors().then((r) => {
       if (cancelled) return;
       if (r.ok && r.data.length) setDirectors(r.data);
+    });
+    api.publicEvents().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data.length) setEvents(r.data);
     });
     api.publicActiveBanner().then((r) => {
       if (cancelled) return;
@@ -828,6 +862,35 @@ export default function PublicHomePage() {
         )}
       </section>
 
+      {/* Events marquee — below the notice board, above the testimonials
+          (approved 2026-12-04, Ten Minute School gallery style): two rows
+          of event photos scrolling forever in opposite directions. The top
+          row moves right-to-left, the bottom row left-to-right; hovering
+          pauses both. Each row's photo list is duplicated so the -50% loop
+          is seamless; the bottom row is rotated by half so the two rows
+          show different photos. Photos only, no captions — like 10MS. */}
+      <section className="pub-events reveal" id="events">
+        <h2 className="pub-events-title">{t('আমাদের ইভেন্টসমূহ')}</h2>
+        <p className="pub-events-sub">{t('প্রতিষ্ঠানের বিভিন্ন অনুষ্ঠানের মুহূর্তগুলো')}</p>
+        <div className="events-row">
+          <div className="events-track events-track-l">
+            {[...repeatTo(events, 6), ...repeatTo(events, 6)].map((e, i) => (
+              <span className="events-item" key={`a-${i}`}>
+                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" />
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="events-row">
+          <div className="events-track events-track-r">
+            {[...repeatTo([...events.slice(3), ...events.slice(0, 3)], 6), ...repeatTo([...events.slice(3), ...events.slice(0, 3)], 6)].map((e, i) => (
+              <span className="events-item" key={`b-${i}`}>
+                <img className="events-img" src={e.image} alt={e.title || t('ইভেন্টের ছবি')} loading="lazy" />
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="pub-section reveal" id="contact">
         <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>

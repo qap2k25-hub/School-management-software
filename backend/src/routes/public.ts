@@ -83,6 +83,23 @@ publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
   }))));
 }));
 
+// Public events for the homepage Events marquee (below the notice board).
+// Only active ones with a photo, in admin order. The title/date are the
+// admin's labels; the marquee shows the photos only, like Ten Minute
+// School's gallery wall. An empty list means the homepage shows its
+// placeholder images instead.
+publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
+  const rows = await prisma.event.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  res.json(ok(rows
+    .filter((e) => s(e.image))
+    .map((e) => ({
+      id: e.id, title: s(e.title), eventDate: s(e.eventDate), image: s(e.image),
+    }))));
+}));
+
 // Public active banner for the homepage (uploaded from the admin banners
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.
