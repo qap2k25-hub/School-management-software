@@ -69,6 +69,22 @@ button { font-family: inherit; cursor: pointer; }
 .nav-group-btn .nav-chev.open { transform: rotate(180deg); }
 .nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
 .nav .nav-sub a { padding-left: 40px; font-size: 14px; }
+/* Division switcher (2026-12-04): each division is treated as a "branch" —
+   pick one and the flat menu below shows only that division's data. */
+.div-switcher { padding: 10px 4px 2px; }
+.div-switcher-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); padding: 0 8px 6px; }
+.div-switcher-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 15px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; line-height: 1.3; }
+.div-switcher-btn:hover { background: rgba(255,255,255,.1); }
+.div-switcher-btn.open { border-color: var(--amber); }
+.div-switcher-btn .nav-chev { margin-left: auto; display: inline-flex; transition: transform .2s ease; opacity: .8; flex-shrink: 0; }
+.div-switcher-btn .nav-chev.open { transform: rotate(180deg); }
+.div-switcher-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.div-switcher-name { flex: 1; min-width: 0; }
+.div-switcher-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.div-switcher-opt { background: none; border: 1px solid transparent; color: #dbe4f0; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; line-height: 1.3; }
+.div-switcher-opt:hover { background: rgba(255,255,255,.08); }
+.div-switcher-opt.active { border-color: var(--amber); background: rgba(251,191,36,.08); }
+.div-switcher-check { margin-left: auto; color: var(--amber); font-weight: 700; flex-shrink: 0; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { background: var(--nv-800); border-bottom: 1px solid var(--nv-950); color: #fff; padding: 12px 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .topbar h1 { font-size: 19px; margin: 0; color: #fff; }

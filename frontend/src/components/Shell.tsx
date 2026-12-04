@@ -7,7 +7,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, type AdminDivision, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
 const THEME_KEY = 'qap-theme';
@@ -78,13 +78,19 @@ function ThemeToggle() {
   );
 }
 
-// Sidebar order (Phase 1, 2026-12-04): Dashboard, the 4 division groups,
-// then the shared items — Homepage Customize sits after Reports.
-type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: GroupKey };
+// Sidebar order (division switcher, 2026-12-04): the division switcher sits
+// above the menu; the menu itself is flat — Dashboard, the division-scoped
+// pages, then the shared items. Homepage Customize is the only expandable
+// group, sitting after Reports.
+type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' };
 const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
-  ...ADMIN_DIVISIONS.map((d) => ({ type: 'group' as const, key: d.key })),
+  { type: 'link', href: '/students' },
+  { type: 'link', href: '/collect' },
+  { type: 'link', href: '/dues' },
+  { type: 'link', href: '/payments' },
   { type: 'link', href: '/expenses' },
+  { type: 'link', href: '/teachers' },
   { type: 'link', href: '/routine' },
   { type: 'link', href: '/messages' },
   { type: 'link', href: '/subjects' },
@@ -93,24 +99,13 @@ const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/users' },
   { type: 'link', href: '/settings' },
 ];
+// Pages scoped to the selected division (their hrefs carry ?division=<key>);
+// the rest are shared and link plainly.
+const DIVISION_SCOPED_HREFS = ['/students', '/collect', '/dues', '/payments', '/teachers'];
 // 'হোমপেজ কাস্টমাইজ' group (approved 2026-12-04): the five homepage pages
 // that used to sit scattered in the sidebar now live under one expandable
 // menu. The group auto-opens on its own pages.
 const HOMEPAGE_GROUP_HREFS = ['/banners', '/banner-settings', '/directors', '/testimonials', '/notices'];
-// Division groups (approved 2026-12-04, Phase 1): one expandable group per
-// department, each with its own Students / Fee / Dues / History / Teachers.
-// The 5 pages are the same routes, scoped by ?division=<key>; the pages
-// filter client-side by the division's program value.
-
-type GroupKey = DivisionKey | 'homepage';
-const DIVISION_SUBS: { label: string; path: string }[] = [
-  { label: 'ছাত্রছাত্রী', path: '/students' },
-  { label: 'ফি আদায়', path: '/collect' },
-  { label: 'বকেয়া তালিকা', path: '/dues' },
-  { label: 'আদায়ের ইতিহাস', path: '/payments' },
-  { label: 'শিক্ষক', path: '/teachers' },
-];
-const DIVISION_PATHS = DIVISION_SUBS.map((s) => s.path);
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
@@ -143,11 +138,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading, logout } = useAuth();
   const { t } = useLang();
   const [navOpen, setNavOpen] = useState(false);
-  // One open group at a time (null = all menus shown, groups collapsed).
-  // When a group is open, the other main menus hide and only that group
-  // (header + sub-items) shows; clicking its header closes it and restores
-  // all menus. Generalised from the old homeOpen (Homepage Customize only).
-  const [openGroup, setOpenGroup] = useState<GroupKey | null>(null);
+  // The Homepage Customize group: when open, the other main menus hide and
+  // only that group (header + sub-items) shows; clicking its header closes
+  // it and restores all menus.
+  const [openGroup, setOpenGroup] = useState<'homepage' | null>(null);
+  // Current division (each division is treated as a "branch"): picked in the
+  // switcher above the menu, default 'coaching'. Synced from ?division= on
+  // navigation (direct load / refresh / back-button included); the switcher
+  // sets it immediately and then pushes the same page with the new ?division=.
+  const [currentDivision, setCurrentDivision] = useState<DivisionKey>('coaching');
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
 
@@ -182,31 +182,44 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return pathname === href || pathname.startsWith(href + '/');
   };
 
-  // A group auto-opens on its own sub-pages (direct load / refresh included).
-  // The homepage group is matched by pathname; a division group by pathname
-  // + the ?division= query param, read in the effect only (no useSearchParams
-  // in the Shell, so no Suspense boundary is needed). Auto-open only — the
-  // group is closed by clicking its header, never by navigation.
+  // The Homepage Customize group auto-opens on its own sub-pages (direct
+  // load / refresh included). Auto-open only — it is closed by clicking its
+  // header, never by navigation.
   const homeActive = HOMEPAGE_GROUP_HREFS.some((h) => isActive(h));
   useEffect(() => {
-    if (homeActive) {
-      setOpenGroup('homepage');
-      return;
-    }
+    if (homeActive) setOpenGroup('homepage');
+  }, [homeActive]);
+
+  // Read the current division from ?division= (no useSearchParams in the
+  // Shell, so no Suspense boundary is needed). Runs on navigation and on
+  // back/forward (popstate), so the switcher always matches the URL. With
+  // no valid ?division= the selection is left as-is (default 'coaching').
+  const syncDivisionFromUrl = () => {
     try {
       const div = new URLSearchParams(window.location.search).get('division');
-      if (
-        div &&
-        ADMIN_DIVISIONS.some((d) => d.key === div) &&
-        DIVISION_PATHS.some((p) => isActive(p))
-      ) {
-        setOpenGroup(div as DivisionKey);
+      if (div && ADMIN_DIVISIONS.some((d) => d.key === div)) {
+        setCurrentDivision(div as DivisionKey);
       }
     } catch {
       /* ignore */
     }
+  };
+  useEffect(() => {
+    syncDivisionFromUrl();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, homeActive]);
+  }, [pathname]);
+  useEffect(() => {
+    window.addEventListener('popstate', syncDivisionFromUrl);
+    return () => window.removeEventListener('popstate', syncDivisionFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentDiv = ADMIN_DIVISIONS.find((d) => d.key === currentDivision) ?? ADMIN_DIVISIONS[0];
+  const selectDivision = (key: DivisionKey) => {
+    setCurrentDivision(key);
+    setSwitcherOpen(false);
+    router.push(`${pathname}?division=${key}`);
+  };
 
   // Role gating: Users is Super Admin only; Settings is hidden from Admins
   // (the backend also returns 403 for them). While auth is still loading
@@ -250,48 +263,68 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </small>
           </div>
         </div>
+        <div className="div-switcher">
+          <div className="div-switcher-label">{t('বিভাগ')}</div>
+          <button
+            type="button"
+            className={`div-switcher-btn${switcherOpen ? ' open' : ''}`}
+            onClick={() => setSwitcherOpen((o) => !o)}
+            aria-expanded={switcherOpen}
+          >
+            <span
+              className="div-switcher-dot"
+              aria-hidden="true"
+              style={{ backgroundColor: currentDiv.colour }}
+            />
+            <span className="div-switcher-name">{t(currentDiv.label)}</span>
+            <span className={`nav-chev${switcherOpen ? ' open' : ''}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </span>
+          </button>
+          {switcherOpen && (
+            <div className="div-switcher-opts">
+              {ADMIN_DIVISIONS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  className={`div-switcher-opt${d.key === currentDivision ? ' active' : ''}`}
+                  onClick={() => selectDivision(d.key)}
+                >
+                  <span
+                    className="div-switcher-dot"
+                    aria-hidden="true"
+                    style={{ backgroundColor: d.colour }}
+                  />
+                  <span className="div-switcher-name">{t(d.label)}</span>
+                  {d.key === currentDivision && (
+                    <span className="div-switcher-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <nav className="nav">
           {(() => {
-            const renderGroup = (key: GroupKey) => {
-              const isOpen = openGroup === key;
-              const isHome = key === 'homepage';
-              const div: AdminDivision | undefined = isHome
-                ? undefined
-                : ADMIN_DIVISIONS.find((d) => d.key === key);
-              const subs = isHome
-                ? HOMEPAGE_GROUP_HREFS.map((h) => ({ label: NAV_LABELS[h], href: h, path: h }))
-                : DIVISION_SUBS.map((s) => ({ label: s.label, href: `${s.path}?division=${key}`, path: s.path }));
-              // Header highlight: Homepage Customize as before (on its own
-              // page); a division group while it is the open (focused) one.
-              // Division labels translate with the language (English in
-              // English mode, Bengali in Bengali mode).
-              const headerActive = isHome ? homeActive : isOpen;
+            const renderHomepageGroup = () => {
+              const isOpen = openGroup === 'homepage';
+              const subs = HOMEPAGE_GROUP_HREFS.map((h) => ({ label: NAV_LABELS[h], href: h, path: h }));
               return (
-                <div className="nav-group" key={key}>
+                <div className="nav-group" key="homepage">
                   <button
                     type="button"
-                    className={`nav-group-btn${headerActive ? ' active' : ''}`}
-                    onClick={() => setOpenGroup(isOpen ? null : key)}
+                    className={`nav-group-btn${homeActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'homepage')}
                     aria-expanded={isOpen}
                   >
                     <span className="nav-ic" aria-hidden="true">
-                      {isHome ? (
-                        NavIcons['/homepage-customize']
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: '50%',
-                            backgroundColor: div?.colour,
-                            display: 'inline-block',
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
+                      {NavIcons['/homepage-customize']}
                     </span>
-                    {isHome ? t('হোমপেজ কাস্টমাইজ') : div ? t(div.label) : ''}
+                    {t('হোমপেজ কাস্টমাইজ')}
                     <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 9l6 6 6-6" />
@@ -310,21 +343,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
-            // When a group is open, only that group shows; otherwise all
-            // main menus show with the groups collapsed.
-            if (openGroup) return renderGroup(openGroup);
-            return NAV_ENTRIES.filter(visibleEntry).map((e) =>
-              e.type === 'group' ? (
-                renderGroup(e.key)
-              ) : (
-                <Link key={e.href} href={e.href} className={isActive(e.href) ? 'active' : ''}>
+            // When the Homepage Customize group is open, only it shows;
+            // otherwise all main menus show with the group collapsed.
+            if (openGroup === 'homepage') return renderHomepageGroup();
+            return NAV_ENTRIES.filter(visibleEntry).map((e) => {
+              if (e.type === 'group') return renderHomepageGroup();
+              const href = DIVISION_SCOPED_HREFS.includes(e.href)
+                ? `${e.href}?division=${currentDivision}`
+                : e.href;
+              return (
+                <Link key={e.href} href={href} className={isActive(e.href) ? 'active' : ''}>
                   <span className="nav-ic" aria-hidden="true">
                     {iconFor(e.href)}
                   </span>
                   {t(NAV_LABELS[e.href])}
                 </Link>
-              ),
-            );
+              );
+            });
           })()}
         </nav>
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
