@@ -33,6 +33,13 @@ export const NavIcons: Record<string, ReactNode> = {
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
     </Svg>
   ),
+  '/homepage-customize': (
+    <Svg>
+      <path d="M4 11.5 12 4l8 7.5" />
+      <path d="M6 10v9.5h12V10" />
+      <path d="M10 19.5v-5h4v5" />
+    </Svg>
+  ),
   '/students': (
     <Svg>
       <circle cx="9" cy="8" r="3.5" />

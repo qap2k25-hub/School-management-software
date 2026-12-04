@@ -58,6 +58,17 @@ button { font-family: inherit; cursor: pointer; }
 .nav a.active .nav-ic { opacity: 1; }
 .nav a:hover { background: rgba(255,255,255,.08); }
 .nav a.active { background: rgba(251,191,36,.15); color: var(--amber); font-weight: 700; box-shadow: inset 3px 0 0 var(--amber); }
+/* 'হোমপেজ কাস্টমাইজ' expandable sidebar group (2026-12-04). */
+.nav-group-btn { background: none; border: 0; color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; }
+.nav-group-btn .nav-ic { display: inline-flex; flex-shrink: 0; opacity: .8; }
+.nav-group-btn .nav-ic svg { width: 18px; height: 18px; display: block; }
+.nav-group-btn:hover { background: rgba(255,255,255,.08); }
+.nav-group-btn.active { background: rgba(251,191,36,.15); color: var(--amber); font-weight: 700; box-shadow: inset 3px 0 0 var(--amber); }
+.nav-group-btn.active .nav-ic { opacity: 1; }
+.nav-group-btn .nav-chev { margin-left: auto; display: inline-flex; transition: transform .2s ease; opacity: .8; }
+.nav-group-btn .nav-chev.open { transform: rotate(180deg); }
+.nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
+.nav .nav-sub a { padding-left: 40px; font-size: 14px; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { background: var(--nv-800); border-bottom: 1px solid var(--nv-950); color: #fff; padding: 12px 22px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .topbar h1 { font-size: 19px; margin: 0; color: #fff; }

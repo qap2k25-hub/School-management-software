@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
@@ -77,7 +77,11 @@ function ThemeToggle() {
   );
 }
 
-const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/notices', '/testimonials', '/directors', '/banners', '/banner-settings', '/messages', '/subjects', '/reports', '/users', '/settings'];
+const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/messages', '/subjects', '/reports', '/users', '/settings'];
+// 'হোমপেজ কাস্টমাইজ' group (approved 2026-12-04): the five homepage pages
+// that used to sit scattered in the sidebar now live under one expandable
+// menu, right after রুটিন. The group auto-opens on its own pages.
+const HOMEPAGE_GROUP_HREFS = ['/banners', '/banner-settings', '/directors', '/testimonials', '/notices'];
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
@@ -110,6 +114,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading, logout } = useAuth();
   const { t } = useLang();
   const [navOpen, setNavOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
 
@@ -143,6 +148,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (href === '/collect') return pathname === '/collect';
     return pathname === href || pathname.startsWith(href + '/');
   };
+
+  // 'হোমপেজ কাস্টমাইজ' is open whenever the current page is one of its own.
+  const homeActive = HOMEPAGE_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (homeActive) setHomeOpen(true);
+  }, [homeActive]);
 
   // Role gating: Users is Super Admin only; Settings is hidden from Admins
   // (the backend also returns 403 for them). While auth is still loading
@@ -187,12 +198,43 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="nav">
           {visibleHrefs.map((href) => (
-            <Link key={href} href={href} className={isActive(href) ? 'active' : ''}>
-              <span className="nav-ic" aria-hidden="true">
-                {iconFor(href)}
-              </span>
-              {t(NAV_LABELS[href])}
-            </Link>
+            <Fragment key={href}>
+              <Link href={href} className={isActive(href) ? 'active' : ''}>
+                <span className="nav-ic" aria-hidden="true">
+                  {iconFor(href)}
+                </span>
+                {t(NAV_LABELS[href])}
+              </Link>
+              {href === '/routine' && (
+                <div className="nav-group">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${homeActive ? ' active' : ''}`}
+                    onClick={() => setHomeOpen((v) => !v)}
+                    aria-expanded={homeOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/homepage-customize']}
+                    </span>
+                    {t('হোমপেজ কাস্টমাইজ')}
+                    <span className={`nav-chev${homeOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {homeOpen && (
+                    <div className="nav-sub">
+                      {HOMEPAGE_GROUP_HREFS.map((h) => (
+                        <Link key={h} href={h} className={isActive(h) ? 'active' : ''}>
+                          {t(NAV_LABELS[h])}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </Fragment>
           ))}
         </nav>
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>

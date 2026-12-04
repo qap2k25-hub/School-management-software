@@ -405,6 +405,7 @@ const EN: Record<string, string> = {
   'ছবি বদলান': 'Change photo',
   'ছবি মুছুন': 'Remove photo',
   'ছবি ঠিক করুন': 'Adjust photo',
+  'হোমপেজ কাস্টমাইজ': 'Homepage Customize',
   'ছবিটি টেনে সরান, জুম করুন — ঠিক যতটুকু দরকার ততটুকু বসান।': 'Drag the photo and zoom to position exactly what you need.',
   'সোনালি দাগের ভেতরের অংশটুকু কম্পিউটারে দেখাবে।': 'The part inside the gold lines is what shows on desktop.',
   'জুম': 'Zoom',
