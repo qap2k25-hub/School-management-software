@@ -466,27 +466,36 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-search-row { flex-basis: 100%; display: flex; gap: 8px; }
 .pub-search-row input { flex: 1; min-width: 0; color: #16294a; }
 .pub .empty-state { color: #999db2; }
-/* Nav row: 4 dropdown items under the top bar — navy + gold with a light
+/* Nav row: 3 dropdown items under the top bar — navy + gold with a light
    glass effect (approved 2026-12-04). Semi-transparent navy gradient +
    backdrop blur + a diagonal glass shine + a gold bottom line. Only the
-   nav row is coloured; the top bar, brand and dropdown menu are untouched. */
-.pub-navrow { flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 34%), linear-gradient(180deg, rgba(30,58,107,.92), rgba(20,28,71,.92)); border-radius: 12px; padding: 4px 6px; border-bottom: 2px solid #d4af37; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 14px rgba(10,16,40,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.pub-navrow::-webkit-scrollbar { display: none; }
+   nav row is coloured; the top bar and brand are untouched. overflow is
+   visible (never auto) so the anchored .pub-dd-menu panel below is never
+   clipped — the 3 buttons fit 320px+ screens without scrolling. */
+.pub-navrow { flex-basis: 100%; display: flex; gap: 4px; overflow: visible; background: linear-gradient(115deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 34%), linear-gradient(180deg, rgba(30,58,107,.92), rgba(20,28,71,.92)); border-radius: 12px; padding: 4px 6px; border-bottom: 2px solid #d4af37; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 14px rgba(10,16,40,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .pub-dd { position: relative; flex-shrink: 0; }
 .pub-dd-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 8px; font-size: 15px; font-weight: 700; color: #fff; background: transparent; border: 0; cursor: pointer; font-family: inherit; white-space: nowrap; }
 .pub-dd-btn:hover { background: rgba(255,255,255,.14); }
 .pub-dd-btn .pub-chev { color: #d4af37; }
 .pub-chev { width: 16px; height: 16px; transition: transform .15s; }
 .pub-dd-btn[aria-expanded="true"] .pub-chev { transform: rotate(180deg); }
-/* Open nav menu as a full-width bar below the nav row (a flex item inside
-   the sticky header, NOT inside the scrolling .pub-navrow). The old
-   absolutely-positioned .pub-dd-menu was clipped invisible because
-   .pub-navrow's overflow-x: auto makes overflow-y compute to auto.
-   The bar is positioned (z-index 50) so it stays above the fixed backdrop
-   (z-index 45) and its items stay tappable. Items wrap on narrow phones. */
-.pub-dd-bar { flex-basis: 100%; position: relative; z-index: 50; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 4px 10px; border-top: 1px solid #d7dee8; background: #fff; }
-.pub-dd-bar button, .pub-dd-bar a { text-align: left; padding: 11px 14px; border-radius: 8px; background: transparent; border: 0; cursor: pointer; font-size: 15px; font-family: inherit; color: #1e3a5f; text-decoration: none; white-space: nowrap; }
-.pub-dd-bar button:hover, .pub-dd-bar a:hover { background: #e3ecf5; }
+/* Nav dropdown panel (10 Minute School style, approved v2 mockup
+   2026-12-04): a compact white panel anchored under its own nav button
+   (absolute inside .pub-dd, z-index 50 so it stays above the fixed
+   backdrop at 45). AUTO-SIZING (user's rule): width: max-content so the
+   panel is only as wide as its longest line, height: auto so it
+   grows/shrinks with the number of rows — NO fixed width/height
+   anywhere, so adding/removing rows later resizes the panel
+   automatically. The max-width cap only guards tiny screens.
+   .pub-dd-menu--right anchors the last menu to its button's right edge
+   so it never spills past the viewport. */
+.pub-dd-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; display: flex; flex-direction: column; width: max-content; max-width: calc(100vw - 24px); height: auto; padding: 6px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 12px 32px rgba(10,16,40,.18), 0 2px 8px rgba(10,16,40,.08); }
+.pub-dd-menu--right { left: auto; right: 0; }
+.pub-dd-menu a, .pub-dd-menu button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 10px; background: transparent; border: 0; cursor: pointer; font-size: 15px; font-family: inherit; color: #1e3a5f; text-decoration: none; white-space: nowrap; }
+.pub-dd-menu a:hover, .pub-dd-menu button:hover { background: #eef2f7; }
+.pub-dd-ic { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 15px; }
+.pub-dd-ic svg { width: 18px; height: 18px; }
+.pub-dd-menu hr { border: 0; border-top: 1px solid #e2e8f0; margin: 6px 4px; }
 .pub-dd-backdrop { position: fixed; inset: 0; background: transparent; border: 0; padding: 0; cursor: default; z-index: 45; }
 /* ---- Entry animation (10 Minute School style, genuinely smooth) ----
    One keyframe, eased with cubic-bezier(.22,1,.36,1) so opacity and the
@@ -1001,9 +1010,10 @@ html[data-theme='dark'] .pub-icon-btn:hover { background: #274b7a; }
 html[data-theme='dark'] .pub-login-btn.secondary { color: #dbe4f0; border-color: #2a3f5f; }
 html[data-theme='dark'] .pub-dd-btn { color: #dbe4f0; }
 html[data-theme='dark'] .pub-dd-btn:hover { background: #193a6b; }
-html[data-theme='dark'] .pub-dd-bar { background: #141c47; border-top-color: #2a3f5f; }
-html[data-theme='dark'] .pub-dd-bar button, html[data-theme='dark'] .pub-dd-bar a { color: #dbe4f0; }
-html[data-theme='dark'] .pub-dd-bar button:hover, html[data-theme='dark'] .pub-dd-bar a:hover { background: #193a6b; }
+html[data-theme='dark'] .pub-dd-menu { background: #141c47; border-color: #2a3f5f; }
+html[data-theme='dark'] .pub-dd-menu a, html[data-theme='dark'] .pub-dd-menu button { color: #dbe4f0; }
+html[data-theme='dark'] .pub-dd-menu a:hover, html[data-theme='dark'] .pub-dd-menu button:hover { background: #193a6b; }
+html[data-theme='dark'] .pub-dd-menu hr { border-top-color: #2a3f5f; }
 html[data-theme='dark'] .pub-sub, html[data-theme='dark'] .class-en, html[data-theme='dark'] .class-subjects, html[data-theme='dark'] .class-fee small { color: #9fb0c8; }
 html[data-theme='dark'] .class-card, html[data-theme='dark'] .feat-card, html[data-theme='dark'] .teacher-card, html[data-theme='dark'] .notice-card, html[data-theme='dark'] .contact-card, html[data-theme='dark'] .div-card, html[data-theme='dark'] .div-steps li, html[data-theme='dark'] .div-course-card { background: var(--nv-800); border-color: var(--nv-line); }
 html[data-theme='dark'] .div-about { color: #dbe4f0; }
@@ -1083,8 +1093,8 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-icon-btn svg { width: 18px; height: 18px; }
   .pub-login-btn { font-size: 13px; padding: 8px 12px; }
   .pub-dd-btn { padding: 9px 10px; font-size: 14px; }
-  .pub-dd-bar { padding: 6px 2px 8px; }
-  .pub-dd-bar button, .pub-dd-bar a { padding: 10px 12px; font-size: 14px; }
+  .pub-dd-menu a, .pub-dd-menu button { padding: 7px 8px; font-size: 14px; }
+  .pub-dd-ic { width: 30px; height: 30px; border-radius: 8px; font-size: 14px; }
 }
 /* Very small phones: tighten the public top bar further so brand + actions stay on one row. */
 @media (max-width: 400px) {

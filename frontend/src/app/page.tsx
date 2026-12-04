@@ -116,6 +116,11 @@ const icPin = (
 // Hero division blocks, in DOM order for the 2x2 grid:
 // row 1: আধুনিক মাদ্রাসা | নূরানী কোরআন — row 2: আদর্শ কোচিং | কম্পিউটার.
 // Division names stay in Bengali in both languages (proper names).
+// Class icon colours in the nav dropdown (approved v2 mockup): one colour
+// per class for the 10MS-style coloured number tiles (৫ red, ৬ purple,
+// ৭ green, ৮ orange, ৯ amber, ১০ blue), in CLASS_ORDER.
+const CLASS_COLORS = ['#ef4444', '#8b5cf6', '#22c55e', '#f97316', '#eab308', '#3b82f6'];
+
 const DIVISIONS = [
   { key: 'madrasa', name: 'আধুনিক মাদ্রাসা', sub: 'বিভাগ', img: '/divisions/madrasa.webp', cls: 'div-madrasa', icon: icMosque },
   { key: 'quran', name: 'নূরানী কোরআন', sub: 'শিক্ষা', img: '/divisions/quran.webp', cls: 'div-quran', icon: icCrescent },
@@ -587,6 +592,25 @@ export default function PublicHomePage() {
             >
               {t('ক্লাস ৫-১০')} {icChevron}
             </button>
+            {openMenu === 'classes' && (
+              <div className="pub-dd-menu">
+                {CLASS_ORDER.map((c, i) => (
+                  <Link
+                    key={c}
+                    href="/division/coaching"
+                    onClick={() => setOpenMenu(null)}
+                  >
+                    <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i] }}>{toBn(i + 5)}</span>
+                    {classLabel(c, lang, t)}
+                  </Link>
+                ))}
+                <hr />
+                <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>
+                  <span className="pub-dd-ic" style={{ background: '#16a34a' }}>{t('সব')}</span>
+                  {t('সব ক্লাস দেখুন')}
+                </Link>
+              </div>
+            )}
           </div>
           <div className="pub-dd">
             <button
@@ -597,6 +621,16 @@ export default function PublicHomePage() {
             >
               {t('বিভাগ')} {icChevron}
             </button>
+            {openMenu === 'divisions' && (
+              <div className="pub-dd-menu">
+                {DIVISIONS.map((d) => (
+                  <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
+                    <span className={`pub-dd-ic ${d.cls}`} style={{ background: 'var(--glow)' }}>{d.icon}</span>
+                    {d.name} {d.sub}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
           <div className="pub-dd">
             <button
@@ -607,41 +641,20 @@ export default function PublicHomePage() {
             >
               {t('অন্যান্য')} {icChevron}
             </button>
+            {openMenu === 'others' && (
+              <div className="pub-dd-menu pub-dd-menu--right">
+                <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>{t('রুটিন')}</Link>
+                <Link href="/division/coaching#teachers" onClick={() => setOpenMenu(null)}>{t('শিক্ষকবৃন্দ')}</Link>
+                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
+                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
+              </div>
+            )}
           </div>
         </nav>
-        {/* Open nav menu as a full-width bar below the nav row (a flex item
-            inside the sticky header, NOT inside the scrolling .pub-navrow).
-            The old absolutely-positioned .pub-dd-menu was clipped invisible
-            because .pub-navrow's overflow-x: auto makes overflow-y compute
-            to auto. The bar is positioned (z-index 50) so it stays above
-            the fixed backdrop (z-index 45) and its items stay tappable. */}
+        {/* Backdrop closes the open menu on an outside tap. The panel sits
+            above it (z-index 50 vs 45) so its items stay tappable. */}
         {openMenu && (
-          <>
-            <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
-            <div className="pub-dd-bar">
-              {openMenu === 'classes' && CLASS_ORDER.map((c) => (
-                <Link
-                  key={c}
-                  href="/division/coaching"
-                  onClick={() => setOpenMenu(null)}
-                >
-                  {classLabel(c, lang, t)}
-                </Link>
-              ))}
-              {openMenu === 'divisions' && DIVISIONS.map((d) => (
-                <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
-                  {d.name} {d.sub}
-                </Link>
-              ))}
-              {openMenu === 'others' && (
-                <>
-                  <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>{t('রুটিন')}</Link>
-                  <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
-                  <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
-                </>
-              )}
-            </div>
-          </>
+          <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
         )}
       </header>
 
