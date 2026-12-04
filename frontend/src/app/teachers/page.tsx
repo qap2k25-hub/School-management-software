@@ -121,7 +121,7 @@ function TeachersPageInner() {
     <div>
       <h1 style={{ fontSize: 19 }}>
         {t('শিক্ষক')}
-        {division ? ` — ${division.label}` : ''}
+        {division ? ` — ${t(division.label)}` : ''}
       </h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}

@@ -58,7 +58,7 @@ function CollectFeeInner() {
     <div>
       <h1 style={{ fontSize: 19 }}>
         {t('ফি আদায়')}
-        {division ? ` — ${division.label}` : ''}
+        {division ? ` — ${t(division.label)}` : ''}
       </h1>
       {err && <div className="err">{err}</div>}
       <div className="panel">

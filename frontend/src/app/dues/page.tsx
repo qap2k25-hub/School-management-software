@@ -45,7 +45,7 @@ function DuesPageInner() {
     <div>
       <h1 style={{ fontSize: 19 }}>
         {t('বকেয়া তালিকা')}
-        {division ? ` — ${division.label}` : ''}
+        {division ? ` — ${t(division.label)}` : ''}
       </h1>
       {err && <div className="err">{err}</div>}
       <div className="row">

@@ -263,8 +263,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 : DIVISION_SUBS.map((s) => ({ label: s.label, href: `${s.path}?division=${key}`, path: s.path }));
               // Header highlight: Homepage Customize as before (on its own
               // page); a division group while it is the open (focused) one.
-              // Division labels are proper nouns — shown in Bengali in both
-              // languages, never translated.
+              // Division labels translate with the language (English in
+              // English mode, Bengali in Bengali mode).
               const headerActive = isHome ? homeActive : isOpen;
               return (
                 <div className="nav-group" key={key}>
@@ -291,7 +291,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                         />
                       )}
                     </span>
-                    {isHome ? t('হোমপেজ কাস্টমাইজ') : div?.label}
+                    {isHome ? t('হোমপেজ কাস্টমাইজ') : div ? t(div.label) : ''}
                     <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 9l6 6 6-6" />
