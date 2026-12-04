@@ -296,3 +296,25 @@ model BannerSettings {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
+
+// Directors shown in the homepage Director Panel (above the notice board).
+// The admin edits them from the directors panel (/directors): name, role,
+// mobile, qualifications and photo. The public homepage loads them from
+// /api/public/directors; tapping a card expands it to show the director's
+// educational qualifications and mobile with a WhatsApp link (like the
+// teachers section). The photo is a base64 data URL (uploaded, ≤500KB) or a
+// /directors/*.jpg path; empty shows the name's first letter. Qualifications
+// are newline-separated, one per line. Seeded by the migration with the three
+// directors from the admission leaflet (2026-12-04).
+model Director {
+  id             Int      @id @default(autoincrement())
+  name           String
+  role           String   @default("") // পদবি, e.g. "নির্বাহী পরিচালক"
+  mobile         String   @default("") // digits, e.g. "01300949251"
+  qualifications String   @default("") // newline-separated, one per line
+  photo          String   @default("") // base64 data URL or /directors/*.jpg
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

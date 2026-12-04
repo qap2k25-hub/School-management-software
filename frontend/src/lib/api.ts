@@ -64,6 +64,7 @@ export const api = {
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
+  publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
@@ -86,6 +87,14 @@ export const api = {
   updateTestimonial: (id: number, body: Partial<TestimonialInput>) =>
     call<{ row: number }>(`/api/testimonials/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteTestimonial: (id: number) => call<{ deleted: boolean }>(`/api/testimonials/${id}`, { method: 'DELETE' }),
+
+  // ---- Directors (admin) ----
+  listDirectors: () => call<DirectorAdmin[]>('/api/directors'),
+  createDirector: (body: DirectorInput) =>
+    call<{ row: number; id: number }>('/api/directors', { method: 'POST', body: JSON.stringify(body) }),
+  updateDirector: (id: number, body: Partial<DirectorInput>) =>
+    call<{ row: number }>(`/api/directors/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDirector: (id: number) => call<{ deleted: boolean }>(`/api/directors/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -285,6 +294,42 @@ export interface TestimonialInput {
   comment: string;
   avatarKind: string;
   gradient: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Directors — the homepage Director Panel. The public version is what the
+// homepage renders; tapping a card expands it to show the qualifications
+// (newline-separated in the admin, one per line) and the mobile with a
+// WhatsApp link. The photo is a base64 data URL (uploaded) or a
+// /directors/*.jpg path; empty shows the name's first letter.
+export interface PublicDirector {
+  id: number;
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
+}
+
+export interface DirectorAdmin {
+  row: number;
+  id: number;
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DirectorInput {
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
   active: boolean;
   sortOrder?: number;
 }

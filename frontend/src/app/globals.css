@@ -597,19 +597,33 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .div-grid .div-block:nth-child(2) { animation-delay: .60s; }
 .div-grid .div-block:nth-child(3) { animation-delay: .72s; }
 .div-grid .div-block:nth-child(4) { animation-delay: .84s; }
-.div-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 720px; margin: 6px auto 26px; position: relative; z-index: 1; }
+.div-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 720px; margin: 22px auto 26px; position: relative; z-index: 1; }
 /* Desktop: the four division boxes in one row, spanning the screen width. */
 @media (min-width: 1024px) {
-  .div-grid { grid-template-columns: repeat(4, 1fr); max-width: 1180px; }
+  .div-grid { grid-template-columns: repeat(4, 1fr); max-width: 1180px; gap: 20px; }
+  .div-photo { width: 110px; height: 110px; border-radius: 20px; margin-top: -20px; }
+  .div-ic { width: 48px; height: 48px; margin-top: -24px; }
+  .div-ic svg { width: 28px; height: 28px; }
+  .div-name { font-size: 20px; }
+  .div-sub { font-size: 15px; }
+  .div-block { padding-bottom: 22px; }
 }
-.div-block { border-radius: 28px; border: 1px solid rgba(255,255,255,.14); padding: 10px 10px 18px; color: #fff; text-align: center; background: linear-gradient(180deg, #193a6b, #141c47); box-shadow: 0 10px 24px rgba(0,0,0,.35); overflow: hidden; position: relative; display: block; text-decoration: none; }
-.div-block:hover { box-shadow: 0 14px 30px rgba(0,0,0,.45); }
-.div-block::before { content: ''; position: absolute; inset: 0; background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 8px, transparent 8px 24px); pointer-events: none; }
-.div-photo { width: 100%; height: 170px; object-fit: cover; border-radius: 20px; display: block; position: relative; z-index: 1; }
-.div-ic { display: inline-flex; margin-top: 12px; position: relative; z-index: 1; }
-.div-ic svg { width: 30px; height: 30px; }
-.div-name { font-size: 21px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.35); position: relative; z-index: 1; }
-.div-sub { font-size: 14px; color: rgba(255,255,255,.88); position: relative; z-index: 1; }
+/* Aurora + Sunburst division cards (approved 2026-12-04): near-black cards,
+   glowing coloured border, sunburst rays from the top, floating photo with a
+   glowing frame, coloured logo badge. Per-division glow colours below. */
+.div-madrasa { --glow: #22c55e; --glow-deep: #14532d; --glow-soft: rgba(34,197,94,.4); }
+.div-quran { --glow: #2dd4bf; --glow-deep: #134e4a; --glow-soft: rgba(45,212,191,.4); }
+.div-coaching { --glow: #fb923c; --glow-deep: #7c2d12; --glow-soft: rgba(251,146,60,.4); }
+.div-computer { --glow: #60a5fa; --glow-deep: #1e3a8a; --glow-soft: rgba(96,165,250,.4); }
+.div-block { border-radius: 18px; border: 1.5px solid var(--glow); padding: 0 8px 16px; color: #fff; text-align: center; background: radial-gradient(ellipse 90% 45% at 50% 108%, var(--glow-soft), transparent 70%), linear-gradient(180deg, #101836, #0d142c 60%, var(--glow-deep)); box-shadow: 0 0 18px var(--glow-soft), 0 10px 24px rgba(0,0,0,.35); position: relative; display: block; text-decoration: none; }
+.div-block:hover { box-shadow: 0 0 26px var(--glow-soft), 0 14px 30px rgba(0,0,0,.45); }
+/* Sunburst rays radiating from the top centre, fading out with a radial mask. */
+.div-block::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: repeating-conic-gradient(from 0deg at 50% 0%, var(--glow-soft) 0deg 5deg, transparent 5deg 24deg); -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 0%, #000 0%, transparent 78%); mask-image: radial-gradient(ellipse 90% 85% at 50% 0%, #000 0%, transparent 78%); pointer-events: none; z-index: 0; }
+.div-photo { width: 80px; height: 80px; object-fit: cover; border-radius: 18px; display: block; margin: -16px auto 0; position: relative; z-index: 2; border: 2px solid var(--glow); box-shadow: 0 0 14px var(--glow-soft), 0 8px 16px rgba(0,0,0,.5); }
+.div-ic { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--glow); color: #fff; margin: -20px auto 0; position: relative; z-index: 3; border: 2px solid #fff; box-shadow: 0 0 12px var(--glow-soft), 0 4px 10px rgba(0,0,0,.4); }
+.div-ic svg { width: 24px; height: 24px; }
+.div-name { font-size: 18px; font-weight: 800; line-height: 1.35; text-shadow: 0 1px 3px rgba(0,0,0,.35); position: relative; z-index: 1; margin-top: 8px; }
+.div-sub { font-size: 14px; color: var(--glow); position: relative; z-index: 1; margin-top: 2px; }
 /* Division detail page (/division/[key]). */
 .div-banner { position: relative; max-width: 1100px; margin: 18px auto 0; padding: 0 20px; }
 .div-banner img { width: 100%; height: 300px; object-fit: cover; border-radius: 22px; display: block; }
@@ -663,6 +677,21 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .pub-dir-initial { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: #263260; color: #fff; font-size: clamp(36px, 10vw, 72px); font-weight: 800; }
 .pub-dir-name { position: relative; z-index: 1; font-size: clamp(12px, 3.4vw, 20px); font-weight: 800; line-height: 1.5; margin: 8px 0 0; color: #fff; }
 .pub-dir-role { position: relative; z-index: 1; display: inline-block; margin-top: 8px; background: #1cab55; color: #fff; font-weight: 700; font-size: clamp(10px, 2.8vw, 14px); padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); }
+/* Tap-to-expand (2026-12-04): tapping a director card opens it to show the
+   educational qualifications and the mobile with a WhatsApp link, like the
+   teachers section. The card is a button; the grid aligns cards to the top
+   so an expanded card does not stretch its neighbours. */
+.pub-dir-card { cursor: pointer; }
+.pub-dir-grid { align-items: flex-start; }
+.pub-dir-detail { position: relative; z-index: 1; width: 100%; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.25); text-align: left; }
+.pub-dir-qual-title { text-align: center; color: #ffd76e; font-weight: 800; font-size: 14px; margin-bottom: 6px; }
+.pub-dir-quals { list-style: none; margin: 0 0 4px; padding: 0; }
+.pub-dir-quals li { position: relative; padding-left: 14px; color: #ebeef5; font-size: 12.5px; line-height: 1.55; margin-bottom: 6px; }
+.pub-dir-quals li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: #d4af37; }
+.pub-dir-mobile { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 6px 12px; }
+.pub-dir-mobile:hover { background: rgba(255,255,255,.22); }
+.pub-dir-wa { display: inline-flex; width: 16px; height: 16px; color: #25d366; flex-shrink: 0; }
+.pub-dir-wa svg { width: 100%; height: 100%; }
 .pub-dir-wave { position: relative; z-index: 1; margin: 16px -16px 0; height: 80px; background: radial-gradient(120% 90% at 30% 0%, rgba(255,255,255,.14), transparent 55%), repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 26px), linear-gradient(180deg, #d62828, #7f1d1d); border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 3px solid #d4af37; overflow: hidden; }
 .pub-dir-wave::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(2.5px 2.5px at 6% 62%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 13% 68%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 20% 72%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 27% 75%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 34% 76%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 41% 75%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 48% 72%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 55% 68%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 62% 64%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 69% 60%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 76% 58%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 83% 60%, rgba(212,175,55,.9), transparent), radial-gradient(2.5px 2.5px at 90% 64%, rgba(212,175,55,.95), transparent), radial-gradient(2.5px 2.5px at 96% 70%, rgba(212,175,55,.9), transparent), radial-gradient(2px 2px at 18% 52%, rgba(255,255,255,.9), transparent), radial-gradient(2px 2px at 62% 48%, rgba(255,255,255,.9), transparent), radial-gradient(2px 2px at 82% 72%, rgba(255,255,255,.85), transparent); }
 .pub-dir-wave::after { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 100%; border-radius: 50% 50% 0 0 / 100% 100% 0 0; border-top: 2px solid rgba(245,215,110,.5); pointer-events: none; }
@@ -939,12 +968,12 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-section h2 { font-size: 20px; }
   .feat-grid { grid-template-columns: 1fr; }
   .pub-hero-cta-call { font-size: 14px; padding: 12px 18px; }
-  .div-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .div-block { border-radius: 16px; padding: 6px 6px 10px; }
-  .div-photo { height: 60px; border-radius: 12px; }
-  .div-ic { margin-top: 8px; }
-  .div-ic svg { width: 20px; height: 20px; }
-  .div-name { font-size: 12px; line-height: 1.35; }
+  .div-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+  .div-block { border-radius: 16px; padding: 0 6px 12px; }
+  .div-photo { width: 56px; height: 56px; border-radius: 14px; margin-top: -12px; }
+  .div-ic { width: 28px; height: 28px; margin-top: -14px; }
+  .div-ic svg { width: 16px; height: 16px; }
+  .div-name { font-size: 13px; line-height: 1.35; margin-top: 6px; }
   .div-sub { font-size: 11px; }
   .pub-hero h1.pub-hero-slogan { margin-top: 14px; }
   /* Classes: two cards per line on phones (desktop unchanged). */

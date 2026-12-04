@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
+import { api, type ApiResult, type BannerSettings, type PublicBanner, type PublicDirector, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { classBn, CLASS_ORDER, toBn } from '@/lib/utils';
@@ -53,6 +53,22 @@ const icPhone = (
     <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z" />
   </svg>
 );
+
+// WhatsApp brand glyph (filled) — a director's mobile links to wa.me.
+const icWhatsApp = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+  </svg>
+);
+
+// Mobile → wa.me link for a Bangladeshi mobile
+// (০১৩০০-৯৪৯২৫১ → https://wa.me/8801300949251). Reuses BN_DIGITS above.
+const waLink = (mobile: string) => {
+  const d = mobile.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');
+  if (!d) return '';
+  const intl = d.startsWith('880') ? d : d.startsWith('0') ? '880' + d.slice(1) : '880' + d;
+  return 'https://wa.me/' + intl;
+};
 
 const icChevron = (
   <svg className="pub-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -111,11 +127,13 @@ const DIVISIONS = [
 // desktop and mobile both show all three in one row. Titles come from the
 // QAP admission leaflet. Photos: Rakibul's profile photo is a real file;
 // Tawhid and Abu Talha have no photo on file yet, so an initial is shown
-// until their photos are added.
-const DIRECTORS = [
-  { key: 'rakibul', name: 'মোঃ রাকিবুল ইসলাম', role: 'নির্বাহী পরিচালক', img: '/directors/rakibul.jpg', initial: 'রা' },
-  { key: 'tawhid', name: 'তাওহীদুল ইসলাম', role: 'মধ্যপরিচালক', img: null, initial: 'ত' },
-  { key: 'talha', name: 'আবু তালহা মুহাম্মদ সিগাতুল্লাহ', role: 'ব্যবস্থাপনা পরিচালক', img: null, initial: 'আ' },
+// until their photos are added. This is the FALLBACK — the live list comes
+// from /api/public/directors (the admin edits it from /directors) and
+// replaces this when it loads.
+const DIRECTORS_FALLBACK: PublicDirector[] = [
+  { id: 1, name: 'মোঃ রাকিবুল ইসলাম', role: 'নির্বাহী পরিচালক', mobile: '01300949251', qualifications: 'অনার্স (অধ্যয়নরত), রাষ্ট্রবিজ্ঞান বিভাগ, সরকারি এডওয়ার্ড কলেজ, পাবনা\nফাযিল (ডিগ্রী), ইসলামিক স্টাডিজ, ইসলামি আরবি বিশ্ববিদ্যালয়', photo: '/directors/rakibul.jpg' },
+  { id: 2, name: 'তাওহীদুল ইসলাম', role: 'মধ্যপরিচালক', mobile: '', qualifications: 'অনার্স (অধ্যয়নরত), আল-কুরআন ও ইসলামিক স্টাডিজ, ইসলামি বিশ্ববিদ্যালয়, কুষ্টিয়া\nকামিল, ইসলামি আরবি বিশ্ববিদ্যালয়, ঢাকা', photo: '' },
+  { id: 3, name: 'আবু তালহা মুহাম্মদ সিগাতুল্লাহ', role: 'ব্যবস্থাপনা পরিচালক', mobile: '', qualifications: 'ফাযিল (অধ্যয়নরত), তাহা ইসলামিয়া ফাযিল (ডিগ্রী) মাদ্রাসা, শিবপুর, আটঘরিয়া, পাবনা', photo: '' },
 ];
 
 // Notice board (approved template v4): short month names for the navy date
@@ -220,6 +238,10 @@ export default function PublicHomePage() {
   // replaced by the admin-managed rows when the public API returns data.
   const [testimonials, setTestimonials] = useState<PublicTestimonial[]>(DEMO_TESTIMONIALS);
   const [expandedTesti, setExpandedTesti] = useState<Record<number, boolean>>({});
+  // Directors — from /api/public/directors when it loads, otherwise the
+  // hardcoded fallback above. Tapping a card expands it (openDirector).
+  const [directors, setDirectors] = useState<PublicDirector[]>(DIRECTORS_FALLBACK);
+  const [openDirector, setOpenDirector] = useState<number | null>(null);
   const testiTrackRef = useRef<HTMLDivElement | null>(null);
   const testiDragRef = useRef({ dragging: false, moved: false, startX: 0, startScroll: 0 });
   const testiInitRef = useRef(false);
@@ -310,6 +332,10 @@ export default function PublicHomePage() {
     api.publicTestimonials().then((r) => {
       if (cancelled) return;
       if (r.ok && r.data.length) setTestimonials(r.data);
+    });
+    api.publicDirectors().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data.length) setDirectors(r.data);
     });
     api.publicActiveBanner().then((r) => {
       if (cancelled) return;
@@ -441,6 +467,15 @@ export default function PublicHomePage() {
 
   const onDirPointerUp = () => {
     dirDragRef.current.dragging = false;
+  };
+
+  // A drag must not trigger the card's tap-to-expand underneath it.
+  const onDirClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dirDragRef.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+      dirDragRef.current.moved = false;
+    }
   };
 
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
@@ -684,20 +719,65 @@ export default function PublicHomePage() {
           onPointerMove={onDirPointerMove}
           onPointerUp={onDirPointerUp}
           onPointerLeave={onDirPointerUp}
+          onClickCapture={onDirClickCapture}
         >
-          {DIRECTORS.map((d) => (
-            <article className="pub-dir-card" key={d.key}>
-              <div className="pub-dir-photo">
-                {d.img ? (
-                  <img src={d.img} alt={d.name} loading="lazy" />
-                ) : (
-                  <span className="pub-dir-initial" aria-hidden="true">{d.initial}</span>
+          {directors.map((d) => {
+            const open = openDirector === d.id;
+            const quals = (d.qualifications || '').split('\n').map((q) => q.trim()).filter(Boolean);
+            const wa = d.mobile ? waLink(d.mobile) : '';
+            return (
+              <article
+                className={'pub-dir-card' + (open ? ' open' : '')}
+                key={d.id}
+                onClick={() => setOpenDirector(open ? null : d.id)}
+                aria-expanded={open}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setOpenDirector(open ? null : d.id);
+                  }
+                }}
+              >
+                <div className="pub-dir-photo">
+                  {d.photo ? (
+                    <img src={d.photo} alt={d.name} loading="lazy" />
+                  ) : (
+                    <span className="pub-dir-initial" aria-hidden="true">{d.name.trim().charAt(0)}</span>
+                  )}
+                </div>
+                <div className="pub-dir-name">{d.name}</div>
+                <span className="pub-dir-role">{t(d.role)}</span>
+                {open && (quals.length > 0 || wa) && (
+                  <div className="pub-dir-detail">
+                    {quals.length > 0 && (
+                      <>
+                        <div className="pub-dir-qual-title">{t('শিক্ষাগত যোগ্যতা')}</div>
+                        <ul className="pub-dir-quals">
+                          {quals.map((q, qi) => (
+                            <li key={qi}>{q}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {wa && (
+                      <a
+                        className="pub-dir-mobile"
+                        href={wa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="pub-dir-wa" aria-hidden="true">{icWhatsApp}</span>
+                        {d.mobile}
+                      </a>
+                    )}
+                  </div>
                 )}
-              </div>
-              <div className="pub-dir-name">{d.name}</div>
-              <span className="pub-dir-role">{t(d.role)}</span>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
         <div className="pub-dir-wave" aria-hidden="true" />
       </section>

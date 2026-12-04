@@ -68,6 +68,21 @@ publicRouter.get('/api/public/testimonials', asyncHandler(async (_req, res) => {
   }))));
 }));
 
+// Public directors for the homepage Director Panel (above the notice
+// board). Only active ones, in admin order. The mobile is shown publicly
+// with a WhatsApp link and the qualifications are shown when a card is
+// tapped — the same as the teachers section.
+publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
+  const rows = await prisma.director.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  res.json(ok(rows.map((d) => ({
+    id: d.id, name: d.name, role: s(d.role), mobile: s(d.mobile),
+    qualifications: s(d.qualifications), photo: s(d.photo),
+  }))));
+}));
+
 // Public active banner for the homepage (uploaded from the admin banners
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.

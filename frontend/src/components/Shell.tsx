@@ -77,7 +77,7 @@ function ThemeToggle() {
   );
 }
 
-const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/notices', '/testimonials', '/banners', '/banner-settings', '/messages', '/subjects', '/reports', '/users', '/settings'];
+const NAV_HREFS = ['/dashboard', '/students', '/collect', '/dues', '/payments', '/expenses', '/teachers', '/routine', '/notices', '/testimonials', '/directors', '/banners', '/banner-settings', '/messages', '/subjects', '/reports', '/users', '/settings'];
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
@@ -89,6 +89,7 @@ const NAV_LABELS: Record<string, string> = {
   '/routine': 'রুটিন',
   '/notices': 'নোটিশ বোর্ড',
   '/testimonials': 'শিক্ষার্থীদের মন্তব্য',
+  '/directors': 'পরিচালকবৃন্দ',
   '/banners': 'ব্যানার',
   '/banner-settings': 'ব্যানার সেটিংস',
   '/messages': 'মেসেজ',
