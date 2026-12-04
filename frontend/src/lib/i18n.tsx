@@ -329,6 +329,8 @@ const EN: Record<string, string> = {
   'আনন্দে শিখি,': 'Learn with joy,',
   'আত্মবিশ্বাসে এগিয়ে যাই': 'Move ahead with confidence',
   'এক জায়গায় পঞ্চম থেকে দশম শ্রেণি, নূরানী কোরআন ও কম্পিউটার শিক্ষা!': 'Everything in one place — Classes Five to Ten, Nurani Quran and Computer Training!',
+  'QAP- এর লক্ষ্য উদ্দেশ্য:': 'Aims and Objectives of QAP:',
+  'অনুসন্ধানী পাঠদানের মাধ্যমে শিক্ষার্থীদের দুর্বলতা কাটিয়ে সুপ্ত প্রতিভার বিকাশ ঘটানো এবং কাঙ্ক্ষিত সাফল্য ও নৈতিক উৎকর্ষ সাধনের মাধ্যমে তাদের যোগ্য নাগরিক হিসেবে গড়ে তোলা।': 'Through investigative teaching, we help students overcome their weaknesses, unlock their hidden talents, and grow into responsible citizens through academic success and moral excellence.',
   'নতুন ব্যাচে ভর্তি চলছে!': 'Admissions open for the new batch!',
   'পঞ্চম থেকে দশম শ্রেণি': 'Classes Five to Ten',
   'আদর্শ কোচিং বিভাগে': 'In Adarsha Coaching Division',

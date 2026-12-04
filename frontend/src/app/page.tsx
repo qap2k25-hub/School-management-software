@@ -651,8 +651,9 @@ export default function PublicHomePage() {
         <h1 className="pub-hero-slogan">
           <span className="slogan-line">{t('সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান')}</span>
         </h1>
-        <p className="pub-hero-sub">
-          {t('এক জায়গায় পঞ্চম থেকে দশম শ্রেণি, নূরানী কোরআন ও কম্পিউটার শিক্ষা!')}
+        <div className="pub-hero-goal-pill">{t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
+        <p className="pub-hero-goal-text">
+          {t('অনুসন্ধানী পাঠদানের মাধ্যমে শিক্ষার্থীদের দুর্বলতা কাটিয়ে সুপ্ত প্রতিভার বিকাশ ঘটানো এবং কাঙ্ক্ষিত সাফল্য ও নৈতিক উৎকর্ষ সাধনের মাধ্যমে তাদের যোগ্য নাগরিক হিসেবে গড়ে তোলা।')}
         </p>
         <div className="div-grid" id="divisions">
           {DIVISIONS.map((d) => (
