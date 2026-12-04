@@ -229,7 +229,7 @@ const avatarFemale = (
 );
 
 export default function PublicHomePage() {
-  const { t, lang, setLang } = useLang();
+  const { t, lang } = useLang();
   const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
@@ -556,16 +556,6 @@ export default function PublicHomePage() {
             <button
               type="button"
               className="pub-dd-btn"
-              onClick={() => setOpenMenu(openMenu === 'lang' ? null : 'lang')}
-              aria-expanded={openMenu === 'lang'}
-            >
-              {t('ইংলিশ')} {icChevron}
-            </button>
-          </div>
-          <div className="pub-dd">
-            <button
-              type="button"
-              className="pub-dd-btn"
               onClick={() => setOpenMenu(openMenu === 'others' ? null : 'others')}
               aria-expanded={openMenu === 'others'}
             >
@@ -597,12 +587,6 @@ export default function PublicHomePage() {
                   {d.name} {d.sub}
                 </Link>
               ))}
-              {openMenu === 'lang' && (
-                <>
-                  <button type="button" onClick={() => { setLang('bn'); setOpenMenu(null); }}>বাংলা</button>
-                  <button type="button" onClick={() => { setLang('en'); setOpenMenu(null); }}>English</button>
-                </>
-              )}
               {openMenu === 'others' && (
                 <>
                   <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>{t('রুটিন')}</Link>

@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Shell from '@/components/Shell';
+import { BnLangProvider } from '@/lib/i18n';
 
 // The public homepage (/) and the login page (/login) render bare — no
 // sidebar, no topbar. The public notice print page (/notice/[id]) is also
@@ -13,6 +14,8 @@ import Shell from '@/components/Shell';
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/');
-  if (bare) return <>{children}</>;
+  // Public pages are always Bengali (user decision 2026-12-04): the
+  // BnLangProvider shadows the admin's stored language for the bare subtree.
+  if (bare) return <BnLangProvider>{children}</BnLangProvider>;
   return <Shell>{children}</Shell>;
 }

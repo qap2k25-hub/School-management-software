@@ -105,7 +105,7 @@ export default function SettingsPage() {
       </p>
       <div className="panel">
         <h2>{t('ভাষা')}</h2>
-        <p className="muted">{t('ভাষা পরিবর্তন করলে পুরো ওয়েবসাইটের ভাষা বদলে যাবে।')}</p>
+        <p className="muted">{t('ভাষা পরিবর্তন করলে অ্যাডমিন প্যানেলের ভাষা বদলে যাবে। প্রথম পাতা সবসময় বাংলায় থাকবে।')}</p>
         <p>
           {t('বর্তমান ভাষা')}: <b>{lang === 'bn' ? 'বাংলা' : 'English'}</b>
         </p>

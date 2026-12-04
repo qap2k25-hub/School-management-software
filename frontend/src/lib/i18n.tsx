@@ -310,7 +310,7 @@ const EN: Record<string, string> = {
   'বকেয়া/আসন্ন': 'Due/Upcoming',
   'মোট:': 'Total:',
   'বর্তমান ভাষা': 'Current Language',
-  'ভাষা পরিবর্তন করলে পুরো ওয়েবসাইটের ভাষা বদলে যাবে।': 'Changing the language will change the whole website’s language.',
+  'ভাষা পরিবর্তন করলে অ্যাডমিন প্যানেলের ভাষা বদলে যাবে। প্রথম পাতা সবসময় বাংলায় থাকবে।': 'Changing the language will change the admin panel’s language. The front page always stays in Bengali.',
   // Public homepage / login / users
   'ব্যবহারকারী': 'Users',
   'লগইন': 'Login',
@@ -338,6 +338,7 @@ const EN: Record<string, string> = {
   'পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত': 'From Class Five to Class Ten',
   'ভর্তি হতে': 'To Admit',
   'ব্যানার': 'Banner',
+  'ব্যানার সেটিংস': 'Banner Settings',
   'QAP-এর শিক্ষার্থীরা': 'QAP students',
   'ক্লাস ৫-১০': 'Classes 5–10',
   'ইংলিশ': 'English',
@@ -553,4 +554,27 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 
   return <Ctx.Provider value={{ lang, setLang, t }}>{children}</Ctx.Provider>;
+}
+
+// Public pages are ALWAYS Bengali (user decision 2026-12-04): the front
+// page never offers English, and the admin's stored English preference must
+// not leak onto it. This provider shadows the global language for the
+// public subtree (/, /login, /notice/*, /division/* via AppFrame), so t()
+// always returns the Bengali string there while the admin keeps bn/en.
+export function BnLangProvider({ children }: { children: ReactNode }) {
+  const t = useCallback((s: string, vars?: Record<string, string | number>) => {
+    let out = translate(s, 'bn');
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) out = out.split('{' + k + '}').join(String(v));
+    }
+    return out;
+  }, []);
+  useEffect(() => {
+    const prev = document.documentElement.lang;
+    document.documentElement.lang = 'bn';
+    return () => {
+      document.documentElement.lang = prev;
+    };
+  }, []);
+  return <Ctx.Provider value={{ lang: 'bn', setLang: () => {}, t }}>{children}</Ctx.Provider>;
 }

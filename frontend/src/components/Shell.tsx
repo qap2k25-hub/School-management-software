@@ -197,45 +197,53 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <nav className="nav">
-          {visibleHrefs.map((href) => (
-            <Fragment key={href}>
-              <Link href={href} className={isActive(href) ? 'active' : ''}>
-                <span className="nav-ic" aria-hidden="true">
-                  {iconFor(href)}
-                </span>
-                {t(NAV_LABELS[href])}
-              </Link>
-              {href === '/routine' && (
-                <div className="nav-group">
-                  <button
-                    type="button"
-                    className={`nav-group-btn${homeActive ? ' active' : ''}`}
-                    onClick={() => setHomeOpen((v) => !v)}
-                    aria-expanded={homeOpen}
-                  >
-                    <span className="nav-ic" aria-hidden="true">
-                      {NavIcons['/homepage-customize']}
-                    </span>
-                    {t('হোমপেজ কাস্টমাইজ')}
-                    <span className={`nav-chev${homeOpen ? ' open' : ''}`} aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M6 9l6 6 6-6" />
-                      </svg>
-                    </span>
-                  </button>
-                  {homeOpen && (
-                    <div className="nav-sub">
-                      {HOMEPAGE_GROUP_HREFS.map((h) => (
-                        <Link key={h} href={h} className={isActive(h) ? 'active' : ''}>
-                          {t(NAV_LABELS[h])}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </Fragment>
-          ))}
+          {(() => {
+            // 'হোমপেজ কাস্টমাইজ' group (approved 2026-12-04). When its
+            // sub-menu is open, the other main menus hide — only this group
+            // (header + sub-items) shows. Clicking the group header closes
+            // it and brings all the main menus back.
+            const homepageGroup = (
+              <div className="nav-group">
+                <button
+                  type="button"
+                  className={`nav-group-btn${homeActive ? ' active' : ''}`}
+                  onClick={() => setHomeOpen((v) => !v)}
+                  aria-expanded={homeOpen}
+                >
+                  <span className="nav-ic" aria-hidden="true">
+                    {NavIcons['/homepage-customize']}
+                  </span>
+                  {t('হোমপেজ কাস্টমাইজ')}
+                  <span className={`nav-chev${homeOpen ? ' open' : ''}`} aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </span>
+                </button>
+                {homeOpen && (
+                  <div className="nav-sub">
+                    {HOMEPAGE_GROUP_HREFS.map((h) => (
+                      <Link key={h} href={h} className={isActive(h) ? 'active' : ''}>
+                        {t(NAV_LABELS[h])}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+            if (homeOpen) return homepageGroup;
+            return visibleHrefs.map((href) => (
+              <Fragment key={href}>
+                <Link href={href} className={isActive(href) ? 'active' : ''}>
+                  <span className="nav-ic" aria-hidden="true">
+                    {iconFor(href)}
+                  </span>
+                  {t(NAV_LABELS[href])}
+                </Link>
+                {href === '/routine' && homepageGroup}
+              </Fragment>
+            ));
+          })()}
         </nav>
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
           {t('স্কুল ম্যানেজমেন্ট সফটওয়্যার')}
