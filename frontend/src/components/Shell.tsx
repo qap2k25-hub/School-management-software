@@ -254,14 +254,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </button>
         <div className="brand">
           <img src="/qap-logo.webp" alt="QAP logo" />
-          <div>
-            <b>{t(bootstrap?.settings?.instituteName || 'অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
-            <small>
-              {t('আদর্শ কোচিং বিভাগ')}
-              <br />
-              {t('শিবপুর, আটঘরিয়া, পাবনা')}
-            </small>
-          </div>
+          <b className="brand-short">QAP</b>
         </div>
         <div className="div-switcher">
           <div className="div-switcher-label">{t('বিভাগ')}</div>

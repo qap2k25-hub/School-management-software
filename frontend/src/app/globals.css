@@ -50,6 +50,7 @@ button { font-family: inherit; cursor: pointer; }
 .sidebar .brand { display: flex; gap: 10px; align-items: center; padding: 6px 8px 14px; border-bottom: 1px solid rgba(255,255,255,.15); }
 .sidebar .brand img { width: 52px; height: 52px; border-radius: 50%; background: #fff; object-fit: cover; }
 .sidebar .brand b { font-size: 15px; line-height: 1.3; display: block; }
+.sidebar .brand .brand-short { font-size: 26px; letter-spacing: .04em; }
 .sidebar .brand small { font-size: 11px; color: #c6d2e4; }
 .nav { margin-top: 14px; display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .nav a { background: none; border: 0; color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
