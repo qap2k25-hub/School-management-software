@@ -163,3 +163,32 @@ export const DIVISION_DETAILS: Record<DivisionKey, DivisionDetail> = {
     dates: 'ভর্তি চলছে — ব্যাচ পূর্ণ হলে নতুন ব্যাচ শুরু হয়। বিস্তারিত জানতে যোগাযোগ করুন।',
   },
 };
+
+// ---------------------------------------------------------------------------
+// Admin division config (2026-12-04, Phase 1): the 4 departments, each with
+// its own admin menu group and its own students/teachers. `program` is the
+// exact stored program value on students; teachers carry the same value in
+// `department`. Labels are proper nouns — shown in Bengali in both languages.
+// Order is the admin sidebar order: coaching, madrasa, quran, computer.
+// (Routine + Subjects stay shared until Phase 2 — their data has no
+// division field yet.)
+export interface AdminDivision {
+  key: DivisionKey;
+  label: string;
+  program: string;
+  colour: string;
+}
+
+export const ADMIN_DIVISIONS: AdminDivision[] = [
+  { key: 'coaching', label: 'আদর্শ কোচিং বিভাগ', program: 'Adarsha Coaching', colour: '#fb923c' },
+  { key: 'madrasa', label: 'আধুনিক মাদ্রাসা বিভাগ', program: 'Modern Madrasa', colour: '#22c55e' },
+  { key: 'quran', label: 'নূরানী কোরআন শিক্ষা', program: 'Quran Training', colour: '#2dd4bf' },
+  { key: 'computer', label: 'কম্পিউটার ট্রেনিং', program: 'Computer Training', colour: '#60a5fa' },
+];
+
+export const ADMIN_PROGRAMS: string[] = ADMIN_DIVISIONS.map((d) => d.program);
+
+export function adminDivisionByKey(key: string | null | undefined): AdminDivision | null {
+  if (!key) return null;
+  return ADMIN_DIVISIONS.find((d) => d.key === key) ?? null;
+}

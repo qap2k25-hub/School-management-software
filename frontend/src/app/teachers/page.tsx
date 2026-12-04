@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { api, type SalaryRecord, type Teacher } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
+import { ADMIN_PROGRAMS, adminDivisionByKey } from '@/lib/divisions';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
@@ -36,8 +38,12 @@ const empty: TeacherForm = {
   qualifications: '',
 };
 
-export default function TeachersPage() {
+function TeachersPageInner() {
   const { t } = useLang();
+  // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
+  // division's teachers (department === the division's program value).
+  // Without the param, behaves exactly as before (all teachers).
+  const division = adminDivisionByKey(useSearchParams().get('division'));
   const [list, setList] = useState<Teacher[]>([]);
   const [form, setForm] = useState<TeacherForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
@@ -61,6 +67,12 @@ export default function TeachersPage() {
     loadHist(hMonth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hMonth]);
+
+  const shown = division ? list.filter((tc) => tc.department === division.program) : list;
+  // The salary history on this page follows the same scope (by teacher name).
+  const shownHist = division
+    ? hist.filter((h) => shown.some((tc) => tc.name === h.teacherName))
+    : hist;
 
   const save = async () => {
     if (!form) return;
@@ -107,13 +119,16 @@ export default function TeachersPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>{t('শিক্ষক')}</h1>
+      <h1 style={{ fontSize: 19 }}>
+        {t('শিক্ষক')}
+        {division ? ` — ${division.label}` : ''}
+      </h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <button
         className="btn"
         onClick={() => {
-          setForm({ ...empty });
+          setForm({ ...empty, department: division ? division.program : empty.department });
           setEditRow(null);
         }}
       >
@@ -147,7 +162,13 @@ export default function TeachersPage() {
             </div>
             <div>
               <label>{t('বিভাগ')}</label>
-              <input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+              <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
+                {ADMIN_PROGRAMS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
           <div className="row">
@@ -219,7 +240,7 @@ export default function TeachersPage() {
             </tr>
           </thead>
           <tbody>
-            {list.map((tc) => {
+            {shown.map((tc) => {
               const s = sal[tc.row] || {};
               return (
                 <tr key={tc.row}>
@@ -270,7 +291,7 @@ export default function TeachersPage() {
             })}
           </tbody>
         </table>
-        {!list.length && <EmptyState kind="teachers">{t('কোনো শিক্ষক পাওয়া যায়নি।')}</EmptyState>}
+        {!shown.length && <EmptyState kind="teachers">{t('কোনো শিক্ষক পাওয়া যায়নি।')}</EmptyState>}
       </div>
       <div className="panel">
         <h2>{t('বেতনের ইতিহাস')}</h2>
@@ -291,7 +312,7 @@ export default function TeachersPage() {
             </tr>
           </thead>
           <tbody>
-            {hist.map((h) => (
+            {shownHist.map((h) => (
               <tr key={h.row}>
                 <td>{h.date}</td>
                 <td>{h.teacherName}</td>
@@ -304,5 +325,14 @@ export default function TeachersPage() {
         </table>
       </div>
     </div>
+  );
+}
+
+export default function TeachersPage() {
+  const { t } = useLang();
+  return (
+    <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
+      <TeachersPageInner />
+    </Suspense>
   );
 }

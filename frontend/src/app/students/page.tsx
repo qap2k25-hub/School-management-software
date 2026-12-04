@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
+import { adminDivisionByKey } from '@/lib/divisions';
 import { CLASS_ORDER, classBn, toBn, todayStr } from '@/lib/utils';
 
 interface StudentForm {
@@ -38,9 +40,13 @@ const empty: StudentForm = {
   dob: '',
 };
 
-export default function StudentsPage() {
+function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
+  // division's students (program === the division's program value). Without
+  // the param, the page behaves exactly as before (all students).
+  const division = adminDivisionByKey(useSearchParams().get('division'));
   const [list, setList] = useState<Student[]>([]);
   const [q, setQ] = useState('');
   const [cls, setCls] = useState('');
@@ -62,6 +68,8 @@ export default function StudentsPage() {
   }, [q, cls]);
 
   const feeFor = (c: string) => (bootstrap?.feeSetup || {})[c] ?? 500;
+
+  const shown = division ? list.filter((s) => s.program === division.program) : list;
 
   const save = async () => {
     if (!form) return;
@@ -92,7 +100,10 @@ export default function StudentsPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>{t('ছাত্রছাত্রী')}</h1>
+      <h1 style={{ fontSize: 19 }}>
+        {t('ছাত্রছাত্রী')}
+        {division ? ` — ${division.label}` : ''}
+      </h1>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
       <div className="row">
@@ -115,7 +126,7 @@ export default function StudentsPage() {
           <button
             className="btn"
             onClick={() => {
-              setForm({ ...empty, monthlyFee: feeFor('Five') });
+              setForm({ ...empty, monthlyFee: feeFor('Five'), program: division ? division.program : empty.program });
               setEditRow(null);
             }}
           >
@@ -232,7 +243,7 @@ export default function StudentsPage() {
             </tr>
           </thead>
           <tbody>
-            {list.map((s) => (
+            {shown.map((s) => (
               <tr key={s.row}>
                 <td>{s.uniqueId}</td>
                 <td>{s.name}</td>
@@ -264,8 +275,17 @@ export default function StudentsPage() {
             ))}
           </tbody>
         </table>
-        {!list.length && <EmptyState kind="students">{t('কোনো ছাত্র পাওয়া যায়নি।')}</EmptyState>}
+        {!shown.length && <EmptyState kind="students">{t('কোনো ছাত্র পাওয়া যায়নি।')}</EmptyState>}
       </div>
     </div>
+  );
+}
+
+export default function StudentsPage() {
+  const { t } = useLang();
+  return (
+    <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
+      <StudentsPageInner />
+    </Suspense>
   );
 }

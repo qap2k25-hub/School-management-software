@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { api, type LedgerData, type ReceiptData, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useLang } from '@/lib/i18n';
+import { adminDivisionByKey } from '@/lib/divisions';
 import Ledger from '@/components/Ledger';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
@@ -13,6 +14,9 @@ import { toBn } from '@/lib/utils';
 function CollectFeeInner() {
   const searchParams = useSearchParams();
   const presetRow = searchParams.get('studentRow');
+  // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
+  // division's students. Without the param, behaves exactly as before.
+  const division = adminDivisionByKey(searchParams.get('division'));
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
   const [q, setQ] = useState('');
@@ -25,10 +29,13 @@ function CollectFeeInner() {
 
   const search = async (v: string) => {
     const r = await api.get<Student[]>('/api/students?q=' + encodeURIComponent(v || ''));
-    if (r.ok) setList(r.data);
+    if (r.ok) setList(division ? r.data.filter((s) => s.program === division.program) : r.data);
   };
 
   const pick = async (s: Student) => {
+    // A division-scoped page never selects a student from another division
+    // (e.g. a stale preset link).
+    if (division && s.program !== division.program) return;
     setSel(s);
     setReceipt(null);
     setPreset(null);
@@ -49,7 +56,10 @@ function CollectFeeInner() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>{t('ফি আদায়')}</h1>
+      <h1 style={{ fontSize: 19 }}>
+        {t('ফি আদায়')}
+        {division ? ` — ${division.label}` : ''}
+      </h1>
       {err && <div className="err">{err}</div>}
       <div className="panel">
         <label>{t('ছাত্র খুঁজুন')}</label>
