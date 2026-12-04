@@ -3,7 +3,7 @@
 // edits them here (name, role, mobile, qualifications, photo); the public
 // homepage reads them from /api/public/directors. SUPER_ADMIN or ADMIN only
 // (the global /api guard already requires login). The photo is a base64 data
-// URL (uploaded, ≤500KB) or a /directors/*.jpg path; empty shows the name's
+// URL (uploaded, ≤1MB) or a /directors/*.jpg path; empty shows the name's
 // first letter. Qualifications are newline-separated, one per line.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';

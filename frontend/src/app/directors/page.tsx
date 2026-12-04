@@ -6,9 +6,9 @@ import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 
 // Director photos are stored as base64 data URLs (Vercel has no persistent
-// filesystem), the same as uploaded banners; JPG/PNG/WebP, max ~500KB.
+// filesystem), the same as uploaded banners; JPG/PNG/WebP, max ~1MB.
 // An empty photo shows the name's first letter on the public panel.
-const MAX_IMAGE_BYTES = 500 * 1024;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface DirectorForm {
@@ -64,7 +64,7 @@ export default function DirectorsPage() {
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setErr(t('ছবিটি ৫০০ KB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
+      setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
       return;
     }
     try {
@@ -245,7 +245,7 @@ export default function DirectorsPage() {
             )}
             {fileName && <div className="muted" style={{ marginTop: 6 }}>{fileName}</div>}
             <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>
-              {t('JPG, PNG বা WebP — সর্বোচ্চ ৫০০ KB। ছবি না দিলে নামের প্রথম অক্ষর দেখাবে।')}
+              {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB। ছবি না দিলে নামের প্রথম অক্ষর দেখাবে।')}
             </div>
           </div>
           <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
