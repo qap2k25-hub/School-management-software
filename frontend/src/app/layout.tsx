@@ -6,8 +6,46 @@ import AppFrame from '@/components/AppFrame';
 import { LanguageProvider } from '@/lib/i18n';
 
 export const metadata: Metadata = {
-  title: 'QAP — অনুসন্ধানী শিক্ষালয় পাবনা',
-  description: 'Quest Academy Pabna — স্কুল ম্যানেজমেন্ট (বেতন, রশিদ, রুটিন, শিক্ষক, ব্যয়)',
+  title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
+  description:
+    'Quest Academy Pabna (QAP) — অনুসন্ধানী শিক্ষালয় পাবনা। শিবপুর বাজার, আটঘরিয়া, পাবনায় পঞ্চম থেকে দশম শ্রেণি, আধুনিক মাদ্রাসা, নূরানী কোরআন শিক্ষা ও কম্পিউটার ট্রেনিং। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।',
+  keywords: [
+    'Quest Academy Pabna',
+    'QAP',
+    'অনুসন্ধানী শিক্ষালয় পাবনা',
+    'অনুসন্ধানী শিক্ষালয়',
+    'কোয়েস্ট একাডেমি পাবনা',
+    'Quest Academy',
+  ],
+  openGraph: {
+    title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
+    description:
+      'Quest Academy Pabna (QAP) — অনুসন্ধানী শিক্ষালয় পাবনা। পঞ্চম থেকে দশম শ্রেণি, আধুনিক মাদ্রাসা, নূরানী কোরআন শিক্ষা ও কম্পিউটার ট্রেনিং।',
+    url: 'https://questacademypabna.vercel.app',
+    siteName: 'Quest Academy Pabna',
+    locale: 'bn_BD',
+    type: 'website',
+  },
+};
+
+// Structured data so Google understands the academy as one entity under all
+// three names: Quest Academy Pabna, অনুসন্ধানী শিক্ষালয় পাবনা, and QAP.
+const JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'EducationalOrganization',
+  name: 'Quest Academy Pabna',
+  alternateName: ['QAP', 'অনুসন্ধানী শিক্ষালয় পাবনা', 'কোয়েস্ট একাডেমি পাবনা'],
+  url: 'https://questacademypabna.vercel.app',
+  telephone: '+8801776997688',
+  email: 'qap2k25@gmail.com',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'শিবপুর বাজার, আটঘরিয়া',
+    addressLocality: 'Pabna',
+    addressRegion: 'Rajshahi',
+    addressCountry: 'BD',
+  },
+  geo: { '@type': 'GeoCoordinates', latitude: 24.0569908, longitude: 89.3527286 },
 };
 
 // The theme script MUST live in <head> so it runs before any CSS or body
@@ -22,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="bn" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Kalpurush&display=swap" rel="stylesheet" />
