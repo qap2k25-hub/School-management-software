@@ -41,6 +41,9 @@
 }
 
 * { box-sizing: border-box; }
+/* Safety net (admin + public): no page may ever spill past the right edge on
+   any device. `clip` (not `hidden`) so sticky headers keep working. */
+html, body { overflow-x: clip; }
 body { margin: 0; font-family: 'Noto Sans Bengali', system-ui, sans-serif; background: var(--page); color: var(--nv-700); background-image: radial-gradient(rgba(30,58,95,.05) 1px, transparent 1.4px); background-size: 22px 22px; }
 a { color: #1e3a5f; }
 button { font-family: inherit; cursor: pointer; }
@@ -130,6 +133,10 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .nav-overlay { display: none; }
 .topbar-left { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .topbar-left h1 { min-width: 0; }
+/* Topbar right controls (theme toggle, date, DB badge, user badge, Logout):
+   they must wrap instead of pushing the Logout button past the right edge
+   on narrow phones. */
+.topbar-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-width: 0; justify-content: flex-end; }
 
 /* Tablet and below: sidebar becomes an off-canvas drawer with a hamburger. */
 @media (max-width: 1023px) {
@@ -161,6 +168,9 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 /* Very small phones: hide the date in the topbar to keep toggle + title visible. */
 @media (max-width: 520px) {
   .top-date { display: none; }
+  /* The PostgreSQL badge is diagnostic only — hide it so the user badge and
+     Logout always fit on a narrow phone. */
+  .top-db-badge { display: none; }
   .row > * { min-width: 140px; }
 }
 
@@ -407,16 +417,20 @@ html[data-theme='dark'] .dashboard table tbody tr:hover td { background: var(--n
   .dashboard .cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 }
 @media (max-width: 767px) {
-  .dash-hero { padding: 14px; }
+  /* Dashboard hero stacks on phones: brand on top, month picker full-width
+     below it — side-by-side they squeezed the month input past the right
+     edge on narrow screens. */
+  .dash-hero { padding: 14px; flex-direction: column; align-items: stretch; gap: 12px; }
   .dash-hero-name { font-size: 17px; }
   .dash-hero-brand img { width: 48px; height: 48px; }
-  .dash-hero-month { min-width: 0; flex: 1; }
+  .dash-hero-brand > div { min-width: 0; }
+  .dash-hero-month { min-width: 0; flex: none; width: 100%; }
   .dashboard .card { padding: 14px; }
   .dashboard .card .big { font-size: 24px; }
   .dashboard .panel { padding: 14px 12px; }
   .dashboard .bar-chart { height: 150px; }
   .dashboard .bar-chart .bar-val { display: none; }
-  .dashboard .dash-month { min-width: 0; flex: 1; }
+  .dashboard .dash-month { min-width: 0; flex: none; width: 100%; }
 }
 
 /* Hide the hero decoration where it would crowd the brand/month picker. */

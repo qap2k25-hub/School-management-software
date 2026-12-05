@@ -378,10 +378,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </button>
             <h1>{title}</h1>
           </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div className="topbar-right">
             <ThemeToggle />
             <span className="top-date">{dateBn}</span>
-            {bootstrap && <span className="badge">● {bootstrap.mode === 'postgres' ? 'PostgreSQL' : bootstrap.mode}</span>}
+            {bootstrap && <span className="badge top-db-badge">● {bootstrap.mode === 'postgres' ? 'PostgreSQL' : bootstrap.mode}</span>}
             {user && (
               <>
                 <span className="badge">
