@@ -283,6 +283,7 @@ const EN: Record<string, string> = {
   'রুটিন সংরক্ষণ করুন': 'Save Routine',
   'পরিবর্তন বাতিল': 'Discard',
   '＋ পিরিয়ড যোগ করুন': '+ Add Period',
+  '＋ আরও ফি যোগ করুন': '+ Add Another Fee',
   '− পিরিয়ড মুছুন': '− Remove Period',
   'নিশ্চিত? আবার চাপুন — শেষ পিরিয়ড মুছবে': 'Sure? Press again — the last period will be removed',
   'অসংরক্ষিত পরিবর্তন: {n}টি': 'Unsaved changes: {n}',

@@ -9,6 +9,9 @@ interface Line {
   month: string;
   head: string;
   amount: number;
+  // Added via "Add fee": the month is picked from a dropdown instead of
+  // coming from a month button.
+  feeOnly?: boolean;
 }
 
 export default function CollectForm({
@@ -34,9 +37,33 @@ export default function CollectForm({
   const [busy, setBusy] = useState(false);
 
   const collectable = (ledger?.months || []).filter((m) => m.hasCollect);
+  // Month buttons add a Tuition line. The guard is tuition-only: a month
+  // that already has a Tuition line cannot be added again, but a
+  // non-tuition fee line for the same month must not block it (a tuition
+  // line and an Admission/Examination/etc. line may share a month).
   const addLine = (m: { month: string }) => {
-    if (lines.find((l) => l.month === m.month)) return;
+    if (lines.find((l) => l.month === m.month && l.head === 'Tuition Fee')) return;
     setLines([...lines, { month: m.month, head: 'Tuition Fee', amount: student.monthlyFee || 0 }]);
+  };
+  // "Add fee": a non-tuition fee (Admission, Examination, Session, ...)
+  // as an extra line in the same receipt. Month defaults to the first
+  // existing line's month, else the first collectable month.
+  const heads = feeCategories.length ? feeCategories : ['Tuition Fee'];
+  const defaultFeeHead = heads.find((h) => h !== 'Tuition Fee') || 'Tuition Fee';
+  const addFeeLine = () => {
+    const month = lines[0]?.month || collectable[0]?.month || '';
+    if (!month) return;
+    setLines([...lines, { month, head: defaultFeeHead, amount: 0, feeOnly: true }]);
+  };
+  const canAddFee = Boolean(lines[0]?.month || collectable[0]?.month);
+  // Month options for a fee-only line: the collectable months, plus the
+  // line's current month if it is not among them.
+  const monthOptions = (current: string) => {
+    const opts = collectable.map((m) => ({ month: m.month, labelBn: m.labelBn }));
+    if (current && !opts.some((o) => o.month === current)) {
+      opts.unshift({ month: current, labelBn: monthLabelBn(current) });
+    }
+    return opts;
   };
   const total = lines.reduce((a, l) => a + Number(l.amount || 0), 0);
 
@@ -68,7 +95,7 @@ export default function CollectForm({
           <button
             key={m.month}
             className="btn small secondary"
-            disabled={lines.some((l) => l.month === m.month)}
+            disabled={lines.some((l) => l.month === m.month && l.head === 'Tuition Fee')}
             onClick={() => addLine(m)}
           >
             {m.labelBn} — {m.status === 'partly' ? t('আংশিক') : t('বকেয়া/আসন্ন')}
@@ -79,7 +106,24 @@ export default function CollectForm({
         <div className="row" key={i}>
           <div>
             <label>{t('মাস')}</label>
-            <input value={monthLabelBn(l.month)} readOnly />
+            {l.feeOnly ? (
+              <select
+                value={l.month}
+                onChange={(e) => {
+                  const c = [...lines];
+                  c[i].month = e.target.value;
+                  setLines(c);
+                }}
+              >
+                {monthOptions(l.month).map((m) => (
+                  <option key={m.month} value={m.month}>
+                    {m.labelBn}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input value={monthLabelBn(l.month)} readOnly />
+            )}
           </div>
           <div>
             <label>{t('ফির খাত')}</label>
@@ -117,6 +161,11 @@ export default function CollectForm({
           </div>
         </div>
       ))}
+      <div style={{ marginTop: 8 }}>
+        <button className="btn small secondary" disabled={!canAddFee} onClick={addFeeLine}>
+          {t('＋ আরও ফি যোগ করুন')}
+        </button>
+      </div>
       <div className="row">
         <div>
           <label>{t('মাধ্যম')}</label>
