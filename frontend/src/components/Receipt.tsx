@@ -6,8 +6,9 @@ import { useLang } from '@/lib/i18n';
 function Copy({ r, label }: { r: ReceiptData; label: string }) {
   return (
     <div className="receipt-copy">
-      <div style={{ textAlign: 'center', fontWeight: 800 }}>
-        {label} &nbsp;•&nbsp; ফি রশিদ
+      <div className="rc-title">
+        <div>{label}</div>
+        <div>Fee Receipt</div>
       </div>
       <div className="rc-head">
         <div className="l">
@@ -32,44 +33,54 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           {r.sessionEn}
         </div>
       </div>
-      <div className="rc-grid">
-        <div>
-          <b>Receipt No:</b> {r.receiptNo}
-        </div>
-        <div>
-          <b>Date:</b> {r.date}
-        </div>
-        <div>
-          <b>Student:</b> {r.studentNameEn}
-        </div>
-        <div>
-          <b>Student (Bn):</b> {r.studentNameBn}
-        </div>
-        <div>
-          <b>Student Unique ID:</b> {r.uniqueId}
-        </div>
-        <div>
-          <b>Roll:</b> {r.roll}
-        </div>
-        <div>
-          <b>Class:</b> {r.className}
-        </div>
-        <div>
-          <b>Division:</b> {r.division || '-'} &nbsp; <b>Institution:</b> {r.institution || '-'}
-        </div>
-        <div>
-          <b>Program:</b> {r.program || '-'}
-        </div>
-        <div>
-          <b>Guardian Mobile:</b> {r.guardianMobile || '-'}
-        </div>
-        <div>
-          <b>Paid Through:</b> {r.paidThroughMonth || '-'}
-        </div>
-        <div>
-          <b>Paid Through (Bn):</b> {r.paidThroughMonthBn || '-'}
-        </div>
-      </div>
+      <table className="rc-details">
+        <tbody>
+          <tr>
+            <td className="lbl">Receipt No</td>
+            <td>{r.receiptNo}</td>
+            <td className="lbl">Date</td>
+            <td>{r.date}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Student Name</td>
+            <td colSpan={3}>{r.studentNameEn}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Student Name (Bn)</td>
+            <td colSpan={3}>{r.studentNameBn}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Student Unique ID Number</td>
+            <td colSpan={3}>{r.uniqueId}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Roll</td>
+            <td>{r.roll}</td>
+            <td className="lbl">Class</td>
+            <td>{r.className}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Division</td>
+            <td>{r.division || '-'}</td>
+            <td className="lbl">Institution</td>
+            <td>{r.institution || '-'}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Program</td>
+            <td colSpan={3}>{r.program || '-'}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Guardian Mobile</td>
+            <td colSpan={3}>{r.guardianMobile || '-'}</td>
+          </tr>
+          <tr>
+            <td className="lbl">Paid Through</td>
+            <td>{r.paidThroughMonth || '-'}</td>
+            <td className="lbl">Paid Through (Bn)</td>
+            <td>{r.paidThroughMonthBn || '-'}</td>
+          </tr>
+        </tbody>
+      </table>
       <table className="rc-table">
         <thead>
           <tr>
@@ -97,20 +108,39 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
       </p>
       <div className="rc-foot">
         <div>
-          <b>Payment Medium:</b> {r.method} ({r.methodBn || ''})
-          <br />
-          <span style={{ fontSize: 11 }}>Note: {r.note || '-'}</span>
-          <br />
-          <br />
-          <span className="sig" style={{ display: 'inline-block' }}>
-            Collector&apos;s Signature
-          </span>
+          <table className="rc-pay">
+            <thead>
+              <tr>
+                <th>Payment Method</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  {r.method} ({r.methodBn || ''})
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div style={{ fontSize: 11, marginTop: 6 }}>Note: {r.note || '-'}</div>
+          <div style={{ marginTop: 14 }}>
+            <span className="sig" style={{ display: 'inline-block' }}>
+              Collector&apos;s Signature
+            </span>
+          </div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <b>Total Due After:</b> ৳{Number(r.totalDueAfter || 0).toLocaleString('en-US')}
-          <br />
-          <b>Total Received:</b> ৳{Number(r.total || 0).toLocaleString('en-US')}
-        </div>
+        <table className="rc-totals">
+          <tbody>
+            <tr>
+              <td className="lbl">Total Due</td>
+              <td className="val">৳{Number(r.totalDueAfter || 0).toLocaleString('en-US')}</td>
+            </tr>
+            <tr>
+              <td className="lbl">Received</td>
+              <td className="val">৳{Number(r.total || 0).toLocaleString('en-US')}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -123,6 +153,9 @@ export default function Receipt({ receipt }: { receipt: ReceiptData | null }) {
     <div className="receipt-area print-area">
       <div className="receipt-copies">
         <Copy r={receipt} label="Office Copy" />
+        <div className="receipt-cut" aria-hidden="true">
+          <span>✂</span>
+        </div>
         <Copy r={receipt} label="Student Copy" />
       </div>
     </div>

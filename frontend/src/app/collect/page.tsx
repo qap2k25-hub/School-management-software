@@ -56,12 +56,12 @@ function CollectFeeInner() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>
+      <h1 className="no-print" style={{ fontSize: 19 }}>
         {t('ফি আদায়')}
         {division ? ` — ${t(division.label)}` : ''}
       </h1>
-      {err && <div className="err">{err}</div>}
-      <div className="panel">
+      {err && <div className="err no-print">{err}</div>}
+      <div className="panel no-print">
         <label>{t('ছাত্র খুঁজুন')}</label>
         <input
           value={q}
@@ -80,7 +80,7 @@ function CollectFeeInner() {
         </div>
       </div>
       {sel && (
-        <div className="panel">
+        <div className="panel no-print">
           <h2>
             {sel.name} ({sel.className}, {t('রোল')} {toBn(sel.roll)}) — {sel.uniqueId}
           </h2>
@@ -88,31 +88,36 @@ function CollectFeeInner() {
         </div>
       )}
       {sel && (
-        <CollectForm
-          key={preset || 'all'}
-          student={sel}
-          ledger={ledger}
-          presetMonth={preset}
-          feeCategories={(bootstrap?.feeCategories || []).map((c) => c.name)}
-          onDone={(data) => {
-            setReceipt(data.receipt);
-            api.get<LedgerData>('/api/ledger/' + sel.row).then((r) => {
-              if (r.ok) setLedger(r.data);
-            });
-          }}
-        />
+        <div className="no-print">
+          <CollectForm
+            key={preset || 'all'}
+            student={sel}
+            ledger={ledger}
+            presetMonth={preset}
+            feeCategories={(bootstrap?.feeCategories || []).map((c) => c.name)}
+            onDone={(data) => {
+              setReceipt(data.receipt);
+              api.get<LedgerData>('/api/ledger/' + sel.row).then((r) => {
+                if (r.ok) setLedger(r.data);
+              });
+            }}
+          />
+        </div>
       )}
       {receipt && (
         <div className="panel">
-          <h2>
+          <h2 className="no-print">
             {t('রশিদ')} — {receipt.receiptNo}
           </h2>
           <Receipt receipt={receipt} />
-          <div style={{ marginTop: 10 }}>
+          <div className="no-print" style={{ marginTop: 10 }}>
             <button className="btn" onClick={() => window.print()}>
               {t('প্রিন্ট / PDF')}
             </button>
           </div>
+          <p className="muted no-print" style={{ marginTop: 8 }}>
+            {t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}
+          </p>
         </div>
       )}
     </div>

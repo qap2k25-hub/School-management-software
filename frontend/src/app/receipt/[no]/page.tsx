@@ -21,15 +21,15 @@ export default function ReceiptPage({ params }: { params: { no: string } }) {
 
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>{t('ফি রশিদ {no}', { no: receiptNo ? '— ' + receiptNo : '' })}</h1>
-      {err && <div className="err">{err}</div>}
+      <h1 className="no-print" style={{ fontSize: 19 }}>{t('ফি রশিদ {no}', { no: receiptNo ? '— ' + receiptNo : '' })}</h1>
+      {err && <div className="err no-print">{err}</div>}
       <div className="no-print" style={{ marginBottom: 10 }}>
         <button className="btn" onClick={() => window.print()}>
           {t('প্রিন্ট / PDF ডাউনলোড')}
         </button>
       </div>
       {r ? <Receipt receipt={r} /> : <p>{t('লোড হচ্ছে…')}</p>}
-      <p className="muted no-print">{t('প্রিন্ট করলে শুধু রশিদটিই ছাপা হবে (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি)।')}</p>
+      <p className="muted no-print">{t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}</p>
     </div>
   );
 }

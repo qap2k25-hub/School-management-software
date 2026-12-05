@@ -136,7 +136,7 @@ const EN: Record<string, string> = {
   'প্রিন্ট / PDF': 'Print / PDF',
   'প্রিন্ট': 'Print',
   'প্রিন্ট / PDF ডাউনলোড': 'Print / Download PDF',
-  'প্রিন্ট করলে শুধু রশিদটিই ছাপা হবে (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি)।': 'Printing will print only the receipt (A4 landscape, two copies side by side).',
+  'প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।': 'In the print dialog choose Orientation → Landscape, then Save as PDF — the receipt prints on a single page (A4 landscape, two copies side by side).',
   'রশিদ পাওয়া যায়নি।': 'Receipt not found.',
   'রশিদ পাতা': 'Receipt Page',
   '← ছাত্র তালিকা': '← Student List',
