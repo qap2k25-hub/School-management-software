@@ -6,6 +6,7 @@ import { api, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
+import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
 
@@ -110,6 +111,10 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   return (
     <div className="pub">
       <PublicTopbar instituteName={instituteName} />
+
+      {/* Admission banner — same red strip as the homepage, directly below
+          the navigation bar and above the division photo header. */}
+      <PublicAdmissionBanner />
 
       {/* Banner — division photo with the name overlaid. */}
       <section className="div-banner">
