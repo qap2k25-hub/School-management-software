@@ -319,6 +319,25 @@ model Director {
   updatedAt      DateTime @updatedAt
 }
 
+// Admission steps shown in the "ভর্তি প্রক্রিয়া" section of every public
+// division page (coaching, madrasa, quran, computer). The steps are the
+// 10 Minute School checklist card (white card, green circled checkmarks);
+// the admin edits the text and adds new steps from /admission-steps. The
+// text is one flowing line per step ("title — description"). Seeded from
+// the hardcoded steps in frontend/src/lib/divisions.ts (STD_STEPS for
+// madrasa/quran/coaching, its own 4 for computer). The public division
+// page loads the active ones from /api/public/admission-steps?division=;
+// with no rows for a division it falls back to the hardcoded steps.
+model AdmissionStep {
+  id        Int      @id @default(autoincrement())
+  division  String   // 'coaching' | 'madrasa' | 'quran' | 'computer'
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // Event photos shown in the homepage Events marquee (below the notice
 // board, above the testimonials). Two rows of photos scroll forever in
 // opposite directions, like Ten Minute School's gallery wall. The admin

@@ -66,6 +66,8 @@ export const api = {
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
   publicEvents: () => call<PublicEvent[]>('/api/public/events'),
+  publicAdmissionSteps: (division: string) =>
+    call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
@@ -107,6 +109,18 @@ export const api = {
   updateEvent: (id: number, body: Partial<EventInput>) =>
     call<{ row: number }>(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteEvent: (id: number) => call<{ deleted: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
+
+  // ---- Admission steps (admin) ----
+  // The "ভর্তি প্রক্রিয়া" steps on every public division page (Ten Minute
+  // School checklist card). The public page reads the active ones from
+  // /api/public/admission-steps?division=; with no rows for a division it
+  // falls back to the hardcoded steps in divisions.ts.
+  listAdmissionSteps: () => call<AdmissionStepAdmin[]>('/api/admission-steps'),
+  createAdmissionStep: (body: AdmissionStepInput) =>
+    call<{ row: number; id: number }>('/api/admission-steps', { method: 'POST', body: JSON.stringify(body) }),
+  updateAdmissionStep: (id: number, body: Partial<AdmissionStepInput>) =>
+    call<{ row: number }>(`/api/admission-steps/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteAdmissionStep: (id: number) => call<{ deleted: boolean }>(`/api/admission-steps/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -376,6 +390,35 @@ export interface EventInput {
   eventDate: string;
   description?: string | null;
   image: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Admission steps — the "ভর্তি প্রক্রিয়া" checklist on every public
+// division page (Ten Minute School card: white card, green circled
+// checkmarks, flowing regular text). The text is one flowing line per
+// step ("title — description"). The admin edits it from /admission-steps;
+// the public page reads the active ones per division.
+export interface PublicAdmissionStep {
+  id: number;
+  division: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface AdmissionStepAdmin {
+  row: number;
+  id: number;
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface AdmissionStepInput {
+  division: string;
+  text: string;
   active: boolean;
   sortOrder?: number;
 }

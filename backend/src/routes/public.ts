@@ -103,6 +103,21 @@ publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
     }))));
 }));
 
+// Public admission steps for a division's "ভর্তি প্রক্রিয়া" section
+// (Ten Minute School checklist card: white card, green circled checkmarks).
+// Only active ones, in admin order. With no rows for a division the public
+// page falls back to the hardcoded steps in divisions.ts.
+publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) => {
+  const division = s(req.query.division);
+  const rows = await prisma.admissionStep.findMany({
+    where: { active: true, ...(division ? { division } : {}) },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  res.json(ok(rows.map((st) => ({
+    id: st.id, division: s(st.division), text: s(st.text), sortOrder: st.sortOrder, active: st.active,
+  }))));
+}));
+
 // Public active banner for the homepage (uploaded from the admin banners
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.

@@ -62,6 +62,20 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     });
   }, []);
 
+  // Admission steps ("ভর্তি প্রক্রিয়া") — from the admin (/admission-steps)
+  // via the public API; null = no rows for this division, so the hardcoded
+  // steps from divisions.ts are shown instead.
+  const [admSteps, setAdmSteps] = useState<string[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.publicAdmissionSteps(params.key).then((r) => {
+      if (alive) setAdmSteps(r.ok && r.data.length ? r.data.map((s) => s.text) : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [params.key]);
+
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
   const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
   const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
@@ -86,6 +100,13 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   }
 
   const others = DIVISION_ORDER.filter((k) => k !== d.key);
+
+  // Steps to show: the admin's steps when the API returned any, otherwise
+  // the hardcoded steps ("title — description", flowing text, no numbers).
+  const stepsToShow =
+    admSteps && admSteps.length
+      ? admSteps
+      : d.steps.map((s) => `${s.title} — ${s.text}`);
 
   // Tapping a class pill selects that class's routine and scrolls to the
   // "ক্লাসের রুটিন" section — PublicRoutine listens for this event.
@@ -149,18 +170,33 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           <p className="muted">{t('ভর্তির তারিখ')}: {d.dates}</p>
         </div>
 
-        <h2>{t('ভর্তি প্রক্রিয়া')}</h2>
-        <ol className="div-steps">
-          {d.steps.map((s, i) => (
-            <li key={i}>
-              <b>
-                {i + 1}. {s.title}
-              </b>
-              <span>{s.text}</span>
-            </li>
-          ))}
-        </ol>
+      </section>
 
+      {/* ভর্তি প্রক্রিয়া — Ten Minute School checklist card (approved
+          mockup): a white full-width band, navy heading, one white rounded
+          card; each step is a green circled checkmark + flowing regular
+          text. No numbers, no bold titles. Steps come from the admin
+          (/admission-steps); with no rows for this division the hardcoded
+          steps from divisions.ts are shown. */}
+      <section className="adm-steps-band" aria-label={t('ভর্তি প্রক্রিয়া')}>
+        <div className="adm-steps-inner">
+          <h2 className="adm-steps-title">{t('ভর্তি প্রক্রিয়া')}</h2>
+          <div className="adm-steps-card">
+            {stepsToShow.map((text, i) => (
+              <div className="adm-step" key={i}>
+                <span className="adm-check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </span>
+                <span className="adm-step-text">{text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="pub-section div-detail">
         <h2>{t('কোর্স ও শ্রেণি')}</h2>
         {d.key === 'coaching' ? (
           <div className="batch-wrap">
