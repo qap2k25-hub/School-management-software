@@ -889,7 +889,7 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .testi-stars svg { width: 26px; height: 26px; display: block; }
 .testi-heading { text-align: center; color: #fff; font-size: 34px; line-height: 1.45; font-weight: 800; margin: 0 auto 28px; padding: 0 20px; max-width: 900px; }
 .testi-grad { background: linear-gradient(90deg, #38bdf8, #22d3ee); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
-.testi-track { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; padding: 6px 0 10px; cursor: grab; touch-action: pan-x; }
+.testi-track { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -ms-overflow-style: none; padding: 6px 0 10px; cursor: grab; touch-action: pan-x pan-y; }
 .testi-track::-webkit-scrollbar { display: none; }
 .testi-track:active { cursor: grabbing; }
 .testi-card { flex: 0 0 370px; max-width: 370px; min-height: 330px; border-radius: 32px; padding: 28px 30px; display: flex; flex-direction: column; scroll-snap-align: start; box-sizing: border-box; }
