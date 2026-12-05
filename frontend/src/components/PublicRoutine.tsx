@@ -56,6 +56,17 @@ export default function PublicRoutine() {
     };
   }, []);
 
+  // A class pill on the coaching division page can select this class:
+  // the page dispatches 'qap:routine-class' with the class key.
+  useEffect(() => {
+    const onSel = (e: Event) => {
+      const cls = (e as CustomEvent<string>).detail;
+      if (typeof cls === 'string' && (CLASS_ORDER as readonly string[]).includes(cls)) setSelClass(cls);
+    };
+    window.addEventListener('qap:routine-class', onSel);
+    return () => window.removeEventListener('qap:routine-class', onSel);
+  }, []);
+
   // Fit-to-width: scale the routine sheet down on narrow screens (phones)
   // so the whole sheet is visible with nothing cut off — same behaviour as
   // the management routine page. Desktop is untouched (scale 1).

@@ -787,6 +787,31 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .class-en { font-size: 13px; color: #999db2; }
 .class-fee { font-size: 17px; font-weight: 800; color: var(--cc); margin-top: 6px; }
 .class-fee small { font-weight: 600; font-size: 13px; color: #999db2; }
+/* Coaching "কোর্স ও শ্রেণি" — 10MS-style batch cards in QAP theme:
+   two-colour gradients (navy into green / navy into gold) on a
+   near-black panel. Tapping a class pill shows that class's routine. */
+.batch-wrap { background: #0b0b0b; border: 1px solid #232838; border-radius: 20px; padding: 22px 16px 20px; }
+.batch-sub { text-align: center; color: #b0b0b0; margin: 0 0 18px; font-size: 15px; }
+.batch-cards { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.batch-card { border-radius: 24px; padding: 20px; color: #fff; }
+.batch-green { background: linear-gradient(150deg, #141c47 0%, #193a6b 42%, #157347 72%, #1cab55 100%); }
+.batch-gold { background: linear-gradient(150deg, #141c47 0%, #193a6b 42%, #8a6d1f 72%, #d4af37 100%); }
+.batch-title { margin: 0; font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.batch-sub2 { margin: 4px 0 0; color: rgba(255,255,255,.85); font-size: 15px; }
+.batch-fee { margin: 8px 0 0; color: rgba(255,255,255,.9); font-size: 14px; }
+.batch-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px; }
+.batch-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(8,12,32,.55); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.batch-pill:hover { background: rgba(8,12,32,.72); }
+.batch-pill:active { transform: scale(.98); }
+.batch-chev { display: inline-flex; flex-shrink: 0; }
+.batch-chev svg { width: 16px; height: 16px; display: block; }
+@media (min-width: 768px) {
+  .batch-cards { grid-template-columns: 1fr 1fr; }
+  .batch-wrap { padding: 28px 24px 24px; }
+}
+@media (max-width: 380px) {
+  .batch-pill { font-size: 14px; padding: 10px 8px; }
+}
 .class-subjects { font-size: 13px; color: #999db2; }
 .feat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .feat-card { background: #141c47; border: 1px solid #2a3f5f; border-radius: 14px; padding: 18px; }

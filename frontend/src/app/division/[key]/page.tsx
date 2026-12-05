@@ -9,11 +9,10 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
 
-// Book icon — same as the homepage class cards.
-const icBook = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 6.5C10.5 4.8 8 4 4.5 4v13c3.5 0 6 .8 7.5 2.5C13.5 17.8 16 17 19.5 17V4c-3.5 0-6 .8-7.5 2.5z" />
-    <path d="M12 6.5v13" />
+// Right chevron for the batch-card class pills.
+const icChevron = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="9 18 15 12 9 6" />
   </svg>
 );
 
@@ -34,6 +33,19 @@ const COACHING_EN: Record<string, string> = {
   'অষ্টম শ্রেণি': 'Eight',
   'নবম শ্রেণি': 'Nine',
   'দশম শ্রেণি': 'Ten',
+};
+
+// Batch-card groups (coaching "কোর্স ও শ্রেণি"): classes 5-8 in the
+// green-gradient card, 9-10 (SSC) in the gold-gradient card.
+const BATCH_A: string[] = ['Five', 'Six', 'Seven', 'Eight'];
+const BATCH_B: string[] = ['Nine', 'Ten'];
+
+// Fee range of a group, from the division data (keeps the batch cards in
+// sync with the course fees): a single fee when all are equal.
+const feeRange = (fees: (string | undefined)[]): string => {
+  const f = fees.filter(Boolean) as string[];
+  if (f.length === 0) return '';
+  return f[0] === f[f.length - 1] ? f[0] : f[0] + ' – ' + f[f.length - 1];
 };
 
 // Public division detail page — opened by tapping a division card on the
@@ -73,6 +85,27 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   }
 
   const others = DIVISION_ORDER.filter((k) => k !== d.key);
+
+  // Tapping a class pill selects that class's routine and scrolls to the
+  // "ক্লাসের রুটিন" section — PublicRoutine listens for this event.
+  const showRoutineFor = (clsEn: string) => {
+    window.dispatchEvent(new CustomEvent('qap:routine-class', { detail: clsEn }));
+    document.getElementById('routine')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const courseFor = (clsEn: string) => d.courses.find((c) => COACHING_EN[c.name] === clsEn);
+  const batchPills = (keys: string[]) =>
+    keys.map((k) => {
+      const c = courseFor(k);
+      if (!c) return null;
+      return (
+        <button type="button" key={k} className="batch-pill" onClick={() => showRoutineFor(k)}>
+          <span>{c.name}</span>
+          <span className="batch-chev" aria-hidden="true">
+            {icChevron}
+          </span>
+        </button>
+      );
+    });
 
   return (
     <div className="pub">
@@ -125,19 +158,25 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
         <h2>{t('কোর্স ও শ্রেণি')}</h2>
         {d.key === 'coaching' ? (
-          <div className="class-grid">
-            {d.courses.map((c, i) => (
-              <div className={`class-card cc-${i}`} key={i}>
-                <span className="class-ic" aria-hidden="true">{icBook}</span>
-                <span className="class-name">{c.name}</span>
-                <span className="class-en">{COACHING_EN[c.name] || ''}</span>
-                {c.fee && (
-                  <span className="class-fee">
-                    {c.fee} <small>/ {t('প্রতি মাসে')}</small>
-                  </span>
-                )}
+          <div className="batch-wrap">
+            <p className="batch-sub">{t('পঞ্চম শ্রেণি থেকে দশম শ্রেণি পর্যন্ত')}</p>
+            <div className="batch-cards">
+              <div className="batch-card batch-green">
+                <h3 className="batch-title">{t('ক্লাস ৫-৮')}</h3>
+                <p className="batch-fee">
+                  {t('মাসিক বেতন')} {feeRange(BATCH_A.map((k) => courseFor(k)?.fee))}
+                </p>
+                <div className="batch-pills">{batchPills(BATCH_A)}</div>
               </div>
-            ))}
+              <div className="batch-card batch-gold">
+                <h3 className="batch-title">{t('এসএসসি')}</h3>
+                <p className="batch-sub2">{t('নবম–দশম শ্রেণি')}</p>
+                <p className="batch-fee">
+                  {t('মাসিক বেতন')} {feeRange(BATCH_B.map((k) => courseFor(k)?.fee))}
+                </p>
+                <div className="batch-pills">{batchPills(BATCH_B)}</div>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="div-course-grid">
