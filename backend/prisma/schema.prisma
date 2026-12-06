@@ -338,6 +338,66 @@ model AdmissionStep {
   updatedAt DateTime @updatedAt
 }
 
+// Per-division public-page content (admin-customizable from
+// /division-customize, one row / list per division). The public division
+// page reads these from /api/public/division-content?division= and falls
+// back to the hardcoded values in frontend/src/lib/divisions.ts when a
+// division has no rows. Seeded from divisions.ts. The admission steps
+// live in their own model (AdmissionStep) and are NOT duplicated here.
+// DivisionInfo.img is either a /divisions/*.webp path or a base64 data URL
+// (uploaded photo, ≤1MB, same approach as Banner/Event images).
+model DivisionInfo {
+  id        Int      @id @default(autoincrement())
+  division  String   @unique // 'coaching' | 'madrasa' | 'quran' | 'computer'
+  name      String
+  sub       String   @default("")
+  tagline   String   @default("")
+  about     String   @default("")
+  dates     String   @default("") // ভর্তির তারিখ
+  schedule  String   @default("") // ক্লাসের সময়
+  img       String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// প্রয়োজনীয় কাগজপত্র — one item per row, per division, admin order.
+model DivisionDoc {
+  id        Int      @id @default(autoincrement())
+  division  String
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// কোর্স ও শ্রেণি — one course per row, per division. Coaching's batch
+// cards read their class fees from these rows too (via courseFor).
+model DivisionCourse {
+  id        Int      @id @default(autoincrement())
+  division  String
+  name      String
+  detail    String   @default("")
+  fee       String   @default("") // e.g. "৳৫০০"; empty = no fee shown
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// আমাদের বৈশিষ্ট্য — one feature per row, per division. title is
+// optional (some features are text-only); shown as "title — text".
+model DivisionFeature {
+  id        Int      @id @default(autoincrement())
+  division  String
+  title     String   @default("")
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // Event photos shown in the homepage Events marquee (below the notice
 // board, above the testimonials). Two rows of photos scroll forever in
 // opposite directions, like Ten Minute School's gallery wall. The admin

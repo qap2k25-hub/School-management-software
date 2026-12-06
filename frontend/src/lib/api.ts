@@ -68,6 +68,8 @@ export const api = {
   publicEvents: () => call<PublicEvent[]>('/api/public/events'),
   publicAdmissionSteps: (division: string) =>
     call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
+  publicDivisionContent: (division: string) =>
+    call<PublicDivisionContent>(`/api/public/division-content?division=${encodeURIComponent(division)}`),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
@@ -121,6 +123,36 @@ export const api = {
   updateAdmissionStep: (id: number, body: Partial<AdmissionStepInput>) =>
     call<{ row: number }>(`/api/admission-steps/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteAdmissionStep: (id: number) => call<{ deleted: boolean }>(`/api/admission-steps/${id}`, { method: 'DELETE' }),
+
+  // ---- Division content (admin) ----
+  // Per-division public-page content (info, docs, courses, features),
+  // edited from /division-customize. The public page reads it from
+  // /api/public/division-content?division= and falls back to divisions.ts.
+  getDivisionInfo: (division: string) =>
+    call<DivisionInfoAdmin | null>(`/api/division-info?division=${encodeURIComponent(division)}`),
+  saveDivisionInfo: (body: DivisionInfoInput) =>
+    call<{ row: number; id: number }>('/api/division-info', { method: 'PUT', body: JSON.stringify(body) }),
+  listDivisionDocs: (division: string) =>
+    call<DivisionDocAdmin[]>(`/api/division-docs?division=${encodeURIComponent(division)}`),
+  createDivisionDoc: (body: DivisionDocInput) =>
+    call<{ row: number; id: number }>('/api/division-docs', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionDoc: (id: number, body: Partial<DivisionDocInput>) =>
+    call<{ row: number }>(`/api/division-docs/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionDoc: (id: number) => call<{ deleted: boolean }>(`/api/division-docs/${id}`, { method: 'DELETE' }),
+  listDivisionCourses: (division: string) =>
+    call<DivisionCourseAdmin[]>(`/api/division-courses?division=${encodeURIComponent(division)}`),
+  createDivisionCourse: (body: DivisionCourseInput) =>
+    call<{ row: number; id: number }>('/api/division-courses', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionCourse: (id: number, body: Partial<DivisionCourseInput>) =>
+    call<{ row: number }>(`/api/division-courses/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionCourse: (id: number) => call<{ deleted: boolean }>(`/api/division-courses/${id}`, { method: 'DELETE' }),
+  listDivisionFeatures: (division: string) =>
+    call<DivisionFeatureAdmin[]>(`/api/division-features?division=${encodeURIComponent(division)}`),
+  createDivisionFeature: (body: DivisionFeatureInput) =>
+    call<{ row: number; id: number }>('/api/division-features', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionFeature: (id: number, body: Partial<DivisionFeatureInput>) =>
+    call<{ row: number }>(`/api/division-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionFeature: (id: number) => call<{ deleted: boolean }>(`/api/division-features/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -418,6 +450,134 @@ export interface AdmissionStepAdmin {
 
 export interface AdmissionStepInput {
   division: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Division content — per-division public-page content (info, docs,
+// courses, features), edited from /division-customize. The public page
+// reads it from /api/public/division-content?division= and falls back to
+// the hardcoded values in divisions.ts when a division has no rows.
+export interface PublicDivisionInfo {
+  id: number;
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface PublicDivisionDoc {
+  id: number;
+  division: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionCourse {
+  id: number;
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionFeature {
+  id: number;
+  division: string;
+  title: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionContent {
+  info: PublicDivisionInfo | null;
+  docs: PublicDivisionDoc[];
+  courses: PublicDivisionCourse[];
+  features: PublicDivisionFeature[];
+}
+
+export interface DivisionInfoAdmin {
+  row: number;
+  id: number;
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface DivisionInfoInput {
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface DivisionDocAdmin {
+  row: number;
+  id: number;
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionDocInput {
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface DivisionCourseAdmin {
+  row: number;
+  id: number;
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionCourseInput {
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface DivisionFeatureAdmin {
+  row: number;
+  id: number;
+  division: string;
+  title: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionFeatureInput {
+  division: string;
+  title: string;
   text: string;
   active: boolean;
   sortOrder?: number;

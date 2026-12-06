@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, type PublicInfo } from '@/lib/api';
+import { api, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
@@ -76,6 +76,20 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     };
   }, [params.key]);
 
+  // Division content (info, docs, courses, features) — from the admin
+  // (/division-customize) via the public API; null = no rows for this
+  // division, so the hardcoded values from divisions.ts are shown instead.
+  const [divContent, setDivContent] = useState<PublicDivisionContent | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.publicDivisionContent(params.key).then((r) => {
+      if (alive && r.ok) setDivContent(r.data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [params.key]);
+
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
   const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
   const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
@@ -108,13 +122,35 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       ? admSteps
       : d.steps.map((s) => `${s.title} — ${s.text}`);
 
+  // Division content: the admin's values when the API returned any,
+  // otherwise the hardcoded values from divisions.ts. An empty admin
+  // field falls back to the hardcoded one too.
+  const dcInfo = divContent?.info ?? null;
+  const divName = dcInfo?.name || d.name;
+  const divSub = dcInfo?.sub || d.sub;
+  const divTagline = dcInfo?.tagline || d.tagline;
+  const divImg = dcInfo?.img || d.img;
+  const divAbout = dcInfo?.about || d.about;
+  const divDates = dcInfo?.dates || d.dates;
+  const divSchedule = dcInfo?.schedule || d.schedule;
+  const docsToShow =
+    divContent && divContent.docs.length ? divContent.docs.map((x) => x.text) : d.docs;
+  const coursesToShow =
+    divContent && divContent.courses.length
+      ? divContent.courses.map((c) => ({ name: c.name, detail: c.detail, fee: c.fee || undefined }))
+      : d.courses;
+  const featuresToShow =
+    divContent && divContent.features.length
+      ? divContent.features.map((f) => ({ title: f.title || undefined, text: f.text }))
+      : d.features;
+
   // Tapping a class pill selects that class's routine and scrolls to the
   // "ক্লাসের রুটিন" section — PublicRoutine listens for this event.
   const showRoutineFor = (clsEn: string) => {
     window.dispatchEvent(new CustomEvent('qap:routine-class', { detail: clsEn }));
     document.getElementById('routine')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  const courseFor = (clsEn: string) => d.courses.find((c) => COACHING_EN[c.name] === clsEn);
+  const courseFor = (clsEn: string) => coursesToShow.find((c) => COACHING_EN[c.name] === clsEn);
   const batchPills = (keys: string[]) =>
     keys.map((k) => {
       const c = courseFor(k);
@@ -139,14 +175,14 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
       {/* Banner — division photo with the name overlaid. */}
       <section className="div-banner">
-        <img src={d.img} alt={d.name} />
+        <img src={divImg} alt={divName} />
         <div className="div-banner-shade" />
         <div className="div-banner-text">
           <span className="div-banner-badge">{t('ভর্তি চলছে')}</span>
           <h1>
-            {d.name} {d.sub}
+            {divName} {divSub}
           </h1>
-          <p>{d.tagline}</p>
+          <p>{divTagline}</p>
         </div>
       </section>
 
@@ -157,24 +193,24 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       </div>
 
       <section className="pub-section div-detail">
-        <p className="div-about">{d.about}</p>
+        <p className="div-about">{divAbout}</p>
 
         <h2>{t('ভর্তির তথ্য')}</h2>
         <div className="div-card">
           <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
           <ul className="div-list">
-            {d.docs.map((doc, i) => (
+            {docsToShow.map((doc, i) => (
               <li key={i}>{doc}</li>
             ))}
           </ul>
-          <p className="muted">{t('ভর্তির তারিখ')}: {d.dates}</p>
+          <p className="muted">{t('ভর্তির তারিখ')}: {divDates}</p>
         </div>
 
       </section>
 
-      {/* ভর্তি প্রক্রিয়া — Ten Minute School checklist card (approved
-          mockup): a white full-width band, navy heading, one white rounded
-          card; each step is a green circled checkmark + flowing regular
+      {/* ভর্তি প্রক্রিয়া — dark navy card like the ভর্তির তথ্য card
+          above: white heading on the dark page, one navy rounded card;
+          each step is a white circled checkmark + flowing regular white
           text. No numbers, no bold titles. Steps come from the admin
           (/admission-steps); with no rows for this division the hardcoded
           steps from divisions.ts are shown. */}
@@ -221,7 +257,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           </div>
         ) : (
           <div className="div-course-grid">
-            {d.courses.map((c, i) => (
+            {coursesToShow.map((c, i) => (
               <div className="div-course-card" key={i}>
                 <b>{c.name}</b>
                 <p>{c.detail}</p>
@@ -238,11 +274,11 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           <p className="muted">{t('মাসিক ফি')}: {t('বিস্তারিত জানতে অফিসে যোগাযোগ করুন।')}</p>
         )}
 
-        {d.features && (
+        {featuresToShow && (
           <>
             <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
             <div className="feat-list">
-              {d.features.map((f, i) => (
+              {featuresToShow.map((f, i) => (
                 <div className="feat-item" key={i}>
                   <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
                   <p>
@@ -258,7 +294,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
         <h2>{t('ক্লাসের সময়')}</h2>
         <div className="div-card">
-          <p>{d.schedule}</p>
+          <p>{divSchedule}</p>
         </div>
 
         {d.key === 'coaching' && <PublicRoutine />}

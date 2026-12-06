@@ -731,20 +731,19 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .div-card h3 { margin: 0 0 10px; font-size: 17px; color: #fff; }
 .div-card p { margin: 8px 0 0; color: #dbe4f0; }
 .div-list { margin: 0; padding-left: 22px; line-height: 1.9; }
-/* ভর্তি প্রক্রিয়া — Ten Minute School checklist card (approved mockup):
-   a white full-width band on the dark division page, navy heading, one
-   white rounded card; each step is a green circled checkmark + flowing
-   regular text. No numbers, no bold. Colours are fixed (not theme
-   variables) so the band looks the same in light and dark mode, exactly
-   as approved. */
-.adm-steps-band { background: #ffffff; padding: 28px 0 32px; margin: 0 0 8px; }
+/* ভর্তি প্রক্রিয়া — dark navy card like the ভর্তির তথ্য card: white
+   heading on the dark division page, one navy rounded card; each step is
+   a white circled checkmark + flowing regular white text. No numbers,
+   no bold. Colours are fixed (not theme variables) so the card looks the
+   same in light and dark mode. */
+.adm-steps-band { background: transparent; padding: 0; margin: 0 0 8px; }
 .adm-steps-inner { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
-.adm-steps-title { font-size: 26px; font-weight: 800; color: #141c47; margin: 0 0 16px; }
-.adm-steps-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 24px; padding: 20px; display: grid; gap: 20px; }
+.adm-steps-title { font-size: 26px; font-weight: 800; color: #ffffff; margin: 0 0 16px; }
+.adm-steps-card { background: #141c47; border: 1px solid #2a3f5f; border-radius: 14px; padding: 20px; display: grid; gap: 20px; }
 .adm-step { display: flex; gap: 12px; align-items: flex-start; }
-.adm-check { flex: 0 0 auto; width: 28px; height: 28px; border: 2px solid #1cab55; border-radius: 50%; color: #1cab55; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.adm-check { flex: 0 0 auto; width: 28px; height: 28px; border: 2px solid #ffffff; border-radius: 50%; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
 .adm-check svg { width: 16px; height: 16px; }
-.adm-step-text { color: #111827; font-size: 16px; line-height: 1.7; }
+.adm-step-text { color: #ffffff; font-size: 16px; line-height: 1.7; }
 .div-course-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 10px 0 8px; }
 .div-course-card { background: #141c47; border: 1px solid #2a3f5f; border-top: 4px solid #1cab55; border-radius: 14px; padding: 16px; }
 .div-course-card b { font-size: 16px; color: #fff; }
@@ -1141,10 +1140,10 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-hero-arc { top: 210px; }
   .pub-section { padding: 28px 14px 4px; }
   .pub-section h2 { font-size: 20px; }
-  .adm-steps-band { padding: 22px 0 26px; }
+  .adm-steps-band { padding: 0; }
   .adm-steps-inner { padding: 0 14px; }
   .adm-steps-title { font-size: 22px; margin-bottom: 12px; }
-  .adm-steps-card { padding: 16px; gap: 16px; border-radius: 20px; }
+  .adm-steps-card { padding: 16px; gap: 16px; border-radius: 14px; }
   .adm-step-text { font-size: 15px; }
   .feat-grid { grid-template-columns: 1fr; }
   .pub-hero-cta-call { font-size: 14px; padding: 12px 18px; }

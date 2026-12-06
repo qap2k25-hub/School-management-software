@@ -118,6 +118,49 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
   }))));
 }));
 
+// Public division content for a division's public page — one combined
+// call: the division's info row (or null), active docs, active courses
+// and active features, all in admin order. Edited from
+// /division-customize. With no rows for a division the public page falls
+// back to the hardcoded values in divisions.ts. (The admission steps have
+// their own endpoint above; teachers and routine are separate too.)
+publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
+  const division = s(req.query.division);
+  const [info, docs, courses, features] = await Promise.all([
+    division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
+    prisma.divisionDoc.findMany({
+      where: { active: true, ...(division ? { division } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.divisionCourse.findMany({
+      where: { active: true, ...(division ? { division } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.divisionFeature.findMany({
+      where: { active: true, ...(division ? { division } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+  res.json(ok({
+    info: info
+      ? {
+          id: info.id, division: s(info.division), name: s(info.name), sub: s(info.sub),
+          tagline: s(info.tagline), about: s(info.about), dates: s(info.dates),
+          schedule: s(info.schedule), img: s(info.img),
+        }
+      : null,
+    docs: docs.map((r) => ({ id: r.id, division: s(r.division), text: s(r.text), sortOrder: r.sortOrder, active: r.active })),
+    courses: courses.map((r) => ({
+      id: r.id, division: s(r.division), name: s(r.name), detail: s(r.detail),
+      fee: s(r.fee), sortOrder: r.sortOrder, active: r.active,
+    })),
+    features: features.map((r) => ({
+      id: r.id, division: s(r.division), title: s(r.title), text: s(r.text),
+      sortOrder: r.sortOrder, active: r.active,
+    })),
+  }));
+}));
+
 // Public active banner for the homepage (uploaded from the admin banners
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.
