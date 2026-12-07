@@ -1229,7 +1229,7 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .login-back { display: inline-block; margin-top: 16px; font-size: 14px; text-decoration: none; }
 
 /* ---- Student dashboard (/student) ---- */
-.student-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; min-height: 100dvh; background: linear-gradient(180deg, #d8ece7 0%, #e3eef5 55%, #edf1f7 100%); }
+.student-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; min-height: 100dvh; background: linear-gradient(180deg, #cdeeda 0%, #d7e9fb 50%, #e6e2fb 100%); }
 .student-wrap h2 { font-size: 18px; margin: 0 0 12px; }
 .student-wrap label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
 .student-wrap input, .student-wrap select { width: 100%; box-sizing: border-box; }
@@ -1244,43 +1244,53 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
    measured to fit a 360px phone), no top header, edit section in its
    own panel below. The card stays a side-by-side row on phones; it
    only stacks below 340px. ---- */
-.student-ring-panel { border-radius: 20px; padding: 14px; position: relative; overflow: visible; }
+.student-ring-panel { border-radius: 20px; padding: 14px; position: relative; overflow: visible; background: linear-gradient(135deg, #c9f6e4 0%, #cfe6fd 50%, #e3dcfb 100%); border: 1px solid #c3d4e8; }
 .student-ring-card { display: flex; gap: 12px; align-items: center; }
 .student-ring { position: relative; width: 100px; height: 100px; flex: none; }
 .student-ring svg { display: block; }
 .student-ring-btn { background: none; border: 0; padding: 0; cursor: pointer; }
 .student-ring-cam { position: absolute; right: -2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2px solid #d7dee8; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 5px rgba(0,0,0,.2); }
 .student-ring-photo { position: absolute; top: 12px; left: 12px; width: 76px; height: 76px; border-radius: 50%; object-fit: cover; }
-.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #087868; }
+.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #0b3d5c, #087868); }
 .student-ring-info { flex: 1; min-width: 0; line-height: 1.35; }
 .student-ring-info p { margin: 0 0 3px; white-space: nowrap; }
 .student-ring-info p:last-child { margin-bottom: 0; }
-.student-ring-name { font-size: 24px; font-weight: 800; color: #111; line-height: 1.2; }
-.student-ring-sub { font-size: 14px; color: #5b6b82; }
-.student-ring-id { font-size: 16px; font-weight: 700; color: #128c7e; }
+.student-ring-name { font-size: 24px; font-weight: 800; color: #0b3d5c; line-height: 1.2; }
+.student-ring-sub { font-size: 14px; color: #44546a; }
+.student-ring-id { font-size: 16px; font-weight: 700; color: #0d7a5f; }
 .student-ring-pct { font-size: 15px; font-weight: 600; color: #1f2937; }
-.student-ring-pct b { color: #128c7e; font-weight: 800; }
-.student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 18px; background: #f0f0f0; border-radius: 12px; font-size: 16px; }
+.student-ring-pct b { color: #0d7a5f; font-weight: 800; }
+.student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 18px; background: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.9); border-radius: 12px; font-size: 16px; }
 .student-ring-due span { font-size: 18px; color: #111; }
 .student-ring-due b { font-size: 17px; }
-.student-ring-btns { display: flex; gap: 10px; margin-top: 16px; }
-.student-ring-btns .btn { flex: 1 1 0; min-width: 0; height: 56px; border-radius: 999px; font-size: 18px; font-weight: 700; background: #085850; color: #fff; border: 2px solid #085850; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; text-align: center; text-decoration: none; }
+.student-ring-btns { display: flex; gap: 6px; margin-top: 16px; }
+.student-ring-btns .btn { flex: 1 1 0; min-width: 0; border-radius: 999px; font-size: 15px; font-weight: 700; background: #085850; color: #fff; border: 2px solid transparent; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 0; white-space: nowrap; text-align: center; text-decoration: none; }
 .student-ring-btns .btn svg { flex: none; }
-.student-ring-btns .btn.secondary { background: #fff; color: #085850; }
-/* ---- Student hamburger menu (2026-12-07) ---- */
-.student-menu-wrap { position: relative; margin-bottom: 10px; }
-.student-menu-btn { width: 38px; height: 38px; border-radius: 10px; background: #eef2f5; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; font-family: inherit; }
-.student-menu-btn span { display: block; width: 18px; height: 2px; background: #193a6b; border-radius: 2px; }
-.student-menu { position: absolute; top: 46px; left: 0; z-index: 20; width: 220px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #d7dee8; border-radius: 14px; box-shadow: 0 8px 24px rgba(25,58,107,.18); }
+.student-ring-btns .btn-pay { background: linear-gradient(135deg, #00a884, #087868); box-shadow: 0 3px 8px rgba(0,168,132,.35); }
+.student-ring-btns .btn-routine { background: linear-gradient(135deg, #2196f3, #1565c0); box-shadow: 0 3px 8px rgba(33,150,243,.35); }
+.student-ring-btns .btn-chat { position: relative; background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 3px 8px rgba(139,92,246,.35); }
+.student-chat-badge { position: absolute; top: -7px; right: -4px; min-width: 22px; height: 22px; line-height: 22px; padding: 0 6px; border-radius: 999px; background: #e53935; color: #fff; font-size: 13px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); text-align: center; }
+.student-ring-btns .btn-notice { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 3px 8px rgba(245,158,11,.35); }
+/* ---- Student hamburger menu (2026-12-07) — top band (colorful, 2026-12-08):
+   the ☰ button sits on the gradient band with the dashboard title.
+   The panel keeps overflow: visible so the dropdown is never clipped;
+   the band gets its own rounded top corners instead. ---- */
+.student-menu-wrap { position: relative; margin: -14px -14px 10px; padding: 0 14px; height: 54px; display: flex; align-items: center; gap: 10px; background: linear-gradient(90deg, #0b3d5c 0%, #087868 55%, #00a884 100%); border-radius: 20px 20px 0 0; }
+.student-menu-title { font-size: 15px; font-weight: 700; color: #fff; }
+.student-menu-btn { width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,.22); border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; font-family: inherit; flex: none; }
+.student-menu-btn span { display: block; width: 18px; height: 2px; background: #fff; border-radius: 2px; }
+.student-menu { position: absolute; top: 64px; left: 14px; z-index: 20; width: 220px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #d7dee8; border-radius: 14px; box-shadow: 0 8px 24px rgba(25,58,107,.18); }
 .student-menu-item { display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box; padding: 12px 16px; background: #fff; border: 0; border-bottom: 1px solid #eef2f5; font-size: 16px; font-weight: 700; color: #111; cursor: pointer; text-align: left; font-family: inherit; }
 .student-menu-item:last-child { border-bottom: 0; }
 .student-menu-item span { color: #085850; }
+.student-menu-item-right { display: flex; align-items: center; gap: 8px; }
+.student-menu-item .student-menu-badge { min-width: 22px; height: 22px; line-height: 22px; padding: 0 6px; border-radius: 999px; background: #e53935; color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
 .student-ring-btns .btn:hover { filter: none; }
 @media (max-width: 340px) {
   .student-ring-card { flex-direction: column; text-align: center; }
   .student-ring-info { min-width: 0; }
   .student-ring-btns { flex-wrap: wrap; }
-  .student-ring-btns .btn { flex: 1 1 100%; }
+  .student-ring-btns .btn { flex: 1 1 calc(50% - 3px); }
 }
 .msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 

@@ -366,12 +366,18 @@ export default function StudentDashboardPage() {
             <span />
             <span />
           </button>
+          <span className="student-menu-title">{t('আমার ড্যাশবোর্ড')}</span>
           {menuOpen && (
             <nav className="student-menu" aria-label={t('মেনু')}>
               {menuItems.map((item) => (
                 <button key={item.id} type="button" className="student-menu-item" onClick={() => revealSection(item.key, item.id)}>
                   {t(item.label)}
-                  <span aria-hidden="true">›</span>
+                  <span className="student-menu-item-right">
+                    {item.key === 'chat' && unread > 0 && (
+                      <span className="student-menu-badge">{toBn(unread)}</span>
+                    )}
+                    <span aria-hidden="true">›</span>
+                  </span>
                 </button>
               ))}
             </nav>
@@ -385,13 +391,19 @@ export default function StudentDashboardPage() {
             aria-label={t('ছবি বদলান')}
           >
             <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label={t('ফি পরিশোধের হার')}>
-              <circle cx="50" cy="50" r="43" fill="none" stroke="#eef2f5" strokeWidth="9" />
+              <defs>
+                <linearGradient id="studentRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#00a884" />
+                  <stop offset="100%" stopColor="#0b3d5c" />
+                </linearGradient>
+              </defs>
+              <circle cx="50" cy="50" r="43" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="9" />
               <circle
                 cx="50"
                 cy="50"
                 r="43"
                 fill="none"
-                stroke="#00a884"
+                stroke="url(#studentRingGrad)"
                 strokeWidth="9"
                 strokeLinecap="round"
                 strokeDasharray={ringCirc}
@@ -450,36 +462,44 @@ export default function StudentDashboardPage() {
               <b style={{ color: '#8a6d00' }}>{t('পেমেন্ট অপেক্ষমাণ')}</b>
             </>
           ) : (
-            <b style={{ color: '#128c7e' }}>{t('সব ফি পরিশোধিত')}</b>
+            <b style={{ color: '#087868' }}>{t('সব ফি পরিশোধিত')}</b>
           )}
         </div>
         <div className="student-ring-btns">
           <button
             type="button"
-            className="btn"
+            className="btn btn-pay"
             disabled={!firstPayable}
             onClick={() => firstPayable && openPay(firstPayable.month)}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="2" y="6" width="20" height="12" rx="2" />
               <circle cx="12" cy="12" r="2.5" />
               <path d="M6 12h.01M18 12h.01" />
             </svg>
             {t('ফি দিন')}
           </button>
-          <button type="button" className="btn secondary" onClick={() => revealSection('routine', 'student-routine')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#085850" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <button type="button" className="btn btn-routine" onClick={() => revealSection('routine', 'student-routine')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="3" y="4" width="18" height="18" rx="2" />
               <path d="M16 2v4M8 2v4M3 10h18" />
             </svg>
             {t('রুটিন')}
           </button>
-          <Link href="/student/chat" className="btn secondary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#085850" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <Link href="/student/chat" className="btn btn-chat">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
             {t('চ্যাট')}
+            {unread > 0 && <span className="student-chat-badge">{toBn(unread)}</span>}
           </Link>
+          <button type="button" className="btn btn-notice" onClick={() => revealSection('notices', 'student-notices')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 11l18-6v14L3 14v-3z" />
+              <path d="M7 14v4a2 2 0 0 0 4 0v-3" />
+            </svg>
+            {t('নোটিশ')}
+          </button>
         </div>
       </section>
 
