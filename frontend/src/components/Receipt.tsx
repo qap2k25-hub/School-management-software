@@ -46,10 +46,6 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
             <td colSpan={3}>{r.studentNameEn}</td>
           </tr>
           <tr>
-            <td className="lbl">Student Name (Bn)</td>
-            <td colSpan={3}>{r.studentNameBn}</td>
-          </tr>
-          <tr>
             <td className="lbl">Student Unique ID Number</td>
             <td colSpan={3}>{r.uniqueId}</td>
           </tr>
@@ -75,9 +71,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           </tr>
           <tr>
             <td className="lbl">Paid Through</td>
-            <td>{r.paidThroughMonth || '-'}</td>
-            <td className="lbl">Paid Through (Bn)</td>
-            <td>{r.paidThroughMonthBn || '-'}</td>
+            <td colSpan={3}>{r.paidThroughMonth || '-'}</td>
           </tr>
         </tbody>
       </table>
@@ -103,7 +97,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           </tr>
         </tbody>
       </table>
-      <p style={{ fontSize: 12.5, margin: '8px 0' }}>
+      <p style={{ fontSize: 12, margin: '5px 0' }}>
         Amount in words: <b>{r.totalInWords}</b>
       </p>
       <div className="rc-foot">
@@ -122,8 +116,8 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
               </tr>
             </tbody>
           </table>
-          <div style={{ fontSize: 11, marginTop: 6 }}>Note: {r.note || '-'}</div>
-          <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 11, marginTop: 4 }}>Note: {r.note || '-'}</div>
+          <div style={{ marginTop: 10 }}>
             <span className="sig" style={{ display: 'inline-block' }}>
               Collector&apos;s Signature
             </span>
