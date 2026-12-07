@@ -2,8 +2,9 @@
 // Per-class GROUP chat: one room per class (classKey = Student.className,
 // e.g. 'Nine'). A student only ever reads/posts their own class's room —
 // the room is resolved from the session's student record, never from a
-// client-supplied classKey. Text only, max 1000 chars, ~1 message / 2s
-// per student. Refresh is 3-second polling, client-side, only while the
+// client-supplied classKey. Text (max 1000 chars), photos (base64 data
+// URL, max ~1MB, optional caption) and voice notes (base64 data URL,
+// max 120s) — mockup #5, 2026-12-07. ~1 message / 2s per student. Refresh is 3-second polling, client-side, only while the
 // chat view is open AND the tab is visible (Vercel Hobby allows 1M
 // function invocations/month — constant polling by many students would
 // burn it, so the client must pause on document hidden).
@@ -41,6 +42,15 @@ const classBn = (classKey: string): string => CLASS_BN[classKey] || classKey;
 const MESSAGE_LIMIT = 100;
 const MAX_TEXT_LEN = 1000;
 const POST_MIN_GAP_MS = 2000;
+// Chat media (mockup #5): base64 data URLs, same pattern as banners.ts.
+// ~1MB of image data ≈ 1.4M base64 chars; ~1.5MB of audio ≈ 2M chars
+// (a 120s voice note is well under that at phone recording bitrates).
+const MAX_IMAGE_B64_CHARS = 1400000;
+const MAX_AUDIO_B64_CHARS = 2000000;
+const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AUDIO_DATA_URL = /^data:audio\/(webm|mp4|mpeg|ogg);base64,[A-Za-z0-9+/=]+$/;
+const MAX_CAPTION_LEN = 500;
+const MAX_AUDIO_SECONDS = 120;
 // Presence windows (WhatsApp-style redesign): a classmate counts as
 // "online" when their last poll was within 15s; a typing flag expires
 // when it was set more than 5s ago (the client re-sends while typing).
@@ -109,6 +119,13 @@ const chatMessageOut = (m: MessageWithSender, meId: number, readBy = 0) => ({
   senderUniqueId: s(m.student?.uniqueId),
   mine: m.studentId === meId,
   text: s(m.text),
+  // Chat media (mockup #5): kind 'TEXT' | 'IMAGE' | 'AUDIO'. Text
+  // messages carry only text; image/voice messages carry a base64 data
+  // URL in mediaUrl (plus an optional caption / audioDuration).
+  kind: s(m.kind) || 'TEXT',
+  mediaUrl: s(m.mediaUrl),
+  caption: s(m.caption),
+  audioDuration: num(m.audioDuration),
   createdAt: m.createdAt.toISOString(),
   // Read receipt: how many classmates have read up to this message (the
   // sender themself never counts). The frontend shows blue ticks on the
@@ -178,13 +195,39 @@ chatRouter.get('/api/student/chat/messages', requireStudentAuth, asyncHandler(as
 
 // Post a message to the student's own class room, then push-notify every
 // subscribed classmate except the sender (best-effort — a failed push
-// never fails the send).
+// never fails the send). Accepts {text} (existing text flow, unchanged)
+// or {kind:'IMAGE', mediaUrl, caption?} / {kind:'AUDIO', mediaUrl,
+// audioDuration} (mockup #5). Media is a base64 data URL, same storage
+// pattern as directors/banners — no new service.
 chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(async (req, res) => {
   const st = sessionStudent(req);
   if (!s(st.className)) throw new Error('শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।');
+  const kind = s(req.body?.kind).toUpperCase() || 'TEXT';
+  if (kind !== 'TEXT' && kind !== 'IMAGE' && kind !== 'AUDIO') {
+    throw new Error('মেসেজের ধরন সঠিক নয়।');
+  }
+  // Validate the payload per kind before the throttle, so a rejected
+  // oversize upload does not burn the sender's 2s window.
   const text = s(req.body?.text).trim();
-  if (!text) throw new Error('মেসেজ লিখুন।');
-  if (text.length > MAX_TEXT_LEN) throw new Error('মেসেজ ১০০০ অক্ষরের বেশি হতে পারবে না।');
+  const mediaUrl = s(req.body?.mediaUrl);
+  const caption = s(req.body?.caption).trim();
+  const audioDuration = num(req.body?.audioDuration);
+  if (kind === 'TEXT') {
+    if (!text) throw new Error('মেসেজ লিখুন।');
+    if (text.length > MAX_TEXT_LEN) throw new Error('মেসেজ ১০০০ অক্ষরের বেশি হতে পারবে না।');
+  } else if (kind === 'IMAGE') {
+    if (!IMAGE_DATA_URL.test(mediaUrl) || mediaUrl.length > MAX_IMAGE_B64_CHARS) {
+      throw new Error('ছবিটি সঠিক নয় বা অনেক বড় — আবার চেষ্টা করুন।');
+    }
+    if (caption.length > MAX_CAPTION_LEN) throw new Error('ক্যাপশন ৫০০ অক্ষরের বেশি হতে পারবে না।');
+  } else {
+    if (!AUDIO_DATA_URL.test(mediaUrl) || mediaUrl.length > MAX_AUDIO_B64_CHARS) {
+      throw new Error('ভয়েস মেসেজটি সঠিক নয় বা অনেক বড় — আবার চেষ্টা করুন।');
+    }
+    if (audioDuration < 1 || audioDuration > MAX_AUDIO_SECONDS) {
+      throw new Error('ভয়েস মেসেজ ১–১২০ সেকেন্ডের মধ্যে হতে হবে।');
+    }
+  }
   const now = Date.now();
   const last = lastPostAt.get(st.id) || 0;
   if (now - last < POST_MIN_GAP_MS) {
@@ -192,7 +235,17 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
   }
   lastPostAt.set(st.id, now);
   const created = await prisma.chatMessage.create({
-    data: { classKey: st.className, studentId: st.id, text },
+    data: {
+      classKey: st.className,
+      studentId: st.id,
+      // Media messages carry no text body — the caption (image) or the
+      // duration (audio) is stored in its own column.
+      text: kind === 'TEXT' ? text : '',
+      kind,
+      mediaUrl: kind === 'TEXT' ? null : mediaUrl,
+      caption: kind === 'IMAGE' && caption ? caption : null,
+      audioDuration: kind === 'AUDIO' ? audioDuration : null,
+    },
     include: { student: { select: { name: true, uniqueId: true } } },
   });
   // The sender is online, and they are no longer typing once sent.
@@ -217,7 +270,16 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
         /* skip a malformed subscription row */
       }
     }
-    const snippet = text.length > 120 ? text.slice(0, 120) + '…' : text;
+    // Push text: text messages show a snippet; photos show "📷 ছবি"
+    // (+ caption snippet); voice shows "🎙️ ভয়েস মেসেজ".
+    const snippet =
+      kind === 'IMAGE'
+        ? `📷 ছবি${caption ? `: ${caption.length > 100 ? caption.slice(0, 100) + '…' : caption}` : ''}`
+        : kind === 'AUDIO'
+          ? '🎙️ ভয়েস মেসেজ'
+          : text.length > 120
+            ? text.slice(0, 120) + '…'
+            : text;
     await sendChatPush(targets, {
       title: `ক্লাস চ্যাট — ${classBn(st.className)} শ্রেণি`,
       body: `${st.name}: ${snippet}`,
@@ -346,7 +408,15 @@ chatRouter.get('/api/admin/chats', adminGuard, asyncHandler(async (_req, res) =>
     out.push({
       classKey,
       messageCount,
-      latestText: latest ? s(latest.text) : '',
+      // Latest-message preview: media messages show a label, not the
+      // (empty) text body.
+      latestText: latest
+        ? latest.kind === 'IMAGE'
+          ? '📷 ছবি'
+          : latest.kind === 'AUDIO'
+            ? '🎙️ ভয়েস মেসেজ'
+            : s(latest.text)
+        : '',
       latestSenderName: latest ? s(latest.student?.name) : '',
       latestCreatedAt: latest ? latest.createdAt.toISOString() : '',
     });

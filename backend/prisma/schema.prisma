@@ -680,6 +680,14 @@ model ChatMessage {
   studentId Int
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   text      String
+  // Chat media (mockup #5, 2026-12-07): 'TEXT' | 'IMAGE' | 'AUDIO'.
+  // mediaUrl is a base64 data URL (image jpeg/png/webp, audio
+  // webm/mp4/mpeg/ogg); caption is an optional photo caption;
+  // audioDuration is the voice length in whole seconds (1-120).
+  kind      String   @default("TEXT")
+  mediaUrl  String?
+  caption   String?
+  audioDuration Int?
   createdAt DateTime @default(now())
 
   @@index([classKey, createdAt])

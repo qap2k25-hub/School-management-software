@@ -16,12 +16,16 @@ import styles from './chat.module.css';
 // message visible). Nothing sits below the chat: the notification
 // controls live on the student dashboard instead.
 // Green header (#075E54) with the class avatar + online count, chat
-// background #ECE5DD, white bubbles for classmates (name in a stable
+// background #ECE5DD with a faint centred QAP logo watermark (original
+// colours, mockup #5), white bubbles for classmates (name in a stable
 // colour per student), green #DCF8C6 bubbles for my own messages with
 // read ticks (✓ sending, ✓✓ gray delivered, ✓✓ blue #53bdeb once at
 // least one classmate has read it), date chips (আজ / গতকাল / date),
-// typing indicator, and a WhatsApp-like input bar (+ for photos —
-// coming soon, mic when empty — voice coming soon).
+// typing indicator, and a WhatsApp-like input bar (+ opens the photo
+// picker — camera/gallery, client-compressed; mic records a voice note
+// up to 120s). Photo bubbles show the image (tap for full size) with an
+// optional caption; voice bubbles have a custom player (play/pause,
+// waveform, progress bar, current/total time).
 // Refresh is 3-second polling, ONLY while this view is open AND the tab
 // is visible (visibilitychange pauses it — Vercel Hobby allows 1M
 // function invocations/month, so idle polling must not burn the quota).
@@ -107,6 +111,144 @@ function mergeMessages(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessag
   return changed ? next : prev;
 }
 
+// ---- Chat media (mockup #5) ----
+
+// Voice duration as "০:১২" (Bengali digits, m:ss).
+function formatVoiceTime(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return toBn(`${m}:${r < 10 ? '0' : ''}${r}`);
+}
+
+// Fixed waveform bar heights (decorative — the progress bar below the
+// waveform is what tracks playback).
+const WAVE_BARS = [8, 16, 11, 20, 13, 22, 9, 17, 12, 19, 7, 14, 18, 10, 21, 15, 8, 13, 20, 11];
+
+// Voice-note player bubble: play/pause, waveform bars (played part in
+// solid green), a progress bar that fills while playing, and
+// current/total time. The <audio> element itself is hidden.
+function VoicePlayer({ src, duration, mine }: { src: string; duration: number; mine: boolean }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const total = duration > 0 ? duration : 0;
+  const progress = total > 0 ? Math.min(100, (current / total) * 100) : 0;
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    if (playing) a.pause();
+    else void a.play().catch(() => {});
+  };
+  return (
+    <div className={styles.voice}>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onTimeUpdate={() => {
+          const a = audioRef.current;
+          if (a) setCurrent(a.currentTime);
+        }}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrent(0);
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <div className={styles.voiceRow}>
+        <button
+          type="button"
+          className={mine ? styles.voicePlay : styles.voicePlayOther}
+          onClick={toggle}
+          aria-label={playing ? 'থামান' : 'শুনুন'}
+        >
+          {playing ? (
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+            </svg>
+          ) : (
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 3l16 9-16 9z" />
+            </svg>
+          )}
+        </button>
+        <span className={styles.wave} aria-hidden="true">
+          {WAVE_BARS.map((h, i) => {
+            const played = (i / WAVE_BARS.length) * 100 <= progress;
+            return (
+              <i
+                key={i}
+                style={{
+                  height: `${h}px`,
+                  background: mine
+                    ? played
+                      ? '#075e54'
+                      : 'rgba(7, 94, 84, 0.3)'
+                    : played
+                      ? '#00a884'
+                      : 'rgba(0, 168, 132, 0.3)',
+                }}
+              />
+            );
+          })}
+        </span>
+      </div>
+      <div className={styles.voiceProgress} aria-hidden="true">
+        <i style={{ width: `${progress}%` }} />
+      </div>
+      <div className={styles.voiceTime}>
+        {formatVoiceTime(current)}
+        {total > 0 ? ` / ${formatVoiceTime(total)}` : ''}
+      </div>
+    </div>
+  );
+}
+
+// Pick the best MediaRecorder mime type: iOS Safari records audio/mp4,
+// Android Chrome records audio/webm. Falls back to the browser default.
+function pickMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined') return undefined;
+  for (const t of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']) {
+    try {
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    } catch {
+      /* try the next one */
+    }
+  }
+  return undefined;
+}
+
+const MAX_PHOTO_PX = 1024;
+const MAX_VOICE_SECONDS = 120;
+
+// Compress a picked photo client-side (max 1024px on the long side,
+// JPEG 0.8) so the upload stays well under the ~1MB server cap.
+async function compressImage(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('ছবিটি খোলা যায়নি।'));
+      el.src = url;
+    });
+    const scale = Math.min(1, MAX_PHOTO_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('ছবি প্রসেস করা যায়নি।');
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', 0.8);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export default function StudentChatPage() {
   const router = useRouter();
   const { t } = useLang();
@@ -129,6 +271,12 @@ export default function StudentChatPage() {
   const [typingNames, setTypingNames] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [note, setNote] = useState('');
+  // Chat media (mockup #5): picked-photo preview (data URL + caption)
+  // and the full-size image overlay; recording state for voice notes.
+  const [photoPreview, setPhotoPreview] = useState<{ dataUrl: string; caption: string } | null>(null);
+  const [fullImage, setFullImage] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recSecs, setRecSecs] = useState(0);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const maxIdRef = useRef(0);
@@ -138,6 +286,14 @@ export default function StudentChatPage() {
   const typingRef = useRef(false);
   const lastTypingAtRef = useRef(0);
   const noteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const recRef = useRef<{
+    recorder: MediaRecorder;
+    stream: MediaStream;
+    chunks: Blob[];
+    timer: ReturnType<typeof setInterval> | null;
+    secs: number;
+  } | null>(null);
 
   const markRead = useCallback((maxId: number) => {
     if (maxId <= 0 || maxId <= markedRef.current) return;
@@ -197,6 +353,13 @@ export default function StudentChatPage() {
     return () => {
       mountedRef.current = false;
       if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+      // Never leave the mic running if the page unmounts mid-recording.
+      const rec = recRef.current;
+      if (rec) {
+        if (rec.timer) clearInterval(rec.timer);
+        rec.stream.getTracks().forEach((tr) => tr.stop());
+        recRef.current = null;
+      }
     };
   }, []);
 
@@ -337,6 +500,7 @@ export default function StudentChatPage() {
       senderUniqueId: student.uniqueId,
       mine: true,
       text: value,
+      kind: 'TEXT',
       createdAt: new Date().toISOString(),
       readBy: 0,
       status: 'sending',
@@ -364,6 +528,169 @@ export default function StudentChatPage() {
     }
     nearBottomRef.current = true;
     setTimeout(scrollToBottom, 0);
+  };
+
+  // Send a photo or voice note — same optimistic flow as text: show the
+  // bubble immediately with a gray tick, replace it on confirm, remove
+  // it on failure.
+  const sendMedia = async (
+    kind: 'IMAGE' | 'AUDIO',
+    mediaUrl: string,
+    caption?: string,
+    audioDuration?: number,
+  ) => {
+    if (sending || !student) return;
+    stopTyping();
+    setSending(true);
+    setSendErr('');
+    const tempId = -Date.now();
+    const temp: ChatMessage = {
+      id: tempId,
+      classKey: student.className,
+      senderId: student.row,
+      senderName: student.name,
+      senderUniqueId: student.uniqueId,
+      mine: true,
+      text: '',
+      kind,
+      mediaUrl,
+      caption,
+      audioDuration,
+      createdAt: new Date().toISOString(),
+      readBy: 0,
+      status: 'sending',
+    };
+    setMessages((prev) => [...prev, temp]);
+    nearBottomRef.current = true;
+    setTimeout(scrollToBottom, 0);
+    const r = await api.chatSendMedia(kind, mediaUrl, caption, audioDuration);
+    setSending(false);
+    if (!mountedRef.current) return;
+    if (!r.ok) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setSendErr(r.error);
+      return;
+    }
+    setMessages((prev) => {
+      const withoutTemp = prev.filter((m) => m.id !== tempId);
+      if (withoutTemp.some((m) => m.id === r.data.message.id)) return withoutTemp;
+      return [...withoutTemp, r.data.message].sort((a, b) => a.id - b.id);
+    });
+    if (r.data.message.id > maxIdRef.current) {
+      maxIdRef.current = r.data.message.id;
+      markRead(r.data.message.id);
+    }
+    nearBottomRef.current = true;
+    setTimeout(scrollToBottom, 0);
+  };
+
+  // Photo picker: compress the picked image, then show the preview bar
+  // (thumbnail + optional caption + Send/Cancel).
+  const onPhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showNote(t('শুধু ছবি পাঠানো যায়।'));
+      return;
+    }
+    try {
+      const dataUrl = await compressImage(file);
+      setPhotoPreview({ dataUrl, caption: '' });
+    } catch {
+      showNote(t('ছবিটি প্রসেস করা যায়নি — আবার চেষ্টা করুন।'));
+    }
+  };
+
+  const sendPhotoPreview = () => {
+    if (!photoPreview || sending) return;
+    const { dataUrl, caption } = photoPreview;
+    setPhotoPreview(null);
+    void sendMedia('IMAGE', dataUrl, caption.trim() || undefined);
+  };
+
+  // Voice recording: request the mic, record with MediaRecorder, stop
+  // with Send (or Cancel to discard). Auto-stops at 120s and sends.
+  const stopRecording = useCallback(
+    (sendIt: boolean) => {
+      const rec = recRef.current;
+      if (!rec) return;
+      recRef.current = null;
+      if (rec.timer) clearInterval(rec.timer);
+      setRecording(false);
+      // Stop the mic tracks at once so the mic indicator turns off.
+      rec.stream.getTracks().forEach((tr) => tr.stop());
+      rec.recorder.onstop = () => {
+        if (!sendIt) return;
+        const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || undefined });
+        if (blob.size === 0) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          if (dataUrl) void sendMedia('AUDIO', dataUrl, undefined, Math.max(1, rec.secs));
+        };
+        reader.readAsDataURL(blob);
+      };
+      try {
+        rec.recorder.stop();
+      } catch {
+        /* already stopped */
+      }
+    },
+    [sendMedia],
+  );
+
+  const startRecording = async () => {
+    if (recording || sending) return;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      showNote(t('এই ব্রাউজারে ভয়েস রেকর্ড করা যাবে না।'));
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      // Permission denied (or no mic): a short note, never a crash.
+      showNote(t('মাইক্রোফোনের অনুমতি পাওয়া যায়নি — ফোনের সেটিংস থেকে অনুমতি দিন।'));
+      return;
+    }
+    const mimeType = pickMimeType();
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((tr) => tr.stop());
+      showNote(t('ভয়েস রেকর্ড শুরু করা যায়নি।'));
+      return;
+    }
+    const rec = {
+      recorder,
+      stream,
+      chunks: [] as Blob[],
+      timer: null as ReturnType<typeof setInterval> | null,
+      secs: 0,
+    };
+    recorder.ondataavailable = (ev: BlobEvent) => {
+      if (ev.data && ev.data.size > 0) rec.chunks.push(ev.data);
+    };
+    recRef.current = rec;
+    setRecSecs(0);
+    setRecording(true);
+    try {
+      recorder.start(250);
+    } catch {
+      stopRecording(false);
+      return;
+    }
+    rec.timer = setInterval(() => {
+      rec.secs += 1;
+      setRecSecs(rec.secs);
+      if (rec.secs >= MAX_VOICE_SECONDS) stopRecording(true);
+    }, 1000);
   };
 
   if (loading || !student) {
@@ -402,13 +729,27 @@ export default function StudentChatPage() {
     const read = (m.readBy ?? 0) >= 1;
     listRows.push(
       <div key={m.id} className={`${styles.msg}${m.mine ? ` ${styles.mine}` : ''}`}>
-        <div className={styles.bubble}>
+        <div className={`${styles.bubble}${m.kind === 'IMAGE' ? ` ${styles.bubblePhoto}` : ''}`}>
           {!m.mine && (
             <div className={styles.sender} style={{ color: senderColor(m.senderId) }}>
               {m.senderName}
             </div>
           )}
-          <div className={styles.text}>{m.text}</div>
+          {m.kind === 'IMAGE' && m.mediaUrl ? (
+            <>
+              <img
+                className={styles.photoImg}
+                src={m.mediaUrl}
+                alt={t('ছবি মেসেজ')}
+                onClick={() => setFullImage(m.mediaUrl || null)}
+              />
+              {m.caption ? <div className={styles.photoCap}>{m.caption}</div> : null}
+            </>
+          ) : m.kind === 'AUDIO' && m.mediaUrl ? (
+            <VoicePlayer src={m.mediaUrl} duration={m.audioDuration || 0} mine={m.mine} />
+          ) : (
+            <div className={styles.text}>{m.text}</div>
+          )}
           <div className={styles.meta}>
             <span>{chatTime(m.createdAt)}</span>
             {m.mine && (
@@ -506,44 +847,123 @@ export default function StudentChatPage() {
         {sendErr && <div className={styles.err}>{sendErr}</div>}
         {note && <div className={styles.note}>{note}</div>}
 
-        <form className={styles.inputBar} onSubmit={send}>
-          <button
-            type="button"
-            className={styles.plusBtn}
-            aria-label={t('ছবি পাঠান')}
-            onClick={() => showNote(t('ছবি পাঠানো শীঘ্রই আসছে।'))}
-          >
-            ＋
-          </button>
-          <input
-            className={styles.input}
-            value={text}
-            onChange={(e) => onTextChange(e.target.value)}
-            onFocus={() => setKbOpen(true)}
-            onBlur={() => setKbOpen(false)}
-            maxLength={1000}
-            placeholder={t('মেসেজ লিখুন…')}
-            autoComplete="off"
-            aria-label={t('মেসেজ লিখুন')}
-          />
-          {text.trim() ? (
-            <button type="submit" className={styles.roundBtn} disabled={sending} aria-label={t('পাঠান')}>
-              ➤
+        {/* Photo preview (mockup #5): thumbnail + optional caption +
+            Send/Cancel, shown above the input bar until sent/discarded. */}
+        {photoPreview && (
+          <div className={styles.preview}>
+            <img className={styles.previewThumb} src={photoPreview.dataUrl} alt={t('ছবির প্রিভিউ')} />
+            <input
+              className={styles.previewCaption}
+              value={photoPreview.caption}
+              onChange={(e) => setPhotoPreview({ ...photoPreview, caption: e.target.value })}
+              maxLength={500}
+              placeholder={t('ক্যাপশন লিখুন… (ঐচ্ছিক)')}
+              aria-label={t('ক্যাপশন')}
+            />
+            <button
+              type="button"
+              className={styles.previewCancel}
+              onClick={() => setPhotoPreview(null)}
+              aria-label={t('বাতিল')}
+            >
+              ✕
             </button>
-          ) : (
             <button
               type="button"
               className={styles.roundBtn}
-              aria-label={t('ভয়েস মেসেজ')}
-              onClick={() => showNote(t('ভয়েস মেসেজ শীঘ্রই আসছে।'))}
+              disabled={sending}
+              onClick={sendPhotoPreview}
+              aria-label={t('পাঠান')}
             >
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.94V22h2v-2.06a8 8 0 0 0 7-7.94h-2z" />
-              </svg>
+              ➤
             </button>
-          )}
-        </form>
+          </div>
+        )}
+
+        {/* Hidden photo picker: accept="image/*" offers camera + gallery
+            on iOS. The + button opens it. */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={onPhotoPicked}
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+
+        {recording ? (
+          <div className={styles.recBar}>
+            <span className={styles.recDot} aria-hidden="true" />
+            <span className={styles.recTime}>{formatVoiceTime(recSecs)}</span>
+            <span className={styles.recHint}>{t('রেকর্ড হচ্ছে…')}</span>
+            <button type="button" className={styles.recCancel} onClick={() => stopRecording(false)}>
+              {t('বাতিল')}
+            </button>
+            <button
+              type="button"
+              className={styles.roundBtn}
+              onClick={() => stopRecording(true)}
+              aria-label={t('পাঠান')}
+            >
+              ➤
+            </button>
+          </div>
+        ) : (
+          <form className={styles.inputBar} onSubmit={send}>
+            <button
+              type="button"
+              className={styles.plusBtn}
+              aria-label={t('ছবি পাঠান')}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              ＋
+            </button>
+            <input
+              className={styles.input}
+              value={text}
+              onChange={(e) => onTextChange(e.target.value)}
+              onFocus={() => setKbOpen(true)}
+              onBlur={() => setKbOpen(false)}
+              maxLength={1000}
+              placeholder={t('মেসেজ লিখুন…')}
+              autoComplete="off"
+              aria-label={t('মেসেজ লিখুন')}
+            />
+            {text.trim() ? (
+              <button type="submit" className={styles.roundBtn} disabled={sending} aria-label={t('পাঠান')}>
+                ➤
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.roundBtn}
+                aria-label={t('ভয়েস মেসেজ')}
+                onClick={() => void startRecording()}
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.94V22h2v-2.06a8 8 0 0 0 7-7.94h-2z" />
+                </svg>
+              </button>
+            )}
+          </form>
+        )}
       </div>
+
+      {/* Full-size photo overlay: tap anywhere (or ✕) to close. */}
+      {fullImage && (
+        <div className={styles.overlay} onClick={() => setFullImage(null)} role="dialog" aria-label={t('ছবি')}>
+          <img className={styles.overlayImg} src={fullImage} alt={t('ছবি')} />
+          <button
+            type="button"
+            className={styles.overlayClose}
+            onClick={() => setFullImage(null)}
+            aria-label={t('বন্ধ করুন')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

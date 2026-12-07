@@ -276,6 +276,13 @@ export const api = {
     call<ChatMessagesData>(before ? `/api/student/chat/messages?before=${before}` : '/api/student/chat/messages'),
   chatSend: (text: string) =>
     call<{ message: ChatMessage }>('/api/student/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
+  // Chat media (mockup #5): send a photo or voice note. mediaUrl is a
+  // base64 data URL (client-compressed image / MediaRecorder audio).
+  chatSendMedia: (kind: 'IMAGE' | 'AUDIO', mediaUrl: string, caption?: string, audioDuration?: number) =>
+    call<{ message: ChatMessage }>('/api/student/chat/messages', {
+      method: 'POST',
+      body: JSON.stringify({ kind, mediaUrl, caption, audioDuration }),
+    }),
   chatRead: (lastReadMessageId: number) =>
     call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
   chatTyping: (isTyping: boolean) =>
@@ -1178,6 +1185,13 @@ export interface ChatMessage {
   mine: boolean;
   text: string;
   createdAt: string;
+  // Chat media (mockup #5): 'TEXT' | 'IMAGE' | 'AUDIO'. mediaUrl is a
+  // base64 data URL for photo/voice messages; caption is an optional
+  // photo caption; audioDuration is the voice length in seconds.
+  kind: 'TEXT' | 'IMAGE' | 'AUDIO';
+  mediaUrl?: string;
+  caption?: string;
+  audioDuration?: number;
   // Read receipt (WhatsApp-style redesign): how many classmates have
   // read up to this message. Own messages show blue ticks once readBy >= 1.
   readBy?: number;
