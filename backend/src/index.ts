@@ -29,6 +29,7 @@ import { bannerSettingsRouter } from './routes/bannerSettings';
 import { messagesRouter } from './routes/messages';
 import { authRouter } from './routes/auth';
 import { publicRouter } from './routes/public';
+import { studentRouter } from './routes/student';
 import { requireAuth } from './lib/auth';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
@@ -48,11 +49,15 @@ app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgre
 // Public routers — no login required.
 app.use(authRouter);
 app.use(publicRouter);
+app.use(studentRouter);
 
 // Global guard: every other /api/* path requires a logged-in session.
 // (req.path here is relative to /api, e.g. "/students", "/auth/status".)
+// /student/* is skipped here because the student routes enforce their own
+// session (qap_student_session) — the admin qap_session must not be
+// demanded of students.
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/')) return next();
+  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/student/')) return next();
   return requireAuth(req, res, next);
 });
 

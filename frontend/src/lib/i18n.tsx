@@ -15,6 +15,7 @@ const EN: Record<string, string> = {
   'ফি আদায়': 'Collect Fee',
   'বকেয়া তালিকা': 'Dues List',
   'আদায়ের ইতিহাস': 'Payment History',
+  'ছাত্র পেমেন্ট': 'Student Payments',
   'ব্যয়ের হিসাব': 'Expenses',
   'শিক্ষক': 'Teachers',
   'শিক্ষকবৃন্দ': 'Teachers',

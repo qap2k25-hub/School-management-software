@@ -23,6 +23,9 @@ export function PublicTopbar({ instituteName }: { instituteName: string }) {
         <Link className="pub-login-btn secondary" href="/">
           {t('প্রথম পাতা')}
         </Link>
+        <Link className="pub-login-btn secondary" href="/student/login">
+          {t('শিক্ষার্থী লগইন')}
+        </Link>
         <Link className="pub-login-btn" href="/login">
           {t('লগইন')}
         </Link>

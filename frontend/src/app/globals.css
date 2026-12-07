@@ -1223,6 +1223,23 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .login-submit { width: 100%; margin-top: 16px; min-height: 46px; }
 .login-back { display: inline-block; margin-top: 16px; font-size: 14px; text-decoration: none; }
 
+/* ---- Student dashboard (/student) ---- */
+.student-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; }
+.student-wrap h2 { font-size: 18px; margin: 0 0 12px; }
+.student-wrap label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+.student-wrap input, .student-wrap select { width: 100%; box-sizing: border-box; }
+.student-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.student-brand { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; }
+.student-brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.student-brand b { font-size: 15px; display: block; line-height: 1.3; }
+.student-brand small { font-size: 12px; color: #5b6b82; }
+.student-top-actions { display: flex; gap: 10px; align-items: center; }
+.student-profile { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid #d7dee8; }
+.student-photo-fallback { width: 96px; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #193a6b; border-radius: 10px; }
+.student-profile-edit { display: grid; gap: 4px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6ebf2; }
+.msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+
 /* ---- Users page ---- */
 .users-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .users-reset-input { width: 150px; min-height: 36px; }

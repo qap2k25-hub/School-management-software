@@ -21,6 +21,7 @@ import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, nowDhaka, currentMonthStr, DEFAULT_FEES, TUITION_HEAD } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { nextReceiptNo, nextUniqueId } from '../services/qap';
+import { guardianPasswordHash } from './student';
 
 export const admissionsRouter = Router();
 
@@ -195,6 +196,10 @@ admissionsRouter.patch('/api/admissions/:id', guard, asyncHandler(async (req, re
         course: '',
         uniqueId: nextUniqueId(await tx.student.findMany({ select: { uniqueId: true } })),
         admissionId: cur.id,
+        // Student login: the password is the guardian mobile (Student.mobile
+        // = Admission.mobile1), hashed at creation so the new student can
+        // log in immediately — no extra admin work.
+        passwordHash: await guardianPasswordHash(s(cur.mobile1)),
       },
     });
     // One receipt, two lines — exactly like a normal multi-line collection

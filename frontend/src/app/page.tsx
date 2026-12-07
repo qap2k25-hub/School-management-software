@@ -307,6 +307,18 @@ export default function PublicHomePage() {
   // menus. Opening a group hides the other main menus; ‹ goes back.
   const [hamOpen, setHamOpen] = useState(false);
   const [hamGroup, setHamGroup] = useState<string | null>(null);
+  // Student login state (2026-12-07): when a student is logged in, the
+  // header shows "আমার ড্যাশবোর্ড" instead of "শিক্ষার্থী লগইন".
+  const [studentLoggedIn, setStudentLoggedIn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    api.studentMe().then((r) => {
+      if (!cancelled) setStudentLoggedIn(r.ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [msgOpen, setMsgOpen] = useState(false);
   const [msgName, setMsgName] = useState('');
   const [msgPhone, setMsgPhone] = useState('');
@@ -549,7 +561,12 @@ export default function PublicHomePage() {
               </button>
             </>
           ) : (
-            <Link className="pub-login-btn" href="/login">{t('লগইন')}</Link>
+            <>
+              {studentLoggedIn && (
+                <Link className="pub-login-btn" href="/student">{t('আমার ড্যাশবোর্ড')}</Link>
+              )}
+              <Link className="pub-login-btn" href="/login">{t('লগইন')}</Link>
+            </>
           )}
           <button
             type="button"
@@ -588,6 +605,10 @@ export default function PublicHomePage() {
                   <button type="button" className="pub-ham-item" onClick={() => setHamGroup('others')}>
                     <span>{t('অন্যান্য')}</span><span className="pub-ham-chev">›</span>
                   </button>
+                  <hr />
+                  <Link href={studentLoggedIn ? '/student' : '/student/login'} onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                    {studentLoggedIn ? t('আমার ড্যাশবোর্ড') : t('শিক্ষার্থী লগইন')}
+                  </Link>
                 </div>
               ) : hamGroup === 'classes' ? (
                 <div className="pub-ham-list">

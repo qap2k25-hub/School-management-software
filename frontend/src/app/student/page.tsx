@@ -1,0 +1,440 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { api, type LedgerData, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
+import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
+import Ledger from '@/components/Ledger';
+import PublicRoutine from '@/components/PublicRoutine';
+import { EmptyState } from '@/components/graphics';
+
+// Student dashboard — the logged-in student sees ONLY their own data:
+// profile, fee & dues (12-month ledger), payment history, their class's
+// routine, notices, online fee payment (bKash/Nagad send-money + TrxID,
+// approved by the admin), and their own photo/mobile/password.
+// ডাউনলোড ও রেজাল্ট are placeholders for now ("শীঘ্রই আসছে") — their
+// content will be added later; no fake data is shown.
+export default function StudentDashboardPage() {
+  const router = useRouter();
+  const { t } = useLang();
+  const [data, setData] = useState<StudentLedgerData | null>(null);
+  const [notices, setNotices] = useState<PublicNotice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+
+  // Pay-fee form.
+  const [payMonth, setPayMonth] = useState('');
+  const [payMethod, setPayMethod] = useState('বিকাশ');
+  const [payTrx, setPayTrx] = useState('');
+  const [payBusy, setPayBusy] = useState(false);
+  const [payErr, setPayErr] = useState('');
+
+  // Profile edit (photo + guardian mobile).
+  const [photo, setPhoto] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileErr, setProfileErr] = useState('');
+  const [profileMsg, setProfileMsg] = useState('');
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Change password.
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwErr, setPwErr] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+
+  const load = useCallback(async () => {
+    const r = await api.studentLedger();
+    if (!r.ok) {
+      router.replace('/student/login');
+      return;
+    }
+    setData(r.data);
+    setPhoto(r.data.student.photo || '');
+    setMobile(r.data.student.mobile || '');
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    load();
+    api.publicNotices().then((r) => {
+      if (r.ok) setNotices(r.data);
+    });
+  }, [load]);
+
+  const logout = async () => {
+    await api.studentLogout();
+    router.replace('/student/login');
+  };
+
+  if (loading || !data) {
+    return (
+      <div className="student-wrap">
+        <p className="muted">{t('লোড হচ্ছে…')}</p>
+      </div>
+    );
+  }
+
+  const student: Student = data.student;
+  const ledger: LedgerData = data.ledger;
+  // Months the student may pay now: due or partly paid, with no payment
+  // already waiting for admin approval for that month.
+  const pendingMonths = new Set((data.pendingPayments || []).map((p) => p.month));
+  const payable = (ledger.months || []).filter(
+    (m) => (m.status === 'due' || m.status === 'partly') && !pendingMonths.has(m.month),
+  );
+  const payEntry = payable.find((m) => m.month === payMonth);
+  // The ledger's collect buttons open the pay form; upcoming months never
+  // show a button (the student may only pay due months).
+  const ledgerForView: LedgerData = {
+    ...ledger,
+    months: (ledger.months || []).map((m) => (m.status === 'upcoming' ? { ...m, hasCollect: false } : m)),
+  };
+
+  const openPay = (month: string) => {
+    setPayMonth(month);
+    setPayTrx('');
+    setPayErr('');
+    setMsg('');
+    document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const submitPay = async () => {
+    if (!payEntry) return;
+    if (!payTrx.trim()) {
+      setPayErr(t('ট্রানজেকশন আইডি (TrxID) দিন।'));
+      return;
+    }
+    setPayBusy(true);
+    setPayErr('');
+    const r = await api.studentPay({ month: payEntry.month, amount: payEntry.due, method: payMethod, trxId: payTrx.trim() });
+    setPayBusy(false);
+    if (!r.ok) {
+      setPayErr(r.error);
+      return;
+    }
+    setMsg(t('পেমেন্ট জমা হয়েছে — অ্যাডমিন অনুমোদন করলে এই মাস পরিশোধিত দেখাবে।'));
+    setPayMonth('');
+    setPayTrx('');
+    load();
+  };
+
+  const pickPhoto = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setProfileErr(t('JPG, PNG বা WebP ছবি দিন।'));
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setProfileErr(t('ছবি ১ MB-এর বেশি হতে পারবে না।'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPhoto(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  };
+
+  const saveProfile = async () => {
+    setProfileBusy(true);
+    setProfileErr('');
+    setProfileMsg('');
+    const r = await api.studentProfile({ photo, mobile: mobile.trim() });
+    setProfileBusy(false);
+    if (!r.ok) {
+      setProfileErr(r.error);
+      return;
+    }
+    setData((prev) => (prev ? { ...prev, student: r.data.student } : prev));
+    setProfileMsg(
+      r.data.passwordChanged
+        ? t('সংরক্ষিত হয়েছে। মোবাইল নম্বর বদলেছে, তাই আপনার পাসওয়ার্ড এখন নতুন মোবাইল নম্বর।')
+        : t('সংরক্ষিত হয়েছে।'),
+    );
+  };
+
+  const changePassword = async () => {
+    if (!curPw || !newPw) {
+      setPwErr(t('সব ঘর পূরণ করুন।'));
+      return;
+    }
+    if (newPw !== newPw2) {
+      setPwErr(t('নতুন পাসওয়ার্ড দুটি মিলছে না।'));
+      return;
+    }
+    setPwBusy(true);
+    setPwErr('');
+    setPwMsg('');
+    const r = await api.studentChangePassword({ currentPassword: curPw, newPassword: newPw });
+    setPwBusy(false);
+    if (!r.ok) {
+      setPwErr(r.error);
+      return;
+    }
+    setCurPw('');
+    setNewPw('');
+    setNewPw2('');
+    setPwMsg(t('পাসওয়ার্ড বদলে গেছে।'));
+  };
+
+  const statusBn = (s: string) =>
+    s === 'PENDING' ? t('অপেক্ষমাণ') : s === 'APPROVED' ? t('অনুমোদিত') : s === 'REJECTED' ? t('বাতিল') : s;
+
+  return (
+    <div className="student-wrap">
+      <header className="student-topbar">
+        <Link className="student-brand" href="/">
+          <img src="/qap-logo.webp" alt="QAP logo" />
+          <span>
+            <b>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
+            <small>{t('আদর্শ কোচিং বিভাগ')}</small>
+          </span>
+        </Link>
+        <div className="student-top-actions">
+          <span className="muted">{student.name}</span>
+          <button type="button" className="btn small secondary" onClick={logout}>
+            {t('লগআউট')}
+          </button>
+        </div>
+      </header>
+
+      {err && <div className="err">{err}</div>}
+      {msg && <div className="msg-ok">{msg}</div>}
+
+      {/* Profile */}
+      <section className="panel">
+        <h2>{t('আমার প্রোফাইল')}</h2>
+        <div className="student-profile">
+          {student.photo ? (
+            <img src={student.photo} alt="" className="student-photo" />
+          ) : (
+            <span className="student-photo-fallback" aria-hidden="true">
+              {student.name ? student.name.charAt(0) : '?'}
+            </span>
+          )}
+          <div>
+            <p>
+              <b style={{ fontSize: 18 }}>{student.name}</b>
+            </p>
+            <p className="muted">
+              {classBn(student.className)} {t('শ্রেণি')} • {t('রোল:')} {student.roll || '—'} • {t('স্টুডেন্ট আইডি:')} {student.uniqueId}
+            </p>
+            <p className="muted">
+              {t('ভর্তির তারিখ:')} {student.admissionDate ? fmtDateBn(student.admissionDate) : '—'}
+              {student.guardianName ? ` • ${t('অভিভাবক:')} ${student.guardianName}` : ''}
+            </p>
+            <p className="muted">
+              {t('মোবাইল:')} {student.mobile || '—'}
+            </p>
+          </div>
+        </div>
+        <div className="student-profile-edit">
+          <div>
+            <label>{t('ছবি')}</label>
+            <div>
+              <button type="button" className="btn small secondary" onClick={() => photoInputRef.current?.click()}>
+                {photo ? t('ছবি বদলান') : t('ছবি বেছে নিন')}
+              </button>
+              {photo && (
+                <button type="button" className="btn small secondary" style={{ marginLeft: 8 }} onClick={() => setPhoto('')}>
+                  {t('ছবি মুছুন')}
+                </button>
+              )}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                style={{ display: 'none' }}
+                onChange={(e) => pickPhoto(e.target.files?.[0])}
+              />
+            </div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+              {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB।')}
+            </div>
+          </div>
+          <div>
+            <label>{t('অভিভাবকের মোবাইল নম্বর')}</label>
+            <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="01XXXXXXXXX" />
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+              {t('মোবাইল নম্বরই আপনার পাসওয়ার্ড — বদলালে পাসওয়ার্ডও বদলে যাবে।')}
+            </div>
+          </div>
+          <div>
+            <button className="btn" disabled={profileBusy} onClick={saveProfile}>
+              {profileBusy ? t('সংরক্ষণ হচ্ছে…') : t('সংরক্ষণ করুন')}
+            </button>
+          </div>
+          {profileErr && <div className="err">{profileErr}</div>}
+          {profileMsg && <div className="msg-ok">{profileMsg}</div>}
+        </div>
+      </section>
+
+      {/* Fees & dues */}
+      <section className="panel">
+        <h2>{t('ফি ও বকেয়া')}</h2>
+        <p>
+          {t('মোট বকেয়া:')} <b>৳{toBn(ledger.totalDue || 0)}</b> &nbsp;•&nbsp; {t('পরিশোধিত পর্যন্ত:')}{' '}
+          <b>{ledger.paidThrough ? monthLabelBn(ledger.paidThrough) : '—'}</b>
+        </p>
+        <Ledger ledger={ledgerForView} onCollect={openPay} collectLabel="এই মাসের ফি দিন" />
+      </section>
+
+      {/* Pay fee */}
+      <section className="panel" id="student-pay">
+        <h2>{t('ফি দিন')}</h2>
+        {payable.length === 0 ? (
+          <p className="muted">{t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}</p>
+        ) : (
+          <>
+            <p className="muted">
+              {t('বিকাশ / নগদে ০১৭৭৬-৯৯৭৬৮৮ নম্বরে সেন্ড মানি করুন, তারপর নিচে মাস, মাধ্যম ও ট্রানজেকশন আইডি দিন। অ্যাডমিন টাকা পৌঁছেছে যাচাই করে অনুমোদন করবেন।')}
+            </p>
+            <div>
+              <label>{t('মাস')}</label>
+              <select value={payMonth} onChange={(e) => setPayMonth(e.target.value)}>
+                <option value="">{t('মাস নির্বাচন করুন')}</option>
+                {payable.map((m) => (
+                  <option key={m.month} value={m.month}>
+                    {m.labelBn} — ৳{toBn(m.due)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {payEntry && (
+              <>
+                <p>
+                  {t('পরিমাণ:')} <b>৳{toBn(payEntry.due)}</b>
+                </p>
+                <div>
+                  <label>{t('মাধ্যম')}</label>
+                  <div>
+                    <label style={{ marginRight: 16 }}>
+                      <input type="radio" checked={payMethod === 'বিকাশ'} onChange={() => setPayMethod('বিকাশ')} /> {t('বিকাশ')}
+                    </label>
+                    <label>
+                      <input type="radio" checked={payMethod === 'নগদ'} onChange={() => setPayMethod('নগদ')} /> {t('নগদ')}
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label>{t('ট্রানজেকশন আইডি (TrxID)')}</label>
+                  <input value={payTrx} onChange={(e) => setPayTrx(e.target.value)} placeholder="TrxID" />
+                </div>
+                {payErr && <div className="err">{payErr}</div>}
+                <button className="btn" disabled={payBusy} onClick={submitPay}>
+                  {payBusy ? t('জমা হচ্ছে…') : t('পেমেন্ট জমা দিন')}
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {(data.pendingPayments || []).length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <h3>{t('অপেক্ষমাণ পেমেন্ট')}</h3>
+            {(data.pendingPayments || []).map((p: StudentPayment) => (
+              <p key={p.id} className="muted">
+                {monthLabelBn(p.month)} — ৳{toBn(p.amount)} ({p.method}, TrxID: {p.trxId}) • <b>{statusBn(p.status)}</b>
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Payment history */}
+      <section className="panel">
+        <h2>{t('পেমেন্টের ইতিহাস')}</h2>
+        {(data.payments || []).length === 0 ? (
+          <p className="muted">{t('এখনো কোনো পেমেন্ট নেই।')}</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>{t('তারিখ')}</th>
+                <th>{t('মাস')}</th>
+                <th>{t('খাত')}</th>
+                <th>{t('টাকা')}</th>
+                <th>{t('রসিদ নং')}</th>
+                <th>{t('মাধ্যম')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.payments.map((p) => (
+                <tr key={p.row}>
+                  <td>{p.date}</td>
+                  <td>{monthLabelBn(p.month)}</td>
+                  <td>{p.head}</td>
+                  <td>৳{toBn(p.amount)}</td>
+                  <td>{p.receiptNo}</td>
+                  <td>{p.method}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {/* Routine — own class only */}
+      <section className="panel">
+        <PublicRoutine fixedClass={student.className} />
+      </section>
+
+      {/* Notices */}
+      <section className="panel">
+        <h2>{t('নোটিশ')}</h2>
+        {notices.length === 0 ? (
+          <p className="muted">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</p>
+        ) : (
+          notices.map((n) => (
+            <div key={n.id} style={{ marginBottom: 12 }}>
+              <b>{n.title}</b> <span className="muted">({n.date})</span>
+              {n.body && <p className="muted" style={{ margin: '4px 0 0' }}>{n.body}</p>}
+            </div>
+          ))
+        )}
+      </section>
+
+      {/* Download — placeholder (content later) */}
+      <section className="panel">
+        <h2>{t('ডাউনলোড')}</h2>
+        <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
+      </section>
+
+      {/* Result — placeholder (content later) */}
+      <section className="panel">
+        <h2>{t('রেজাল্ট')}</h2>
+        <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
+      </section>
+
+      {/* Change password */}
+      <section className="panel">
+        <h2>{t('পাসওয়ার্ড বদলান')}</h2>
+        <p className="muted">{t('চাইলে নিজের পছন্দের পাসওয়ার্ড বসাতে পারেন — না বদলালে অভিভাবকের মোবাইল নম্বরই পাসওয়ার্ড থাকবে।')}</p>
+        <div>
+          <label>{t('বর্তমান পাসওয়ার্ড')}</label>
+          <input type="password" value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
+        </div>
+        <div>
+          <label>{t('নতুন পাসওয়ার্ড')}</label>
+          <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+        </div>
+        <div>
+          <label>{t('নতুন পাসওয়ার্ড আবার দিন')}</label>
+          <input type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
+        </div>
+        {pwErr && <div className="err">{pwErr}</div>}
+        {pwMsg && <div className="msg-ok">{pwMsg}</div>}
+        <button className="btn" disabled={pwBusy} onClick={changePassword}>
+          {pwBusy ? t('বদলানো হচ্ছে…') : t('পাসওয়ার্ড বদলান')}
+        </button>
+      </section>
+
+      <p style={{ textAlign: 'center' }}>
+        <Link href="/">{t('← প্রথম পাতায় ফিরুন')}</Link>
+      </p>
+    </div>
+  );
+}

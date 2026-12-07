@@ -5,6 +5,7 @@ import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, normalizeClass, DEFAULT_FEES } from '../lib/helpers';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { feeSetupMap, nextUniqueId, buildLedger } from '../services/qap';
+import { guardianPasswordHash } from './student';
 
 export const studentsRouter = Router();
 
@@ -74,6 +75,9 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       admissionMonthFee: d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null
         : Math.max(0, Math.round(num(d.admissionMonthFee))),
+      // Student login: the password is the guardian mobile, hashed at
+      // creation so the new student can log in immediately.
+      passwordHash: await guardianPasswordHash(s(d.mobile)),
     },
   });
   res.json(ok({ row: created.id, uniqueId }));
@@ -104,6 +108,12 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
   }
   if (d.className !== undefined) patch.className = normalizeClass(d.className);
   if (d.monthlyFee !== undefined && d.monthlyFee !== '') patch.monthlyFee = num(d.monthlyFee);
+  // The guardian mobile IS the login password: if the admin changes it,
+  // the password follows the new number (only when the new number is
+  // non-empty and actually different).
+  if (d.mobile !== undefined && s(d.mobile) && s(d.mobile) !== s(st.mobile)) {
+    patch.passwordHash = await guardianPasswordHash(s(d.mobile));
+  }
   await prisma.student.update({ where: { id: row }, data: patch });
   res.json(ok({ row }));
 }));

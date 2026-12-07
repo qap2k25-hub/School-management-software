@@ -17,11 +17,13 @@ const classLabel = (c: string, lang: string, t: (s: string) => string) =>
 // RoutineData, same sheet, same fit-to-width scaling on phones.
 // NOTE: no .reveal classes here — the division page has no scroll-reveal
 // observer, and .reveal defaults to opacity: 0 (invisible).
-export default function PublicRoutine() {
+// fixedClass (student dashboard): lock the sheet to one class and hide the
+// class pills — the student only ever sees their own class's routine.
+export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
   const { t, lang } = useLang();
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   const [routineLoading, setRoutineLoading] = useState(true);
-  const [selClass, setSelClass] = useState<string>('Eight');
+  const [selClass, setSelClass] = useState<string>(fixedClass || 'Eight');
   const fitRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [fit, setFit] = useState({ scale: 1, height: 0 });
@@ -57,15 +59,17 @@ export default function PublicRoutine() {
   }, []);
 
   // A class pill on the coaching division page can select this class:
-  // the page dispatches 'qap:routine-class' with the class key.
+  // the page dispatches 'qap:routine-class' with the class key. Ignored
+  // when fixedClass locks the sheet (student dashboard).
   useEffect(() => {
+    if (fixedClass) return;
     const onSel = (e: Event) => {
       const cls = (e as CustomEvent<string>).detail;
       if (typeof cls === 'string' && (CLASS_ORDER as readonly string[]).includes(cls)) setSelClass(cls);
     };
     window.addEventListener('qap:routine-class', onSel);
     return () => window.removeEventListener('qap:routine-class', onSel);
-  }, []);
+  }, [fixedClass]);
 
   // Fit-to-width: scale the routine sheet down on narrow screens (phones)
   // so the whole sheet is visible with nothing cut off — same behaviour as
@@ -127,18 +131,20 @@ export default function PublicRoutine() {
   return (
     <>
       <h2 id="routine">{t('ক্লাসের রুটিন')}</h2>
-      <div className="pub-class-pills">
-        {CLASS_ORDER.map((c) => (
-          <button
-            type="button"
-            key={c}
-            className={selClass === c ? 'btn small' : 'btn small secondary'}
-            onClick={() => setSelClass(c)}
-          >
-            {classLabel(c, lang, t)}
-          </button>
-        ))}
-      </div>
+      {!fixedClass && (
+        <div className="pub-class-pills">
+          {CLASS_ORDER.map((c) => (
+            <button
+              type="button"
+              key={c}
+              className={selClass === c ? 'btn small' : 'btn small secondary'}
+              onClick={() => setSelClass(c)}
+            >
+              {classLabel(c, lang, t)}
+            </button>
+          ))}
+        </div>
+      )}
       {!routine && routineLoading ? (
         <p className="muted">{t('লোড হচ্ছে…')}</p>
       ) : !routine ? (

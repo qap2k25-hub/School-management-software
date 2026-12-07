@@ -4,7 +4,7 @@ import type { LedgerData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { STATUS_BN, toBn } from '@/lib/utils';
 
-export default function Ledger({ ledger, onCollect }: { ledger: LedgerData | null; onCollect?: (month: string) => void }) {
+export default function Ledger({ ledger, onCollect, collectLabel }: { ledger: LedgerData | null; onCollect?: (month: string) => void; collectLabel?: string }) {
   const { t } = useLang();
   if (!ledger) return null;
   return (
@@ -25,7 +25,7 @@ export default function Ledger({ ledger, onCollect }: { ledger: LedgerData | nul
             {m.status === 'not-admitted' && <div className="muted">{t('ভর্তি হয়নি')}</div>}
             {m.hasCollect && (
               <button className="btn small" style={{ marginTop: 6 }} onClick={() => onCollect && onCollect(m.month)}>
-                {t('এই মাসের ফি নিন')}
+                {t(collectLabel || 'এই মাসের ফি নিন')}
               </button>
             )}
           </div>

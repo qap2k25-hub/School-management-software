@@ -68,7 +68,15 @@ model Student {
   // so a 70% payment shows as fully paid, not as a part-payment with 30%
   // still due. Later months always use the full monthlyFee.
   admissionMonthFee Int?
+  // Student-login password hash (2026-12-07): the login password is the
+  // guardian's mobile (Student.mobile). Empty for students created before
+  // this feature — the login route backfills it on the first successful
+  // mobile-match login (lazy backfill), so no admin work is needed. New
+  // students get it set at creation (admission approval / manual add).
+  passwordHash String @default("")
   payments      Payment[]
+  studentPayments StudentPayment[]
+  studentSessions StudentSession[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -615,4 +623,44 @@ model Admission {
 
   @@index([status])
   @@index([classKey])
+}
+
+// Student fee payments submitted online from the student dashboard
+// (/student): bKash/Nagad send-money + TrxID. They start PENDING — the
+// admin approves them from /student-payments, which creates the real
+// Payment row (same receipt-number generation, head "Tuition Fee") and
+// marks this row APPROVED; rejecting only marks REJECTED. A TrxID used
+// in a PENDING or APPROVED row cannot be reused (checked in code, like
+// admissions). A fake TrxID cannot be auto-detected without the
+// bKash/Nagad merchant API — the admin checks their bKash/Nagad app
+// before approving.
+model StudentPayment {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  month     String // "YYYY-MM"
+  amount    Int      @default(0)
+  method    String   @default("") // 'বিকাশ' | 'নগদ'
+  trxId     String   @default("")
+  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+}
+
+// Student login sessions — opaque random tokens, only the sha256 digest
+// is stored (same pattern as the admin Session model, but a separate
+// table + cookie, qap_student_session, so the two logins never mix).
+model StudentSession {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([studentId])
 }

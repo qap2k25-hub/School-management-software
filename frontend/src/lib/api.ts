@@ -244,6 +244,29 @@ export const api = {
   updateAdmission: (id: number, body: { status: 'approved' | 'rejected'; admissionMonthFee?: number }) =>
     call<AdmissionApproveResult>(`/api/admissions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteAdmission: (id: number) => call<{ deleted: boolean }>(`/api/admissions/${id}`, { method: 'DELETE' }),
+
+  // ---- Student login + dashboard ----
+  // Students log in with their Student ID (uniqueId) + the guardian's
+  // mobile as password (own session cookie, qap_student_session).
+  studentLogin: (body: { uniqueId: string; password: string }) =>
+    call<{ student: Student }>('/api/public/student/login', { method: 'POST', body: JSON.stringify(body) }),
+  studentLogout: () => call<{ ok: boolean }>('/api/public/student/logout', { method: 'POST', body: '{}' }),
+  studentMe: () => call<{ student: Student }>('/api/student/me'),
+  studentLedger: () => call<StudentLedgerData>('/api/student/ledger'),
+  studentPay: (body: { month: string; amount: number; method: string; trxId: string }) =>
+    call<{ payment: StudentPayment }>('/api/student/payments', { method: 'POST', body: JSON.stringify(body) }),
+  studentProfile: (body: { photo?: string; mobile?: string }) =>
+    call<{ student: Student; passwordChanged: boolean }>('/api/student/profile', { method: 'POST', body: JSON.stringify(body) }),
+  studentChangePassword: (body: { currentPassword: string; newPassword: string }) =>
+    call<{ ok: boolean }>('/api/student/change-password', { method: 'POST', body: JSON.stringify(body) }),
+
+  // ---- Online student payments (admin review) ----
+  listStudentPayments: (status?: string) =>
+    call<StudentPaymentAdmin[]>(status ? `/api/admin/student-payments?status=${encodeURIComponent(status)}` : '/api/admin/student-payments'),
+  approveStudentPayment: (id: number) =>
+    call<{ receiptNo: string; payment: StudentPayment }>(`/api/admin/student-payments/${id}/approve`, { method: 'POST', body: '{}' }),
+  rejectStudentPayment: (id: number) =>
+    call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -1081,6 +1104,36 @@ export interface StudentDetailData {
   ledger: LedgerData;
   totalPaid: number;
   totalDue: number;
+}
+
+// ---- Student login + dashboard (2026-12-07) ----
+// An online fee payment submitted by a student: PENDING until the admin
+// approves it from /student-payments (which creates the real Payment row).
+export interface StudentPayment {
+  id: number;
+  studentId: number;
+  month: string;
+  amount: number;
+  method: string;
+  trxId: string;
+  status: string; // PENDING | APPROVED | REJECTED
+  note: string;
+  createdAt: string;
+}
+
+export interface StudentPaymentAdmin extends StudentPayment {
+  studentName: string;
+  roll: string;
+  className: string;
+  uniqueId: string;
+  mobile: string;
+}
+
+export interface StudentLedgerData {
+  student: Student;
+  ledger: LedgerData;
+  payments: PaymentRow[];
+  pendingPayments: StudentPayment[];
 }
 
 export interface ReceiptLine {
