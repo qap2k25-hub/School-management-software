@@ -845,50 +845,10 @@ export default function PublicHomePage() {
         </div>
       )}
 
-      <section className="pub-section reveal" id="contact">
-        <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
-        <div className="contact-grid">
-          <a className="contact-card" href={PHONE_TEL}>
-            <span className="contact-ic" aria-hidden="true">{icPhone}</span>
-            <span>
-              <small>{t('ফোন')}</small>
-              <b>{phone}</b>
-            </span>
-          </a>
-          <a className="contact-card" href={'mailto:' + email}>
-            <span className="contact-ic" aria-hidden="true">{icMail}</span>
-            <span>
-              <small>{t('ইমেইল')}</small>
-              <b>{email}</b>
-            </span>
-          </a>
-          <div className="contact-card">
-            <span className="contact-ic" aria-hidden="true">{icPin}</span>
-            <span>
-              <small>{t('ঠিকানা')}</small>
-              <b>{address}</b>
-            </span>
-          </div>
-        </div>
-        <div className="pub-map">
-          <iframe
-            title={t('আমাদের অবস্থান')}
-            src="https://www.google.com/maps?q=24.0569908,89.3527286&z=16&output=embed"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-          <a className="pub-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=24.0569908,89.3527286" target="_blank" rel="noreferrer">
-            {t('Google Maps-এ দিকনির্দেশনা')}
-          </a>
-        </div>
-        <p className="pub-director">
-          {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
-        </p>
-      </section>
-
-      {/* Testimonials — very bottom of the homepage, just above the footer
-          (10 Minute School style: black section, orange stars, gradient
-          heading, full-bleed drag/swipe carousel, dark-gradient cards). */}
+      {/* Testimonials — above the contact section at the very bottom
+          of the homepage (10 Minute School style: black section, orange
+          stars, gradient heading, full-bleed drag/swipe carousel,
+          dark-gradient cards). */}
       <section className="testi reveal" id="testimonials">
         <div className="testi-stars" aria-hidden="true">
           {icStar}{icStar}{icStar}{icStar}{icStar}
@@ -937,6 +897,49 @@ export default function PublicHomePage() {
             );
           })}
         </div>
+      </section>
+
+      {/* ভর্তির জন্য যোগাযোগ — হোমপেজের একেবারে নিচে, শিক্ষার্থীদের
+          মন্তব্যের নিচে (2026-12-07); ম্যাপ সবসময় স্যাটেলাইট মোডে (t=k)। */}
+      <section className="pub-section reveal" id="contact">
+        <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
+        <div className="contact-grid">
+          <a className="contact-card" href={PHONE_TEL}>
+            <span className="contact-ic" aria-hidden="true">{icPhone}</span>
+            <span>
+              <small>{t('ফোন')}</small>
+              <b>{phone}</b>
+            </span>
+          </a>
+          <a className="contact-card" href={'mailto:' + email}>
+            <span className="contact-ic" aria-hidden="true">{icMail}</span>
+            <span>
+              <small>{t('ইমেইল')}</small>
+              <b>{email}</b>
+            </span>
+          </a>
+          <div className="contact-card">
+            <span className="contact-ic" aria-hidden="true">{icPin}</span>
+            <span>
+              <small>{t('ঠিকানা')}</small>
+              <b>{address}</b>
+            </span>
+          </div>
+        </div>
+        <div className="pub-map">
+          <iframe
+            title={t('আমাদের অবস্থান')}
+            src="https://www.google.com/maps?q=24.0569908,89.3527286&z=16&t=k&output=embed"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+          <a className="pub-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=24.0569908,89.3527286" target="_blank" rel="noreferrer">
+            {t('Google Maps-এ দিকনির্দেশনা')}
+          </a>
+        </div>
+        <p className="pub-director">
+          {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
+        </p>
       </section>
 
       <div className="reveal">
