@@ -270,7 +270,7 @@ function AdmissionPageInner() {
                 <span className={step === 2 ? 'on' : ''}>{t('২. পেমেন্ট')}</span>
               </div>
 
-              {err && <div className="err">{err}</div>}
+              {err && step === 1 && <div className="err">{err}</div>}
 
               {step === 1 && (
                 <>
@@ -666,6 +666,11 @@ function AdmissionPageInner() {
                     </p>
                   )}
 
+                  {/* Payment-step errors (incl. the duplicate-TrxID error
+                      from the server) show here, right under the TrxID
+                      field, so the applicant sees why the submission was
+                      refused. Step-1 errors still show at the top. */}
+                  {err && <div className="err">{err}</div>}
                   <div className="adm-actions">
                     <button type="button" className="adm-back" onClick={() => setStep(1)}>
                       {t('← ফিরে যান')}

@@ -339,6 +339,29 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   if ((paymentMethod === 'বিকাশ' || paymentMethod === 'নগদ') && !trxId) {
     throw new Error('ট্রানজেকশন আইডি (TrxID) দিন।');
   }
+  // Duplicate-TrxID guard (user, 2026-12-07): a TrxID already used in a
+  // pending or approved admission cannot be reused — someone could otherwise
+  // submit another payment's TrxID and get approved. Compared normalised
+  // (trimmed by s(), uppercased) so "abc123" and " ABC123 " count as the
+  // same. Rejected admissions are excluded: their TrxID may be resubmitted
+  // after the admin reviews it. This blocks REUSED TrxIDs only — it cannot
+  // verify a TrxID is a real payment; that needs the bKash/Nagad merchant
+  // API, which is not set up yet. The admin's check of their bKash/Nagad
+  // app before approving remains the safety net for fake TrxIDs.
+  // (No Payment-table lookup: an approved admission's TrxID is already in
+  // the Admission table, and manual payments store the TrxID only as
+  // free-text in the note field, which has no reliable structure to match
+  // against.)
+  if (paymentMethod === 'বিকাশ' || paymentMethod === 'নগদ') {
+    const normTrx = trxId.toUpperCase();
+    const prior = await prisma.admission.findMany({
+      where: { status: { in: ['pending', 'approved'] }, trxId: { not: '' } },
+      select: { trxId: true },
+    });
+    if (prior.some((a) => s(a.trxId).toUpperCase() === normTrx)) {
+      throw new Error('এই ট্রানজেকশন আইডিটি ইতিমধ্যে ব্যবহার করা হয়েছে। অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি দিন।');
+    }
+  }
   const photo = s(d.photo);
   if (photo && !photo.startsWith('data:image/')) throw new Error('ছবিটি সঠিক নয়।');
   if (photo && photo.length > 1500000) throw new Error('ছবি ১ MB-এর বেশি হতে পারবে না।');
