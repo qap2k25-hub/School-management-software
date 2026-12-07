@@ -86,6 +86,7 @@ type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage
 const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
   { type: 'link', href: '/students' },
+  { type: 'link', href: '/admissions' },
   { type: 'link', href: '/collect' },
   { type: 'link', href: '/dues' },
   { type: 'link', href: '/payments' },
@@ -109,6 +110,7 @@ const HOMEPAGE_GROUP_HREFS = ['/banners', '/banner-settings', '/directors', '/te
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
+  '/admissions': 'ভর্তির আবেদন',
   '/collect': 'ফি আদায়',
   '/dues': 'বকেয়া তালিকা',
   '/payments': 'আদায়ের ইতিহাস',
