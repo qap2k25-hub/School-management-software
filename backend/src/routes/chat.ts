@@ -7,6 +7,11 @@
 // chat view is open AND the tab is visible (Vercel Hobby allows 1M
 // function invocations/month — constant polling by many students would
 // burn it, so the client must pause on document hidden).
+// WhatsApp-style redesign (2026-12-07): read receipts (blue ticks — a
+// message is "read" once at least one classmate's last-read id reaches
+// it), presence (online count — lastSeenAt within 15s) and typing
+// indicator (isTyping, expired after ~5s). Presence is best-effort and
+// never fails a message request.
 // Push: VAPID Web Push (free, no Firebase, no SMS) — when a message is
 // posted, every subscribed classmate (except the sender) gets a push.
 // Admins (SUPER_ADMIN/ADMIN) can list all rooms and delete any message
@@ -36,16 +41,67 @@ const classBn = (classKey: string): string => CLASS_BN[classKey] || classKey;
 const MESSAGE_LIMIT = 100;
 const MAX_TEXT_LEN = 1000;
 const POST_MIN_GAP_MS = 2000;
+// Presence windows (WhatsApp-style redesign): a classmate counts as
+// "online" when their last poll was within 15s; a typing flag expires
+// when it was set more than 5s ago (the client re-sends while typing).
+const ONLINE_WINDOW_MS = 15_000;
+const TYPING_WINDOW_MS = 5_000;
+// Typing endpoint guard — a client may re-send "typing" at most once a
+// second; "not typing" always goes through so the indicator clears fast.
+const TYPING_MIN_GAP_MS = 1000;
 
 // In-memory per-student post throttle (best-effort guard, not a hard
 // distributed limit — one serverless instance holds one map).
 const lastPostAt = new Map<number, number>();
+const lastTypingAt = new Map<number, number>();
+
+// Refresh the caller's presence row (best-effort — a presence failure
+// must never break loading or sending messages).
+async function touchPresence(studentId: number, classKey: string): Promise<void> {
+  try {
+    await prisma.chatPresence.upsert({
+      where: { studentId_classKey: { studentId, classKey } },
+      create: { studentId, classKey, lastSeenAt: new Date() },
+      update: { lastSeenAt: new Date() },
+    });
+  } catch {
+    /* presence is best-effort */
+  }
+}
+
+// Room meta for the chat header: how many students the class has, how
+// many classmates are online right now, and who is typing. The caller
+// themself is never counted (they are obviously online).
+async function roomMeta(classKey: string, meId: number): Promise<{
+  memberCount: number;
+  onlineCount: number;
+  typingNames: string[];
+}> {
+  const now = Date.now();
+  const [presences, memberCount] = await Promise.all([
+    prisma.chatPresence.findMany({
+      where: { classKey },
+      include: { student: { select: { name: true } } },
+    }),
+    prisma.student.count({ where: { className: classKey, status: { not: 'নিষ্ক্রিয়' } } }),
+  ]);
+  let onlineCount = 0;
+  const typingNames: string[] = [];
+  for (const p of presences) {
+    if (p.studentId === meId) continue;
+    if (now - p.lastSeenAt.getTime() <= ONLINE_WINDOW_MS) onlineCount += 1;
+    if (p.isTyping && now - p.updatedAt.getTime() <= TYPING_WINDOW_MS) {
+      typingNames.push(p.student?.name || '');
+    }
+  }
+  return { memberCount, onlineCount, typingNames: typingNames.filter(Boolean) };
+}
 
 type MessageWithSender = ChatMessage & {
   student: { name: string; uniqueId: string } | null;
 };
 
-const chatMessageOut = (m: MessageWithSender, meId: number) => ({
+const chatMessageOut = (m: MessageWithSender, meId: number, readBy = 0) => ({
   id: m.id,
   classKey: s(m.classKey),
   senderId: m.studentId,
@@ -54,6 +110,10 @@ const chatMessageOut = (m: MessageWithSender, meId: number) => ({
   mine: m.studentId === meId,
   text: s(m.text),
   createdAt: m.createdAt.toISOString(),
+  // Read receipt: how many classmates have read up to this message (the
+  // sender themself never counts). The frontend shows blue ticks on the
+  // sender's own messages once readBy >= 1.
+  readBy,
 });
 
 // ---- Public: VAPID public key (the public key is public by design) ----
@@ -65,23 +125,47 @@ chatRouter.get('/api/public/vapid-key', asyncHandler(async (_req, res) => {
 // ---- Student-only chat routes ----
 
 // Latest messages of the student's own class (newest 100, oldest first).
-// ?before=<id> pages older messages (id < before).
+// ?before=<id> pages older messages (id < before). Also returns read
+// receipts (readBy per message), member/online counts and who is typing.
+// Every poll refreshes the caller's presence, so the online count stays
+// live while the chat is open.
 chatRouter.get('/api/student/chat/messages', requireStudentAuth, asyncHandler(async (req, res) => {
   const st = sessionStudent(req);
   if (!s(st.className)) throw new Error('শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।');
   const before = num(req.query.before);
   const where: { classKey: string; id?: { lt: number } } = { classKey: st.className };
   if (before > 0) where.id = { lt: before };
-  const rows = await prisma.chatMessage.findMany({
-    where,
-    include: { student: { select: { name: true, uniqueId: true } } },
-    orderBy: { id: 'desc' },
-    take: MESSAGE_LIMIT,
+  const [rows, reads, meta] = await Promise.all([
+    prisma.chatMessage.findMany({
+      where,
+      include: { student: { select: { name: true, uniqueId: true } } },
+      orderBy: { id: 'desc' },
+      take: MESSAGE_LIMIT,
+    }),
+    prisma.chatRead.findMany({
+      where: { classKey: st.className },
+      select: { studentId: true, lastReadMessageId: true },
+    }),
+    roomMeta(st.className, st.id),
+  ]);
+  // Fire-and-forget presence refresh — it must not delay the response.
+  void touchPresence(st.id, st.className);
+  // readBy(m) = classmates (never the sender) whose last-read id has
+  // reached this message. Classes are small (~20), so this is cheap.
+  const messages = rows.reverse().map((m) => {
+    let readBy = 0;
+    for (const r of reads) {
+      if (r.studentId !== m.studentId && r.lastReadMessageId >= m.id) readBy += 1;
+    }
+    return chatMessageOut(m, st.id, readBy);
   });
   res.json(ok({
     classKey: st.className,
-    messages: rows.reverse().map((m) => chatMessageOut(m, st.id)),
+    messages,
     hasMore: rows.length === MESSAGE_LIMIT,
+    memberCount: meta.memberCount,
+    onlineCount: meta.onlineCount,
+    typingNames: meta.typingNames,
   }));
 }));
 
@@ -103,6 +187,14 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
   const created = await prisma.chatMessage.create({
     data: { classKey: st.className, studentId: st.id, text },
     include: { student: { select: { name: true, uniqueId: true } } },
+  });
+  // The sender is online, and they are no longer typing once sent.
+  await prisma.chatPresence.upsert({
+    where: { studentId_classKey: { studentId: st.id, classKey: st.className } },
+    create: { studentId: st.id, classKey: st.className, lastSeenAt: new Date(), isTyping: false },
+    update: { lastSeenAt: new Date(), isTyping: false },
+  }).catch(() => {
+    /* presence is best-effort */
   });
   try {
     const subs = await prisma.pushSubscription.findMany({
@@ -128,6 +220,30 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
     /* push is best-effort — the message is already saved */
   }
   res.json(ok({ message: chatMessageOut(created, st.id) }));
+}));
+
+// Typing indicator: {isTyping: true} while the student is typing, false
+// when they stop or send. The flag expires server-side after ~5s, so a
+// stale flag never sticks. Throttled to once a second for "typing"
+// (the client re-sends while typing); "not typing" always goes through
+// so the indicator clears immediately.
+chatRouter.post('/api/student/chat/typing', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  if (!s(st.className)) throw new Error('শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।');
+  const isTyping = req.body?.isTyping === true;
+  const now = Date.now();
+  const last = lastTypingAt.get(st.id) || 0;
+  if (isTyping && now - last < TYPING_MIN_GAP_MS) {
+    res.json(ok({ ok: true }));
+    return;
+  }
+  lastTypingAt.set(st.id, now);
+  await prisma.chatPresence.upsert({
+    where: { studentId_classKey: { studentId: st.id, classKey: st.className } },
+    create: { studentId: st.id, classKey: st.className, lastSeenAt: new Date(), isTyping },
+    update: { lastSeenAt: new Date(), isTyping },
+  });
+  res.json(ok({ ok: true }));
 }));
 
 // Unread count for the dashboard bell: messages in the student's class

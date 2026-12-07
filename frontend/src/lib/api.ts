@@ -278,6 +278,8 @@ export const api = {
     call<{ message: ChatMessage }>('/api/student/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
   chatRead: (lastReadMessageId: number) =>
     call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
+  chatTyping: (isTyping: boolean) =>
+    call<{ ok: boolean }>('/api/student/chat/typing', { method: 'POST', body: JSON.stringify({ isTyping }) }),
   chatUnread: () => call<{ unread: number; classKey: string }>('/api/student/chat/unread'),
   pushSubscribe: (subscription: unknown) =>
     call<{ ok: boolean }>('/api/student/push-subscribe', { method: 'POST', body: JSON.stringify({ subscription }) }),
@@ -1176,12 +1178,24 @@ export interface ChatMessage {
   mine: boolean;
   text: string;
   createdAt: string;
+  // Read receipt (WhatsApp-style redesign): how many classmates have
+  // read up to this message. Own messages show blue ticks once readBy >= 1.
+  readBy?: number;
+  // Client-side only: an optimistic message still being sent shows a
+  // single gray tick until the server confirms it.
+  status?: 'sending';
 }
 
 export interface ChatMessagesData {
   classKey: string;
   messages: ChatMessage[];
   hasMore: boolean;
+  // WhatsApp-style redesign (student endpoint only; the admin endpoint
+  // leaves these out): class size, classmates online right now, and who
+  // is currently typing.
+  memberCount?: number;
+  onlineCount?: number;
+  typingNames?: string[];
 }
 
 // Admin moderation list: one row per class that has students.

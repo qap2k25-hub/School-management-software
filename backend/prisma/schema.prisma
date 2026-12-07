@@ -79,6 +79,7 @@ model Student {
   studentSessions StudentSession[]
   chatMessages    ChatMessage[]
   chatReads       ChatRead[]
+  chatPresences   ChatPresence[]
   pushSubscriptions PushSubscription[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -698,6 +699,27 @@ model ChatRead {
   updatedAt         DateTime @updatedAt
 
   @@unique([studentId, classKey])
+}
+
+// Presence + typing for the class chat (WhatsApp-style redesign,
+// 2026-12-07): one row per student per class. lastSeenAt is refreshed
+// on every messages poll (3s while the chat is open and the tab is
+// visible); isTyping is set by the typing endpoint and treated as
+// expired when updatedAt is older than ~5s. Only same-class students
+// ever see each other's presence — the API resolves the room from the
+// session's student record, never from client input.
+model ChatPresence {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classKey   String
+  lastSeenAt DateTime @default(now())
+  isTyping   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([studentId, classKey])
+  @@index([classKey])
 }
 
 // Web Push subscriptions for class-chat notifications (VAPID — free, no
