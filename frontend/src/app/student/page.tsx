@@ -243,8 +243,41 @@ export default function StudentDashboardPage() {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setPhoto(String(reader.result || ''));
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      setPhoto(dataUrl);
+      // Auto-save the photo at once (photo only — never send mobile here,
+      // the mobile is the login password).
+      setProfileBusy(true);
+      setProfileErr('');
+      setProfileMsg('');
+      const r = await api.studentProfile({ photo: dataUrl });
+      setProfileBusy(false);
+      if (!r.ok) {
+        setProfileErr(r.error);
+        return;
+      }
+      setData((prev) => (prev ? { ...prev, student: r.data.student } : prev));
+      setProfileMsg(t('ছবি সংরক্ষিত হয়েছে।'));
+    };
     reader.readAsDataURL(file);
+  };
+
+  const removePhoto = async () => {
+    const prevPhoto = photo;
+    setPhoto('');
+    setProfileBusy(true);
+    setProfileErr('');
+    setProfileMsg('');
+    const r = await api.studentProfile({ photo: '' });
+    setProfileBusy(false);
+    if (!r.ok) {
+      setPhoto(prevPhoto);
+      setProfileErr(r.error);
+      return;
+    }
+    setData((prev) => (prev ? { ...prev, student: r.data.student } : prev));
+    setProfileMsg(t('ছবি মুছে ফেলা হয়েছে।'));
   };
 
   const saveProfile = async () => {
@@ -351,8 +384,8 @@ export default function StudentDashboardPage() {
                 transform="rotate(-90 50 50)"
               />
             </svg>
-            {student.photo ? (
-              <img src={student.photo} alt="" className="student-ring-photo" />
+            {photo ? (
+              <img src={photo} alt="" className="student-ring-photo" />
             ) : (
               <span className="student-ring-photo student-ring-fallback" aria-hidden="true">
                 {student.name ? student.name.charAt(0) : '?'}
@@ -442,7 +475,7 @@ export default function StudentDashboardPage() {
                 {photo ? t('ছবি বদলান') : t('ছবি বেছে নিন')}
               </button>
               {photo && (
-                <button type="button" className="btn small secondary" style={{ marginLeft: 8 }} onClick={() => setPhoto('')}>
+                <button type="button" className="btn small secondary" style={{ marginLeft: 8 }} onClick={removePhoto}>
                   {t('ছবি মুছুন')}
                 </button>
               )}
@@ -451,7 +484,10 @@ export default function StudentDashboardPage() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 style={{ display: 'none' }}
-                onChange={(e) => pickPhoto(e.target.files?.[0])}
+                onChange={(e) => {
+                  pickPhoto(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
               />
             </div>
             <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
