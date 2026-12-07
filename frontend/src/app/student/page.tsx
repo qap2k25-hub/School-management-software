@@ -125,10 +125,8 @@ export default function StudentDashboardPage() {
     };
   }, []);
 
-  const logout = async () => {
-    await api.studentLogout();
-    router.replace('/student/login');
-  };
+  // (No logout button on the student dashboard — the top header was
+  // removed 2026-12-07 per the approved redesign; the session lasts 7 days.)
 
   if (loading || !data) {
     return (
@@ -164,9 +162,9 @@ export default function StudentDashboardPage() {
   const earliestDue = (ledger.months || []).find((m) => m.status === 'due' || m.status === 'partly');
   const firstPayable = payable[0];
   const divisionBn =
-    student.division === 'Science' ? t('বিজ্ঞান বিভাগ') : student.division === 'Arts' ? t('মানবিক বিভাগ') : '';
-  // SVG ring geometry (r=56): circumference for the progress arc.
-  const ringCirc = 2 * Math.PI * 68;
+    student.division === 'Science' ? t('বিজ্ঞান') : student.division === 'Arts' ? t('মানবিক') : '';
+  // SVG ring geometry (r=43, 100px ring): circumference for the progress arc.
+  const ringCirc = 2 * Math.PI * 43;
   // The ledger's collect buttons open the pay form; upcoming months never
   // show a button (the student may only pay due months).
   const ledgerForView: LedgerData = {
@@ -264,29 +262,6 @@ export default function StudentDashboardPage() {
 
   return (
     <div className="student-wrap">
-      <header className="student-topbar">
-        <Link className="student-brand" href="/">
-          <img src="/qap-logo.webp" alt="QAP logo" />
-          <span>
-            <b>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
-            <small>{t('আদর্শ কোচিং বিভাগ')}</small>
-          </span>
-        </Link>
-        <div className="student-top-actions">
-          <Link href="/student/chat" className="student-bell" aria-label={t('ক্লাস চ্যাট')}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            {unread > 0 && <span className="student-bell-badge">{toBn(unread)}</span>}
-          </Link>
-          <span className="muted">{student.name}</span>
-          <button type="button" className="btn small secondary" onClick={logout}>
-            {t('লগআউট')}
-          </button>
-        </div>
-      </header>
-
       {/* PWA install — shows only when the browser offers it (or iOS hint). */}
       <InstallApp />
 
@@ -294,25 +269,31 @@ export default function StudentDashboardPage() {
       {msg && <div className="msg-ok">{msg}</div>}
 
       {/* Profile — design 7 (2026-12-07): fee-progress ring.
-          Rebuilt 2026-12-07 23:15 to match the approved mockup exactly:
-          big ring left + info right, no heading, no admission/guardian/
-          mobile lines in the card. */}
+          Rebuilt 2026-12-07 23:40 to the approved mockup: 100px ring
+          (tap it to change the photo, Facebook-style), compact 5-line
+          info (no wrapping), no top header, edit section in its own
+          panel below. No heading, no admission/guardian/mobile lines. */}
       <section className="panel student-ring-panel">
         <div className="student-ring-card">
-          <div className="student-ring">
-            <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label={t('ফি পরিশোধের হার')}>
-              <circle cx="75" cy="75" r="68" fill="none" stroke="#eef2f5" strokeWidth="10" />
+          <button
+            type="button"
+            className="student-ring student-ring-btn"
+            onClick={() => photoInputRef.current?.click()}
+            aria-label={t('ছবি বদলান')}
+          >
+            <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label={t('ফি পরিশোধের হার')}>
+              <circle cx="50" cy="50" r="43" fill="none" stroke="#eef2f5" strokeWidth="9" />
               <circle
-                cx="75"
-                cy="75"
-                r="68"
+                cx="50"
+                cy="50"
+                r="43"
                 fill="none"
                 stroke="#00a884"
-                strokeWidth="10"
+                strokeWidth="9"
                 strokeLinecap="round"
                 strokeDasharray={ringCirc}
                 strokeDashoffset={ringCirc * (1 - ringPct / 100)}
-                transform="rotate(-90 75 75)"
+                transform="rotate(-90 50 50)"
               />
             </svg>
             {student.photo ? (
@@ -322,7 +303,13 @@ export default function StudentDashboardPage() {
                 {student.name ? student.name.charAt(0) : '?'}
               </span>
             )}
-          </div>
+            <span className="student-ring-cam" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#085850" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </span>
+          </button>
           <div className="student-ring-info">
             <p className="student-ring-name">{student.name}</p>
             <p className="student-ring-sub">
@@ -379,13 +366,18 @@ export default function StudentDashboardPage() {
             {t('চ্যাট')}
           </Link>
         </div>
-        {!firstPayable && (
-          <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
-            {earliestDue
-              ? t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')
-              : t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}
-          </p>
-        )}
+      </section>
+
+      {!firstPayable && (
+        <p className="muted" style={{ fontSize: 13, margin: '0 4px 14px' }}>
+          {earliestDue
+            ? t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')
+            : t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}
+        </p>
+      )}
+
+      {/* Photo & mobile edit — its own panel below the profile box. */}
+      <section className="panel">
         <div className="student-profile-edit">
           <h3>{t('ছবি ও মোবাইল বদলান')}</h3>
           <div>

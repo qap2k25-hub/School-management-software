@@ -1229,39 +1229,36 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .login-back { display: inline-block; margin-top: 16px; font-size: 14px; text-decoration: none; }
 
 /* ---- Student dashboard (/student) ---- */
-.student-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; }
+.student-wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; box-sizing: border-box; min-height: 100dvh; background: linear-gradient(180deg, #d8ece7 0%, #e3eef5 55%, #edf1f7 100%); }
 .student-wrap h2 { font-size: 18px; margin: 0 0 12px; }
 .student-wrap label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
 .student-wrap input, .student-wrap select { width: 100%; box-sizing: border-box; }
-.student-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-.student-brand { display: flex; gap: 10px; align-items: center; text-decoration: none; color: inherit; }
-.student-brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-.student-brand b { font-size: 15px; display: block; line-height: 1.3; }
-.student-brand small { font-size: 12px; color: #5b6b82; }
-.student-top-actions { display: flex; gap: 10px; align-items: center; }
 .student-profile { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid #d7dee8; }
 .student-photo-fallback { width: 96px; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #193a6b; border-radius: 10px; }
-.student-profile-edit { display: grid; gap: 4px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6ebf2; }
+.student-profile-edit { display: grid; gap: 4px; }
 .student-profile-edit h3 { font-size: 15px; margin: 4px 0 0; }
 /* ---- Student profile ring card (design 7, 2026-12-07; rebuilt to the
-   approved mockup 2026-12-07 23:15 — 150px ring, teal fallback, 28px name,
-   bare green ID, % first, three equal pill buttons. The card stays a
-   side-by-side row on phones (like the mockup); it only stacks below
-   340px, where a 150px ring + info could not fit. ---- */
-.student-ring-panel { border-radius: 20px; padding: 24px; }
-.student-ring-card { display: flex; gap: 18px; align-items: center; }
-.student-ring { position: relative; width: 150px; height: 150px; flex: none; }
+   approved mockup 2026-12-07 23:40 — 100px ring (tap it to change the
+   photo, Facebook-style), compact 5-line info with no wrapping (sizes
+   measured to fit a 360px phone), no top header, edit section in its
+   own panel below. The card stays a side-by-side row on phones; it
+   only stacks below 340px. ---- */
+.student-ring-panel { border-radius: 20px; padding: 14px; }
+.student-ring-card { display: flex; gap: 12px; align-items: center; }
+.student-ring { position: relative; width: 100px; height: 100px; flex: none; }
 .student-ring svg { display: block; }
-.student-ring-photo { position: absolute; top: 15px; left: 15px; width: 120px; height: 120px; border-radius: 50%; object-fit: cover; }
-.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; color: #fff; background: #087868; }
-.student-ring-info { flex: 1; min-width: 0; }
-.student-ring-info p { margin: 0 0 6px; }
+.student-ring-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+.student-ring-cam { position: absolute; right: -2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2px solid #d7dee8; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 5px rgba(0,0,0,.2); }
+.student-ring-photo { position: absolute; top: 12px; left: 12px; width: 76px; height: 76px; border-radius: 50%; object-fit: cover; }
+.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #087868; }
+.student-ring-info { flex: 1; min-width: 0; line-height: 1.35; }
+.student-ring-info p { margin: 0 0 3px; white-space: nowrap; }
 .student-ring-info p:last-child { margin-bottom: 0; }
-.student-ring-name { font-size: 28px; font-weight: 800; color: #111; line-height: 1.2; }
-.student-ring-sub { font-size: 16px; color: #4b5563; }
-.student-ring-id { font-size: 18px; font-weight: 700; color: #128c7e; }
-.student-ring-pct { font-size: 17px; font-weight: 600; color: #1f2937; }
+.student-ring-name { font-size: 24px; font-weight: 800; color: #111; line-height: 1.2; }
+.student-ring-sub { font-size: 14px; color: #5b6b82; }
+.student-ring-id { font-size: 16px; font-weight: 700; color: #128c7e; }
+.student-ring-pct { font-size: 15px; font-weight: 600; color: #1f2937; }
 .student-ring-pct b { color: #128c7e; font-weight: 800; }
 .student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 18px; background: #f0f0f0; border-radius: 12px; font-size: 16px; }
 .student-ring-due span { font-size: 18px; color: #111; }
@@ -1279,8 +1276,6 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 
 /* ---- Student class chat (2026-12-07) ---- */
-.student-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #d7dee8; background: #fff; color: #193a6b; text-decoration: none; flex: none; }
-.student-bell-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d22630; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-sizing: border-box; }
 .chat-list { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }
 .chat-msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 80%; }
 .chat-msg.mine { align-self: flex-end; align-items: flex-end; }
