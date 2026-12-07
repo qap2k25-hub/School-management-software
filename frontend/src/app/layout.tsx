@@ -4,9 +4,14 @@ import { BootstrapProvider } from '@/components/BootstrapProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import AppFrame from '@/components/AppFrame';
 import PwaRegister from '@/components/PwaRegister';
+import DisableZoom from '@/components/DisableZoom';
 import { LanguageProvider } from '@/lib/i18n';
 
-export const viewport: Viewport = { themeColor: '#0b3d5c' };
+// Zoom lock: the site must behave like a native app (no pinch-zoom), most
+// importantly when installed as a PWA. maximumScale + userScalable:false is
+// honoured by Android Chrome; iOS Safari ignores it, so DisableZoom below
+// blocks pinch gestures with JS as a best-effort second layer.
+export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false };
 
 export const metadata: Metadata = {
   title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
@@ -75,6 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <PwaRegister />
+        <DisableZoom />
         <LanguageProvider>
           <AuthProvider>
             <BootstrapProvider>
