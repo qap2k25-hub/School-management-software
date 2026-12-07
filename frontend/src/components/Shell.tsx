@@ -105,7 +105,7 @@ const DIVISION_SCOPED_HREFS = ['/students', '/collect', '/dues', '/payments', '/
 // 'হোমপেজ কাস্টমাইজ' group (approved 2026-12-04): the five homepage pages
 // that used to sit scattered in the sidebar now live under one expandable
 // menu. The group auto-opens on its own pages.
-const HOMEPAGE_GROUP_HREFS = ['/banners', '/banner-settings', '/directors', '/testimonials', '/notices', '/events', '/admission-steps', '/division-customize'];
+const HOMEPAGE_GROUP_HREFS = ['/banners', '/banner-settings', '/directors', '/testimonials', '/notices', '/events', '/admission-steps', '/division-customize', '/class-customize'];
 const NAV_LABELS: Record<string, string> = {
   '/dashboard': 'ড্যাশবোর্ড',
   '/students': 'ছাত্রছাত্রী',
@@ -119,6 +119,7 @@ const NAV_LABELS: Record<string, string> = {
   '/events': 'ইভেন্টসমূহ',
   '/admission-steps': 'ভর্তি প্রক্রিয়া',
   '/division-customize': 'বিভাগ কাস্টমাইজ',
+  '/class-customize': 'ক্লাস কাস্টমাইজ',
   '/testimonials': 'শিক্ষার্থীদের মন্তব্য',
   '/directors': 'পরিচালকবৃন্দ',
   '/banners': 'ব্যানার',

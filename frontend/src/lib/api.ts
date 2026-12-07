@@ -70,6 +70,12 @@ export const api = {
     call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
   publicDivisionContent: (division: string) =>
     call<PublicDivisionContent>(`/api/public/division-content?division=${encodeURIComponent(division)}`),
+  publicClassDetails: (classKey?: string) =>
+    call<PublicClassDetail[]>(
+      classKey
+        ? `/api/public/class-details?class=${encodeURIComponent(classKey)}`
+        : '/api/public/class-details',
+    ),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
@@ -153,6 +159,20 @@ export const api = {
   updateDivisionFeature: (id: number, body: Partial<DivisionFeatureInput>) =>
     call<{ row: number }>(`/api/division-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteDivisionFeature: (id: number) => call<{ deleted: boolean }>(`/api/division-features/${id}`, { method: 'DELETE' }),
+
+  // ---- Class details (admin, /class-customize) ----
+  getClassDetail: (classKey: string) =>
+    call<ClassDetailAdmin | null>(`/api/class-details?class=${encodeURIComponent(classKey)}`),
+  listClassDetails: () => call<ClassDetailAdmin[]>('/api/class-details'),
+  saveClassDetail: (body: ClassDetailInput) =>
+    call<{ row: number; id: number }>('/api/class-details', { method: 'PUT', body: JSON.stringify(body) }),
+  listClassFeatures: (classKey: string) =>
+    call<ClassFeatureAdmin[]>(`/api/class-features?class=${encodeURIComponent(classKey)}`),
+  createClassFeature: (body: ClassFeatureInput) =>
+    call<{ row: number; id: number }>('/api/class-features', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassFeature: (id: number, body: Partial<ClassFeatureInput>) =>
+    call<{ row: number }>(`/api/class-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassFeature: (id: number) => call<{ deleted: boolean }>(`/api/class-features/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -578,6 +598,64 @@ export interface DivisionFeatureAdmin {
 export interface DivisionFeatureInput {
   division: string;
   title: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// ---- Class details (public /class/[key] + admin /class-customize) ----
+export interface PublicClassFeature {
+  id: number;
+  classKey: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassDetail {
+  id: number;
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  active: boolean;
+  features: PublicClassFeature[];
+}
+
+export interface ClassDetailAdmin {
+  row: number;
+  id: number;
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassDetailInput {
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface ClassFeatureAdmin {
+  row: number;
+  id: number;
+  classKey: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassFeatureInput {
+  classKey: string;
   text: string;
   active: boolean;
   sortOrder?: number;

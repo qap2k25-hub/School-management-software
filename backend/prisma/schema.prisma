@@ -398,6 +398,39 @@ model DivisionFeature {
   updatedAt DateTime @updatedAt
 }
 
+// Class detail pages (public /class/[key], one per class Five–Ten).
+// The admin edits each class's name, subjects, description and monthly
+// fee from /class-customize, and its "এই ক্লাসে যা থাকছে" features from
+// the same page (ClassFeature rows). The public class page reads them
+// from /api/public/class-details?class= and falls back to the hardcoded
+// defaults in frontend/src/lib/classes.ts when a class has no rows.
+// Seeded by the migration with all 6 classes and 5 features each.
+model ClassDetail {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique // 'five' | 'six' | 'seven' | 'eight' | 'nine' | 'ten'
+  name        String   // e.g. "পঞ্চম শ্রেণি"
+  subjects    String   @default("") // e.g. "বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
+  description String   @default("")
+  fee         Int      @default(0) // monthly fee in ৳
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// "এই ক্লাসে যা থাকছে" — one item per row, per class, admin order.
+model ClassFeature {
+  id        Int      @id @default(autoincrement())
+  classKey  String   // the class it belongs to ('five' .. 'ten')
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
 // Event photos shown in the homepage Events marquee (below the notice
 // board, above the testimonials). Two rows of photos scroll forever in
 // opposite directions, like Ten Minute School's gallery wall. The admin

@@ -8,12 +8,13 @@ import { BnLangProvider } from '@/lib/i18n';
 // sidebar, no topbar. The public notice print page (/notice/[id]) is also
 // bare so anyone can open a downloadable notice's PDF without logging in.
 // The public division detail pages (/division/[key]) are bare too, so
-// visitors can read them without logging in. Every other route is a
+// visitors can read them without logging in. The public class detail
+// pages (/class/[key]) are bare as well. Every other route is a
 // management page and gets the Shell. Management pages themselves stay
 // where they are.
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/');
+  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/') || pathname === '/class' || pathname.startsWith('/class/');
   // Public pages are always Bengali (user decision 2026-12-04): the
   // BnLangProvider shadows the admin's stored language for the bare subtree.
   if (bare) return <BnLangProvider>{children}</BnLangProvider>;

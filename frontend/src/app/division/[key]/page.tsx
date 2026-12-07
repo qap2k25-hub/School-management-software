@@ -144,24 +144,21 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       ? divContent.features.map((f) => ({ title: f.title || undefined, text: f.text }))
       : d.features;
 
-  // Tapping a class pill selects that class's routine and scrolls to the
-  // "ক্লাসের রুটিন" section — PublicRoutine listens for this event.
-  const showRoutineFor = (clsEn: string) => {
-    window.dispatchEvent(new CustomEvent('qap:routine-class', { detail: clsEn }));
-    document.getElementById('routine')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  // Tapping a class pill opens that class's detail page (/class/[key]) —
+  // the 10 Minute School course-page flow (banner, fee, "ভর্তি হোন",
+  // "এই ক্লাসে যা থাকছে"). The routine section stays on this page.
   const courseFor = (clsEn: string) => coursesToShow.find((c) => COACHING_EN[c.name] === clsEn);
   const batchPills = (keys: string[]) =>
     keys.map((k) => {
       const c = courseFor(k);
       if (!c) return null;
       return (
-        <button type="button" key={k} className="batch-pill" onClick={() => showRoutineFor(k)}>
+        <Link key={k} href={`/class/${k.toLowerCase()}`} className="batch-pill">
           <span>{c.name}</span>
           <span className="batch-chev" aria-hidden="true">
             {icChevron}
           </span>
-        </button>
+        </Link>
       );
     });
 

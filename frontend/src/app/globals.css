@@ -836,7 +836,7 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .batch-sub2 { margin: 4px 0 0; color: rgba(255,255,255,.85); font-size: 15px; }
 .batch-fee { margin: 8px 0 0; color: rgba(255,255,255,.9); font-size: 14px; }
 .batch-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 16px; }
-.batch-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(8,12,32,.55); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.batch-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(8,12,32,.55); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .batch-pill:hover { background: rgba(8,12,32,.72); }
 .batch-pill:active { transform: scale(.98); }
 .batch-chev { display: inline-flex; flex-shrink: 0; }
@@ -847,6 +847,46 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 }
 @media (max-width: 380px) {
   .batch-pill { font-size: 14px; padding: 10px 8px; }
+}
+
+/* Class detail page (/class/[key]) — 10 Minute School course-page flow
+   in QAP colours: gradient banner, fee, big green CTA, white "what's
+   included" checklist card, routine strip. */
+.cls-detail { max-width: 1100px; margin: 0 auto; padding: 0 20px 40px; }
+.cls-banner { background: linear-gradient(150deg, #141c47 0%, #193a6b 42%, #157347 72%, #1cab55 100%); border-radius: 24px; padding: 28px 24px; color: #fff; margin: 18px 0 8px; }
+.cls-badge { display: inline-block; background: #d4af37; color: #16294a; font-weight: 800; font-size: 14px; padding: 6px 16px; border-radius: 999px; }
+.cls-banner h1 { margin: 14px 0 6px; font-size: 32px; font-weight: 800; line-height: 1.3; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.cls-banner p { margin: 0; color: rgba(255,255,255,.9); font-size: 16px; }
+.cls-title { font-size: 22px; font-weight: 800; color: #fff; margin: 20px 0 10px; line-height: 1.5; }
+.cls-desc { color: #c6d2e4; font-size: 16px; line-height: 1.8; margin: 0 0 16px; }
+.cls-fee { color: #e6edf7; font-size: 18px; margin: 0 0 18px; }
+.cls-fee b { color: #1cab55; font-size: 24px; }
+.cls-cta { display: flex; flex-direction: column; gap: 10px; margin: 0 0 26px; }
+.cls-cta-enroll { display: block; text-align: center; background: #1cab55; color: #fff; font-weight: 800; font-size: 18px; padding: 16px 26px; border-radius: 999px; text-decoration: none; }
+.cls-cta-enroll:hover { background: #179347; }
+.cls-cta-call { display: block; text-align: center; background: transparent; color: #1cab55; border: 2px solid #1cab55; font-weight: 800; font-size: 16px; padding: 13px 26px; border-radius: 999px; text-decoration: none; }
+.cls-cta-call:hover { background: rgba(28,171,85,.12); }
+.cls-features { background: #fff; color: #16294a; border-radius: 16px; padding: 20px; display: grid; gap: 16px; margin: 0 0 8px; }
+.cls-feature { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.6; }
+.cls-check { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: #1cab55; color: #fff; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.cls-check svg { width: 16px; height: 16px; }
+.cls-routine { background: #16294a; border: 1px solid #2a3f5f; border-radius: 16px; padding: 18px 20px; display: grid; gap: 12px; margin: 0 0 8px; }
+.cls-routine p { margin: 0; color: #e6edf7; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+.cls-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #d4af37; display: inline-block; }
+.cls-other-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.cls-other { display: flex; flex-direction: column; gap: 4px; background: #16294a; border: 1px solid #2a3f5f; border-radius: 14px; padding: 16px; color: #e6edf7; text-decoration: none; }
+.cls-other:hover { border-color: #d4af37; }
+.cls-other b { font-size: 16px; }
+.cls-other span { font-size: 14px; color: #9db8d9; }
+@media (min-width: 768px) {
+  .cls-cta { flex-direction: row; }
+  .cls-cta-enroll, .cls-cta-call { flex: 1; }
+  .cls-other-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 480px) {
+  .cls-banner { padding: 22px 18px; }
+  .cls-banner h1 { font-size: 26px; }
+  .cls-title { font-size: 19px; }
 }
 .class-subjects { font-size: 13px; color: #999db2; }
 .feat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }

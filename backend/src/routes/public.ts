@@ -161,6 +161,42 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
   }));
 }));
 
+// Public class details for the class detail pages (/class/[key]) — one
+// combined call per class: the class's detail row (or null) plus its
+// active features, in admin order. Without a `class` param it returns
+// all 6 classes (each with its features). Edited from /class-customize.
+// With no rows for a class the public page falls back to the hardcoded
+// defaults in frontend/src/lib/classes.ts.
+publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
+  const classKey = s(req.query.class);
+  const where = classKey ? { key: classKey } : {};
+  const details = await prisma.classDetail.findMany({
+    where,
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  const keys = details.map((d) => d.key);
+  const features = await prisma.classFeature.findMany({
+    where: { active: true, ...(keys.length ? { classKey: { in: keys } } : {}) },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  const byKey: Record<string, typeof features> = {};
+  features.forEach((f) => {
+    (byKey[f.classKey] = byKey[f.classKey] || []).push(f);
+  });
+  res.json(ok(details.map((d) => ({
+    id: d.id,
+    key: s(d.key),
+    name: s(d.name),
+    subjects: s(d.subjects),
+    description: s(d.description),
+    fee: d.fee,
+    active: d.active,
+    features: (byKey[d.key] || []).map((f) => ({
+      id: f.id, classKey: s(f.classKey), text: s(f.text), sortOrder: f.sortOrder, active: f.active,
+    })),
+  }))));
+}));
+
 // Public active banner for the homepage (uploaded from the admin banners
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.
