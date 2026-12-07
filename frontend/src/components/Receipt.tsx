@@ -6,15 +6,9 @@ import { useLang } from '@/lib/i18n';
 function Copy({ r, label }: { r: ReceiptData; label: string }) {
   return (
     <div className="receipt-copy">
-      <div className="rc-title">
-        <div>{label}</div>
-        <div>Fee Receipt</div>
-      </div>
       <div className="rc-head">
         <div className="l">
           <b>{r.instituteNameBn}</b>
-          <br />
-          {r.instituteDeptBn}
           <br />
           {r.addressBn}
           <br />
@@ -33,6 +27,10 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           {r.sessionEn}
         </div>
       </div>
+      <div className="rc-title">
+        <div>{label}</div>
+        <div>Fee Receipt</div>
+      </div>
       <table className="rc-details">
         <tbody>
           <tr>
@@ -43,7 +41,9 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           </tr>
           <tr>
             <td className="lbl">Student Name</td>
-            <td colSpan={3}>{r.studentNameEn}</td>
+            <td colSpan={3}>
+              <b>{r.studentNameEn}</b>
+            </td>
           </tr>
           <tr>
             <td className="lbl">Student Unique ID Number</td>
@@ -91,12 +91,12 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
               <td style={{ textAlign: 'right' }}>{Number(l.amount || 0).toLocaleString('en-US')}</td>
             </tr>
           ))}
-          <tr className="total">
-            <td colSpan={2}>Total</td>
-            <td style={{ textAlign: 'right' }}>{Number(r.total || 0).toLocaleString('en-US')}</td>
-          </tr>
         </tbody>
       </table>
+      <div className="rc-total">
+        <span>Total</span>
+        <span>{Number(r.total || 0).toLocaleString('en-US')}</span>
+      </div>
       <p style={{ fontSize: 12, margin: '5px 0' }}>
         Amount in words: <b>{r.totalInWords}</b>
       </p>
@@ -117,11 +117,6 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
             </tbody>
           </table>
           <div style={{ fontSize: 11, marginTop: 4 }}>Note: {r.note || '-'}</div>
-          <div style={{ marginTop: 10 }}>
-            <span className="sig" style={{ display: 'inline-block' }}>
-              Collector&apos;s Signature
-            </span>
-          </div>
         </div>
         <table className="rc-totals">
           <tbody>
@@ -135,6 +130,16 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
             </tr>
           </tbody>
         </table>
+      </div>
+      {/* Flexible blank space: grows to fill the page when there are few fee
+          lines, shrinks to zero when there are many — only the signature
+          stays anchored at the bottom of the copy; the Total, amount in
+          words and payment/totals sit directly after the fee lines. */}
+      <div className="rc-spacer" aria-hidden="true" />
+      <div className="rc-sig">
+        <span className="sig" style={{ display: 'inline-block' }}>
+          Collector&apos;s Signature
+        </span>
       </div>
     </div>
   );
