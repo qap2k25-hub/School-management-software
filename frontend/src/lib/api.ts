@@ -233,6 +233,17 @@ export const api = {
   updateMessage: (id: number, body: Partial<Pick<MessageAdmin, 'read' | 'replied'>>) =>
     call<MessageAdmin>(`/api/messages/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   deleteMessage: (id: number) => call<{ deleted: boolean }>(`/api/messages/${id}`, { method: 'DELETE' }),
+
+  // ---- Admissions (online ভর্তির আবেদন ফরম) ----
+  // Public submit (no login); the admin inbox below is SUPER_ADMIN/ADMIN.
+  submitAdmission: (body: AdmissionInput) =>
+    call<{ id: number; amount: number }>('/api/public/admissions', { method: 'POST', body: JSON.stringify(body) }),
+  listAdmissions: (status?: string) =>
+    call<AdmissionAdmin[]>(status ? `/api/admissions?status=${encodeURIComponent(status)}` : '/api/admissions'),
+  getAdmission: (id: number) => call<AdmissionDetail>(`/api/admissions/${id}`),
+  updateAdmission: (id: number, body: { status: 'approved' | 'rejected'; admissionMonthFee?: number }) =>
+    call<AdmissionApproveResult>(`/api/admissions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteAdmission: (id: number) => call<{ deleted: boolean }>(`/api/admissions/${id}`, { method: 'DELETE' }),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -275,6 +286,37 @@ export interface Student {
   uniqueId: string;
   institution: string;
   dob: string;
+  // Admission-form fields (see backend Student model) — the manual
+  // add/edit form uses these; older students have ''.
+  nameEn: string;
+  nameAr: string;
+  fatherName: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherName: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  photo: string;
+  admissionId: number | null;
+  admissionMonthFee: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
 }
 
 export interface Teacher {
@@ -848,6 +890,111 @@ export interface MessageInput {
   name: string;
   phone: string;
   message: string;
+}
+
+// ---- Admissions (online ভর্তির আবেদন ফরম) ----
+// The public form submits AdmissionInput; the admin inbox lists
+// AdmissionAdmin (no photo — the list stays light) and opens one
+// AdmissionDetail (with photo). Approving returns the created student.
+export interface AdmissionInput {
+  classKey: string;
+  stream: string;
+  institution: string;
+  section: string;
+  studentNameBn: string;
+  studentNameEn: string;
+  studentNameAr: string;
+  fatherNameBn: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherNameBn: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  dob: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile1: string;
+  mobile1Relation: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  photo: string;
+  paymentMethod: string;
+  trxId: string;
+  declaration: boolean;
+}
+
+export interface AdmissionAdmin {
+  id: number;
+  classKey: string;
+  division: string;
+  stream: string;
+  institution: string;
+  section: string;
+  studentNameBn: string;
+  studentNameEn: string;
+  studentNameAr: string;
+  fatherNameBn: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherNameBn: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  dob: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile1: string;
+  mobile1Relation: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  paymentMethod: string;
+  trxId: string;
+  formFee: number;
+  monthlyFee: number;
+  proration: string; // 'full' | 'reduced' | 'office'
+  amount: number;
+  status: string;
+  studentId: number | null;
+  receiptNo: string;
+  createdAt: string;
+}
+
+export interface AdmissionDetail extends AdmissionAdmin {
+  photo: string;
+}
+
+export interface AdmissionApproveResult {
+  admission: AdmissionDetail;
+  student: { row: number; uniqueId: string; name: string };
+  receiptNo: string;
+  amount: number;
 }
 
 export interface Bootstrap {

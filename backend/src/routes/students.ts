@@ -53,6 +53,27 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       admissionDate: s(d.admissionDate) || todayDhaka(), status: s(d.status) || 'সক্রিয়',
       division: s(d.division), program: s(d.program), course: s(d.course),
       uniqueId, institution: s(d.institution), dob: s(d.dob),
+      // Admission-form fields (manual add uses the same fields as the
+      // online form; see the Student model).
+      nameEn: s(d.nameEn), nameAr: s(d.nameAr),
+      fatherName: s(d.fatherName), fatherNameEn: s(d.fatherNameEn), fatherNameAr: s(d.fatherNameAr),
+      motherName: s(d.motherName), motherNameEn: s(d.motherNameEn), motherNameAr: s(d.motherNameAr),
+      guardianName: s(d.guardianName), guardianRelation: s(d.guardianRelation),
+      permVillage: s(d.permVillage), permPostOffice: s(d.permPostOffice),
+      permUpazila: s(d.permUpazila), permDistrict: s(d.permDistrict),
+      curVillage: s(d.curVillage), curPostOffice: s(d.curPostOffice),
+      curUpazila: s(d.curUpazila), curDistrict: s(d.curDistrict),
+      prevInstitution: s(d.prevInstitution), prevClass: s(d.prevClass),
+      nationality: s(d.nationality), religion: s(d.religion),
+      mobile2: s(d.mobile2), mobile2Relation: s(d.mobile2Relation),
+      mobile3: s(d.mobile3), mobile3Relation: s(d.mobile3Relation),
+      photo: s(d.photo),
+      // Pro-rated admission-month fee (null = full monthly fee). The manual
+      // form computes the suggestion from the admission date; the admin
+      // can override it (e.g. office-decided amount for 21st+ admissions).
+      admissionMonthFee: d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
+        ? null
+        : Math.max(0, Math.round(num(d.admissionMonthFee))),
     },
   });
   res.json(ok({ row: created.id, uniqueId }));
@@ -63,10 +84,24 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
   const d = req.body || {};
   const st = await prisma.student.findUnique({ where: { id: row } });
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const patch: Record<string, string | number> = {};
-  ['name', 'roll', 'mobile', 'admissionDate', 'status', 'division', 'program', 'course', 'institution', 'dob'].forEach((f) => {
+  const patch: Record<string, string | number | null> = {};
+  ['name', 'roll', 'mobile', 'admissionDate', 'status', 'division', 'program', 'course', 'institution', 'dob',
+   // Admission-form fields (same list as POST).
+   'nameEn', 'nameAr', 'fatherName', 'fatherNameEn', 'fatherNameAr',
+   'motherName', 'motherNameEn', 'motherNameAr',
+   'guardianName', 'guardianRelation',
+   'permVillage', 'permPostOffice', 'permUpazila', 'permDistrict',
+   'curVillage', 'curPostOffice', 'curUpazila', 'curDistrict',
+   'prevInstitution', 'prevClass', 'nationality', 'religion',
+   'mobile2', 'mobile2Relation', 'mobile3', 'mobile3Relation', 'photo'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
+  if (d.admissionMonthFee !== undefined) {
+    patch.admissionMonthFee =
+      d.admissionMonthFee === '' || d.admissionMonthFee === null
+        ? null
+        : Math.max(0, Math.round(num(d.admissionMonthFee)));
+  }
   if (d.className !== undefined) patch.className = normalizeClass(d.className);
   if (d.monthlyFee !== undefined && d.monthlyFee !== '') patch.monthlyFee = num(d.monthlyFee);
   await prisma.student.update({ where: { id: row }, data: patch });

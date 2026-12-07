@@ -2,6 +2,7 @@
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
 import type { Student, Payment, Teacher, TeacherSalary, Expense, FeeSetup, Subject } from '@prisma/client';
+import { s } from './helpers';
 
 export function studentOut(st: Student) {
   return {
@@ -9,6 +10,22 @@ export function studentOut(st: Student) {
     mobile: st.mobile, monthlyFee: st.monthlyFee, admissionDate: st.admissionDate,
     status: st.status, division: st.division, program: st.program, course: st.course,
     uniqueId: st.uniqueId, institution: st.institution, dob: st.dob,
+    // Admission-form fields (see Student model) — the manual add/edit form
+    // and the student detail page use these.
+    nameEn: s(st.nameEn), nameAr: s(st.nameAr),
+    fatherName: s(st.fatherName), fatherNameEn: s(st.fatherNameEn), fatherNameAr: s(st.fatherNameAr),
+    motherName: s(st.motherName), motherNameEn: s(st.motherNameEn), motherNameAr: s(st.motherNameAr),
+    guardianName: s(st.guardianName), guardianRelation: s(st.guardianRelation),
+    permVillage: s(st.permVillage), permPostOffice: s(st.permPostOffice),
+    permUpazila: s(st.permUpazila), permDistrict: s(st.permDistrict),
+    curVillage: s(st.curVillage), curPostOffice: s(st.curPostOffice),
+    curUpazila: s(st.curUpazila), curDistrict: s(st.curDistrict),
+    prevInstitution: s(st.prevInstitution), prevClass: s(st.prevClass),
+    nationality: s(st.nationality), religion: s(st.religion),
+    mobile2: s(st.mobile2), mobile2Relation: s(st.mobile2Relation),
+    mobile3: s(st.mobile3), mobile3Relation: s(st.mobile3Relation),
+    photo: s(st.photo), admissionId: st.admissionId ?? null,
+    admissionMonthFee: st.admissionMonthFee ?? null,
   };
 }
 
@@ -70,6 +87,7 @@ export type StudentLike = {
   name: string; roll: string; className: string; monthlyFee: number;
   admissionDate: string; uniqueId?: string; division?: string;
   institution?: string; program?: string; mobile?: string; status?: string;
+  admissionMonthFee?: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
 };
 export type PaymentLike = {
   studentName: string; roll: string; month: string; amount: number;
