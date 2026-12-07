@@ -17,12 +17,42 @@ interface StudentForm {
   mobile: string;
   monthlyFee: number | string;
   admissionDate: string;
+  admissionMonthFee: number | ''; // pro-rated fee owed for the admission month only ('' = not set → full monthly fee)
   status: string;
   division: string;
   program: string;
   course: string;
   institution: string;
   dob: string;
+  // Admission-form fields (paper ভর্তির আবেদন ফরম) — the manual add uses
+  // the same fields as the online form.
+  nameEn: string;
+  nameAr: string;
+  fatherName: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherName: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  photo: string;
 }
 
 const empty: StudentForm = {
@@ -32,13 +62,60 @@ const empty: StudentForm = {
   mobile: '',
   monthlyFee: 500,
   admissionDate: todayStr(),
+  admissionMonthFee: 500,
   status: 'সক্রিয়',
-  division: 'Science',
+  division: '', // 5–8 has no division; the admin picks Science/Arts for 9–10
   program: 'Adarsha Coaching',
   course: '',
   institution: 'Madrasa',
   dob: '',
+  nameEn: '',
+  nameAr: '',
+  fatherName: '',
+  fatherNameEn: '',
+  fatherNameAr: '',
+  motherName: '',
+  motherNameEn: '',
+  motherNameAr: '',
+  guardianName: '',
+  guardianRelation: '',
+  permVillage: '',
+  permPostOffice: '',
+  permUpazila: '',
+  permDistrict: '',
+  curVillage: '',
+  curPostOffice: '',
+  curUpazila: '',
+  curDistrict: '',
+  prevInstitution: '',
+  prevClass: '',
+  nationality: 'বাংলাদেশী',
+  religion: '',
+  mobile2: '',
+  mobile2Relation: '',
+  mobile3: '',
+  mobile3Relation: '',
+  photo: '',
 };
+
+// Pro-rated admission-month fee (user rule, 2026-12-07): 1st–10th full,
+// 11th–20th 70%, 21st+ the office decides (the full fee is the starting
+// point the admin adjusts). Same rule as the online form / server.
+const suggestedAdmissionFee = (dateStr: string, fee: number) => {
+  const day = parseInt((dateStr || '').slice(8, 10), 10);
+  if (!day || day < 11) return fee;
+  if (day < 21) return Math.round(fee * 0.7);
+  return fee;
+};
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।'));
+    reader.readAsDataURL(file);
+  });
+}
 
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
@@ -52,8 +129,25 @@ function StudentsPageInner() {
   const [cls, setCls] = useState('');
   const [form, setForm] = useState<StudentForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
+  const [fileName, setFileName] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setErr(t('ছবি ১ MB-এর বেশি হতে পারবে না।'));
+      return;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setForm((f) => (f ? { ...f, photo: dataUrl } : f));
+      setFileName(file.name);
+      setErr('');
+    } catch {
+      setErr(t('ছবিটি পড়া যায়নি।'));
+    }
+  };
 
   const load = async () => {
     const r = await api.get<Student[]>(
@@ -73,7 +167,12 @@ function StudentsPageInner() {
 
   const save = async () => {
     if (!form) return;
-    const body = { ...form, monthlyFee: Number(form.monthlyFee), roll: String(form.roll) };
+    const body = {
+      ...form,
+      monthlyFee: Number(form.monthlyFee),
+      roll: String(form.roll),
+      admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
+    };
     const r = editRow
       ? await api.put<{ row: number; uniqueId?: string }>('/api/students/' + editRow, body)
       : await api.post<{ row: number; uniqueId?: string }>('/api/students', body);
@@ -126,7 +225,13 @@ function StudentsPageInner() {
           <button
             className="btn"
             onClick={() => {
-              setForm({ ...empty, monthlyFee: feeFor('Five'), program: division ? division.program : empty.program });
+              const fee = feeFor('Five');
+              setForm({
+                ...empty,
+                monthlyFee: fee,
+                admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
+                program: division ? division.program : empty.program,
+              });
               setEditRow(null);
             }}
           >
@@ -146,7 +251,18 @@ function StudentsPageInner() {
               <label>{t('শ্রেণি')}</label>
               <select
                 value={form.className}
-                onChange={(e) => setForm({ ...form, className: e.target.value, monthlyFee: feeFor(e.target.value) })}
+                onChange={(e) => {
+                  const fee = feeFor(e.target.value);
+                  const isJunior = ['Five', 'Six', 'Seven', 'Eight'].includes(e.target.value);
+                  setForm({
+                    ...form,
+                    className: e.target.value,
+                    monthlyFee: fee,
+                    admissionMonthFee: suggestedAdmissionFee(form.admissionDate, fee),
+                    // 5–8 has no division (Science/Arts is 9–10 only).
+                    division: isJunior ? '' : form.division,
+                  });
+                }}
               >
                 {CLASS_ORDER.map((c) => (
                   <option key={c} value={c}>
@@ -162,6 +278,66 @@ function StudentsPageInner() {
           </div>
           <div className="row">
             <div>
+              <label>{t('নাম (ইংরেজিতে)')}</label>
+              <input
+                value={form.nameEn}
+                onChange={(e) => setForm({ ...form, nameEn: e.target.value.toUpperCase() })}
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+            <div>
+              <label>{t('নাম (আরবীতে)')}</label>
+              <input value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('পিতার নাম (বাংলায়)')}</label>
+              <input value={form.fatherName} onChange={(e) => setForm({ ...form, fatherName: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('পিতার নাম (ইংরেজিতে)')}</label>
+              <input
+                value={form.fatherNameEn}
+                onChange={(e) => setForm({ ...form, fatherNameEn: e.target.value.toUpperCase() })}
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+            <div>
+              <label>{t('পিতার নাম (আরবীতে)')}</label>
+              <input value={form.fatherNameAr} onChange={(e) => setForm({ ...form, fatherNameAr: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('মাতার নাম (বাংলায়)')}</label>
+              <input value={form.motherName} onChange={(e) => setForm({ ...form, motherName: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('মাতার নাম (ইংরেজিতে)')}</label>
+              <input
+                value={form.motherNameEn}
+                onChange={(e) => setForm({ ...form, motherNameEn: e.target.value.toUpperCase() })}
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+            <div>
+              <label>{t('মাতার নাম (আরবীতে)')}</label>
+              <input value={form.motherNameAr} onChange={(e) => setForm({ ...form, motherNameAr: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('অভিভাবকের নাম')}</label>
+              <input value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('অভিভাবকের সাথে সম্পর্ক')}</label>
+              <input value={form.guardianRelation} onChange={(e) => setForm({ ...form, guardianRelation: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
               <label>{t('মোবাইল')}</label>
               <input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
             </div>
@@ -171,13 +347,38 @@ function StudentsPageInner() {
             </div>
             <div>
               <label>{t('ভর্তির তারিখ')}</label>
-              <input type="date" value={form.admissionDate} onChange={(e) => setForm({ ...form, admissionDate: e.target.value })} />
+              <input
+                type="date"
+                value={form.admissionDate}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    admissionDate: e.target.value,
+                    admissionMonthFee: suggestedAdmissionFee(e.target.value, Number(form.monthlyFee) || 0),
+                  })
+                }
+              />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('ভর্তির মাসের বেতন')}</label>
+              <input
+                type="number"
+                value={form.admissionMonthFee}
+                onChange={(e) => setForm({ ...form, admissionMonthFee: e.target.value === '' ? '' : Number(e.target.value) })}
+                placeholder={t('খালি রাখলে পুরো মাসিক ফি ধরা হবে')}
+              />
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                {t('ভর্তির তারিখ অনুযায়ী: ১–১০ তারিখ পুরো বেতন, ১১–২০ তারিখ ৩০% কম, ২১ তারিখের পরে অফিস নির্ধারণ করবে। প্রয়োজনে এখানে বদলে দিন।')}
+              </div>
             </div>
           </div>
           <div className="row">
             <div>
               <label>{t('বিভাগ')}</label>
               <select value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })}>
+                <option value="">{t('— (পঞ্চম–অষ্টম শ্রেণিতে বিভাগ নেই)')}</option>
                 <option>Science</option>
                 <option>Arts</option>
               </select>
@@ -203,6 +404,78 @@ function StudentsPageInner() {
           </div>
           <div className="row">
             <div>
+              <label>{t('স্থায়ী ঠিকানা — গ্রাম')}</label>
+              <input value={form.permVillage} onChange={(e) => setForm({ ...form, permVillage: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('স্থায়ী ঠিকানা — ডাকঘর')}</label>
+              <input value={form.permPostOffice} onChange={(e) => setForm({ ...form, permPostOffice: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('স্থায়ী ঠিকানা — উপজেলা / থানা')}</label>
+              <input value={form.permUpazila} onChange={(e) => setForm({ ...form, permUpazila: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('স্থায়ী ঠিকানা — জেলা')}</label>
+              <input value={form.permDistrict} onChange={(e) => setForm({ ...form, permDistrict: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('বর্তমান ঠিকানা — গ্রাম')}</label>
+              <input value={form.curVillage} onChange={(e) => setForm({ ...form, curVillage: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('বর্তমান ঠিকানা — ডাকঘর')}</label>
+              <input value={form.curPostOffice} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('বর্তমান ঠিকানা — উপজেলা / থানা')}</label>
+              <input value={form.curUpazila} onChange={(e) => setForm({ ...form, curUpazila: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('বর্তমান ঠিকানা — জেলা')}</label>
+              <input value={form.curDistrict} onChange={(e) => setForm({ ...form, curDistrict: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('পূর্বের / বর্তমান প্রতিষ্ঠানের নাম')}</label>
+              <input value={form.prevInstitution} onChange={(e) => setForm({ ...form, prevInstitution: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('পূর্বের / বর্তমান শ্রেণি')}</label>
+              <input value={form.prevClass} onChange={(e) => setForm({ ...form, prevClass: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('জাতীয়তা')}</label>
+              <input value={form.nationality} onChange={(e) => setForm({ ...form, nationality: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('ধর্ম')}</label>
+              <input value={form.religion} onChange={(e) => setForm({ ...form, religion: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('মোবাইল ২')}</label>
+              <input value={form.mobile2} onChange={(e) => setForm({ ...form, mobile2: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('মোবাইল ২ — সম্পর্ক')}</label>
+              <input value={form.mobile2Relation} onChange={(e) => setForm({ ...form, mobile2Relation: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('মোবাইল ৩')}</label>
+              <input value={form.mobile3} onChange={(e) => setForm({ ...form, mobile3: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('মোবাইল ৩ — সম্পর্ক')}</label>
+              <input value={form.mobile3Relation} onChange={(e) => setForm({ ...form, mobile3Relation: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
               <label>{t('কোর্স')}</label>
               <input value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} />
             </div>
@@ -216,6 +489,37 @@ function StudentsPageInner() {
                 <option value="সক্রিয়">{t('সক্রিয়')}</option>
                 <option value="নিষ্ক্রিয়">{t('নিষ্ক্রিয়')}</option>
               </select>
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('ছবি (পাসপোর্ট সাইজ)')}</label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label className="btn small secondary" style={{ cursor: 'pointer' }}>
+                  {form.photo ? t('ছবি বদলান') : t('ছবি বেছে নিন')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style={{ display: 'none' }}
+                    onChange={(e) => pickPhoto(e.target.files?.[0])}
+                  />
+                </label>
+                {form.photo && (
+                  <>
+                    <img
+                      src={form.photo}
+                      alt=""
+                      style={{ width: 60, height: 75, objectFit: 'cover', border: '1px solid #d7dee8', borderRadius: 6 }}
+                    />
+                    <button type="button" className="btn small secondary" onClick={() => setForm({ ...form, photo: '' })}>
+                      {t('ছবি মুছুন')}
+                    </button>
+                  </>
+                )}
+              </div>
+              <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+                {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB।')}
+              </div>
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
@@ -261,7 +565,7 @@ function StudentsPageInner() {
                   <button
                     className="btn small secondary"
                     onClick={() => {
-                      setForm({ ...empty, ...s, monthlyFee: s.monthlyFee });
+                      setForm({ ...empty, ...s, monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '' });
                       setEditRow(s.row);
                     }}
                   >

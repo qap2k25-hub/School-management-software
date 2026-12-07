@@ -30,9 +30,9 @@ import PublicTeachers from '@/components/PublicTeachers';
 // (/class-customize) via the public API; with no rows for a class the
 // hardcoded defaults from lib/classes.ts are shown instead. The page
 // works for ANY class key the API returns — a class added later from the
-// admin (e.g. 'four') gets its page with no code change. There is no
-// online payment — "ভর্তি হোন" calls the office, which is how enrolment
-// happens.
+// admin (e.g. 'four') gets its page with no code change. "ভর্তি হোন"
+// opens the online admission form (/admission?class=<key>); the call
+// number stays next to it for anyone who prefers to phone the office.
 const icChevron = (
   <svg className="pub-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="m6 9 6 6 6-6" />
@@ -260,9 +260,9 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
         </p>
 
         <div className="cls-cta">
-          <a className="cls-cta-enroll" href="tel:01776997688">
+          <Link className="cls-cta-enroll" href={`/admission?class=${key}`}>
             {t('ভর্তি হোন')}
-          </a>
+          </Link>
           <a className="cls-cta-call" href="tel:01776997688">
             {t('কল করুন')} {phone}
           </a>
@@ -476,7 +476,7 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
           <span className="cls-sticky-fee">
             {t('মাসিক বেতন')} <b>{money(fee)}</b>
           </span>
-          <a className="cls-sticky-enroll" href="tel:01776997688">
+          <a className="cls-sticky-enroll" href={`/admission?class=${key}`}>
             {t('ভর্তি হোন')}
           </a>
         </div>

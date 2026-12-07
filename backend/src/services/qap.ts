@@ -48,6 +48,19 @@ export function feeSetupMap(feeSetupRows: { className: string; monthlyFee: numbe
   return map;
 }
 
+// ---- Pro-rated admission-month fee (user rule, 2026-12-07) ----
+// Admitted 1st–10th of the month → full monthly fee. 11th–20th → 30%
+// less (pay 70%); full fee from the next month onward. 21st or later →
+// no fixed rule: the office decides the amount at confirmation (rule
+// 'office', fee 0 until the admin sets it). The ৳100 form fee is always
+// added on top of this. `day` is the day of the admission/submission date.
+export type ProrationRule = 'full' | 'reduced' | 'office';
+export function proratedAdmissionFee(monthlyFee: number, day: number): { fee: number; rule: ProrationRule } {
+  if (day >= 21) return { fee: 0, rule: 'office' };
+  if (day >= 11) return { fee: Math.round(monthlyFee * 0.7), rule: 'reduced' };
+  return { fee: monthlyFee, rule: 'full' };
+}
+
 export function paidByMonth(payments: PaymentLike[], studentName: string, roll: string): Record<string, number> {
   const map: Record<string, number> = {};
   (payments || []).forEach((p) => {
@@ -92,9 +105,18 @@ export function buildLedger(
     if (ym < admissionMonth) { entry.status = 'not-admitted'; entry.hasCollect = false; }
     else if (ym > curMonth) { entry.status = 'upcoming'; entry.due = 0; entry.hasCollect = true; }
     else {
-      if (paid >= monthlyFee && monthlyFee > 0) { entry.status = 'paid'; entry.due = 0; entry.hasCollect = false; }
-      else if (paid > 0) { entry.status = 'partly'; entry.due = monthlyFee - paid; entry.hasCollect = true; totalDue += entry.due; }
-      else { entry.status = 'due'; entry.due = monthlyFee; entry.hasCollect = true; totalDue += monthlyFee; }
+      // The admission month's expected fee is the pro-rated amount when
+      // one was set (Student.admissionMonthFee); otherwise the full
+      // monthly fee. A 70% payment for the admission month is therefore
+      // fully paid — the remaining 30% is a discount, not a due. An
+      // explicitly set 0 (office decided no fee for that month) is also
+      // paid. Other months, and students without a set value, behave
+      // exactly as before.
+      const prorated = ym === admissionMonth && student.admissionMonthFee != null;
+      const expected = prorated ? (student.admissionMonthFee as number) : monthlyFee;
+      if (paid >= expected && (expected > 0 || prorated)) { entry.status = 'paid'; entry.due = 0; entry.hasCollect = false; }
+      else if (paid > 0) { entry.status = 'partly'; entry.due = expected - paid; entry.hasCollect = true; totalDue += entry.due; }
+      else { entry.status = 'due'; entry.due = expected; entry.hasCollect = true; totalDue += expected; }
     }
     months.push(entry);
   }

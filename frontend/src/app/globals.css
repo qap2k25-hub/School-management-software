@@ -1273,3 +1273,53 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .pub-icon-btn svg { width: 17px; height: 17px; }
   .pub-login-btn { font-size: 12px; padding: 7px 10px; }
 }
+
+/* ---- Online admission form (/admission) ---- */
+/* White paper-form card on the dark public background, matching the
+   approved demo (2026-12-07): navy headings, green submit, always
+   Bengali. Two steps — form, then payment. Responsive: the field grid
+   collapses to one column on phones. */
+.adm-wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; box-sizing: border-box; }
+.adm-card { background: #fff; color: #16294a; border-radius: 16px; padding: 24px 22px; box-shadow: 0 8px 32px rgba(0,0,0,.45); }
+.adm-head { text-align: center; border-bottom: 2px solid #d4af37; padding-bottom: 14px; margin-bottom: 16px; }
+.adm-head h1 { margin: 0 0 4px; font-size: 24px; color: #141c47; }
+.adm-head p { margin: 0 0 10px; color: #5b6b82; font-size: 15px; }
+.adm-class-chip { display: inline-block; background: #141c47; color: #fff; font-weight: 700; font-size: 14px; padding: 6px 14px; border-radius: 999px; }
+.adm-steps { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 16px; font-size: 14px; font-weight: 700; color: #5b6b82; }
+.adm-steps span.on { color: #1cab55; }
+.adm-sec { font-size: 17px; color: #141c47; margin: 22px 0 4px; padding-top: 14px; border-top: 1px solid #e3ecf5; }
+.adm-sec:first-of-type { border-top: 0; padding-top: 0; }
+.adm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.adm-card label { color: #33465f; }
+.adm-radios { display: flex; gap: 16px; flex-wrap: wrap; margin: 6px 0 4px; }
+.adm-radio { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: #16294a; margin: 0; }
+.adm-radio input { width: auto; }
+.adm-check { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; font-weight: 600; color: #16294a; margin: 10px 0; }
+.adm-check input { width: auto; margin-top: 3px; }
+.adm-decl { font-size: 14px; line-height: 1.8; color: #33465f; background: #f4f7fb; border: 1px solid #e3ecf5; border-radius: 10px; padding: 12px 14px; }
+.adm-actions { display: flex; gap: 10px; margin-top: 20px; }
+.adm-next, .adm-submit { flex: 1; display: block; text-align: center; background: #141c47; color: #fff; border: 0; font-family: inherit; font-weight: 800; font-size: 17px; padding: 14px 20px; border-radius: 999px; cursor: pointer; text-decoration: none; }
+.adm-next:hover { background: #1e2a5e; }
+.adm-submit { background: #1cab55; }
+.adm-submit:hover { background: #179347; }
+.adm-submit:disabled { opacity: .6; cursor: not-allowed; }
+.adm-back { background: transparent; color: #1e3a5f; border: 2px solid #c9d4e2; font-family: inherit; font-weight: 700; font-size: 15px; padding: 12px 18px; border-radius: 999px; cursor: pointer; }
+.adm-summary { background: #f4f7fb; border: 1px solid #d7dee8; border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; }
+.adm-sum-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px; }
+.adm-sum-total { border-top: 1px solid #d7dee8; margin-top: 6px; padding-top: 12px; font-size: 17px; }
+.adm-sum-total b { color: #1cab55; }
+.adm-pay-note { background: #fff8e1; border: 1px solid #f0d48a; color: #6b5300; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.7; }
+.adm-photo-preview { display: block; width: 120px; height: 150px; object-fit: cover; border: 1px solid #d7dee8; border-radius: 8px; margin-top: 10px; }
+.adm-done { text-align: center; padding: 12px 0 4px; }
+.adm-done-check { width: 64px; height: 64px; line-height: 64px; margin: 0 auto 12px; border-radius: 50%; background: #1cab55; color: #fff; font-size: 34px; font-weight: 800; }
+.adm-done h2 { color: #141c47; margin: 0 0 8px; }
+.adm-done p { color: #33465f; line-height: 1.8; }
+.adm-done .adm-actions { justify-content: center; }
+.adm-done .adm-next { flex: 0 1 auto; }
+@media (max-width: 560px) {
+  .adm-grid { grid-template-columns: 1fr; }
+  .adm-card { padding: 20px 16px; }
+  .adm-head h1 { font-size: 21px; }
+  .adm-actions { flex-direction: column; }
+  .adm-back { text-align: center; }
+}

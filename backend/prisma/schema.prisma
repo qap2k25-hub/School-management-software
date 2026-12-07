@@ -27,6 +27,47 @@ model Student {
   uniqueId      String    @unique @default("")
   institution   String    @default("")
   dob           String    @default("")
+  // Admission-form fields (paper ভর্তির আবেদন ফরম, 2026-12-07): the same
+  // fields the online admission form collects, so an approved admission
+  // can auto-create the student with its full data, and the admin
+  // manual add-student form can enter them directly. Empty for students
+  // added before this feature.
+  nameEn           String @default("")
+  nameAr           String @default("")
+  fatherName       String @default("")
+  fatherNameEn     String @default("")
+  fatherNameAr     String @default("")
+  motherName       String @default("")
+  motherNameEn     String @default("")
+  motherNameAr     String @default("")
+  guardianName     String @default("")
+  guardianRelation String @default("")
+  permVillage      String @default("")
+  permPostOffice   String @default("")
+  permUpazila      String @default("")
+  permDistrict     String @default("")
+  curVillage       String @default("")
+  curPostOffice    String @default("")
+  curUpazila       String @default("")
+  curDistrict      String @default("")
+  prevInstitution  String @default("")
+  prevClass        String @default("")
+  nationality      String @default("")
+  religion         String @default("")
+  mobile2          String @default("")
+  mobile2Relation  String @default("")
+  mobile3          String @default("")
+  mobile3Relation  String @default("")
+  photo            String @default("") // base64 data URL (passport photo, ≤1MB), like Event.image
+  admissionId      Int? // the Admission row this student came from (null for manual adds)
+  // Pro-rated admission-month fee (2026-12-07 rule): the fee owed for the
+  // admission month only — full fee if admitted 1st–10th, 70% if 11th–20th,
+  // or the office-decided amount if 21st+. Null = the full monthly fee
+  // applies (all students from before this rule, and manual adds where the
+  // admin leaves it unset). buildLedger uses this for the admission month
+  // so a 70% payment shows as fully paid, not as a part-payment with 30%
+  // still due. Later months always use the full monthlyFee.
+  admissionMonthFee Int?
   payments      Payment[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -511,4 +552,67 @@ model Event {
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Online admission applications (ভর্তির আবেদন ফরম, paper form 2026-12-07).
+// Submitted from the public two-step form (/admission?class=<key>): step 1
+// collects the paper form's fields, step 2 takes the payment (form fee
+// ৳100 + one month's class fee, bKash/Nagad send-money + TrxID or cash at
+// the office). The admin reviews them in /admissions; approving creates
+// the Student AND records the payment as cleared in one step (see
+// routes/admissions.ts), so the admin never re-types the student.
+// Stream rules (user, 2026-12-07): classes 5–8 → stream is মাদরাসা/স্কুল
+// only; classes 9–10 → institution (স্কুল/মাদরাসা) + section (বিজ্ঞান/মানবিক).
+model Admission {
+  id               Int      @id @default(autoincrement())
+  classKey         String // 'five' .. 'ten' (or an admin-added key)
+  division         String   @default("আদর্শ কোচিং") // QAP division; the class pages are coaching
+  stream           String   @default("") // 5–8: শাখা — 'মাদরাসা' / 'স্কুল'
+  institution      String   @default("") // 9–10: প্রতিষ্ঠান — 'স্কুল' / 'মাদরাসা'
+  section          String   @default("") // 9–10: বিভাগ — 'বিজ্ঞান' / 'মানবিক'
+  studentNameBn    String
+  studentNameEn    String   @default("")
+  studentNameAr    String   @default("")
+  fatherNameBn     String   @default("")
+  fatherNameEn     String   @default("")
+  fatherNameAr     String   @default("")
+  motherNameBn     String   @default("")
+  motherNameEn     String   @default("")
+  motherNameAr     String   @default("")
+  guardianName     String   @default("")
+  guardianRelation String   @default("")
+  permVillage      String   @default("")
+  permPostOffice   String   @default("")
+  permUpazila      String   @default("")
+  permDistrict     String   @default("")
+  curVillage       String   @default("")
+  curPostOffice    String   @default("")
+  curUpazila       String   @default("")
+  curDistrict      String   @default("")
+  dob              String   @default("") // "YYYY-MM-DD" (per birth certificate)
+  prevInstitution  String   @default("")
+  prevClass        String   @default("")
+  nationality      String   @default("")
+  religion         String   @default("")
+  mobile1          String   @default("")
+  mobile1Relation  String   @default("")
+  mobile2          String   @default("")
+  mobile2Relation  String   @default("")
+  mobile3          String   @default("")
+  mobile3Relation  String   @default("")
+  photo            String   @default("") // base64 data URL (passport photo, ≤1MB)
+  paymentMethod    String   @default("") // 'বিকাশ' | 'নগদ' | 'অফিসে নগদ'
+  trxId            String   @default("")
+  formFee          Int      @default(100)
+  monthlyFee       Int      @default(0) // the ADMISSION MONTH's fee after pro-rating (see proration), not the class's full monthly fee
+  proration        String   @default("full") // 'full' (admitted 1st–10th) | 'reduced' (11th–20th, 70%) | 'office' (21st+, admin decides at approval)
+  amount           Int      @default(0) // formFee + monthlyFee
+  status           String   @default("pending") // pending | approved | rejected
+  studentId        Int? // set on approval
+  receiptNo        String   @default("") // set on approval
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status])
+  @@index([classKey])
 }

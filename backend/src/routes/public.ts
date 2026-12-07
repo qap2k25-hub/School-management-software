@@ -7,8 +7,9 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR } from '../lib/helpers';
-import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData } from '../services/qap';
+import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, DEFAULT_FEES, todayDhaka } from '../lib/helpers';
+import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
+import { FORM_FEE, KEY_TO_CLASS, classNameForKey, isSscClass } from './admissions';
 
 export const publicRouter = Router();
 
@@ -287,6 +288,119 @@ publicRouter.post('/api/public/messages', asyncHandler(async (req, res) => {
     data: { name, phone, message },
   });
   res.json(ok({ id: created.id }));
+}));
+
+// Public admission application — the online ভর্তির আবেদন ফরম
+// (/admission?class=<key>, two steps: form → payment). The amount is
+// ALWAYS computed here from the class fee (form fee ৳100 + one month's
+// class fee); the client's amount is ignored. The photo is a base64 data
+// URL (≤1MB), like Event.image. The admin reviews it in /admissions;
+// approving auto-creates the Student and clears the payment.
+publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
+  const d = req.body || {};
+  const classKey = s(d.classKey).toLowerCase();
+  if (!classKey) throw new Error('শ্রেণি নির্বাচন করুন।');
+  const detail = await prisma.classDetail.findUnique({ where: { key: classKey } });
+  const knownKey = !!KEY_TO_CLASS[classKey];
+  if (!detail && !knownKey) throw new Error('শ্রেণি পাওয়া যায়নি।');
+  const ssc = isSscClass(classKey, detail ? s(detail.group) : '');
+
+  const studentNameBn = s(d.studentNameBn);
+  const studentNameEn = s(d.studentNameEn);
+  if (!studentNameBn) throw new Error('ছাত্র/ছাত্রীর নাম (বাংলায়) দিন।');
+  if (!studentNameEn) throw new Error('ছাত্র/ছাত্রীর নাম (ইংরেজিতে) দিন।');
+  if (!s(d.fatherNameBn)) throw new Error('পিতার নাম (বাংলায়) দিন।');
+  if (!s(d.motherNameBn)) throw new Error('মাতার নাম (বাংলায়) দিন।');
+  if (!s(d.guardianName)) throw new Error('অভিভাবকের নাম দিন।');
+  if (!s(d.guardianRelation)) throw new Error('অভিভাবকের সাথে সম্পর্ক দিন।');
+  if (!s(d.permVillage)) throw new Error('স্থায়ী ঠিকানার গ্রাম দিন।');
+  if (!s(d.permPostOffice)) throw new Error('স্থায়ী ঠিকানার ডাকঘর দিন।');
+  if (!s(d.permUpazila)) throw new Error('স্থায়ী ঠিকানার উপজেলা/থানা দিন।');
+  if (!s(d.permDistrict)) throw new Error('স্থায়ী ঠিকানার জেলা দিন।');
+  if (!s(d.dob)) throw new Error('জন্ম তারিখ দিন।');
+  if (!s(d.mobile1)) throw new Error('মোবাইল নম্বর দিন।');
+  // Stream rules (user, 2026-12-07): 5–8 → শাখা মাদরাসা/স্কুল only;
+  // 9–10 → প্রতিষ্ঠান স্কুল/মাদরাসা + বিভাগ বিজ্ঞান/মানবিক.
+  const stream = s(d.stream);
+  const institution = s(d.institution);
+  const section = s(d.section);
+  if (ssc) {
+    if (institution !== 'স্কুল' && institution !== 'মাদরাসা') throw new Error('প্রতিষ্ঠান নির্বাচন করুন (স্কুল / মাদরাসা)।');
+    if (section !== 'বিজ্ঞান' && section !== 'মানবিক') throw new Error('বিভাগ নির্বাচন করুন (বিজ্ঞান / মানবিক)।');
+  } else if (stream !== 'মাদরাসা' && stream !== 'স্কুল') {
+    throw new Error('শাখা নির্বাচন করুন (মাদরাসা / স্কুল)।');
+  }
+  if (d.declaration !== true) throw new Error('অঙ্গীকারে সম্মত হতে হবে।');
+  const paymentMethod = s(d.paymentMethod);
+  if (paymentMethod !== 'বিকাশ' && paymentMethod !== 'নগদ' && paymentMethod !== 'অফিসে নগদ') {
+    throw new Error('পেমেন্টের মাধ্যম নির্বাচন করুন।');
+  }
+  const trxId = s(d.trxId);
+  if ((paymentMethod === 'বিকাশ' || paymentMethod === 'নগদ') && !trxId) {
+    throw new Error('ট্রানজেকশন আইডি (TrxID) দিন।');
+  }
+  const photo = s(d.photo);
+  if (photo && !photo.startsWith('data:image/')) throw new Error('ছবিটি সঠিক নয়।');
+  if (photo && photo.length > 1500000) throw new Error('ছবি ১ MB-এর বেশি হতে পারবে না।');
+
+  const monthlyFeeFull = detail ? num(detail.fee) : (DEFAULT_FEES[classNameForKey(classKey)] || 0);
+  // Pro-rated admission-month fee (user rule, 2026-12-07): the amount is
+  // fixed by the SUBMISSION date — 1st–10th full, 11th–20th 70%, 21st+
+  // decided by the office at approval (monthlyFee 0 until then; only the
+  // ৳100 form fee is charged at submission). The ৳100 form fee is always
+  // added on top.
+  const submitDay = parseInt(todayDhaka().slice(8, 10), 10) || 1;
+  const prorated = proratedAdmissionFee(monthlyFeeFull, submitDay);
+  const monthlyFee = prorated.fee;
+  const formFee = FORM_FEE;
+  const created = await prisma.admission.create({
+    data: {
+      classKey,
+      division: 'আদর্শ কোচিং',
+      stream: ssc ? '' : stream,
+      institution: ssc ? institution : '',
+      section: ssc ? section : '',
+      studentNameBn,
+      studentNameEn,
+      studentNameAr: s(d.studentNameAr),
+      fatherNameBn: s(d.fatherNameBn),
+      fatherNameEn: s(d.fatherNameEn),
+      fatherNameAr: s(d.fatherNameAr),
+      motherNameBn: s(d.motherNameBn),
+      motherNameEn: s(d.motherNameEn),
+      motherNameAr: s(d.motherNameAr),
+      guardianName: s(d.guardianName),
+      guardianRelation: s(d.guardianRelation),
+      permVillage: s(d.permVillage),
+      permPostOffice: s(d.permPostOffice),
+      permUpazila: s(d.permUpazila),
+      permDistrict: s(d.permDistrict),
+      curVillage: s(d.curVillage) || s(d.permVillage),
+      curPostOffice: s(d.curPostOffice) || s(d.permPostOffice),
+      curUpazila: s(d.curUpazila) || s(d.permUpazila),
+      curDistrict: s(d.curDistrict) || s(d.permDistrict),
+      dob: s(d.dob),
+      prevInstitution: s(d.prevInstitution),
+      prevClass: s(d.prevClass),
+      nationality: s(d.nationality) || 'বাংলাদেশী',
+      religion: s(d.religion),
+      mobile1: s(d.mobile1),
+      mobile1Relation: s(d.mobile1Relation),
+      mobile2: s(d.mobile2),
+      mobile2Relation: s(d.mobile2Relation),
+      mobile3: s(d.mobile3),
+      mobile3Relation: s(d.mobile3Relation),
+      photo,
+      paymentMethod,
+      trxId,
+      formFee,
+      monthlyFee,
+      proration: prorated.rule,
+      amount: formFee + monthlyFee,
+      status: 'pending',
+    },
+  });
+  res.json(ok({ id: created.id, amount: created.amount }));
 }));
 
 publicRouter.get('/api/public/routine', asyncHandler(async (_req, res) => {
