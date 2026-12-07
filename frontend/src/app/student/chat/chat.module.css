@@ -26,7 +26,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
+  /* Installed iOS app: the header background must fill the status-bar
+     area (viewport-fit=cover) while the content sits below it — this is
+     what removes the light smoky band above the header. env() is 0
+     everywhere else, so nothing changes on desktop/Android browser. */
+  padding: calc(9px + env(safe-area-inset-top, 0px)) 12px 9px;
   background: #075e54;
   color: #fff;
   flex: none;
@@ -315,7 +319,8 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 8px 10px;
+  /* Keep the input clear of the iPhone home indicator in the installed app. */
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
   background: #f0f2f5;
   flex: none;
 }

@@ -11,7 +11,13 @@ import { LanguageProvider } from '@/lib/i18n';
 // importantly when installed as a PWA. maximumScale + userScalable:false is
 // honoured by Android Chrome; iOS Safari ignores it, so DisableZoom below
 // blocks pinch gestures with JS as a best-effort second layer.
-export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false };
+// viewportFit: cover + black-translucent status bar: in the installed iOS
+// app the page must extend under the status bar, otherwise iOS shows its
+// light status-bar strip above the green chat header — the smoky band the
+// user reported (2026-12-07). Top bars add env(safe-area-inset-top) to
+// their padding (see globals.css / chat.module.css) so their content sits
+// below the status bar while their background fills the top edge.
+export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false, viewportFit: 'cover' };
 
 export const metadata: Metadata = {
   title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
@@ -36,7 +42,7 @@ export const metadata: Metadata = {
   },
   // PWA — installable as an app from the browser (no Play Store needed).
   manifest: '/manifest.json',
-  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'QAP' },
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'QAP' },
   icons: { apple: '/icons/apple-touch-icon.png' },
 };
 

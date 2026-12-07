@@ -1440,3 +1440,22 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .pwa-install-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #0b3d5c; color: #fff; padding: 10px 16px; font-size: 14px; }
 .pwa-install-bar .btn { flex-shrink: 0; }
 @media (max-width: 560px) { .pwa-install-bar { font-size: 13px; padding: 9px 12px; } }
+
+/* ---- iOS installed app safe areas (2026-12-07) ----
+   The viewport now uses viewport-fit=cover, so the layout extends under
+   the status bar / home indicator. Top bars get the safe-area inset added
+   to their top padding so their content sits below the status bar while
+   their background fills the top edge — this removes the light smoky
+   band above the green chat header in the installed app. env() is 0 on
+   desktop and in browsers, so nothing changes there. Appended last so it
+   wins over the padding shorthands in the phone media queries above. */
+.pub-topbar { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.topbar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+.sidebar { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+.student-wrap { padding-top: calc(20px + env(safe-area-inset-top, 0px)); padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 640px) {
+  .pub-topbar { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+}
+@media (max-width: 400px) {
+  .pub-topbar { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+}
