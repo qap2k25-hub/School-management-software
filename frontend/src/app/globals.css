@@ -1264,13 +1264,14 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-ring-due span { font-size: 18px; color: #111; }
 .student-ring-due b { font-size: 17px; }
 .student-ring-btns { display: flex; gap: 10px; margin-top: 16px; }
-.student-ring-btns .btn { flex: 1 1 0; min-width: 0; height: 56px; border-radius: 999px; font-size: 18px; font-weight: 700; background: #085850; color: #fff; border: 2px solid #085850; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; text-decoration: none; }
+.student-ring-btns .btn { flex: 1 1 0; min-width: 0; height: 56px; border-radius: 999px; font-size: 18px; font-weight: 700; background: #085850; color: #fff; border: 2px solid #085850; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; text-align: center; text-decoration: none; }
+.student-ring-btns .btn svg { flex: none; }
 .student-ring-btns .btn.secondary { background: #fff; color: #085850; }
 /* ---- Student hamburger menu (2026-12-07) ---- */
 .student-menu-wrap { position: relative; margin-bottom: 10px; }
 .student-menu-btn { width: 38px; height: 38px; border-radius: 10px; background: #eef2f5; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; font-family: inherit; }
 .student-menu-btn span { display: block; width: 18px; height: 2px; background: #193a6b; border-radius: 2px; }
-.student-menu { position: absolute; top: 46px; left: 0; z-index: 20; width: 200px; background: #fff; border: 1px solid #d7dee8; border-radius: 14px; box-shadow: 0 8px 24px rgba(25,58,107,.18); overflow: hidden; }
+.student-menu { position: absolute; top: 46px; left: 0; z-index: 20; width: 220px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #d7dee8; border-radius: 14px; box-shadow: 0 8px 24px rgba(25,58,107,.18); }
 .student-menu-item { display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box; padding: 12px 16px; background: #fff; border: 0; border-bottom: 1px solid #eef2f5; font-size: 16px; font-weight: 700; color: #111; cursor: pointer; text-align: left; font-family: inherit; }
 .student-menu-item:last-child { border-bottom: 0; }
 .student-menu-item span { color: #085850; }

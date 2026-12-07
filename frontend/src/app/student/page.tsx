@@ -43,20 +43,33 @@ export default function StudentDashboardPage() {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Hamburger menu (2026-12-07, approved mockup): ☰ at the top-left of
-  // the profile card; opens a dropdown that jumps to each section.
+  // the profile card; opens a dropdown that reveals each section.
+  // 2026-12-08: the dashboard shows ONLY the profile card by default —
+  // every section below it is hidden until opened from the menu or the
+  // card buttons (one section at a time; tapping the open one closes it).
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems = [
-    { label: 'ফি', id: 'student-fee' },
-    { label: 'রুটিন', id: 'student-routine' },
-    { label: 'নোটিশ', id: 'student-notices' },
-    { label: 'ডাউনলোড', id: 'student-download' },
-    { label: 'রেজাল্ট', id: 'student-result' },
-    { label: 'সেটিং', id: 'student-settings' },
+    { key: 'fee', label: 'ফি', id: 'student-fee' },
+    { key: 'history', label: 'পেমেন্টের ইতিহাস', id: 'student-payment-history' },
+    { key: 'routine', label: 'রুটিন', id: 'student-routine' },
+    { key: 'chat', label: 'ক্লাস চ্যাট', id: 'student-class-chat' },
+    { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
+    { key: 'notifications', label: 'নোটিফিকেশন', id: 'notifications' },
+    { key: 'download', label: 'ডাউনলোড', id: 'student-download' },
+    { key: 'result', label: 'রেজাল্ট', id: 'student-result' },
+    { key: 'edit', label: 'ছবি ও মোবাইল', id: 'student-profile-edit' },
+    { key: 'settings', label: 'সেটিং', id: 'student-settings' },
   ];
-  const goToSection = (id: string) => {
+  const revealSection = (key: string, id: string) => {
     setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const closing = openSection === key;
+    setOpenSection(closing ? null : key);
+    if (!closing) {
+      // Scroll after React renders the newly shown section.
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    }
   };
   useEffect(() => {
     if (!menuOpen) return;
@@ -209,7 +222,9 @@ export default function StudentDashboardPage() {
     setPayTrx('');
     setPayErr('');
     setMsg('');
-    document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Reveal the pay form (one section at a time), then scroll to it.
+    setOpenSection('pay');
+    setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 
   const submitPay = async () => {
@@ -354,7 +369,7 @@ export default function StudentDashboardPage() {
           {menuOpen && (
             <nav className="student-menu" aria-label={t('মেনু')}>
               {menuItems.map((item) => (
-                <button key={item.id} type="button" className="student-menu-item" onClick={() => goToSection(item.id)}>
+                <button key={item.id} type="button" className="student-menu-item" onClick={() => revealSection(item.key, item.id)}>
                   {t(item.label)}
                   <span aria-hidden="true">›</span>
                 </button>
@@ -445,18 +460,30 @@ export default function StudentDashboardPage() {
             disabled={!firstPayable}
             onClick={() => firstPayable && openPay(firstPayable.month)}
           >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2.5" />
+              <path d="M6 12h.01M18 12h.01" />
+            </svg>
             {t('ফি দিন')}
           </button>
-          <a className="btn secondary" href="#student-routine">
+          <button type="button" className="btn secondary" onClick={() => revealSection('routine', 'student-routine')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#085850" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
             {t('রুটিন')}
-          </a>
+          </button>
           <Link href="/student/chat" className="btn secondary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#085850" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
             {t('চ্যাট')}
           </Link>
         </div>
       </section>
 
-      {!firstPayable && (
+      {openSection === 'fee' && !firstPayable && (
         <p className="muted" style={{ fontSize: 13, margin: '0 4px 14px' }}>
           {earliestDue
             ? t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')
@@ -464,8 +491,10 @@ export default function StudentDashboardPage() {
         </p>
       )}
 
-      {/* Photo & mobile edit — its own panel below the profile box. */}
-      <section className="panel">
+      {/* Photo & mobile edit — its own panel below the profile box.
+          Hidden until opened from the ☰ menu (2026-12-08). */}
+      {openSection === 'edit' && (
+      <section className="panel" id="student-profile-edit">
         <div className="student-profile-edit">
           <h3>{t('ছবি ও মোবাইল বদলান')}</h3>
           <div>
@@ -509,10 +538,11 @@ export default function StudentDashboardPage() {
           {profileErr && <div className="err">{profileErr}</div>}
           {profileMsg && <div className="msg-ok">{profileMsg}</div>}
         </div>
-      </section>
+      </section>)}
 
       {/* Class chat */}
-      <section className="panel">
+      {openSection === 'chat' && (
+      <section className="panel" id="student-class-chat">
         <h2>{t('ক্লাস চ্যাট')}</h2>
         <p className="muted">
           {classBn(student.className)} {t('শ্রেণি')} — {t('নিজের ক্লাসের সবাই একসাথে মেসেজ করতে পারবে।')}
@@ -528,10 +558,11 @@ export default function StudentDashboardPage() {
         <Link href="/student/chat" className="btn">
           {t('চ্যাট খুলুন')}
         </Link>
-      </section>
+      </section>)}
 
       {/* Push notifications — moved here from the chat page (2026-12-07):
           the chat is a fixed full screen now, so nothing may sit below it. */}
+      {openSection === 'notifications' && (
       <section className="panel" id="notifications">
         <h2>{t('নোটিফিকেশন')}</h2>
         {pushState === 'unsupported' ? (
@@ -556,9 +587,10 @@ export default function StudentDashboardPage() {
           </>
         )}
         {pushMsg && <div className="msg-ok">{pushMsg}</div>}
-      </section>
+      </section>)}
 
       {/* Fees & dues */}
+      {openSection === 'fee' && (
       <section className="panel" id="student-fee">
         <h2>{t('ফি ও বকেয়া')}</h2>
         <p>
@@ -566,9 +598,10 @@ export default function StudentDashboardPage() {
           <b>{ledger.paidThrough ? monthLabelBn(ledger.paidThrough) : '—'}</b>
         </p>
         <Ledger ledger={ledgerForView} onCollect={openPay} collectLabel="এই মাসের ফি দিন" />
-      </section>
+      </section>)}
 
       {/* Pay fee */}
+      {openSection === 'pay' && (
       <section className="panel" id="student-pay">
         <h2>{t('ফি দিন')}</h2>
         {payable.length === 0 ? (
@@ -627,10 +660,11 @@ export default function StudentDashboardPage() {
             ))}
           </div>
         )}
-      </section>
+      </section>)}
 
       {/* Payment history */}
-      <section className="panel">
+      {openSection === 'history' && (
+      <section className="panel" id="student-payment-history">
         <h2>{t('পেমেন্টের ইতিহাস')}</h2>
         {(data.payments || []).length === 0 ? (
           <p className="muted">{t('এখনো কোনো পেমেন্ট নেই।')}</p>
@@ -660,14 +694,16 @@ export default function StudentDashboardPage() {
             </tbody>
           </table>
         )}
-      </section>
+      </section>)}
 
       {/* Routine — own class only */}
+      {openSection === 'routine' && (
       <section className="panel" id="student-routine">
         <PublicRoutine fixedClass={student.className} />
-      </section>
+      </section>)}
 
       {/* Notices */}
+      {openSection === 'notices' && (
       <section className="panel" id="student-notices">
         <h2>{t('নোটিশ')}</h2>
         {notices.length === 0 ? (
@@ -680,21 +716,24 @@ export default function StudentDashboardPage() {
             </div>
           ))
         )}
-      </section>
+      </section>)}
 
       {/* Download — placeholder (content later) */}
+      {openSection === 'download' && (
       <section className="panel" id="student-download">
         <h2>{t('ডাউনলোড')}</h2>
         <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
-      </section>
+      </section>)}
 
       {/* Result — placeholder (content later) */}
+      {openSection === 'result' && (
       <section className="panel" id="student-result">
         <h2>{t('রেজাল্ট')}</h2>
         <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
-      </section>
+      </section>)}
 
       {/* Change password */}
+      {openSection === 'settings' && (
       <section className="panel" id="student-settings">
         <h2>{t('পাসওয়ার্ড বদলান')}</h2>
         <p className="muted">{t('চাইলে নিজের পছন্দের পাসওয়ার্ড বসাতে পারেন — না বদলালে অভিভাবকের মোবাইল নম্বরই পাসওয়ার্ড থাকবে।')}</p>
@@ -715,7 +754,7 @@ export default function StudentDashboardPage() {
         <button className="btn" disabled={pwBusy} onClick={changePassword}>
           {pwBusy ? t('বদলানো হচ্ছে…') : t('পাসওয়ার্ড বদলান')}
         </button>
-      </section>
+      </section>)}
 
       <p style={{ textAlign: 'center' }}>
         <Link href="/">{t('← প্রথম পাতায় ফিরুন')}</Link>
