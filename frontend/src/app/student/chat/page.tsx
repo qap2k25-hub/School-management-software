@@ -6,10 +6,15 @@ import { useRouter } from 'next/navigation';
 import { api, type ChatMessage, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, toBn } from '@/lib/utils';
-import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
 import styles from './chat.module.css';
 
 // Class chat — WhatsApp-style (2026-12-07, user-approved mockup).
+// Fixed full-screen layout: the header, the message list and the input
+// bar always fill exactly one screen — the page itself never scrolls,
+// the list scrolls internally, and when the on-screen keyboard opens
+// the input bar rises above it (visualViewport resize keeps the latest
+// message visible). Nothing sits below the chat: the notification
+// controls live on the student dashboard instead.
 // Green header (#075E54) with the class avatar + online count, chat
 // background #ECE5DD, white bubbles for classmates (name in a stable
 // colour per student), green #DCF8C6 bubbles for my own messages with
@@ -114,9 +119,6 @@ export default function StudentChatPage() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState('');
-  const [pushState, setPushState] = useState<PushState>('off');
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushMsg, setPushMsg] = useState('');
   const [memberCount, setMemberCount] = useState(0);
   const [onlineCount, setOnlineCount] = useState(0);
   const [typingNames, setTypingNames] = useState<string[]>([]);
@@ -124,7 +126,6 @@ export default function StudentChatPage() {
   const [note, setNote] = useState('');
 
   const listRef = useRef<HTMLDivElement | null>(null);
-  const notifyRef = useRef<HTMLElement | null>(null);
   const maxIdRef = useRef(0);
   const markedRef = useRef(0);
   const nearBottomRef = useRef(true);
@@ -250,13 +251,6 @@ export default function StudentChatPage() {
     };
   }, [loading, fetchLatest, stopTyping]);
 
-  // Push-notification state (does this browser have it on?).
-  useEffect(() => {
-    getPushState().then((s) => {
-      if (mountedRef.current) setPushState(s);
-    });
-  }, []);
-
   // Keep the view pinned to the bottom while classmates type, if the
   // reader is already near the bottom.
   useEffect(() => {
@@ -266,6 +260,21 @@ export default function StudentChatPage() {
     }
     return undefined;
   }, [typingNames, scrollToBottom]);
+
+  // Keyboard (WhatsApp-like): when the on-screen keyboard opens, the
+  // visual viewport shrinks and the layout resizes — keep the view
+  // pinned to the latest message if the reader was already at the bottom,
+  // so the input bar rises above the keyboard and the newest message
+  // stays visible instead of sliding underneath it.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      if (nearBottomRef.current) scrollToBottom();
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, [scrollToBottom]);
 
   const onScroll = () => {
     const el = listRef.current;
@@ -350,33 +359,6 @@ export default function StudentChatPage() {
     }
     nearBottomRef.current = true;
     setTimeout(scrollToBottom, 0);
-  };
-
-  const togglePush = async () => {
-    setPushBusy(true);
-    setPushMsg('');
-    if (pushState === 'on') {
-      const r = await disablePush();
-      setPushBusy(false);
-      if (r.ok) {
-        setPushState('off');
-        setPushMsg(t('নোটিফিকেশন বন্ধ হয়েছে।'));
-      } else {
-        setPushMsg(r.error || '');
-      }
-    } else {
-      const r = await enablePush();
-      setPushBusy(false);
-      if (r.ok) {
-        setPushState('on');
-        setPushMsg(t('নোটিফিকেশন চালু হয়েছে — নতুন মেসেজ এলে ফোনের উপরে জানানো হবে।'));
-      } else {
-        setPushMsg(r.error || '');
-        getPushState().then((s) => {
-          if (mountedRef.current) setPushState(s);
-        });
-      }
-    }
   };
 
   if (loading || !student) {
@@ -480,16 +462,9 @@ export default function StudentChatPage() {
                   <Link className={styles.menuItem} href="/student" onClick={() => setMenuOpen(false)}>
                     {t('ড্যাশবোর্ডে ফিরুন')}
                   </Link>
-                  <button
-                    type="button"
-                    className={styles.menuItem}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      notifyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                  >
-                    {t('নোটিফিকেশন সেটিংস')}
-                  </button>
+                  <Link className={styles.menuItem} href="/student#notifications" onClick={() => setMenuOpen(false)}>
+                    {t('নোটিফিকেশন')}
+                  </Link>
                 </div>
               </>
             )}
@@ -562,37 +537,6 @@ export default function StudentChatPage() {
           )}
         </form>
       </div>
-
-      {/* Push notifications — unchanged behaviour, WhatsApp-green styling */}
-      <section className={styles.panel} ref={notifyRef}>
-        <h2>{t('নোটিফিকেশন')}</h2>
-        {pushState === 'unsupported' ? (
-          <p className={styles.mutedText}>{t('এই ব্রাউজারে নোটিফিকেশন চালু করা যাবে না।')}</p>
-        ) : pushState === 'denied' ? (
-          <p className={styles.mutedText}>
-            {t('নোটিফিকেশনের অনুমতি বন্ধ আছে — ব্রাউজারের সাইট সেটিংস থেকে অনুমতি দিলে আবার চেষ্টা করুন।')}
-          </p>
-        ) : (
-          <>
-            <p className={styles.mutedText}>
-              {pushState === 'on'
-                ? t('নোটিফিকেশন চালু আছে — নতুন মেসেজ এলে চ্যাট বন্ধ থাকলেও ফোনের উপরে জানানো হবে।')
-                : t('চালু করলে চ্যাট বন্ধ থাকলেও নতুন মেসেজ এলে ফোনের উপরে নোটিফিকেশন আসবে।')}
-            </p>
-            <button className={styles.btn} disabled={pushBusy} onClick={togglePush}>
-              {pushBusy ? t('অপেক্ষা করুন…') : pushState === 'on' ? t('নোটিফিকেশন বন্ধ করুন') : t('নোটিফিকেশন চালু করুন')}
-            </button>
-            <p className={styles.mutedText} style={{ fontSize: 12, margin: '8px 0 0' }}>
-              {t('আইফোনে নোটিফিকেশন পেতে ওয়েবসাইটটি হোম স্ক্রিনে যোগ করতে হয়।')}
-            </p>
-          </>
-        )}
-        {pushMsg && <div className={styles.okMsg}>{pushMsg}</div>}
-      </section>
-
-      <p className={styles.backLink}>
-        <Link href="/student">{t('← ড্যাশবোর্ডে ফিরুন')}</Link>
-      </p>
     </div>
   );
 }

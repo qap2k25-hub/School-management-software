@@ -2,19 +2,27 @@
    Colours are WhatsApp's own: header #075E54, own bubbles #DCF8C6,
    chat background #ECE5DD, input bar #F0F2F5, action green #00A884,
    read ticks #53bdeb. Scoped to this page (CSS module) so nothing else
-   on the site is affected. */
+   on the site is affected.
+   Fixed full-screen layout: the page is exactly one screen tall and
+   never scrolls; the message list is the only scroller. When the
+   on-screen keyboard opens, 100dvh shrinks and the input bar rises
+   above the keyboard, WhatsApp-style. */
 .page {
   max-width: 760px;
   margin: 0 auto;
   padding: 12px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .chatCard {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 24px);
-  height: calc(100dvh - 24px);
-  min-height: 520px;
+  flex: 1;
+  min-height: 0;
   background: #ece5dd;
   border-radius: 16px;
   overflow: hidden;
@@ -379,63 +387,6 @@
   cursor: default;
 }
 
-/* ---- Notification panel (below the chat card) ---- */
-.panel {
-  margin-top: 16px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 16px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-}
-
-.panel h2 {
-  font-size: 17px;
-  margin: 0 0 6px;
-  color: #111b21;
-}
-
-.mutedText {
-  color: #667781;
-  font-size: 14px;
-  line-height: 1.5;
-  margin: 0 0 10px;
-}
-
-.btn {
-  background: #00a884;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-size: 15px;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.okMsg {
-  background: #e7f8ef;
-  color: #075e54;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13.5px;
-  margin-top: 10px;
-}
-
-.backLink {
-  text-align: center;
-  margin-top: 14px;
-}
-
-.backLink a {
-  color: #075e54;
-  font-size: 14px;
-}
-
 /* ---- Phone widths: edge-to-edge chat, roomier bubbles ---- */
 @media (max-width: 640px) {
   .page {
@@ -443,8 +394,6 @@
   }
 
   .chatCard {
-    height: 100vh;
-    height: 100dvh;
     border-radius: 0;
     box-shadow: none;
   }
@@ -455,13 +404,5 @@
 
   .text {
     font-size: 14.5px;
-  }
-
-  .panel {
-    margin: 12px;
-  }
-
-  .backLink {
-    margin-bottom: 16px;
   }
 }

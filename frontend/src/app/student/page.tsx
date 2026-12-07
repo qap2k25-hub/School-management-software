@@ -10,6 +10,7 @@ import Ledger from '@/components/Ledger';
 import PublicRoutine from '@/components/PublicRoutine';
 import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
+import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
 
 // Student dashboard — the logged-in student sees ONLY their own data:
 // profile, fee & dues (12-month ledger), payment history, their class's
@@ -51,6 +52,41 @@ export default function StudentDashboardPage() {
 
   // Class-chat unread count for the bell.
   const [unread, setUnread] = useState(0);
+
+  // Push notifications (moved here from the chat page 2026-12-07 — the
+  // chat is a fixed full screen now, so nothing may sit below it).
+  const [pushState, setPushState] = useState<PushState>('off');
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMsg, setPushMsg] = useState('');
+
+  useEffect(() => {
+    getPushState().then((s) => setPushState(s));
+  }, []);
+
+  const togglePush = async () => {
+    setPushBusy(true);
+    setPushMsg('');
+    if (pushState === 'on') {
+      const r = await disablePush();
+      setPushBusy(false);
+      if (r.ok) {
+        setPushState('off');
+        setPushMsg(t('নোটিফিকেশন বন্ধ হয়েছে।'));
+      } else {
+        setPushMsg(r.error || '');
+      }
+    } else {
+      const r = await enablePush();
+      setPushBusy(false);
+      if (r.ok) {
+        setPushState('on');
+        setPushMsg(t('নোটিফিকেশন চালু হয়েছে — নতুন মেসেজ এলে ফোনের উপরে জানানো হবে।'));
+      } else {
+        setPushMsg(r.error || '');
+        getPushState().then((s) => setPushState(s));
+      }
+    }
+  };
 
   const load = useCallback(async () => {
     const r = await api.studentLedger();
@@ -322,6 +358,34 @@ export default function StudentDashboardPage() {
         <Link href="/student/chat" className="btn">
           {t('চ্যাট খুলুন')}
         </Link>
+      </section>
+
+      {/* Push notifications — moved here from the chat page (2026-12-07):
+          the chat is a fixed full screen now, so nothing may sit below it. */}
+      <section className="panel" id="notifications">
+        <h2>{t('নোটিফিকেশন')}</h2>
+        {pushState === 'unsupported' ? (
+          <p className="muted">{t('এই ব্রাউজারে নোটিফিকেশন চালু করা যাবে না।')}</p>
+        ) : pushState === 'denied' ? (
+          <p className="muted">
+            {t('নোটিফিকেশনের অনুমতি বন্ধ আছে — ব্রাউজারের সাইট সেটিংস থেকে অনুমতি দিলে আবার চেষ্টা করুন।')}
+          </p>
+        ) : (
+          <>
+            <p className="muted">
+              {pushState === 'on'
+                ? t('নোটিফিকেশন চালু আছে — নতুন মেসেজ এলে চ্যাট বন্ধ থাকলেও ফোনের উপরে জানানো হবে।')
+                : t('চালু করলে চ্যাট বন্ধ থাকলেও নতুন মেসেজ এলে ফোনের উপরে নোটিফিকেশন আসবে।')}
+            </p>
+            <button className="btn" disabled={pushBusy} onClick={togglePush}>
+              {pushBusy ? t('অপেক্ষা করুন…') : pushState === 'on' ? t('নোটিফিকেশন বন্ধ করুন') : t('নোটিফিকেশন চালু করুন')}
+            </button>
+            <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
+              {t('আইফোনে নোটিফিকেশন পেতে ওয়েবসাইটটি হোম স্ক্রিনে যোগ করতে হয়।')}
+            </p>
+          </>
+        )}
+        {pushMsg && <div className="msg-ok">{pushMsg}</div>}
       </section>
 
       {/* Fees & dues */}

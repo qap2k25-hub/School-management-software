@@ -17,7 +17,10 @@ import { LanguageProvider } from '@/lib/i18n';
 // user reported (2026-12-07). Top bars add env(safe-area-inset-top) to
 // their padding (see globals.css / chat.module.css) so their content sits
 // below the status bar while their background fills the top edge.
-export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false, viewportFit: 'cover' };
+// interactiveWidget: resizes-content — when the on-screen keyboard opens
+// (Android Chrome), the layout viewport shrinks instead of overlaying, so
+// the chat input bar rises above the keyboard, WhatsApp-style (2026-12-07).
+export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export const metadata: Metadata = {
   title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
