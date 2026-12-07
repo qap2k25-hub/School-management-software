@@ -42,6 +42,38 @@ export default function StudentDashboardPage() {
   const [profileMsg, setProfileMsg] = useState('');
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Hamburger menu (2026-12-07, approved mockup): ☰ at the top-left of
+  // the profile card; opens a dropdown that jumps to each section.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuItems = [
+    { label: 'ফি', id: 'student-fee' },
+    { label: 'রুটিন', id: 'student-routine' },
+    { label: 'নোটিশ', id: 'student-notices' },
+    { label: 'ডাউনলোড', id: 'student-download' },
+    { label: 'রেজাল্ট', id: 'student-result' },
+    { label: 'সেটিং', id: 'student-settings' },
+  ];
+  const goToSection = (id: string) => {
+    setMenuOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
   // Change password.
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -274,6 +306,29 @@ export default function StudentDashboardPage() {
           info (no wrapping), no top header, edit section in its own
           panel below. No heading, no admission/guardian/mobile lines. */}
       <section className="panel student-ring-panel">
+        <div className="student-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="student-menu-btn"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label={t('মেনু')}
+            aria-expanded={menuOpen}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+          {menuOpen && (
+            <nav className="student-menu" aria-label={t('মেনু')}>
+              {menuItems.map((item) => (
+                <button key={item.id} type="button" className="student-menu-item" onClick={() => goToSection(item.id)}>
+                  {t(item.label)}
+                  <span aria-hidden="true">›</span>
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
         <div className="student-ring-card">
           <button
             type="button"
@@ -468,7 +523,7 @@ export default function StudentDashboardPage() {
       </section>
 
       {/* Fees & dues */}
-      <section className="panel">
+      <section className="panel" id="student-fee">
         <h2>{t('ফি ও বকেয়া')}</h2>
         <p>
           {t('মোট বকেয়া:')} <b>৳{toBn(ledger.totalDue || 0)}</b> &nbsp;•&nbsp; {t('পরিশোধিত পর্যন্ত:')}{' '}
@@ -577,7 +632,7 @@ export default function StudentDashboardPage() {
       </section>
 
       {/* Notices */}
-      <section className="panel">
+      <section className="panel" id="student-notices">
         <h2>{t('নোটিশ')}</h2>
         {notices.length === 0 ? (
           <p className="muted">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</p>
@@ -592,19 +647,19 @@ export default function StudentDashboardPage() {
       </section>
 
       {/* Download — placeholder (content later) */}
-      <section className="panel">
+      <section className="panel" id="student-download">
         <h2>{t('ডাউনলোড')}</h2>
         <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
       </section>
 
       {/* Result — placeholder (content later) */}
-      <section className="panel">
+      <section className="panel" id="student-result">
         <h2>{t('রেজাল্ট')}</h2>
         <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
       </section>
 
       {/* Change password */}
-      <section className="panel">
+      <section className="panel" id="student-settings">
         <h2>{t('পাসওয়ার্ড বদলান')}</h2>
         <p className="muted">{t('চাইলে নিজের পছন্দের পাসওয়ার্ড বসাতে পারেন — না বদলালে অভিভাবকের মোবাইল নম্বরই পাসওয়ার্ড থাকবে।')}</p>
         <div>
