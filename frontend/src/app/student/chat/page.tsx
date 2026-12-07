@@ -119,6 +119,11 @@ export default function StudentChatPage() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState('');
+  // Whether the on-screen keyboard is open (the message input is
+  // focused). While typing, the input bar drops its home-indicator
+  // safe-area padding so it sits directly above the keyboard with no
+  // empty strip — the marked gap the user reported (2026-12-07).
+  const [kbOpen, setKbOpen] = useState(false);
   const [memberCount, setMemberCount] = useState(0);
   const [onlineCount, setOnlineCount] = useState(0);
   const [typingNames, setTypingNames] = useState<string[]>([]);
@@ -421,7 +426,7 @@ export default function StudentChatPage() {
   });
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page}${kbOpen ? ` ${styles.kbOpen}` : ''}`}>
       <div className={styles.chatCard}>
         <header className={styles.header}>
           <Link className={styles.backBtn} href="/student" aria-label={t('ড্যাশবোর্ডে ফিরুন')}>
@@ -514,6 +519,8 @@ export default function StudentChatPage() {
             className={styles.input}
             value={text}
             onChange={(e) => onTextChange(e.target.value)}
+            onFocus={() => setKbOpen(true)}
+            onBlur={() => setKbOpen(false)}
             maxLength={1000}
             placeholder={t('মেসেজ লিখুন…')}
             autoComplete="off"

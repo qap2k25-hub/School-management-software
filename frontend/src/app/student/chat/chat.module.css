@@ -333,6 +333,14 @@
   flex: none;
 }
 
+/* While typing, the keyboard covers the home-indicator area, so the
+   safe-area padding below the input would leave an empty strip between
+   the input bar and the keyboard (user-marked, 2026-12-07). Drop it so
+   the bar sits directly above the keyboard, WhatsApp-style. */
+.kbOpen .inputBar {
+  padding-bottom: 8px;
+}
+
 .plusBtn {
   width: 40px;
   height: 40px;
