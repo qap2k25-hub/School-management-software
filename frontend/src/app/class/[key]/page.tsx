@@ -228,23 +228,26 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
       </div>
 
       <section className="pub-section cls-detail">
-        {/* Banner — the class banner image when uploaded, otherwise the
-            navy→green gradient (approved demo look). */}
-        <div className="cls-banner">
-          {bannerImgOk && (
+        {/* Banner — ONLY the banner image (the class name, year,
+            subjects and badge are already baked into the image, so no
+            HTML text is overlaid on it). When no image exists for a
+            class yet, the navy→green gradient + name/subjects fallback
+            (approved demo look) shows instead. */}
+        <div className={'cls-banner' + (bannerImgOk ? ' cls-banner-imgonly' : '')}>
+          {bannerImgOk ? (
             <img
               className="cls-banner-img"
               src={`/class-banners/${key}.png`}
               alt=""
               onError={() => setBannerImgOk(false)}
             />
+          ) : (
+            <div className="cls-banner-text">
+              <span className="cls-badge">{name}</span>
+              <h1>{name}</h1>
+              <p>{subjects}</p>
+            </div>
           )}
-          {bannerImgOk && <div className="cls-banner-shade" aria-hidden="true" />}
-          <div className="cls-banner-text">
-            <span className="cls-badge">{name}</span>
-            <h1>{name}</h1>
-            <p>{subjects}</p>
-          </div>
         </div>
 
         <h2 className="cls-title">
