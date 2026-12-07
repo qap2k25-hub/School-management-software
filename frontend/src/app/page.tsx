@@ -301,7 +301,12 @@ export default function PublicHomePage() {
   // (Neon waking) the fetch can take many seconds, and the empty state
   // shown meanwhile made it look as if there were no teachers.
   const [infoLoading, setInfoLoading] = useState(true);
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  // Hamburger menu (replaces the top nav bar, 2026-12-07): hamOpen =
+  // the panel is open; hamGroup = which main menu's sub-items are
+  // shown ('classes' | 'divisions' | 'others'), null = the three main
+  // menus. Opening a group hides the other main menus; ‹ goes back.
+  const [hamOpen, setHamOpen] = useState(false);
+  const [hamGroup, setHamGroup] = useState<string | null>(null);
   const [msgOpen, setMsgOpen] = useState(false);
   const [msgName, setMsgName] = useState('');
   const [msgPhone, setMsgPhone] = useState('');
@@ -546,80 +551,77 @@ export default function PublicHomePage() {
           ) : (
             <Link className="pub-login-btn" href="/login">{t('লগইন')}</Link>
           )}
+          <button
+            type="button"
+            className="pub-ham-btn"
+            onClick={() => { setHamOpen(!hamOpen); setHamGroup(null); }}
+            aria-expanded={hamOpen}
+            aria-label={t('মেনু')}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
         </div>
-        <nav className="pub-navrow">
-          <div className="pub-dd">
-            <button
-              type="button"
-              className="pub-dd-btn"
-              onClick={() => setOpenMenu(openMenu === 'classes' ? null : 'classes')}
-              aria-expanded={openMenu === 'classes'}
-            >
-              {t('ক্লাস ৫-১০')} {icChevron}
-            </button>
-            {openMenu === 'classes' && (
-              <div className="pub-dd-menu">
-                {CLASS_ORDER.map((c, i) => (
-                  <Link
-                    key={c}
-                    href="/division/coaching"
-                    onClick={() => setOpenMenu(null)}
-                  >
-                    <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i] }}>{toBn(i + 5)}</span>
-                    {classLabel(c, lang, t)}
+        {/* Hamburger menu — replaces the top nav bar. Main menus first;
+            tapping one shows ONLY its sub-items (other main menus hide);
+            ‹ goes back to the main menus, X (or an outside tap) closes. */}
+        {hamOpen && (
+          <>
+            <button type="button" className="pub-ham-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => { setHamOpen(false); setHamGroup(null); }} />
+            <div className="pub-ham-panel" role="dialog" aria-label={t('মেনু')}>
+              <div className="pub-ham-head">
+                {hamGroup && (
+                  <button type="button" className="pub-ham-back" onClick={() => setHamGroup(null)} aria-label={t('ফিরুন')}>‹</button>
+                )}
+                <b>{hamGroup === 'classes' ? t('ক্লাস ৫-১০') : hamGroup === 'divisions' ? t('বিভাগ') : hamGroup === 'others' ? t('অন্যান্য') : t('মেনু')}</b>
+                <button type="button" className="pub-ham-close" onClick={() => { setHamOpen(false); setHamGroup(null); }} aria-label={t('বন্ধ করুন')}>×</button>
+              </div>
+              {hamGroup === null ? (
+                <div className="pub-ham-list">
+                  <button type="button" className="pub-ham-item" onClick={() => setHamGroup('classes')}>
+                    <span>{t('ক্লাস ৫-১০')}</span><span className="pub-ham-chev">›</span>
+                  </button>
+                  <button type="button" className="pub-ham-item" onClick={() => setHamGroup('divisions')}>
+                    <span>{t('বিভাগ')}</span><span className="pub-ham-chev">›</span>
+                  </button>
+                  <button type="button" className="pub-ham-item" onClick={() => setHamGroup('others')}>
+                    <span>{t('অন্যান্য')}</span><span className="pub-ham-chev">›</span>
+                  </button>
+                </div>
+              ) : hamGroup === 'classes' ? (
+                <div className="pub-ham-list">
+                  {CLASS_ORDER.map((c, i) => (
+                    <Link key={c} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                      <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i] }}>{toBn(i + 5)}</span>
+                      {classLabel(c, lang, t)}
+                    </Link>
+                  ))}
+                  <hr />
+                  <Link href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                    <span className="pub-dd-ic" style={{ background: '#16a34a' }}>{t('সব')}</span>
+                    {t('সব ক্লাস দেখুন')}
                   </Link>
-                ))}
-                <hr />
-                <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>
-                  <span className="pub-dd-ic" style={{ background: '#16a34a' }}>{t('সব')}</span>
-                  {t('সব ক্লাস দেখুন')}
-                </Link>
-              </div>
-            )}
-          </div>
-          <div className="pub-dd">
-            <button
-              type="button"
-              className="pub-dd-btn"
-              onClick={() => setOpenMenu(openMenu === 'divisions' ? null : 'divisions')}
-              aria-expanded={openMenu === 'divisions'}
-            >
-              {t('বিভাগ')} {icChevron}
-            </button>
-            {openMenu === 'divisions' && (
-              <div className="pub-dd-menu">
-                {DIVISIONS.map((d) => (
-                  <Link key={d.key} href={`/division/${d.key}`} onClick={() => setOpenMenu(null)}>
-                    <span className={`pub-dd-ic ${d.cls}`} style={{ background: 'var(--glow)' }}>{d.icon}</span>
-                    {d.name} {d.sub}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="pub-dd">
-            <button
-              type="button"
-              className="pub-dd-btn"
-              onClick={() => setOpenMenu(openMenu === 'others' ? null : 'others')}
-              aria-expanded={openMenu === 'others'}
-            >
-              {t('অন্যান্য')} {icChevron}
-            </button>
-            {openMenu === 'others' && (
-              <div className="pub-dd-menu pub-dd-menu--right">
-                <Link href="/division/coaching" onClick={() => setOpenMenu(null)}>{t('রুটিন')}</Link>
-                <Link href="/division/coaching#teachers" onClick={() => setOpenMenu(null)}>{t('শিক্ষকবৃন্দ')}</Link>
-                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
-                <button type="button" onClick={() => { setOpenMenu(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
-              </div>
-            )}
-          </div>
-        </nav>
-        {/* Backdrop closes the open menu on an outside tap. The panel sits
-            above it (z-index 50 vs 45) so its items stay tappable. */}
-        {openMenu && (
-          <button type="button" className="pub-dd-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setOpenMenu(null)} />
+                </div>
+              ) : hamGroup === 'divisions' ? (
+                <div className="pub-ham-list">
+                  {DIVISIONS.map((d) => (
+                    <Link key={d.key} href={`/division/${d.key}`} onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                      <span className={`pub-dd-ic ${d.cls}`} style={{ background: 'var(--glow)' }}>{d.icon}</span>
+                      {d.name} {d.sub}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="pub-ham-list">
+                  <Link href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('রুটিন')}</Link>
+                  <Link href="/division/coaching#teachers" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('শিক্ষকবৃন্দ')}</Link>
+                  <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
+                  <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </header>
 
