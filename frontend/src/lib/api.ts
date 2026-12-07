@@ -267,6 +267,33 @@ export const api = {
     call<{ receiptNo: string; payment: StudentPayment }>(`/api/admin/student-payments/${id}/approve`, { method: 'POST', body: '{}' }),
   rejectStudentPayment: (id: number) =>
     call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
+
+  // ---- Student class chat + push notifications ----
+  // Per-class group chat (room = the student's own className). Polling is
+  // 3s, client-side, only while the chat view is open and the tab is visible.
+  vapidKey: () => call<{ publicKey: string }>('/api/public/vapid-key'),
+  chatMessages: (before?: number) =>
+    call<ChatMessagesData>(before ? `/api/student/chat/messages?before=${before}` : '/api/student/chat/messages'),
+  chatSend: (text: string) =>
+    call<{ message: ChatMessage }>('/api/student/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
+  chatRead: (lastReadMessageId: number) =>
+    call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
+  chatUnread: () => call<{ unread: number; classKey: string }>('/api/student/chat/unread'),
+  pushSubscribe: (subscription: unknown) =>
+    call<{ ok: boolean }>('/api/student/push-subscribe', { method: 'POST', body: JSON.stringify({ subscription }) }),
+  pushUnsubscribe: (endpoint: string) =>
+    call<{ ok: boolean }>('/api/student/push-unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
+
+  // ---- Class chat moderation (admin) ----
+  adminChatClasses: () => call<ChatClassSummary[]>('/api/admin/chats'),
+  adminChatMessages: (classKey: string, before?: number) =>
+    call<ChatMessagesData>(
+      before
+        ? `/api/admin/chats/${encodeURIComponent(classKey)}/messages?before=${before}`
+        : `/api/admin/chats/${encodeURIComponent(classKey)}/messages`,
+    ),
+  adminDeleteChatMessage: (id: number) =>
+    call<{ deleted: boolean }>(`/api/admin/chats/messages/${id}`, { method: 'DELETE' }),
 };
 
 // ---------- Types (shapes from backend/API.md) ----------
@@ -1134,6 +1161,36 @@ export interface StudentLedgerData {
   ledger: LedgerData;
   payments: PaymentRow[];
   pendingPayments: StudentPayment[];
+}
+
+// ---- Student class chat (2026-12-07) ----
+// Per-class group chat: one room per class (classKey = Student.className,
+// e.g. 'Nine'). A student only sees their own class's room. Push
+// notifications are VAPID Web Push (free, no Firebase, no SMS).
+export interface ChatMessage {
+  id: number;
+  classKey: string;
+  senderId: number;
+  senderName: string;
+  senderUniqueId: string;
+  mine: boolean;
+  text: string;
+  createdAt: string;
+}
+
+export interface ChatMessagesData {
+  classKey: string;
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
+// Admin moderation list: one row per class that has students.
+export interface ChatClassSummary {
+  classKey: string;
+  messageCount: number;
+  latestText: string;
+  latestSenderName: string;
+  latestCreatedAt: string;
 }
 
 export interface ReceiptLine {

@@ -77,6 +77,9 @@ model Student {
   payments      Payment[]
   studentPayments StudentPayment[]
   studentSessions StudentSession[]
+  chatMessages    ChatMessage[]
+  chatReads       ChatRead[]
+  pushSubscriptions PushSubscription[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -661,6 +664,54 @@ model StudentSession {
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([studentId])
+}
+
+// Class chat messages (2026-12-07): per-class group chat for logged-in
+// students — text only, one room per class (classKey = Student.className,
+// e.g. 'Nine'). A student only ever reads/posts their own class's room
+// (enforced server-side from the session, never from client input).
+// Admins can read all rooms and delete any message from /chats.
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  classKey  String // Student.className of the room, e.g. 'Nine'
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([classKey, createdAt])
+  @@index([studentId])
+}
+
+// Per-student unread tracking for the class chat: one row per student
+// per class, holding the newest message id the student has seen. The
+// dashboard bell counts the class's messages above that id (excluding
+// the student's own messages).
+model ChatRead {
+  id                Int      @id @default(autoincrement())
+  studentId         Int
+  student           Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classKey          String
+  lastReadMessageId Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  @@unique([studentId, classKey])
+}
+
+// Web Push subscriptions for class-chat notifications (VAPID — free, no
+// Firebase, no SMS). One row per browser subscription; the endpoint is
+// globally unique. `keys` is JSON {p256dh, auth}. Dead subscriptions
+// (push service answers 410/404) are pruned on send.
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  keys      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([studentId])
 }

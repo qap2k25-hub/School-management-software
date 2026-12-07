@@ -129,7 +129,7 @@ export const requireStudentAuth: RequestHandler = (req, res, next) => {
     });
 };
 
-function sessionStudent(req: Request): StudentSessionInfo {
+export function sessionStudent(req: Request): StudentSessionInfo {
   return (req as unknown as { student: StudentSessionInfo }).student;
 }
 
