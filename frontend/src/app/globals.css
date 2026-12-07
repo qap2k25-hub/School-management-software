@@ -758,6 +758,7 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 /* Division detail page (/division/[key]). */
 .div-banner { position: relative; max-width: 1100px; margin: 18px auto 0; padding: 0 20px; }
 .div-banner img { width: 100%; height: 300px; object-fit: cover; border-radius: 22px; display: block; }
+.div-banner picture { display: block; }
 .div-banner-shade { position: absolute; inset: 0 20px; border-radius: 22px; background: linear-gradient(180deg, rgba(10,25,47,0) 30%, rgba(10,25,47,.78)); pointer-events: none; }
 .div-banner-text { position: absolute; left: 40px; right: 40px; bottom: 22px; color: #fff; }
 .div-banner-text h1 { font-size: 30px; margin: 8px 0 4px; text-shadow: 0 2px 6px rgba(0,0,0,.5); }

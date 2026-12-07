@@ -232,17 +232,29 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           the navigation bar and above the division photo header. */}
       <PublicAdmissionBanner />
 
-      {/* Banner — division photo with the name overlaid. */}
+      {/* Banner — coaching shows the designed banners (mobile v8 /
+          desktop v2, already carrying the name, tagline and badge), so
+          the page overlay is hidden for coaching; other divisions keep
+          the photo + name overlay. */}
       <section className="div-banner">
-        <img src={divImg} alt={divName} />
-        <div className="div-banner-shade" />
-        <div className="div-banner-text">
-          <span className="div-banner-badge">{t('ভর্তি চলছে')}</span>
-          <h1>
-            {divName} {divSub}
-          </h1>
-          <p>{divTagline}</p>
-        </div>
+        {d.key === 'coaching' ? (
+          <picture>
+            <source media="(max-width: 767px)" srcSet="/divisions/coaching-banner-mobile.png" />
+            <img src="/divisions/coaching-banner-desktop.png" alt={divName} />
+          </picture>
+        ) : (
+          <>
+            <img src={divImg} alt={divName} />
+            <div className="div-banner-shade" />
+            <div className="div-banner-text">
+              <span className="div-banner-badge">{t('ভর্তি চলছে')}</span>
+              <h1>
+                {divName} {divSub}
+              </h1>
+              <p>{divTagline}</p>
+            </div>
+          </>
+        )}
       </section>
 
       <div className="div-back">
