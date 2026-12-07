@@ -266,42 +266,51 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       <section className="pub-section div-detail">
         <p className="div-about">{divAbout}</p>
 
-        <h2>{t('ভর্তির তথ্য')}</h2>
-        <div className="div-card">
-          <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
-          <ul className="div-list">
-            {docsToShow.map((doc, i) => (
-              <li key={i}>{doc}</li>
-            ))}
-          </ul>
-          <p className="muted">{t('ভর্তির তারিখ')}: {divDates}</p>
-        </div>
+        {/* ভর্তির তথ্য — আপাতত আদর্শ কোচিং বিভাগে লুকানো (2026-12-07);
+            কোড ও ডেটা অপরিবর্তিত আছে, শর্ত তুলে দিলেই আবার দেখা যাবে। */}
+        {d.key !== 'coaching' && (
+          <>
+            <h2>{t('ভর্তির তথ্য')}</h2>
+            <div className="div-card">
+              <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
+              <ul className="div-list">
+                {docsToShow.map((doc, i) => (
+                  <li key={i}>{doc}</li>
+                ))}
+              </ul>
+              <p className="muted">{t('ভর্তির তারিখ')}: {divDates}</p>
+            </div>
+          </>
+        )}
 
       </section>
 
-      {/* ভর্তি প্রক্রিয়া — dark navy card like the ভর্তির তথ্য card
-          above: white heading on the dark page, one navy rounded card;
-          each step is a white circled checkmark + flowing regular white
-          text. No numbers, no bold titles. Steps come from the admin
-          (/admission-steps); with no rows for this division the hardcoded
-          steps from divisions.ts are shown. */}
-      <section className="adm-steps-band" aria-label={t('ভর্তি প্রক্রিয়া')}>
-        <div className="adm-steps-inner">
-          <h2 className="adm-steps-title">{t('ভর্তি প্রক্রিয়া')}</h2>
-          <div className="adm-steps-card">
-            {stepsToShow.map((text, i) => (
-              <div className="adm-step" key={i}>
-                <span className="adm-check" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </span>
-                <span className="adm-step-text">{text}</span>
-              </div>
-            ))}
+      {/* ভর্তি প্রক্রিয়া — আপাতত আদর্শ কোচিং বিভাগে লুকানো (2026-12-07);
+          কোড ও ডেটা অপরিবর্তিত আছে, শর্ত তুলে দিলেই আবার দেখা যাবে।
+          dark navy card like the ভর্তির তথ্য card above: white heading on
+          the dark page, one navy rounded card; each step is a white circled
+          checkmark + flowing regular white text. No numbers, no bold titles.
+          Steps come from the admin (/admission-steps); with no rows for this
+          division the hardcoded steps from divisions.ts are shown. */}
+      {d.key !== 'coaching' && (
+        <section className="adm-steps-band" aria-label={t('ভর্তি প্রক্রিয়া')}>
+          <div className="adm-steps-inner">
+            <h2 className="adm-steps-title">{t('ভর্তি প্রক্রিয়া')}</h2>
+            <div className="adm-steps-card">
+              {stepsToShow.map((text, i) => (
+                <div className="adm-step" key={i}>
+                  <span className="adm-check" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                  <span className="adm-step-text">{text}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="pub-section div-detail">
         <h2>{t('কোর্স ও শ্রেণি')}</h2>
