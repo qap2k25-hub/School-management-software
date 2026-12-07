@@ -289,6 +289,15 @@ html[data-theme='dark'] .dirty-banner { background: #3d3410; border-color: #6b5a
      A4 landscape printable height is ~190mm (~718px); the fixed part of a
      copy is ~465px, leaving room for ~10 fee lines at ~19px each. */
   .receipt-area { page-break-inside: avoid; break-inside: avoid; }
+  /* Print colours exactly as on screen: browsers drop background colours
+     when printing by default, which would turn the black fee-table header
+     and Total rows white and make their white text vanish. The receipt is
+     grayscale-safe (black rows + white text, navy text), so it stays
+     correct in black-and-white printing too. */
+  .receipt-area, .receipt-area * {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
   .receipt-copy { padding: 8px 10px; }
   .rc-title { font-size: 14px; line-height: 1.3; margin: 2px 0 6px; }
   .rc-head img { width: 44px; height: 44px; }
