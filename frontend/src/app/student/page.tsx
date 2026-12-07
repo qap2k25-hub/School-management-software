@@ -147,6 +147,26 @@ export default function StudentDashboardPage() {
     (m) => (m.status === 'due' || m.status === 'partly') && !pendingMonths.has(m.month),
   );
   const payEntry = payable.find((m) => m.month === payMonth);
+  // Fee-progress ring (design 7, 2026-12-07): billable months are the
+  // months from the admission month through the current month — statuses
+  // paid/partly/due only ('upcoming' and pre-admission months never count).
+  // Partly-paid months count as not-fully-paid.
+  const billableMonths = (ledger.months || []).filter(
+    (m) => m.status === 'paid' || m.status === 'partly' || m.status === 'due',
+  );
+  const paidMonths = billableMonths.filter((m) => m.status === 'paid');
+  const ringPct =
+    billableMonths.length === 0 ? 100 : Math.round((100 * paidMonths.length) / billableMonths.length);
+  const ringMonthsLeft = billableMonths.length - paidMonths.length;
+  // Earliest month still owed (due or partly paid) — for the due row. The
+  // "ফি দিন" button uses the earliest month with no payment already
+  // waiting for admin approval (firstPayable).
+  const earliestDue = (ledger.months || []).find((m) => m.status === 'due' || m.status === 'partly');
+  const firstPayable = payable[0];
+  const divisionBn =
+    student.division === 'Science' ? t('বিজ্ঞান বিভাগ') : student.division === 'Arts' ? t('মানবিক বিভাগ') : '';
+  // SVG ring geometry (r=56): circumference for the progress arc.
+  const ringCirc = 2 * Math.PI * 56;
   // The ledger's collect buttons open the pay form; upcoming months never
   // show a button (the student may only pay due months).
   const ledgerForView: LedgerData = {
@@ -273,24 +293,53 @@ export default function StudentDashboardPage() {
       {err && <div className="err">{err}</div>}
       {msg && <div className="msg-ok">{msg}</div>}
 
-      {/* Profile */}
+      {/* Profile — design 7 (2026-12-07): fee-progress ring */}
       <section className="panel">
         <h2>{t('আমার প্রোফাইল')}</h2>
-        <div className="student-profile">
-          {student.photo ? (
-            <img src={student.photo} alt="" className="student-photo" />
-          ) : (
-            <span className="student-photo-fallback" aria-hidden="true">
-              {student.name ? student.name.charAt(0) : '?'}
-            </span>
-          )}
-          <div>
-            <p>
-              <b style={{ fontSize: 18 }}>{student.name}</b>
+        <div className="student-ring-card">
+          <div className="student-ring">
+            <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={t('ফি পরিশোধের হার')}>
+              <circle cx="64" cy="64" r="56" fill="none" stroke="#eef2f5" strokeWidth="9" />
+              <circle
+                cx="64"
+                cy="64"
+                r="56"
+                fill="none"
+                stroke="#00a884"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeDasharray={ringCirc}
+                strokeDashoffset={ringCirc * (1 - ringPct / 100)}
+                transform="rotate(-90 64 64)"
+              />
+            </svg>
+            {student.photo ? (
+              <img src={student.photo} alt="" className="student-ring-photo" />
+            ) : (
+              <span className="student-ring-photo student-ring-fallback" aria-hidden="true">
+                {student.name ? student.name.charAt(0) : '?'}
+              </span>
+            )}
+          </div>
+          <div className="student-ring-info">
+            <p className="student-ring-name">{student.name}</p>
+            <p className="muted">
+              {classBn(student.className)} {t('শ্রেণি')}
+              {divisionBn ? ` • ${divisionBn}` : ''} • {t('রোল:')} {student.roll || '—'}
             </p>
             <p className="muted">
-              {classBn(student.className)} {t('শ্রেণি')} • {t('রোল:')} {student.roll || '—'} • {t('স্টুডেন্ট আইডি:')} {student.uniqueId}
+              {t('স্টুডেন্ট আইডি:')} {student.uniqueId}
             </p>
+            <p className="student-ring-pct">
+              {billableMonths.length === 0
+                ? t('এখনো কোনো ফি নেই')
+                : `${t('ফি পরিশোধিত:')} ${toBn(ringPct)}%`}
+            </p>
+            {billableMonths.length > 0 && (
+              <p className="muted">
+                {toBn(paidMonths.length)} {t('মাস দেওয়া হয়েছে')} • {toBn(ringMonthsLeft)} {t('মাস বাকি')}
+              </p>
+            )}
             <p className="muted">
               {t('ভর্তির তারিখ:')} {student.admissionDate ? fmtDateBn(student.admissionDate) : '—'}
               {student.guardianName ? ` • ${t('অভিভাবক:')} ${student.guardianName}` : ''}
@@ -300,7 +349,48 @@ export default function StudentDashboardPage() {
             </p>
           </div>
         </div>
+        <div className="student-ring-due">
+          {firstPayable ? (
+            <>
+              <span>{firstPayable.labelBn}</span>
+              <b style={{ color: '#d32f2f' }}>
+                {t('বকেয়া')} ৳{toBn(firstPayable.due)}
+              </b>
+            </>
+          ) : earliestDue ? (
+            <>
+              <span>{earliestDue.labelBn}</span>
+              <b style={{ color: '#8a6d00' }}>{t('পেমেন্ট অপেক্ষমাণ')}</b>
+            </>
+          ) : (
+            <b style={{ color: '#128c7e' }}>{t('সব ফি পরিশোধিত')}</b>
+          )}
+        </div>
+        <div className="student-ring-btns">
+          <button
+            type="button"
+            className="btn"
+            disabled={!firstPayable}
+            onClick={() => firstPayable && openPay(firstPayable.month)}
+          >
+            {t('ফি দিন')}
+          </button>
+          <a className="btn secondary" href="#student-routine">
+            {t('রুটিন')}
+          </a>
+          <Link href="/student/chat" className="btn secondary">
+            {t('চ্যাট')}
+          </Link>
+        </div>
+        {!firstPayable && (
+          <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+            {earliestDue
+              ? t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')
+              : t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}
+          </p>
+        )}
         <div className="student-profile-edit">
+          <h3>{t('ছবি ও মোবাইল বদলান')}</h3>
           <div>
             <label>{t('ছবি')}</label>
             <div>
@@ -493,7 +583,7 @@ export default function StudentDashboardPage() {
       </section>
 
       {/* Routine — own class only */}
-      <section className="panel">
+      <section className="panel" id="student-routine">
         <PublicRoutine fixedClass={student.className} />
       </section>
 

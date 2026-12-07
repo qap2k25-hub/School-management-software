@@ -1238,6 +1238,25 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid #d7dee8; }
 .student-photo-fallback { width: 96px; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #193a6b; border-radius: 10px; }
 .student-profile-edit { display: grid; gap: 4px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6ebf2; }
+.student-profile-edit h3 { font-size: 15px; margin: 4px 0 0; }
+/* ---- Student profile ring card (design 7, 2026-12-07) ---- */
+.student-ring-card { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.student-ring { position: relative; width: 128px; height: 128px; flex: none; }
+.student-ring svg { display: block; }
+.student-ring-photo { position: absolute; top: 13px; left: 13px; width: 102px; height: 102px; border-radius: 50%; object-fit: cover; }
+.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; color: #fff; background: #193a6b; }
+.student-ring-info { flex: 1; min-width: 200px; }
+.student-ring-info p { margin: 0 0 6px; }
+.student-ring-name { font-size: 20px; font-weight: 800; }
+.student-ring-pct { font-size: 15px; font-weight: 700; color: #128c7e; }
+.student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 14px; background: #f0f2f5; border-radius: 10px; font-size: 14px; }
+.student-ring-btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .student-ring-card { flex-direction: column; text-align: center; }
+  .student-ring-info { min-width: 0; }
+  .student-ring-btns { justify-content: center; }
+  .student-ring-btns .btn { flex: 1; text-align: center; }
+}
 .msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 
 /* ---- Student class chat (2026-12-07) ---- */
