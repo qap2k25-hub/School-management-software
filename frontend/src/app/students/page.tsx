@@ -8,6 +8,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
+import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { CLASS_ORDER, classBn, toBn, todayStr } from '@/lib/utils';
 
 interface StudentForm {
@@ -411,14 +412,14 @@ function StudentsPageInner() {
               <label>{t('স্থায়ী ঠিকানা — ডাকঘর')}</label>
               <input value={form.permPostOffice} onChange={(e) => setForm({ ...form, permPostOffice: e.target.value })} />
             </div>
-            <div>
-              <label>{t('স্থায়ী ঠিকানা — উপজেলা / থানা')}</label>
-              <input value={form.permUpazila} onChange={(e) => setForm({ ...form, permUpazila: e.target.value })} />
-            </div>
-            <div>
-              <label>{t('স্থায়ী ঠিকানা — জেলা')}</label>
-              <input value={form.permDistrict} onChange={(e) => setForm({ ...form, permDistrict: e.target.value })} />
-            </div>
+            <DistrictUpazilaFields
+              district={form.permDistrict}
+              upazila={form.permUpazila}
+              onDistrict={(d) => setForm((f) => (f ? { ...f, permDistrict: d, permUpazila: '' } : f))}
+              onUpazila={(u) => setForm((f) => (f ? { ...f, permUpazila: u } : f))}
+              districtLabel={t('স্থায়ী ঠিকানা — জেলা')}
+              upazilaLabel={t('স্থায়ী ঠিকানা — উপজেলা / থানা')}
+            />
           </div>
           <div className="row">
             <div>
@@ -429,14 +430,14 @@ function StudentsPageInner() {
               <label>{t('বর্তমান ঠিকানা — ডাকঘর')}</label>
               <input value={form.curPostOffice} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
             </div>
-            <div>
-              <label>{t('বর্তমান ঠিকানা — উপজেলা / থানা')}</label>
-              <input value={form.curUpazila} onChange={(e) => setForm({ ...form, curUpazila: e.target.value })} />
-            </div>
-            <div>
-              <label>{t('বর্তমান ঠিকানা — জেলা')}</label>
-              <input value={form.curDistrict} onChange={(e) => setForm({ ...form, curDistrict: e.target.value })} />
-            </div>
+            <DistrictUpazilaFields
+              district={form.curDistrict}
+              upazila={form.curUpazila}
+              onDistrict={(d) => setForm((f) => (f ? { ...f, curDistrict: d, curUpazila: '' } : f))}
+              onUpazila={(u) => setForm((f) => (f ? { ...f, curUpazila: u } : f))}
+              districtLabel={t('বর্তমান ঠিকানা — জেলা')}
+              upazilaLabel={t('বর্তমান ঠিকানা — উপজেলা / থানা')}
+            />
           </div>
           <div className="row">
             <div>

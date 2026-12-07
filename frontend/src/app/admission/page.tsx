@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type AdmissionInput, type PublicClassDetail, type PublicInfo } from '@/lib/api';
+import { isValidUpazila } from '@/lib/bd-districts';
+import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { useLang } from '@/lib/i18n';
 import { CLASS_DETAILS, CLASS_KEYS, type ClassKey } from '@/lib/classes';
 import { money } from '@/lib/utils';
@@ -173,6 +175,10 @@ function AdmissionPageInner() {
     if (!form.permPostOffice.trim()) return t('স্থায়ী ঠিকানার ডাকঘর দিন।');
     if (!form.permUpazila.trim()) return t('স্থায়ী ঠিকানার উপজেলা/থানা দিন।');
     if (!form.permDistrict.trim()) return t('স্থায়ী ঠিকানার জেলা দিন।');
+    if (!isValidUpazila(form.permDistrict, form.permUpazila))
+      return t('স্থায়ী ঠিকানার উপজেলা/থানা নির্বাচিত জেলার মধ্যে নেই — আবার নির্বাচন করুন।');
+    if (!sameAddress && form.curDistrict && form.curUpazila && !isValidUpazila(form.curDistrict, form.curUpazila))
+      return t('বর্তমান ঠিকানার উপজেলা/থানা নির্বাচিত জেলার মধ্যে নেই — আবার নির্বাচন করুন।');
     if (!form.dob) return t('জন্ম তারিখ দিন।');
     if (!form.mobile1.trim()) return t('মোবাইল নম্বর দিন।');
     if (ssc) {
@@ -421,14 +427,27 @@ function AdmissionPageInner() {
                       <label>{t('ডাকঘর *')}</label>
                       <input value={form.permPostOffice} onChange={(e) => set('permPostOffice', e.target.value)} />
                     </div>
-                    <div>
-                      <label>{t('উপজেলা / থানা *')}</label>
-                      <input value={form.permUpazila} onChange={(e) => set('permUpazila', e.target.value)} />
-                    </div>
-                    <div>
-                      <label>{t('জেলা *')}</label>
-                      <input value={form.permDistrict} onChange={(e) => set('permDistrict', e.target.value)} />
-                    </div>
+                    <DistrictUpazilaFields
+                      district={form.permDistrict}
+                      upazila={form.permUpazila}
+                      onDistrict={(d) =>
+                        setForm((f) => ({
+                          ...f,
+                          permDistrict: d,
+                          permUpazila: '',
+                          ...(sameAddress ? { curDistrict: d, curUpazila: '' } : {}),
+                        }))
+                      }
+                      onUpazila={(u) =>
+                        setForm((f) => ({
+                          ...f,
+                          permUpazila: u,
+                          ...(sameAddress ? { curUpazila: u } : {}),
+                        }))
+                      }
+                      districtLabel={t('জেলা *')}
+                      upazilaLabel={t('উপজেলা / থানা *')}
+                    />
                   </div>
 
                   <h2 className="adm-sec">{t('৭. বর্তমান ঠিকানা')}</h2>
@@ -446,14 +465,14 @@ function AdmissionPageInner() {
                         <label>{t('ডাকঘর')}</label>
                         <input value={form.curPostOffice} onChange={(e) => set('curPostOffice', e.target.value)} />
                       </div>
-                      <div>
-                        <label>{t('উপজেলা / থানা')}</label>
-                        <input value={form.curUpazila} onChange={(e) => set('curUpazila', e.target.value)} />
-                      </div>
-                      <div>
-                        <label>{t('জেলা')}</label>
-                        <input value={form.curDistrict} onChange={(e) => set('curDistrict', e.target.value)} />
-                      </div>
+                      <DistrictUpazilaFields
+                        district={form.curDistrict}
+                        upazila={form.curUpazila}
+                        onDistrict={(d) => setForm((f) => ({ ...f, curDistrict: d, curUpazila: '' }))}
+                        onUpazila={(u) => set('curUpazila', u)}
+                        districtLabel={t('জেলা')}
+                        upazilaLabel={t('উপজেলা / থানা')}
+                      />
                     </div>
                   )}
 
