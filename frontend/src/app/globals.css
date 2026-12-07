@@ -1173,8 +1173,13 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
    cubic-bezier as the existing qap-fade-up entry animation. An
    IntersectionObserver adds .reveal-in; prefers-reduced-motion users
    see everything immediately, with no motion. */
-.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1); will-change: opacity, transform; }
-.reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
+.reveal { opacity: 1; }
+/* Sections hide ONLY when JS is present (html.js is added by the tiny
+   head script in layout.tsx). Before this, .reveal was opacity:0 by
+   default, so a failed hydration/JS left every homepage section invisible
+   forever. With html.js the reveal animation is unchanged. */
+html.js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s cubic-bezier(.22,1,.36,1), transform .7s cubic-bezier(.22,1,.36,1); will-change: opacity, transform; }
+html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1 !important; transform: none !important; transition: none !important; will-change: auto; }
 }
@@ -1239,23 +1244,37 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .student-photo-fallback { width: 96px; height: 120px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; color: #fff; background: #193a6b; border-radius: 10px; }
 .student-profile-edit { display: grid; gap: 4px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e6ebf2; }
 .student-profile-edit h3 { font-size: 15px; margin: 4px 0 0; }
-/* ---- Student profile ring card (design 7, 2026-12-07) ---- */
-.student-ring-card { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
-.student-ring { position: relative; width: 128px; height: 128px; flex: none; }
+/* ---- Student profile ring card (design 7, 2026-12-07; rebuilt to the
+   approved mockup 2026-12-07 23:15 — 150px ring, teal fallback, 28px name,
+   bare green ID, % first, three equal pill buttons. The card stays a
+   side-by-side row on phones (like the mockup); it only stacks below
+   340px, where a 150px ring + info could not fit. ---- */
+.student-ring-panel { border-radius: 20px; padding: 24px; }
+.student-ring-card { display: flex; gap: 18px; align-items: center; }
+.student-ring { position: relative; width: 150px; height: 150px; flex: none; }
 .student-ring svg { display: block; }
-.student-ring-photo { position: absolute; top: 13px; left: 13px; width: 102px; height: 102px; border-radius: 50%; object-fit: cover; }
-.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; color: #fff; background: #193a6b; }
-.student-ring-info { flex: 1; min-width: 200px; }
+.student-ring-photo { position: absolute; top: 15px; left: 15px; width: 120px; height: 120px; border-radius: 50%; object-fit: cover; }
+.student-ring-fallback { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 800; color: #fff; background: #087868; }
+.student-ring-info { flex: 1; min-width: 0; }
 .student-ring-info p { margin: 0 0 6px; }
-.student-ring-name { font-size: 20px; font-weight: 800; }
-.student-ring-pct { font-size: 15px; font-weight: 700; color: #128c7e; }
-.student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 14px; background: #f0f2f5; border-radius: 10px; font-size: 14px; }
-.student-ring-btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-@media (max-width: 520px) {
+.student-ring-info p:last-child { margin-bottom: 0; }
+.student-ring-name { font-size: 28px; font-weight: 800; color: #111; line-height: 1.2; }
+.student-ring-sub { font-size: 16px; color: #4b5563; }
+.student-ring-id { font-size: 18px; font-weight: 700; color: #128c7e; }
+.student-ring-pct { font-size: 17px; font-weight: 600; color: #1f2937; }
+.student-ring-pct b { color: #128c7e; font-weight: 800; }
+.student-ring-due { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding: 14px 18px; background: #f0f0f0; border-radius: 12px; font-size: 16px; }
+.student-ring-due span { font-size: 18px; color: #111; }
+.student-ring-due b { font-size: 17px; }
+.student-ring-btns { display: flex; gap: 10px; margin-top: 16px; }
+.student-ring-btns .btn { flex: 1 1 0; min-width: 0; height: 56px; border-radius: 999px; font-size: 18px; font-weight: 700; background: #085850; color: #fff; border: 2px solid #085850; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; text-decoration: none; }
+.student-ring-btns .btn.secondary { background: #fff; color: #085850; }
+.student-ring-btns .btn:hover { filter: none; }
+@media (max-width: 340px) {
   .student-ring-card { flex-direction: column; text-align: center; }
   .student-ring-info { min-width: 0; }
-  .student-ring-btns { justify-content: center; }
-  .student-ring-btns .btn { flex: 1; text-align: center; }
+  .student-ring-btns { flex-wrap: wrap; }
+  .student-ring-btns .btn { flex: 1 1 100%; }
 }
 .msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 

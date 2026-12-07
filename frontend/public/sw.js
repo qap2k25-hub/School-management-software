@@ -1,18 +1,45 @@
 // QAP service worker — Web Push (class-chat notifications) + PWA install.
 // The push / notificationclick handlers below are UNCHANGED from the
-// class-chat phase. The install / activate / fetch handlers (PWA phase)
-// only cache static assets and public pages — /api/* and /student/* and
-// /admin/* are never cached, so auth/session pages are always fresh.
-const CACHE_NAME = 'qap-v1';
+// class-chat phase.
+// FIRST-PAINT FIX (2026-12-07): page navigations are
+// stale-while-revalidate — the cached page shell paints INSTANTLY on open
+// while the network refreshes it in the background. Before, navigations
+// were network-first with NO timeout, so a cold server meant a white
+// screen for 15-20s (or forever if the request stalled).
+// Root causes fixed here (verified 2026-12-07):
+//  - fetch timeout (~5s) on navigations AND static assets: a stalled
+//    request falls back to cache/offline instead of a white screen.
+//  - CACHE_NAME is stamped per deploy (UTC timestamp — bump on every
+//    deploy). Old hashed chunks/CSS 404 on Vercel after a deploy, so a
+//    fixed cache name served stale HTML whose JS could never hydrate.
+//  - '/' is NOT precached anymore — only truly static shell assets are.
+//    A precached page that changes every deploy was the stale-HTML trap.
+//  - /login is network-only (like /api/* and /admin/*): a stale cached
+//    login page gated the form behind a ~26s cold auth check.
+// /api/* stays network-only (never cached). /student/* IS cached: its SSR
+// shell was verified (2026-12-07) to contain NO personal data — only the
+// generic "লোড হচ্ছে…" layout plus the public office phone; all student
+// data arrives later via /api/* with the session. If the /student shell
+// ever embeds per-student data, remove /student from this cache. POSTs
+// and authenticated API responses are never cached.
+const CACHE_NAME = 'qap-202612071720';
 const APP_SHELL = [
-  '/',
- '/offline.html',
+  '/offline.html',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
   '/qap-logo.webp',
 ];
+
+// A fetch that gives up after `ms` instead of hanging forever. The
+// render-blocking stylesheet is the classic victim: the browser paints
+// NOTHING until it arrives, and the SW used to wait on it indefinitely.
+function fetchWithTimeout(request, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -33,20 +60,31 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept API calls or auth/session pages (student + admin).
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/student') || url.pathname.startsWith('/admin')) return;
-  // Pages: network-first, cache the fresh copy, fall back to cache/offline.
+  // Never intercept API calls, admin pages, or the login page.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/login')
+  )
+    return;
+  // Pages: stale-while-revalidate — serve the cached shell instantly (first
+  // paint), refresh it from the network in the background. If nothing is
+  // cached yet, wait for the network (max ~5s), then fall back to
+  // cache/offline.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(request).then((c) => c || caches.match('/offline.html'))),
+      caches.match(request).then((cached) => {
+        const networkFetch = fetchWithTimeout(request, 5000)
+          .then((res) => {
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return res;
+          })
+          .catch(() => cached || caches.match('/offline.html'));
+        return cached || networkFetch;
+      }),
     );
     return;
   }
@@ -55,6 +93,7 @@ self.addEventListener('fetch', (event) => {
   const isStatic =
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/splash/') ||
     url.pathname === '/manifest.json' ||
     /\.(png|webp|jpg|jpeg|gif|svg|ico|css|js|woff2?)$/.test(url.pathname);
   if (isStatic) {
@@ -62,7 +101,7 @@ self.addEventListener('fetch', (event) => {
       caches.match(request).then(
         (cached) =>
           cached ||
-          fetch(request).then((res) => {
+          fetchWithTimeout(request, 5000).then((res) => {
             if (res.ok) {
               const copy = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));

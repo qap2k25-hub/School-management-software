@@ -166,7 +166,7 @@ export default function StudentDashboardPage() {
   const divisionBn =
     student.division === 'Science' ? t('বিজ্ঞান বিভাগ') : student.division === 'Arts' ? t('মানবিক বিভাগ') : '';
   // SVG ring geometry (r=56): circumference for the progress arc.
-  const ringCirc = 2 * Math.PI * 56;
+  const ringCirc = 2 * Math.PI * 68;
   // The ledger's collect buttons open the pay form; upcoming months never
   // show a button (the student may only pay due months).
   const ledgerForView: LedgerData = {
@@ -293,24 +293,26 @@ export default function StudentDashboardPage() {
       {err && <div className="err">{err}</div>}
       {msg && <div className="msg-ok">{msg}</div>}
 
-      {/* Profile — design 7 (2026-12-07): fee-progress ring */}
-      <section className="panel">
-        <h2>{t('আমার প্রোফাইল')}</h2>
+      {/* Profile — design 7 (2026-12-07): fee-progress ring.
+          Rebuilt 2026-12-07 23:15 to match the approved mockup exactly:
+          big ring left + info right, no heading, no admission/guardian/
+          mobile lines in the card. */}
+      <section className="panel student-ring-panel">
         <div className="student-ring-card">
           <div className="student-ring">
-            <svg width="128" height="128" viewBox="0 0 128 128" role="img" aria-label={t('ফি পরিশোধের হার')}>
-              <circle cx="64" cy="64" r="56" fill="none" stroke="#eef2f5" strokeWidth="9" />
+            <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label={t('ফি পরিশোধের হার')}>
+              <circle cx="75" cy="75" r="68" fill="none" stroke="#eef2f5" strokeWidth="10" />
               <circle
-                cx="64"
-                cy="64"
-                r="56"
+                cx="75"
+                cy="75"
+                r="68"
                 fill="none"
                 stroke="#00a884"
-                strokeWidth="9"
+                strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={ringCirc}
                 strokeDashoffset={ringCirc * (1 - ringPct / 100)}
-                transform="rotate(-90 64 64)"
+                transform="rotate(-90 75 75)"
               />
             </svg>
             {student.photo ? (
@@ -323,30 +325,25 @@ export default function StudentDashboardPage() {
           </div>
           <div className="student-ring-info">
             <p className="student-ring-name">{student.name}</p>
-            <p className="muted">
+            <p className="student-ring-sub">
               {classBn(student.className)} {t('শ্রেণি')}
-              {divisionBn ? ` • ${divisionBn}` : ''} • {t('রোল:')} {student.roll || '—'}
+              {divisionBn ? ` • ${divisionBn}` : ''} • {t('রোল')} {student.roll || '—'}
             </p>
-            <p className="muted">
-              {t('স্টুডেন্ট আইডি:')} {student.uniqueId}
-            </p>
+            <p className="student-ring-id">{student.uniqueId}</p>
             <p className="student-ring-pct">
-              {billableMonths.length === 0
-                ? t('এখনো কোনো ফি নেই')
-                : `${t('ফি পরিশোধিত:')} ${toBn(ringPct)}%`}
+              {billableMonths.length === 0 ? (
+                t('এখনো কোনো ফি নেই')
+              ) : (
+                <>
+                  <b>{toBn(ringPct)}%</b> {t('ফি পরিশোধিত')}
+                </>
+              )}
             </p>
             {billableMonths.length > 0 && (
-              <p className="muted">
+              <p className="student-ring-sub">
                 {toBn(paidMonths.length)} {t('মাস দেওয়া হয়েছে')} • {toBn(ringMonthsLeft)} {t('মাস বাকি')}
               </p>
             )}
-            <p className="muted">
-              {t('ভর্তির তারিখ:')} {student.admissionDate ? fmtDateBn(student.admissionDate) : '—'}
-              {student.guardianName ? ` • ${t('অভিভাবক:')} ${student.guardianName}` : ''}
-            </p>
-            <p className="muted">
-              {t('মোবাইল:')} {student.mobile || '—'}
-            </p>
           </div>
         </div>
         <div className="student-ring-due">

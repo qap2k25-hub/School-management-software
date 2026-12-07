@@ -71,10 +71,13 @@ const JSON_LD = {
 
 // The theme script MUST live in <head> so it runs before any CSS or body
 // content is parsed — that is what prevents a flash of the wrong theme.
-// suppressHydrationWarning on <html> is the standard Next.js pattern for
-// theme scripts: the server renders <html> without data-theme, the script
-// adds it on the client, and React must not treat that as a mismatch.
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+// It also adds the `js` class to <html> so .reveal sections only hide when
+// JS is actually running (fail-safe: if hydration/JS fails, the page stays
+// visible instead of invisible). suppressHydrationWarning on <html> is the
+// standard Next.js pattern for theme scripts: the server renders <html>
+// without data-theme, the script adds it on the client, and React must not
+// treat that as a mismatch.
+const THEME_SCRIPT = `(function(){try{document.documentElement.classList.add('js');var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -84,8 +87,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Kalpurush&display=swap" rel="stylesheet" />
+        {/* Kalpurush Google Fonts link removed 2026-12-07: Kalpurush is not
+            a Google Font — the stylesheet returns 400 and the request only
+            blocked first paint. Noto Serif Bengali (below) still loads. */}
         <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet" />
+        {/* iOS launch (splash) images — shown instantly when the installed
+            app opens, instead of a white/black screen while the page loads.
+            Generated from the QAP logo on the navy theme background
+            (frontend/public/splash/). iOS picks the one matching the device. */}
+        <link rel="apple-touch-startup-image" href="/splash/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+        <link rel="apple-touch-startup-image" href="/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+        <link rel="apple-touch-startup-image" href="/splash/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+        <link rel="apple-touch-startup-image" href="/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+        <link rel="apple-touch-startup-image" href="/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+        <link rel="apple-touch-startup-image" href="/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
       </head>
       <body>
         <PwaRegister />
