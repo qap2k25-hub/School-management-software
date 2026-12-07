@@ -3,8 +3,10 @@
 // e.g. 'Nine'). A student only ever reads/posts their own class's room —
 // the room is resolved from the session's student record, never from a
 // client-supplied classKey. Text (max 1000 chars), photos (base64 data
-// URL, max ~1MB, optional caption) and voice notes (base64 data URL,
-// max 120s) — mockup #5, 2026-12-07. ~1 message / 2s per student. Refresh is 3-second polling, client-side, only while the
+// URL, max ~1MB, optional caption), short voice notes (base64 data URL,
+// max 120s) and long voice notes (up to 30 min, one bubble — chunked
+// upload + separate byte storage + streaming playback, 2026-12-07) —
+// mockup #5, 2026-12-07. ~1 message / 2s per student. Refresh is 3-second polling, client-side, only while the
 // chat view is open AND the tab is visible (Vercel Hobby allows 1M
 // function invocations/month — constant polling by many students would
 // burn it, so the client must pause on document hidden).
@@ -18,12 +20,13 @@
 // Admins (SUPER_ADMIN/ADMIN) can list all rooms and delete any message
 // from /chats; the deleter is written to the server log.
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 import type { ChatMessage } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num } from '../lib/helpers';
-import { requireRole } from '../lib/auth';
-import { requireStudentAuth, sessionStudent } from './student';
+import { getSessionUser, requireRole, type SessionUser } from '../lib/auth';
+import { getStudentSession, requireStudentAuth, sessionStudent, type StudentSessionInfo } from './student';
 import { getVapidPublicKey, sendChatPush, type PushTarget } from '../lib/push';
 
 export const chatRouter = Router();
@@ -43,14 +46,30 @@ const MESSAGE_LIMIT = 100;
 const MAX_TEXT_LEN = 1000;
 const POST_MIN_GAP_MS = 2000;
 // Chat media (mockup #5): base64 data URLs, same pattern as banners.ts.
-// ~1MB of image data ≈ 1.4M base64 chars; ~1.5MB of audio ≈ 2M chars
-// (a 120s voice note is well under that at phone recording bitrates).
+// ~1MB of image data ≈ 1.4M base64 chars; short voice notes (<=120s)
+// are ~1.5MB at phone recording bitrates, so the direct-send cap is
+// 3M chars (still safely under Vercel's ~4.5MB request limit — a full
+// 120s iOS recording at Safari's default AAC bitrate already exceeded
+// the old 2M cap, which is why the user saw "অনেক বড়").
 const MAX_IMAGE_B64_CHARS = 1400000;
-const MAX_AUDIO_B64_CHARS = 2000000;
+const MAX_AUDIO_B64_CHARS = 3000000;
 const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const AUDIO_DATA_URL = /^data:audio\/(webm|mp4|mpeg|ogg);base64,[A-Za-z0-9+/=]+$/;
 const MAX_CAPTION_LEN = 500;
 const MAX_AUDIO_SECONDS = 120;
+// Long voice notes (up to 30 min, one bubble — 2026-12-07): a 30-min
+// recording is ~7MB at 32kbps, so it can never go in one POST (Vercel
+// ~4.5MB request limit) nor as one base64 value in the message row.
+// The client uploads ~1MB binary pieces (base64, ~1.4M chars each),
+// then finalizes: the server assembles the bytes into ChatVoiceMedia
+// and creates ONE ChatMessage with the streaming URL.
+const MAX_LONG_AUDIO_SECONDS = 1800; // 30 min
+const MAX_VOICE_BYTES = 20000000; // 20MB total assembled audio
+const MAX_VOICE_CHUNKS = 32;
+const MAX_CHUNK_B64_CHARS = 2000000; // ~1.5MB binary per chunk
+const AUDIO_MIME_TYPES = ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg'];
+const BASE64_CHUNK = /^[A-Za-z0-9+/=]+$/;
+const UPLOAD_ID_RE = /^[0-9a-fA-F-]{8,64}$/;
 // Presence windows (WhatsApp-style redesign): a classmate counts as
 // "online" when their last poll was within 15s; a typing flag expires
 // when it was set more than 5s ago (the client re-sends while typing).
@@ -76,6 +95,34 @@ async function touchPresence(studentId: number, classKey: string): Promise<void>
     });
   } catch {
     /* presence is best-effort */
+  }
+}
+
+// Push-notify every subscribed classmate except the sender (best-effort
+// — a failed push never fails the send). Shared by the text/photo/voice
+// send endpoint and the long-voice finalize endpoint.
+async function pushToClassmates(st: StudentSessionInfo, snippet: string): Promise<void> {
+  try {
+    const subs = await prisma.pushSubscription.findMany({
+      where: { student: { className: st.className, id: { not: st.id } } },
+      select: { endpoint: true, keys: true },
+    });
+    const targets: PushTarget[] = [];
+    for (const sub of subs) {
+      try {
+        const keys = JSON.parse(sub.keys) as { p256dh: string; auth: string };
+        if (keys.p256dh && keys.auth) targets.push({ endpoint: sub.endpoint, keys });
+      } catch {
+        /* skip a malformed subscription row */
+      }
+    }
+    await sendChatPush(targets, {
+      title: `ক্লাস চ্যাট — ${classBn(st.className)} শ্রেণি`,
+      body: `${st.name}: ${snippet}`,
+      url: '/student/chat',
+    });
+  } catch {
+    /* push is best-effort — the message is already saved */
   }
 }
 
@@ -256,39 +303,235 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
   }).catch(() => {
     /* presence is best-effort */
   });
-  try {
-    const subs = await prisma.pushSubscription.findMany({
-      where: { student: { className: st.className, id: { not: st.id } } },
-      select: { endpoint: true, keys: true },
-    });
-    const targets: PushTarget[] = [];
-    for (const sub of subs) {
-      try {
-        const keys = JSON.parse(sub.keys) as { p256dh: string; auth: string };
-        if (keys.p256dh && keys.auth) targets.push({ endpoint: sub.endpoint, keys });
-      } catch {
-        /* skip a malformed subscription row */
-      }
-    }
-    // Push text: text messages show a snippet; photos show "📷 ছবি"
-    // (+ caption snippet); voice shows "🎙️ ভয়েস মেসেজ".
-    const snippet =
-      kind === 'IMAGE'
-        ? `📷 ছবি${caption ? `: ${caption.length > 100 ? caption.slice(0, 100) + '…' : caption}` : ''}`
-        : kind === 'AUDIO'
-          ? '🎙️ ভয়েস মেসেজ'
-          : text.length > 120
-            ? text.slice(0, 120) + '…'
-            : text;
-    await sendChatPush(targets, {
-      title: `ক্লাস চ্যাট — ${classBn(st.className)} শ্রেণি`,
-      body: `${st.name}: ${snippet}`,
-      url: '/student/chat',
-    });
-  } catch {
-    /* push is best-effort — the message is already saved */
-  }
+  // Push text: text messages show a snippet; photos show "📷 ছবি"
+  // (+ caption snippet); voice shows "🎙️ ভয়েস মেসেজ".
+  const snippet =
+    kind === 'IMAGE'
+      ? `📷 ছবি${caption ? `: ${caption.length > 100 ? caption.slice(0, 100) + '…' : caption}` : ''}`
+      : kind === 'AUDIO'
+        ? '🎙️ ভয়েস মেসেজ'
+        : text.length > 120
+          ? text.slice(0, 120) + '…'
+          : text;
+  await pushToClassmates(st, snippet);
   res.json(ok({ message: chatMessageOut(created, st.id) }));
+}));
+
+// ---- Long voice notes (up to 30 min, one bubble) ----
+// A 20-30 min recording is several MB — it can never go in one POST
+// (Vercel serverless request limit ~4.5MB) nor as one base64 value in
+// the message row (the chat list payload would explode). So the client
+// uploads ~1MB binary pieces (base64, ~1.4M chars each) under one
+// client-generated upload id, then finalizes: the server assembles the
+// bytes into ChatVoiceMedia and creates ONE ChatMessage whose mediaUrl
+// is the streaming URL /api/student/chat/audio/<id>. Short notes
+// (<=120s) still use the direct data-URL path above.
+
+// Best-effort cleanup of a student's abandoned uploads (older than 1h)
+// — runs when a new upload starts, never fails the request.
+async function cleanupOldVoiceUploads(studentId: number): Promise<void> {
+  try {
+    const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+    const old = await prisma.chatVoiceUpload.findMany({
+      where: { studentId: String(studentId), createdAt: { lt: cutoff } },
+      select: { id: true },
+    });
+    if (!old.length) return;
+    const ids = old.map((u) => u.id);
+    await prisma.chatVoiceChunk.deleteMany({ where: { uploadId: { in: ids } } });
+    await prisma.chatVoiceUpload.deleteMany({ where: { id: { in: ids } } });
+  } catch {
+    /* cleanup is best-effort */
+  }
+}
+
+// Upload one piece of a long voice note: {uploadId, chunkIndex, data}
+// (data = raw base64 of ~1MB of audio, no data: prefix). Idempotent —
+// re-sending the same chunk index replaces it, so the client can retry
+// a failed chunk once without duplicating anything.
+chatRouter.post('/api/student/chat/voice-chunks', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  if (!s(st.className)) throw new Error('শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।');
+  const uploadId = s(req.body?.uploadId);
+  const chunkIndex = num(req.body?.chunkIndex);
+  const data = s(req.body?.data);
+  if (!UPLOAD_ID_RE.test(uploadId)) throw new Error('আপলোড আইডি সঠিক নয়।');
+  if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= MAX_VOICE_CHUNKS) {
+    throw new Error('ভয়েসের অংশের নম্বর সঠিক নয়।');
+  }
+  if (!data || data.length > MAX_CHUNK_B64_CHARS || !BASE64_CHUNK.test(data)) {
+    throw new Error('ভয়েসের অংশটি সঠিক নয় বা অনেক বড়।');
+  }
+  const existing = await prisma.chatVoiceUpload.findUnique({ where: { id: uploadId } });
+  if (!existing) {
+    // First chunk of a new upload: create the upload row (and clean up
+    // this student's abandoned uploads older than 1 hour).
+    await cleanupOldVoiceUploads(st.id);
+    await prisma.chatVoiceUpload.create({
+      data: { id: uploadId, studentId: String(st.id), classKey: st.className },
+    });
+  } else if (existing.studentId !== String(st.id) || existing.classKey !== st.className) {
+    throw new Error('এই আপলোডটি আপনার নয়।');
+  }
+  await prisma.chatVoiceChunk.upsert({
+    where: { uploadId_chunkIndex: { uploadId, chunkIndex } },
+    create: { uploadId, chunkIndex, data },
+    update: { data },
+  });
+  const count = await prisma.chatVoiceChunk.count({ where: { uploadId } });
+  res.json(ok({ received: chunkIndex, chunks: count }));
+}));
+
+// Finish a long voice upload: {uploadId, durationSec, mimeType}.
+// Assembles the chunks in index order, stores the bytes in
+// ChatVoiceMedia, creates ONE ChatMessage (kind 'AUDIO', mediaUrl =
+// the streaming URL), deletes the upload + chunk rows, and pushes
+// "🎙️ ভয়েস মেসেজ" to classmates. The 2s throttle applies here (at
+// finalize), not per chunk.
+chatRouter.post('/api/student/chat/voice-finish', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  if (!s(st.className)) throw new Error('শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।');
+  const uploadId = s(req.body?.uploadId);
+  const durationSec = num(req.body?.durationSec);
+  // The client sends the plain mime type (parameters like ;codecs=opus
+  // are stripped client-side); accept either form here as well.
+  const mimeType = s(req.body?.mimeType).split(';')[0].trim().toLowerCase();
+  if (!UPLOAD_ID_RE.test(uploadId)) throw new Error('আপলোড আইডি সঠিক নয়।');
+  if (!Number.isInteger(durationSec) || durationSec < 121 || durationSec > MAX_LONG_AUDIO_SECONDS) {
+    throw new Error('ভয়েস মেসেজ ২–৩০ মিনিটের মধ্যে হতে হবে।');
+  }
+  if (!AUDIO_MIME_TYPES.includes(mimeType)) throw new Error('ভয়েসের ধরন সঠিক নয়।');
+  const upload = await prisma.chatVoiceUpload.findUnique({ where: { id: uploadId } });
+  if (!upload || upload.studentId !== String(st.id) || upload.classKey !== st.className) {
+    throw new Error('আপলোড পাওয়া যায়নি — আবার রেকর্ড করুন।');
+  }
+  const chunks = await prisma.chatVoiceChunk.findMany({
+    where: { uploadId },
+    orderBy: { chunkIndex: 'asc' },
+  });
+  if (!chunks.length || chunks.length > MAX_VOICE_CHUNKS) {
+    throw new Error('ভয়েসের অংশ পাওয়া যায়নি — আবার চেষ্টা করুন।');
+  }
+  // No gaps: chunk indexes must be exactly 0..n-1.
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (chunks[i].chunkIndex !== i) throw new Error('ভয়েসের অংশ অসম্পূর্ণ — আবার চেষ্টা করুন।');
+  }
+  const buffers = chunks.map((c) => Buffer.from(c.data, 'base64'));
+  const sizeBytes = buffers.reduce((n, b) => n + b.length, 0);
+  if (sizeBytes <= 0 || sizeBytes > MAX_VOICE_BYTES) {
+    throw new Error('ভয়েস মেসেজটি অনেক বড় — ৩০ মিনিটের বেশি রেকর্ড করা যাবে না।');
+  }
+  const now = Date.now();
+  const last = lastPostAt.get(st.id) || 0;
+  if (now - last < POST_MIN_GAP_MS) {
+    throw new Error('খুব দ্রুত মেসেজ পাঠাচ্ছেন — ২ সেকেন্ড পরে আবার চেষ্টা করুন।');
+  }
+  lastPostAt.set(st.id, now);
+  const audio = Buffer.concat(buffers);
+  const created = await prisma.$transaction(async (tx) => {
+    const message = await tx.chatMessage.create({
+      data: {
+        classKey: st.className,
+        studentId: st.id,
+        text: '',
+        kind: 'AUDIO',
+        mediaUrl: null, // set below, once the id is known
+        caption: null,
+        audioDuration: durationSec,
+      },
+      include: { student: { select: { name: true, uniqueId: true } } },
+    });
+    await tx.chatVoiceMedia.create({
+      data: { messageId: String(message.id), data: audio, mimeType, sizeBytes },
+    });
+    const withUrl = await tx.chatMessage.update({
+      where: { id: message.id },
+      data: { mediaUrl: `/api/student/chat/audio/${message.id}` },
+      include: { student: { select: { name: true, uniqueId: true } } },
+    });
+    await tx.chatVoiceChunk.deleteMany({ where: { uploadId } });
+    await tx.chatVoiceUpload.delete({ where: { id: uploadId } });
+    return withUrl;
+  });
+  // Presence + push, same as the direct send path (both best-effort).
+  await prisma.chatPresence.upsert({
+    where: { studentId_classKey: { studentId: st.id, classKey: st.className } },
+    create: { studentId: st.id, classKey: st.className, lastSeenAt: new Date(), isTyping: false },
+    update: { lastSeenAt: new Date(), isTyping: false },
+  }).catch(() => {
+    /* presence is best-effort */
+  });
+  await pushToClassmates(st, '🎙️ ভয়েস মেসেজ');
+  res.json(ok({ message: chatMessageOut(created, st.id) }));
+}));
+
+// Stream a long voice note's bytes. Accepts the student session (the
+// message must be in the student's own class) OR an admin session (the
+// /chats moderation page plays voice too). Full Range support — iOS
+// Safari needs byte ranges to play and seek long audio. Under /api/*
+// so the service worker never intercepts it.
+const requireStudentOrAdmin: RequestHandler = (req, res, next) => {
+  getStudentSession(req)
+    .then(async (st) => {
+      if (st) {
+        (req as unknown as { student?: StudentSessionInfo }).student = st;
+        next();
+        return;
+      }
+      const user = await getSessionUser(req).catch(() => null);
+      if (user && (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN')) {
+        (req as unknown as { user?: SessionUser }).user = user;
+        next();
+        return;
+      }
+      res.status(401).json({ ok: false, error: 'লগইন করুন।' });
+    })
+    .catch(() => {
+      res.status(401).json({ ok: false, error: 'লগইন করুন।' });
+    });
+};
+
+chatRouter.get('/api/student/chat/audio/:messageId', requireStudentOrAdmin, asyncHandler(async (req, res) => {
+  const messageId = num(req.params.messageId);
+  if (messageId <= 0) throw new Error('ভয়েস মেসেজ পাওয়া যায়নি।');
+  const message = await prisma.chatMessage.findUnique({ where: { id: messageId } });
+  const st = (req as unknown as { student?: StudentSessionInfo }).student;
+  // 404 for a missing message, a wrong-class message (students), or a
+  // message with no stored audio (short notes keep their data URL).
+  if (!message || message.kind !== 'AUDIO' || (st && message.classKey !== st.className)) {
+    res.status(404).json({ ok: false, error: 'ভয়েস মেসেজ পাওয়া যায়নি।' });
+    return;
+  }
+  const media = await prisma.chatVoiceMedia.findUnique({ where: { messageId: String(messageId) } });
+  if (!media) {
+    res.status(404).json({ ok: false, error: 'ভয়েস মেসেজ পাওয়া যায়নি।' });
+    return;
+  }
+  const data = Buffer.from(media.data);
+  const total = data.length;
+  res.setHeader('Content-Type', media.mimeType);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  const range = req.headers.range;
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (m) {
+      let start = m[1] ? parseInt(m[1], 10) : 0;
+      let end = m[2] ? parseInt(m[2], 10) : total - 1;
+      if (Number.isNaN(start) || Number.isNaN(end) || start >= total || end < start) {
+        res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+        return;
+      }
+      end = Math.min(end, total - 1);
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      res.end(data.subarray(start, end + 1));
+      return;
+    }
+  }
+  res.setHeader('Content-Length', String(total));
+  res.end(data);
 }));
 
 // Typing indicator: {isTyping: true} while the student is typing, false
@@ -457,6 +700,9 @@ chatRouter.delete('/api/admin/chats/messages/:id', adminGuard, asyncHandler(asyn
     include: { student: { select: { name: true, uniqueId: true } } },
   });
   if (!cur) throw new Error('মেসেজ পাওয়া যায়নি।');
+  // A long voice note's bytes live in ChatVoiceMedia — remove them too
+  // (best-effort: the table may not exist yet if the migration is pending).
+  await prisma.chatVoiceMedia.deleteMany({ where: { messageId: String(id) } }).catch(() => {});
   await prisma.chatMessage.delete({ where: { id } });
   const adminUser = (req as unknown as { user?: { username?: string; name?: string } }).user;
   console.log(

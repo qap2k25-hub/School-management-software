@@ -23,7 +23,8 @@ import styles from './chat.module.css';
 // least one classmate has read it), date chips (আজ / গতকাল / date),
 // typing indicator, and a WhatsApp-like input bar (+ opens the photo
 // picker — camera/gallery, client-compressed; mic records a voice note
-// up to 120s). Photo bubbles show the image (tap for full size) with an
+// up to 30 min — hold to record, quick tap locks it, long notes upload
+// in chunks). Photo bubbles show the image (tap for full size) with an
 // optional caption; voice bubbles have a custom player (play/pause,
 // waveform, progress bar, current/total time).
 // Refresh is 3-second polling, ONLY while this view is open AND the tab
@@ -221,7 +222,13 @@ function pickMimeType(): string | undefined {
 }
 
 const MAX_PHOTO_PX = 1024;
-const MAX_VOICE_SECONDS = 120;
+// Voice notes: one long bubble up to 30 min (user chose this over
+// 2-minute splits, 2026-12-07). <=120s sends directly as a data URL;
+// longer recordings upload in ~1MB chunks and finalize into one message.
+const MAX_VOICE_SECONDS = 1800; // 30 min
+const DIRECT_VOICE_SECONDS = 120;
+const VOICE_BITRATE = 32000; // 32kbps — fine for voice, halves storage
+const VOICE_CHUNK_BYTES = 1024 * 1024; // 1MB binary per upload chunk
 
 // Compress a picked photo client-side (max 1024px on the long side,
 // JPEG 0.8) so the upload stays well under the ~1MB server cap.
@@ -247,6 +254,19 @@ async function compressImage(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// Base64-encode one upload chunk (a ~1MB Blob slice) — the raw base64
+// without the "data:..." prefix, so the server can decode and append it.
+async function blobToBase64(blob: Blob): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(blob);
+  });
+  const comma = dataUrl.indexOf(',');
+  return comma >= 0 ? dataUrl.slice(comma + 1) : '';
 }
 
 export default function StudentChatPage() {
@@ -277,6 +297,9 @@ export default function StudentChatPage() {
   const [fullImage, setFullImage] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recSecs, setRecSecs] = useState(0);
+  // Long-voice upload progress ({done, total} chunks) — shown as a bar
+  // above the input bar while a >120s note uploads.
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const maxIdRef = useRef(0);
@@ -294,6 +317,14 @@ export default function StudentChatPage() {
     timer: ReturnType<typeof setInterval> | null;
     secs: number;
   } | null>(null);
+  // Hold-to-record press state: pointerdown starts recording; pointerup
+  // decides — quick tap (<0.6s) locks the recording, a real hold
+  // auto-sends. Tracked in a ref (not state) because the release is
+  // handled on window — the mic button unmounts once the recording bar
+  // appears. suppressMicClick ignores the click that follows a
+  // pointerdown start (keyboard activation still works via click).
+  const micPressRef = useRef<{ downAt: number; released: boolean; heldMs: number | null } | null>(null);
+  const suppressMicClickRef = useRef(false);
 
   const markRead = useCallback((maxId: number) => {
     if (maxId <= 0 || maxId <= markedRef.current) return;
@@ -584,6 +615,93 @@ export default function StudentChatPage() {
     setTimeout(scrollToBottom, 0);
   };
 
+  // Long voice note (>120s, up to 30 min): upload the recording in ~1MB
+  // pieces, then finalize into ONE voice bubble. Same optimistic flow
+  // as sendMedia — the temporary bubble plays the local recording
+  // (blob: URL) with a gray tick until the server confirms. Shows an
+  // upload progress bar; one automatic retry per chunk; failure removes
+  // the temporary bubble and shows a short error — never a crash.
+  const sendLongVoice = useCallback(
+    async (blob: Blob, mimeType: string, secs: number) => {
+      if (sending || !student) return;
+      stopTyping();
+      setSending(true);
+      setSendErr('');
+      const uploadId =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const totalChunks = Math.max(1, Math.ceil(blob.size / VOICE_CHUNK_BYTES));
+      const localUrl = URL.createObjectURL(blob);
+      const tempId = -Date.now();
+      const temp: ChatMessage = {
+        id: tempId,
+        classKey: student.className,
+        senderId: student.row,
+        senderName: student.name,
+        senderUniqueId: student.uniqueId,
+        mine: true,
+        text: '',
+        kind: 'AUDIO',
+        mediaUrl: localUrl,
+        caption: undefined,
+        audioDuration: secs,
+        createdAt: new Date().toISOString(),
+        readBy: 0,
+        status: 'sending',
+      };
+      setMessages((prev) => [...prev, temp]);
+      nearBottomRef.current = true;
+      setTimeout(scrollToBottom, 0);
+      setUploading({ done: 0, total: totalChunks });
+      const fail = (msg: string) => {
+        URL.revokeObjectURL(localUrl);
+        setUploading(null);
+        setSending(false);
+        if (!mountedRef.current) return;
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setSendErr(msg);
+      };
+      try {
+        for (let i = 0; i < totalChunks; i += 1) {
+          const piece = blob.slice(i * VOICE_CHUNK_BYTES, (i + 1) * VOICE_CHUNK_BYTES);
+          const b64 = await blobToBase64(piece);
+          let r = await api.chatVoiceChunk(uploadId, i, b64);
+          if (!r.ok) r = await api.chatVoiceChunk(uploadId, i, b64); // one retry
+          if (!r.ok) {
+            fail(t('ভয়েস মেসেজ পাঠানো যায়নি — আবার চেষ্টা করুন।'));
+            return;
+          }
+          if (mountedRef.current) setUploading({ done: i + 1, total: totalChunks });
+        }
+        const fin = await api.chatVoiceFinish(uploadId, secs, mimeType);
+        URL.revokeObjectURL(localUrl);
+        setUploading(null);
+        setSending(false);
+        if (!mountedRef.current) return;
+        if (!fin.ok) {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          setSendErr(fin.error);
+          return;
+        }
+        setMessages((prev) => {
+          const withoutTemp = prev.filter((m) => m.id !== tempId);
+          if (withoutTemp.some((m) => m.id === fin.data.message.id)) return withoutTemp;
+          return [...withoutTemp, fin.data.message].sort((a, b) => a.id - b.id);
+        });
+        if (fin.data.message.id > maxIdRef.current) {
+          maxIdRef.current = fin.data.message.id;
+          markRead(fin.data.message.id);
+        }
+        nearBottomRef.current = true;
+        setTimeout(scrollToBottom, 0);
+      } catch {
+        fail(t('ভয়েস মেসেজ পাঠানো যায়নি — আবার চেষ্টা করুন।'));
+      }
+    },
+    [sending, student, stopTyping, markRead, t],
+  );
+
   // Photo picker: compress the picked image, then show the preview bar
   // (thumbnail + optional caption + Send/Cancel).
   const onPhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -610,7 +728,9 @@ export default function StudentChatPage() {
   };
 
   // Voice recording: request the mic, record with MediaRecorder, stop
-  // with Send (or Cancel to discard). Auto-stops at 120s and sends.
+  // with Send (or Cancel to discard). Auto-stops at 30 min and sends.
+  // <=120s sends directly as a data URL; longer recordings upload in
+  // ~1MB chunks and finalize into ONE voice bubble (sendLongVoice).
   const stopRecording = useCallback(
     (sendIt: boolean) => {
       const rec = recRef.current;
@@ -622,12 +742,26 @@ export default function StudentChatPage() {
       rec.stream.getTracks().forEach((tr) => tr.stop());
       rec.recorder.onstop = () => {
         if (!sendIt) return;
-        const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || undefined });
+        // A recording under 1 second is an accidental tap — discard it
+        // with a short note instead of sending a near-empty clip.
+        if (rec.secs < 1) {
+          showNote(t('ভয়েসটি খুব ছোট — আরেকটু লম্বা করে বলুন।'));
+          return;
+        }
+        const secs = Math.max(1, rec.secs);
+        // Normalize the mime type (strip ";codecs=..." — the server only
+        // accepts the plain type, and the data-URL regex needs it too).
+        const mimeType = (rec.recorder.mimeType || '').split(';')[0].trim() || 'audio/webm';
+        const blob = new Blob(rec.chunks, { type: mimeType });
         if (blob.size === 0) return;
+        if (secs > DIRECT_VOICE_SECONDS) {
+          void sendLongVoice(blob, mimeType, secs);
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = String(reader.result || '');
-          if (dataUrl) void sendMedia('AUDIO', dataUrl, undefined, Math.max(1, rec.secs));
+          if (dataUrl) void sendMedia('AUDIO', dataUrl, undefined, secs);
         };
         reader.readAsDataURL(blob);
       };
@@ -637,7 +771,7 @@ export default function StudentChatPage() {
         /* already stopped */
       }
     },
-    [sendMedia],
+    [sendMedia, sendLongVoice, showNote, t],
   );
 
   const startRecording = async () => {
@@ -661,7 +795,12 @@ export default function StudentChatPage() {
     const mimeType = pickMimeType();
     let recorder: MediaRecorder;
     try {
-      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      // 32kbps is fine for voice and halves storage — without it, a full
+      // 2-min iOS recording at Safari's default AAC bitrate already
+      // exceeded the old 1.5MB server cap (the "অনেক বড়" failure).
+      const options: MediaRecorderOptions = { audioBitsPerSecond: VOICE_BITRATE };
+      if (mimeType) options.mimeType = mimeType;
+      recorder = new MediaRecorder(stream, options);
     } catch {
       stream.getTracks().forEach((tr) => tr.stop());
       showNote(t('ভয়েস রেকর্ড শুরু করা যায়নি।'));
@@ -686,11 +825,57 @@ export default function StudentChatPage() {
       stopRecording(false);
       return;
     }
+    // Hold-to-record: if the finger already lifted while the mic
+    // permission was pending, apply the release now — a real hold
+    // auto-sends (with the <1s discard in stopRecording); a quick tap
+    // stays locked and keeps recording.
+    const press = micPressRef.current;
+    if (press && press.released && press.heldMs !== null && press.heldMs >= 600) {
+      stopRecording(true);
+      return;
+    }
     rec.timer = setInterval(() => {
       rec.secs += 1;
       setRecSecs(rec.secs);
       if (rec.secs >= MAX_VOICE_SECONDS) stopRecording(true);
     }, 1000);
+  };
+
+  // Hold-to-record (WhatsApp-style): pointerdown starts recording
+  // immediately; pointerup decides. A quick tap (<0.6s) locks the
+  // recording — it keeps going with the bar's Cancel + Send buttons, so
+  // a 20-30 min recording never needs the button held. A real hold
+  // (>=0.6s) auto-sends on release. The release is tracked on window
+  // because the mic button unmounts once the recording bar appears;
+  // pointerleave on the button covers a slide-off while the mic
+  // permission is still pending.
+  const endMicPress = useCallback(() => {
+    const press = micPressRef.current;
+    if (!press || press.released) return;
+    press.released = true;
+    press.heldMs = Date.now() - press.downAt;
+    // A quick tap locks the recording — keep going. A real hold
+    // auto-sends. If the recorder hasn't started yet (mic permission
+    // pending), the pending check in startRecording applies this
+    // release as soon as it starts.
+    if (press.heldMs < 600) return;
+    if (recRef.current) stopRecording(true);
+  }, [stopRecording]);
+
+  const onMicPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    // Suppress the click this press produces (cleared after 700ms so a
+    // later keyboard activation still works).
+    suppressMicClickRef.current = true;
+    window.setTimeout(() => {
+      suppressMicClickRef.current = false;
+    }, 700);
+    if (recording || sending) return;
+    if (micPressRef.current && !micPressRef.current.released) return;
+    micPressRef.current = { downAt: Date.now(), released: false, heldMs: null };
+    window.addEventListener('pointerup', endMicPress, { once: true });
+    window.addEventListener('pointercancel', endMicPress, { once: true });
+    void startRecording();
   };
 
   if (loading || !student) {
@@ -847,6 +1032,22 @@ export default function StudentChatPage() {
         {sendErr && <div className={styles.err}>{sendErr}</div>}
         {note && <div className={styles.note}>{note}</div>}
 
+        {/* Long-voice upload progress: fills while a >120s note uploads
+            in chunks (one bubble when it finishes). */}
+        {uploading && (
+          <div className={styles.uploadBar}>
+            <div className={styles.uploadTrack} aria-hidden="true">
+              <i
+                className={styles.uploadFill}
+                style={{ width: `${Math.round((uploading.done / uploading.total) * 100)}%` }}
+              />
+            </div>
+            <span className={styles.uploadText}>
+              {t('আপলোড হচ্ছে…')} {toBn(Math.round((uploading.done / uploading.total) * 100))}%
+            </span>
+          </div>
+        )}
+
         {/* Photo preview (mockup #5): thumbnail + optional caption +
             Send/Cancel, shown above the input bar until sent/discarded. */}
         {photoPreview && (
@@ -937,9 +1138,21 @@ export default function StudentChatPage() {
             ) : (
               <button
                 type="button"
-                className={styles.roundBtn}
+                className={`${styles.roundBtn} ${styles.micBtn}`}
                 aria-label={t('ভয়েস মেসেজ')}
-                onClick={() => void startRecording()}
+                onPointerDown={onMicPointerDown}
+                onPointerLeave={() => endMicPress()}
+                onClick={() => {
+                  // A click right after pointerdown is the same press —
+                  // ignore it. A click with no pointerdown (keyboard)
+                  // starts a locked recording.
+                  if (suppressMicClickRef.current) {
+                    suppressMicClickRef.current = false;
+                    return;
+                  }
+                  void startRecording();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
               >
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.94V22h2v-2.06a8 8 0 0 0 7-7.94h-2z" />

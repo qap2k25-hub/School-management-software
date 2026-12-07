@@ -153,6 +153,17 @@ export default function ChatsAdminPage() {
                     {m.senderName} ({m.senderUniqueId})
                   </span>
                   <span className="chat-text">{m.text}</span>
+                  {/* Voice notes: native player — works for short notes
+                      (data URL) and long notes (streaming URL, the admin
+                      session cookie is sent same-origin). */}
+                  {m.kind === 'AUDIO' && m.mediaUrl ? (
+                    <audio
+                      controls
+                      preload="metadata"
+                      src={m.mediaUrl}
+                      style={{ display: 'block', maxWidth: '100%', marginTop: 6 }}
+                    />
+                  ) : null}
                   <span className="chat-time">{timeStr(m.createdAt)}</span>
                   <span style={{ display: 'block', marginTop: 6 }}>
                     <button type="button" className="btn small secondary" disabled={busy} onClick={() => del(m)}>

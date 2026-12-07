@@ -682,8 +682,11 @@ model ChatMessage {
   text      String
   // Chat media (mockup #5, 2026-12-07): 'TEXT' | 'IMAGE' | 'AUDIO'.
   // mediaUrl is a base64 data URL (image jpeg/png/webp, audio
-  // webm/mp4/mpeg/ogg); caption is an optional photo caption;
-  // audioDuration is the voice length in whole seconds (1-120).
+  // webm/mp4/mpeg/ogg) for short notes, or the streaming URL
+  // /api/student/chat/audio/<id> for long voice notes (bytes live in
+  // ChatVoiceMedia); caption is an optional photo caption;
+  // audioDuration is the voice length in whole seconds (direct notes
+  // 1-120, long notes up to 1800).
   kind      String   @default("TEXT")
   mediaUrl  String?
   caption   String?
@@ -692,6 +695,44 @@ model ChatMessage {
 
   @@index([classKey, createdAt])
   @@index([studentId])
+}
+
+// Long voice notes (up to 30 min, one bubble — 2026-12-07): a 20-30 min
+// recording is several MB and can never go in one POST (Vercel ~4.5MB
+// request limit) nor as one base64 value in ChatMessage. So the client
+// uploads ~1MB pieces (ChatVoiceChunk, base64) under one upload id,
+// then finalizes: the server assembles the bytes into ChatVoiceMedia
+// (BYTEA) and creates ONE ChatMessage whose mediaUrl is the streaming
+// URL /api/student/chat/audio/<messageId>. The chat list never carries
+// the bytes — only the URL — so polling stays light. Short notes
+// (<=120s) still use the direct base64 data-URL path in mediaUrl.
+model ChatVoiceMedia {
+  id        String   @id @default(cuid())
+  messageId String   @unique
+  data      Bytes
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+}
+
+// One row per in-progress long-voice upload (id = client-generated
+// UUID). Chunks belong to it; both are deleted on finalize.
+model ChatVoiceUpload {
+  id        String   @id
+  studentId String
+  classKey  String
+  createdAt DateTime @default(now())
+}
+
+model ChatVoiceChunk {
+  id         String   @id @default(cuid())
+  uploadId   String
+  chunkIndex Int
+  data       String
+  createdAt  DateTime @default(now())
+
+  @@unique([uploadId, chunkIndex])
+  @@index([uploadId, chunkIndex])
 }
 
 // Per-student unread tracking for the class chat: one row per student

@@ -283,6 +283,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ kind, mediaUrl, caption, audioDuration }),
     }),
+  // Long voice notes (up to 30 min, one bubble): chunked upload — one
+  // ~1MB piece at a time (base64, no data: prefix), then finalize into
+  // a single message. Chunk upload is idempotent, so the client retries
+  // a failed chunk once.
+  chatVoiceChunk: (uploadId: string, chunkIndex: number, data: string) =>
+    call<{ received: number; chunks: number }>('/api/student/chat/voice-chunks', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, chunkIndex, data }),
+    }),
+  chatVoiceFinish: (uploadId: string, durationSec: number, mimeType: string) =>
+    call<{ message: ChatMessage }>('/api/student/chat/voice-finish', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, durationSec, mimeType }),
+    }),
   chatRead: (lastReadMessageId: number) =>
     call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
   chatTyping: (isTyping: boolean) =>

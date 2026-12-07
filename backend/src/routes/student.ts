@@ -88,7 +88,7 @@ function parseStudentCookie(req: Request): string {
 
 export type StudentSessionInfo = { id: number; name: string; uniqueId: string; className: string };
 
-async function getStudentSession(req: Request): Promise<StudentSessionInfo | null> {
+export async function getStudentSession(req: Request): Promise<StudentSessionInfo | null> {
   const token = parseStudentCookie(req);
   if (!token) return null;
   const session = await prisma.studentSession.findUnique({
