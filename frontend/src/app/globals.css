@@ -1434,3 +1434,9 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .adm-actions { flex-direction: column; }
   .adm-back { text-align: center; }
 }
+
+/* PWA install bar — slim navy strip; renders only when the browser offers
+   an install prompt (Android/Chrome) or on iOS Safari (hint). */
+.pwa-install-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #0b3d5c; color: #fff; padding: 10px 16px; font-size: 14px; }
+.pwa-install-bar .btn { flex-shrink: 0; }
+@media (max-width: 560px) { .pwa-install-bar { font-size: 13px; padding: 9px 12px; } }

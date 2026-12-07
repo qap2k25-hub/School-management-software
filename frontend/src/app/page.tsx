@@ -9,6 +9,7 @@ import { classBn, CLASS_ORDER, toBn } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
+import InstallApp from '@/components/InstallApp';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -649,6 +650,9 @@ export default function PublicHomePage() {
       {/* Admission banner — thin red strip directly below the header, above
           the hero (shared component, also shown on every division page). */}
       <PublicAdmissionBanner />
+
+      {/* PWA install — renders nothing unless the browser offers it (or iOS). */}
+      <InstallApp />
 
       <section className="pub-hero reveal" id="top">
         <div className="pub-hero-stars" aria-hidden="true" />

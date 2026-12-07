@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import Ledger from '@/components/Ledger';
 import PublicRoutine from '@/components/PublicRoutine';
+import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
 
 // Student dashboard — the logged-in student sees ONLY their own data:
@@ -229,6 +230,9 @@ export default function StudentDashboardPage() {
           </button>
         </div>
       </header>
+
+      {/* PWA install — shows only when the browser offers it (or iOS hint). */}
+      <InstallApp />
 
       {err && <div className="err">{err}</div>}
       {msg && <div className="msg-ok">{msg}</div>}

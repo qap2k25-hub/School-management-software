@@ -1,9 +1,12 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { BootstrapProvider } from '@/components/BootstrapProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import AppFrame from '@/components/AppFrame';
+import PwaRegister from '@/components/PwaRegister';
 import { LanguageProvider } from '@/lib/i18n';
+
+export const viewport: Viewport = { themeColor: '#0b3d5c' };
 
 export const metadata: Metadata = {
   title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
@@ -26,6 +29,10 @@ export const metadata: Metadata = {
     locale: 'bn_BD',
     type: 'website',
   },
+  // PWA — installable as an app from the browser (no Play Store needed).
+  manifest: '/manifest.json',
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'QAP' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
 };
 
 // Structured data so Google understands the academy as one entity under all
@@ -67,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
+        <PwaRegister />
         <LanguageProvider>
           <AuthProvider>
             <BootstrapProvider>
