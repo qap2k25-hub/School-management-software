@@ -135,7 +135,7 @@ chatRouter.get('/api/student/chat/messages', requireStudentAuth, asyncHandler(as
   const before = num(req.query.before);
   const where: { classKey: string; id?: { lt: number } } = { classKey: st.className };
   if (before > 0) where.id = { lt: before };
-  const [rows, reads, meta] = await Promise.all([
+  const [rows, reads] = await Promise.all([
     prisma.chatMessage.findMany({
       where,
       include: { student: { select: { name: true, uniqueId: true } } },
@@ -146,8 +146,15 @@ chatRouter.get('/api/student/chat/messages', requireStudentAuth, asyncHandler(as
       where: { classKey: st.className },
       select: { studentId: true, lastReadMessageId: true },
     }),
-    roomMeta(st.className, st.id),
   ]);
+  // Presence is best-effort: if the ChatPresence table is not there yet
+  // (migration pending), the chat still loads — just without the
+  // online count and typing names.
+  const meta = await roomMeta(st.className, st.id).catch(() => ({
+    memberCount: 0,
+    onlineCount: 0,
+    typingNames: [] as string[],
+  }));
   // Fire-and-forget presence refresh — it must not delay the response.
   void touchPresence(st.id, st.className);
   // readBy(m) = classmates (never the sender) whose last-read id has
@@ -238,10 +245,14 @@ chatRouter.post('/api/student/chat/typing', requireStudentAuth, asyncHandler(asy
     return;
   }
   lastTypingAt.set(st.id, now);
+  // Best-effort: if the ChatPresence table is not there yet (migration
+  // pending), typing is silently skipped — never fail the request.
   await prisma.chatPresence.upsert({
     where: { studentId_classKey: { studentId: st.id, classKey: st.className } },
     create: { studentId: st.id, classKey: st.className, lastSeenAt: new Date(), isTyping },
     update: { lastSeenAt: new Date(), isTyping },
+  }).catch(() => {
+    /* presence is best-effort */
   });
   res.json(ok({ ok: true }));
 }));
