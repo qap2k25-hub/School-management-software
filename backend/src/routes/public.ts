@@ -163,10 +163,13 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
 
 // Public class details for the class detail pages (/class/[key]) — one
 // combined call per class: the class's detail row (or null) plus its
-// active features, in admin order. Without a `class` param it returns
-// all 6 classes (each with its features). Edited from /class-customize.
-// With no rows for a class the public page falls back to the hardcoded
-// defaults in frontend/src/lib/classes.ts.
+// active features and all four extra sections (accordion, exclusive,
+// syllabus, faq), in admin order. Without a `class` param it returns
+// all classes (each with its sections) — the coaching page renders its
+// batch cards from this list, grouped by `group`, so a class added from
+// /class-customize appears there automatically. Edited from
+// /class-customize. With no rows for a class the public page falls back
+// to the hardcoded defaults in frontend/src/lib/classes.ts.
 publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
   const classKey = s(req.query.class);
   const where = classKey ? { key: classKey } : {};
@@ -175,14 +178,41 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
   const keys = details.map((d) => d.key);
-  const features = await prisma.classFeature.findMany({
-    where: { active: true, ...(keys.length ? { classKey: { in: keys } } : {}) },
-    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-  });
-  const byKey: Record<string, typeof features> = {};
-  features.forEach((f) => {
-    (byKey[f.classKey] = byKey[f.classKey] || []).push(f);
-  });
+  const inKeys = keys.length ? { classKey: { in: keys } } : {};
+  const [features, accordion, exclusive, syllabus, faq] = await Promise.all([
+    prisma.classFeature.findMany({
+      where: { active: true, ...inKeys },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.classAccordion.findMany({
+      where: { active: true, ...inKeys },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.classExclusive.findMany({
+      where: { active: true, ...inKeys },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.classSyllabus.findMany({
+      where: { active: true, ...inKeys },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.classFaq.findMany({
+      where: { active: true, ...inKeys },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+  const groupBy = <T extends { classKey: string }>(rows: T[]) => {
+    const byKey: Record<string, T[]> = {};
+    rows.forEach((r) => {
+      (byKey[r.classKey] = byKey[r.classKey] || []).push(r);
+    });
+    return byKey;
+  };
+  const featBy = groupBy(features);
+  const accBy = groupBy(accordion);
+  const excBy = groupBy(exclusive);
+  const sylBy = groupBy(syllabus);
+  const faqBy = groupBy(faq);
   res.json(ok(details.map((d) => ({
     id: d.id,
     key: s(d.key),
@@ -190,9 +220,23 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     subjects: s(d.subjects),
     description: s(d.description),
     fee: d.fee,
+    group: s(d.group),
+    paymentInfo: s(d.paymentInfo),
     active: d.active,
-    features: (byKey[d.key] || []).map((f) => ({
+    features: (featBy[d.key] || []).map((f) => ({
       id: f.id, classKey: s(f.classKey), text: s(f.text), sortOrder: f.sortOrder, active: f.active,
+    })),
+    accordion: (accBy[d.key] || []).map((a) => ({
+      id: a.id, classKey: s(a.classKey), title: s(a.title), description: s(a.description), sortOrder: a.sortOrder, active: a.active,
+    })),
+    exclusive: (excBy[d.key] || []).map((e) => ({
+      id: e.id, classKey: s(e.classKey), title: s(e.title), description: s(e.description), sortOrder: e.sortOrder, active: e.active,
+    })),
+    syllabus: (sylBy[d.key] || []).map((y) => ({
+      id: y.id, classKey: s(y.classKey), subject: s(y.subject), topics: s(y.topics), sortOrder: y.sortOrder, active: y.active,
+    })),
+    faq: (faqBy[d.key] || []).map((q) => ({
+      id: q.id, classKey: s(q.classKey), question: s(q.question), answer: s(q.answer), sortOrder: q.sortOrder, active: q.active,
     })),
   }))));
 }));

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
+import { api, type PublicClassDetail, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { money } from '@/lib/utils';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
@@ -37,9 +38,31 @@ const COACHING_EN: Record<string, string> = {
 };
 
 // Batch-card groups (coaching "কোর্স ও শ্রেণি"): classes 5-8 in the
-// green-gradient card, 9-10 (SSC) in the gold-gradient card.
+// green-gradient card, 9-10 (SSC) in the gold-gradient card. This is the
+// FALLBACK only — the cards normally render dynamically from the class
+// API (grouped by each class's `group` field), so a class added later
+// from /class-customize appears automatically, no code or deploy needed.
 const BATCH_A: string[] = ['Five', 'Six', 'Seven', 'Eight'];
 const BATCH_B: string[] = ['Nine', 'Ten'];
+
+// Group name when a class has none saved yet (same as the seeded groups).
+const GROUP_FALLBACK: Record<string, string> = {
+  five: 'ক্লাস ৫-৮',
+  six: 'ক্লাস ৫-৮',
+  seven: 'ক্লাস ৫-৮',
+  eight: 'ক্লাস ৫-৮',
+  nine: 'এসএসসি',
+  ten: 'এসএসসি',
+};
+
+// Fee range of a group, from numeric monthly fees: a single fee when all
+// are equal, otherwise "৳৫০০ – ৳৮০০".
+const feeRangeNum = (fees: number[]): string => {
+  if (fees.length === 0) return '';
+  const min = Math.min(...fees);
+  const max = Math.max(...fees);
+  return min === max ? money(min) : money(min) + ' – ' + money(max);
+};
 
 // Fee range of a group, from the division data (keeps the batch cards in
 // sync with the course fees): a single fee when all are equal.
@@ -89,6 +112,22 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       alive = false;
     };
   }, [params.key]);
+
+  // Class list for the coaching batch cards — from the admin
+  // (/class-customize) via the public API, grouped by each class's
+  // `group` field. Null = the API returned nothing, so the hardcoded
+  // batch cards below are shown instead. A class added later from the
+  // admin appears here automatically.
+  const [classList, setClassList] = useState<PublicClassDetail[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.publicClassDetails().then((r) => {
+      if (alive) setClassList(r.ok && r.data.length ? r.data : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
   const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
@@ -162,6 +201,29 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       );
     });
 
+  // Dynamic batch groups from the class API (grouped by each class's
+  // `group` field, in admin order). Null when the API returned nothing —
+  // the hardcoded cards below are the fallback. A class added later from
+  // /class-customize lands in its group automatically.
+  const dynamicGroups = (() => {
+    if (!classList || classList.length === 0) return null;
+    const map = new Map<string, PublicClassDetail[]>();
+    classList
+      .filter((c) => c.active !== false)
+      .forEach((c) => {
+        const g = c.group?.trim() || GROUP_FALLBACK[c.key] || 'ক্লাস';
+        const arr = map.get(g) || [];
+        arr.push(c);
+        map.set(g, arr);
+      });
+    return [...map.entries()].map(([name, items]) => ({ name, items }));
+  })();
+  const allDynamicClasses = dynamicGroups ? dynamicGroups.flatMap((g) => g.items) : [];
+  const batchSubLine =
+    allDynamicClasses.length > 1
+      ? `${allDynamicClasses[0].name} থেকে ${allDynamicClasses[allDynamicClasses.length - 1].name} পর্যন্ত`
+      : t('পঞ্চম শ্রেণি থেকে দশম শ্রেণি পর্যন্ত');
+
   return (
     <div className="pub">
       <PublicTopbar instituteName={instituteName} />
@@ -232,26 +294,57 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       <section className="pub-section div-detail">
         <h2>{t('কোর্স ও শ্রেণি')}</h2>
         {d.key === 'coaching' ? (
-          <div className="batch-wrap">
-            <p className="batch-sub">{t('পঞ্চম শ্রেণি থেকে দশম শ্রেণি পর্যন্ত')}</p>
-            <div className="batch-cards">
-              <div className="batch-card batch-green">
-                <h3 className="batch-title">{t('ক্লাস ৫-৮')}</h3>
-                <p className="batch-fee">
-                  {t('মাসিক বেতন')} {feeRange(BATCH_A.map((k) => courseFor(k)?.fee))}
-                </p>
-                <div className="batch-pills">{batchPills(BATCH_A)}</div>
-              </div>
-              <div className="batch-card batch-gold">
-                <h3 className="batch-title">{t('এসএসসি')}</h3>
-                <p className="batch-sub2">{t('নবম–দশম শ্রেণি')}</p>
-                <p className="batch-fee">
-                  {t('মাসিক বেতন')} {feeRange(BATCH_B.map((k) => courseFor(k)?.fee))}
-                </p>
-                <div className="batch-pills">{batchPills(BATCH_B)}</div>
+          dynamicGroups ? (
+            <div className="batch-wrap">
+              <p className="batch-sub">{batchSubLine}</p>
+              <div className="batch-cards">
+                {dynamicGroups.map((g, gi) => (
+                  <div key={g.name} className={`batch-card ${gi % 2 === 0 ? 'batch-green' : 'batch-gold'}`}>
+                    <h3 className="batch-title">{g.name}</h3>
+                    {g.items.length > 1 && (
+                      <p className="batch-sub2">
+                        {g.items[0].name} – {g.items[g.items.length - 1].name}
+                      </p>
+                    )}
+                    <p className="batch-fee">
+                      {t('মাসিক বেতন')} {feeRangeNum(g.items.map((c) => c.fee))}
+                    </p>
+                    <div className="batch-pills">
+                      {g.items.map((c) => (
+                        <Link key={c.key} href={`/class/${c.key}`} className="batch-pill">
+                          <span>{c.name}</span>
+                          <span className="batch-chev" aria-hidden="true">
+                            {icChevron}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="batch-wrap">
+              <p className="batch-sub">{t('পঞ্চম শ্রেণি থেকে দশম শ্রেণি পর্যন্ত')}</p>
+              <div className="batch-cards">
+                <div className="batch-card batch-green">
+                  <h3 className="batch-title">{t('ক্লাস ৫-৮')}</h3>
+                  <p className="batch-fee">
+                    {t('মাসিক বেতন')} {feeRange(BATCH_A.map((k) => courseFor(k)?.fee))}
+                  </p>
+                  <div className="batch-pills">{batchPills(BATCH_A)}</div>
+                </div>
+                <div className="batch-card batch-gold">
+                  <h3 className="batch-title">{t('এসএসসি')}</h3>
+                  <p className="batch-sub2">{t('নবম–দশম শ্রেণি')}</p>
+                  <p className="batch-fee">
+                    {t('মাসিক বেতন')} {feeRange(BATCH_B.map((k) => courseFor(k)?.fee))}
+                  </p>
+                  <div className="batch-pills">{batchPills(BATCH_B)}</div>
+                </div>
+              </div>
+            </div>
+          )
         ) : (
           <div className="div-course-grid">
             {coursesToShow.map((c, i) => (

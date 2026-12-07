@@ -44,7 +44,7 @@ const waLink = (mobile: string) => {
 // PublicInfo data, same expand behaviour, same teacher grid.
 // NOTE: no .reveal classes here — the division page has no scroll-reveal
 // observer, and .reveal defaults to opacity: 0 (invisible).
-export default function PublicTeachers() {
+export default function PublicTeachers({ title }: { title?: string }) {
   const { t } = useLang();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [infoLoading, setInfoLoading] = useState(true);
@@ -84,7 +84,7 @@ export default function PublicTeachers() {
 
   return (
     <>
-      <h2 id="teachers">{t('আমাদের শিক্ষকবৃন্দ')}</h2>
+      <h2 id="teachers">{title || t('আমাদের শিক্ষকবৃন্দ')}</h2>
       {infoLoading ? (
         <p className="muted">{t('লোড হচ্ছে…')}</p>
       ) : teachers.length === 0 ? (

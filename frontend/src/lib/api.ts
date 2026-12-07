@@ -164,8 +164,11 @@ export const api = {
   getClassDetail: (classKey: string) =>
     call<ClassDetailAdmin | null>(`/api/class-details?class=${encodeURIComponent(classKey)}`),
   listClassDetails: () => call<ClassDetailAdmin[]>('/api/class-details'),
+  createClassDetail: (body: ClassDetailInput) =>
+    call<{ row: number; id: number }>('/api/class-details', { method: 'POST', body: JSON.stringify(body) }),
   saveClassDetail: (body: ClassDetailInput) =>
     call<{ row: number; id: number }>('/api/class-details', { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassDetail: (id: number) => call<{ deleted: boolean }>(`/api/class-details/${id}`, { method: 'DELETE' }),
   listClassFeatures: (classKey: string) =>
     call<ClassFeatureAdmin[]>(`/api/class-features?class=${encodeURIComponent(classKey)}`),
   createClassFeature: (body: ClassFeatureInput) =>
@@ -173,6 +176,37 @@ export const api = {
   updateClassFeature: (id: number, body: Partial<ClassFeatureInput>) =>
     call<{ row: number }>(`/api/class-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteClassFeature: (id: number) => call<{ deleted: boolean }>(`/api/class-features/${id}`, { method: 'DELETE' }),
+  // ---- Class section lists (admin, /class-customize) ----
+  // Accordion ("কী কী থাকছে"), exclusive features, syllabus, FAQ — each
+  // list/create/update/delete, same pattern as the features above.
+  listClassAccordion: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-accordion?class=${encodeURIComponent(classKey)}`),
+  createClassAccordion: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-accordion', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassAccordion: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-accordion/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassAccordion: (id: number) => call<{ deleted: boolean }>(`/api/class-accordion/${id}`, { method: 'DELETE' }),
+  listClassExclusive: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-exclusive?class=${encodeURIComponent(classKey)}`),
+  createClassExclusive: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-exclusive', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassExclusive: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-exclusive/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassExclusive: (id: number) => call<{ deleted: boolean }>(`/api/class-exclusive/${id}`, { method: 'DELETE' }),
+  listClassSyllabus: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-syllabus?class=${encodeURIComponent(classKey)}`),
+  createClassSyllabus: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-syllabus', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassSyllabus: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-syllabus/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassSyllabus: (id: number) => call<{ deleted: boolean }>(`/api/class-syllabus/${id}`, { method: 'DELETE' }),
+  listClassFaq: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-faq?class=${encodeURIComponent(classKey)}`),
+  createClassFaq: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-faq', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassFaq: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-faq/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassFaq: (id: number) => call<{ deleted: boolean }>(`/api/class-faq/${id}`, { method: 'DELETE' }),
 
   // ---- Banners (admin) ----
   // Uploaded homepage banner images (base64 data URL, max ~500KB). The
@@ -619,8 +653,50 @@ export interface PublicClassDetail {
   subjects: string;
   description: string;
   fee: number;
+  group: string;
+  paymentInfo: string;
   active: boolean;
   features: PublicClassFeature[];
+  accordion: PublicClassAccordion[];
+  exclusive: PublicClassExclusive[];
+  syllabus: PublicClassSyllabus[];
+  faq: PublicClassFaq[];
+}
+
+export interface PublicClassAccordion {
+  id: number;
+  classKey: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassExclusive {
+  id: number;
+  classKey: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassSyllabus {
+  id: number;
+  classKey: string;
+  subject: string;
+  topics: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassFaq {
+  id: number;
+  classKey: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  active: boolean;
 }
 
 export interface ClassDetailAdmin {
@@ -631,6 +707,8 @@ export interface ClassDetailAdmin {
   subjects: string;
   description: string;
   fee: number;
+  group: string;
+  paymentInfo: string;
   active: boolean;
   sortOrder: number;
 }
@@ -641,6 +719,8 @@ export interface ClassDetailInput {
   subjects: string;
   description: string;
   fee: number;
+  group: string;
+  paymentInfo: string;
   active: boolean;
   sortOrder?: number;
 }
@@ -657,6 +737,27 @@ export interface ClassFeatureAdmin {
 export interface ClassFeatureInput {
   classKey: string;
   text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// One admin row of any of the four two-field section lists (accordion /
+// exclusive / syllabus / faq). f1/f2 are the two text fields: title+
+// description, subject+topics, or question+answer, depending on the list.
+export interface ClassSectionAdmin {
+  row: number;
+  id: number;
+  classKey: string;
+  f1: string;
+  f2: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassSectionInput {
+  classKey: string;
+  f1: string;
+  f2: string;
   active: boolean;
   sortOrder?: number;
 }

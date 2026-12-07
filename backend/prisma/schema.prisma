@@ -407,11 +407,13 @@ model DivisionFeature {
 // Seeded by the migration with all 6 classes and 5 features each.
 model ClassDetail {
   id          Int      @id @default(autoincrement())
-  key         String   @unique // 'five' | 'six' | 'seven' | 'eight' | 'nine' | 'ten'
+  key         String   @unique // 'five' | 'six' | ... — any lowercase key; the admin can add new classes (e.g. 'four') from /class-customize, no code needed
   name        String   // e.g. "পঞ্চম শ্রেণি"
   subjects    String   @default("") // e.g. "বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
   description String   @default("")
   fee         Int      @default(0) // monthly fee in ৳
+  group       String   @default("") // batch card on the coaching page, e.g. "ক্লাস ৫-৮" / "এসএসসি" — the coaching page groups its batch cards by this
+  paymentInfo String   @default("") // "যেভাবে পেমেন্ট করবেন" text
   active      Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
@@ -421,8 +423,67 @@ model ClassDetail {
 // "এই ক্লাসে যা থাকছে" — one item per row, per class, admin order.
 model ClassFeature {
   id        Int      @id @default(autoincrement())
-  classKey  String   // the class it belongs to ('five' .. 'ten')
+  classKey  String   // the class it belongs to ('five' .. 'ten', or any admin-added key)
   text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কী কী থাকছে" — expandable accordion items (title + description) on
+// the class detail page, admin order. First item open by default.
+model ClassAccordion {
+  id          Int      @id @default(autoincrement())
+  classKey    String
+  title       String
+  description String   @default("")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কোর্স এক্সক্লুসিভ ফিচার" — feature cards (title + description) on
+// the class detail page, admin order.
+model ClassExclusive {
+  id          Int      @id @default(autoincrement())
+  classKey    String
+  title       String
+  description String   @default("")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কোর্স সিলেবাস" — expandable subject rows (subject + topics) on the
+// class detail page, admin order.
+model ClassSyllabus {
+  id        Int      @id @default(autoincrement())
+  classKey  String
+  subject   String
+  topics    String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "সচরাচর জিজ্ঞাসা" — expandable Q&A on the class detail page, admin order.
+model ClassFaq {
+  id        Int      @id @default(autoincrement())
+  classKey  String
+  question  String
+  answer    String   @default("")
   active    Boolean  @default(true)
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
