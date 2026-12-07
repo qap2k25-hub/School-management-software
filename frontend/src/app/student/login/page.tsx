@@ -19,14 +19,15 @@ export default function StudentLoginPage() {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [checking, setChecking] = useState(true);
 
+  // Session check runs in the background only: the form shows at once
+  // instead of waiting behind a "loading" screen (on a cold start the
+  // check can take ~15s, which looked like a stuck blank page).
   useEffect(() => {
     let cancelled = false;
     api.studentMe().then((r) => {
       if (cancelled) return;
       if (r.ok) router.replace('/student');
-      else setChecking(false);
     });
     return () => {
       cancelled = true;
@@ -48,18 +49,6 @@ export default function StudentLoginPage() {
     }
     router.replace('/student');
   };
-
-  if (checking) {
-    return (
-      <div className={styles.wrap}>
-        <div className={styles.card}>
-          <div className={styles.body}>
-            <p className={styles.muted}>{t('লোড হচ্ছে…')}</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.wrap}>
