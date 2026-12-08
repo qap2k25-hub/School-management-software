@@ -318,7 +318,13 @@ export default function StudentProfilePage({ params }: { params: { row: string }
             <b style={{ color: '#087868' }}>{t('সব ফি পরিশোধিত')}</b>
           )}
         </div>
-        <div className="student-ring-btns">
+        {/* Card buttons (2026-12-08, user's correction on mockup v3): THREE
+            pills — ফি দিন, রেজাল্ট, আমার তথ্য. শীট stays in the ☰ menu only.
+            student-ring-btns-three drops the font to 14px so the longest
+            label fits on a 360px phone (measured: আমার তথ্য + 16px icon
+            ≈ 90px vs 96px available per button; at 15px it would be
+            ≈ 95px — too tight). */}
+        <div className="student-ring-btns student-ring-btns-three">
           <button type="button" className="btn btn-pay" onClick={() => revealSection('fee', 'student-fee')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -327,12 +333,19 @@ export default function StudentProfilePage({ params }: { params: { row: string }
             </svg>
             {t('ফি দিন')}
           </button>
-          <button type="button" className="btn btn-sheet" onClick={() => revealSection('sheets', 'student-sheets')}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+          <button type="button" className="btn btn-result" onClick={() => revealSection('result', 'student-result')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M3 3v18h18" />
+              <path d="M8 17v-5M13 17V8M18 17v-8" />
             </svg>
-            {t('শীট')}
+            {t('রেজাল্ট')}
+          </button>
+          <button type="button" className="btn btn-info" onClick={() => revealSection('info', 'student-my-info')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+            </svg>
+            {t('আমার তথ্য')}
           </button>
         </div>
       </section>

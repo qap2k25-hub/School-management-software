@@ -1282,6 +1282,15 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 /* ---- Student study sheets (2026-12-08, approved mockup v1): the 4th
    pill button is শীট (amber, same slot the নোটিশ button had). ---- */
 .student-ring-btns .btn-sheet { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 3px 8px rgba(245,158,11,.35); }
+/* ---- Admin student profile card buttons (2026-12-08): three pills
+   (ফি দিন, রেজাল্ট, আমার তথ্য) — রেজাল্ট blue, আমার তথ্য violet
+   (same palette as the old routine/chat pills). The -three modifier drops
+   the font to 14px so the longest label fits on a 360px phone (measured:
+   আমার তথ্য + 16px icon ≈ 90px vs 96px available per button). Scoped to
+   this row only — the student dashboard's four 15px buttons are untouched. ---- */
+.student-ring-btns .btn-result { background: linear-gradient(135deg, #2196f3, #1565c0); box-shadow: 0 3px 8px rgba(33,150,243,.35); }
+.student-ring-btns .btn-info { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 3px 8px rgba(139,92,246,.35); }
+.student-ring-btns-three .btn { font-size: 14px; }
 /* ---- Student hamburger menu (2026-12-07) — top band (colorful, 2026-12-08):
    the ☰ button sits on the gradient band with the dashboard title.
    The panel keeps overflow: visible so the dropdown is never clipped;
