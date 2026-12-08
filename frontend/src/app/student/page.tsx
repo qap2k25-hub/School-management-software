@@ -50,8 +50,12 @@ export default function StudentDashboardPage() {
   // card buttons (one section at a time; tapping the open one closes it).
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
+  // "আমার তথ্য" panel — collapsed by default (first 3 groups), "আরও দেখুন"
+  // expands to all 6 groups (2026-12-08, approved mockup v3).
+  const [infoExpanded, setInfoExpanded] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems = [
+    { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
     { key: 'fee', label: 'ফি', id: 'student-fee' },
     { key: 'history', label: 'পেমেন্টের ইতিহাস', id: 'student-payment-history' },
     { key: 'routine', label: 'রুটিন', id: 'student-routine' },
@@ -370,6 +374,76 @@ export default function StudentDashboardPage() {
   const statusBn = (s: string) =>
     s === 'PENDING' ? t('অপেক্ষমাণ') : s === 'APPROVED' ? t('অনুমোদিত') : s === 'REJECTED' ? t('বাতিল') : s;
 
+  // "আমার তথ্য" — admission-form fields, read-only (2026-12-08, approved
+  // mockup v3). All fields come from studentOut(); empty values show '—'
+  // (students admitted before the admission form have blanks).
+  const infoVal = (v: string | number | null | undefined): string => {
+    const s = v === null || v === undefined ? '' : String(v).trim();
+    return s || '—';
+  };
+  const infoGroups: { title: string; rows: { label: string; value: string }[] }[] = [
+    {
+      title: t('শিক্ষার্থী'),
+      rows: [
+        { label: t('নাম'), value: infoVal(student.name) },
+        { label: t('নাম (English)'), value: infoVal(student.nameEn) },
+        { label: t('জন্ম তারিখ'), value: student.dob ? fmtDateBn(student.dob) : '—' },
+        { label: t('জাতীয়তা'), value: infoVal(student.nationality) },
+        { label: t('ধর্ম'), value: infoVal(student.religion) },
+      ],
+    },
+    {
+      title: t('পিতা-মাতা'),
+      rows: [
+        { label: t('পিতার নাম'), value: infoVal(student.fatherName) },
+        { label: t('মাতার নাম'), value: infoVal(student.motherName) },
+      ],
+    },
+    {
+      title: t('অভিভাবক'),
+      rows: [
+        { label: t('অভিভাবকের নাম'), value: infoVal(student.guardianName) },
+        { label: t('সম্পর্ক'), value: infoVal(student.guardianRelation) },
+        { label: t('মোবাইল (অভিভাবক)'), value: infoVal(student.mobile) },
+        { label: t('মোবাইল ২'), value: infoVal(student.mobile2) },
+        { label: t('মোবাইল ৩'), value: infoVal(student.mobile3) },
+      ],
+    },
+    {
+      title: t('স্থায়ী ঠিকানা'),
+      rows: [
+        { label: t('গ্রাম'), value: infoVal(student.permVillage) },
+        { label: t('ডাকঘর'), value: infoVal(student.permPostOffice) },
+        { label: t('উপজেলা'), value: infoVal(student.permUpazila) },
+        { label: t('জেলা'), value: infoVal(student.permDistrict) },
+      ],
+    },
+    {
+      title: t('বর্তমান ঠিকানা'),
+      rows: [
+        { label: t('গ্রাম'), value: infoVal(student.curVillage) },
+        { label: t('ডাকঘর'), value: infoVal(student.curPostOffice) },
+        { label: t('উপজেলা'), value: infoVal(student.curUpazila) },
+        { label: t('জেলা'), value: infoVal(student.curDistrict) },
+      ],
+    },
+    {
+      title: t('ভর্তির তথ্য'),
+      rows: [
+        { label: t('শ্রেণি'), value: infoVal(classBn(student.className)) },
+        { label: t('বিভাগ'), value: divisionBn || infoVal(student.division) },
+        { label: t('প্রতিষ্ঠান'), value: infoVal(student.institution) },
+        { label: t('প্রোগ্রাম'), value: infoVal(student.program) },
+        { label: t('পূর্বের প্রতিষ্ঠান'), value: infoVal(student.prevInstitution) },
+        { label: t('পূর্বের শ্রেণি'), value: infoVal(student.prevClass) },
+        { label: t('ভর্তির তারিখ'), value: student.admissionDate ? fmtDateBn(student.admissionDate) : '—' },
+        { label: t('মাসিক ফি'), value: `৳${toBn(student.monthlyFee)}` },
+      ],
+    },
+  ];
+  // Collapsed by default: first 3 groups (12 rows); "আরও দেখুন" shows all 6.
+  const infoVisibleGroups = infoExpanded ? infoGroups : infoGroups.slice(0, 3);
+
   return (
     <div className="student-wrap">
       {/* PWA install — shows only when the browser offers it (or iOS hint). */}
@@ -549,6 +623,34 @@ export default function StudentDashboardPage() {
             ? t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')
             : t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}
         </p>
+      )}
+
+      {/* "আমার তথ্য" — admission-form info, read-only (2026-12-08,
+          approved mockup v3). Collapsed by default (first 3 groups);
+          "আরও দেখুন" expands to all 6 groups, "কম দেখুন" collapses. */}
+      {openSection === 'info' && (
+      <section className="panel" id="student-my-info">
+        <h2>{t('আমার তথ্য')}</h2>
+        <p className="muted student-info-sub">{t('ভর্তির ফর্মে দেওয়া তথ্য')}</p>
+        <div className={infoExpanded ? '' : 'student-info-collapsed'}>
+          {infoVisibleGroups.map((g) => (
+            <div key={g.title} className="student-info-group">
+              <h3>{g.title}</h3>
+              {g.rows.map((r) => (
+                <div key={r.label} className="student-info-row">
+                  <span className="student-info-label">{r.label}</span>
+                  <span className="student-info-value">{r.value}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>)}
+      {openSection === 'info' && (
+        <button type="button" className="student-info-more" onClick={() => setInfoExpanded((v) => !v)}>
+          {infoExpanded ? t('কম দেখুন') : t('আরও দেখুন')}
+          <span aria-hidden="true">{infoExpanded ? '∧' : '∨'}</span>
+        </button>
       )}
 
       {/* Photo & mobile edit — its own panel below the profile box.
