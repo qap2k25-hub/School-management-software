@@ -15,7 +15,10 @@ import styles from './login.module.css';
 export default function StudentLoginPage() {
   const router = useRouter();
   const { t } = useLang();
-  const [uniqueId, setUniqueId] = useState('');
+  // "QAP-" stays fixed as a prefix in the field; the student types only
+  // the digits (e.g. 0007). The full hyphenated ID ("QAP-0007") is
+  // composed at submit time — the backend expects that format.
+  const [idDigits, setIdDigits] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,13 +38,13 @@ export default function StudentLoginPage() {
   }, [router]);
 
   const submit = async () => {
-    if (!uniqueId.trim() || !password) {
+    if (!idDigits || !password) {
       setErr(t('সব ঘর পূরণ করুন।'));
       return;
     }
     setBusy(true);
     setErr('');
-    const r = await api.studentLogin({ uniqueId: uniqueId.trim(), password });
+    const r = await api.studentLogin({ uniqueId: `QAP-${idDigits}`, password });
     setBusy(false);
     if (!r.ok) {
       setErr(r.error);
@@ -67,17 +70,26 @@ export default function StudentLoginPage() {
           <label className={styles.label} htmlFor="student-unique-id">
             {t('স্টুডেন্ট আইডি')}
           </label>
-          <input
-            id="student-unique-id"
-            className={styles.input}
-            value={uniqueId}
-            onChange={(e) => setUniqueId(e.target.value)}
-            autoComplete="username"
-            placeholder="QAP-0007"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submit();
-            }}
-          />
+          <div className={styles.idField}>
+            <span className={styles.idPrefix} aria-hidden="true">
+              QAP-
+            </span>
+            <input
+              id="student-unique-id"
+              className={styles.idInput}
+              value={idDigits}
+              // Digits only: pasting/typing "QAP-0007", "qap-0007" or
+              // "QAP0007" keeps just the digits.
+              onChange={(e) => setIdDigits(e.target.value.replace(/\D/g, ''))}
+              inputMode="numeric"
+              autoComplete="username"
+              placeholder="0007"
+              aria-label={t('স্টুডেন্ট আইডির নম্বর')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submit();
+              }}
+            />
+          </div>
           <label className={styles.label} htmlFor="student-password">
             {t('পাসওয়ার্ড (অভিভাবকের মোবাইল নম্বর)')}
           </label>
