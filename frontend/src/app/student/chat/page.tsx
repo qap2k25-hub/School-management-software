@@ -30,6 +30,18 @@ import styles from './chat.module.css';
 // Refresh is 3-second polling, ONLY while this view is open AND the tab
 // is visible (visibilitychange pauses it — Vercel Hobby allows 1M
 // function invocations/month, so idle polling must not burn the quota).
+// Jump to first unread (2026-12-09): opening the chat used to show the
+// very top (oldest) message, so the reader had to scroll all the way
+// down. Now it opens at the first message the reader has not seen yet
+// (seen messages above, unseen in front — WhatsApp-style), with a thin
+// "নতুন মেসেজ" divider at that point; when everything is already read
+// it opens at the bottom (latest message). The read position comes from
+// the existing ChatRead row: the unread count (GET /api/student/chat/unread,
+// already used by the dashboard bell) locates the first unread message
+// in the loaded window, loading older batches (max 3) only if the
+// boundary is above it. Read position is advanced only for messages
+// actually visible in the viewport — never for messages below the fold
+// the reader has not scrolled to — so the next visit jumps correctly.
 const POLL_MS = 3000;
 const NOTE_MS = 3500;
 
@@ -304,6 +316,14 @@ export default function StudentChatPage() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const maxIdRef = useRef(0);
   const markedRef = useRef(0);
+  // Jump to first unread (2026-12-09): one element ref per message id
+  // (for the jump target + the visible-read scan), the first-unread id
+  // for the divider, and the one-time jump target (-1 = bottom).
+  const msgElRef = useRef(new Map<number, HTMLDivElement>());
+  const jumpDoneRef = useRef(false);
+  const markVisibleRafRef = useRef(0);
+  const [firstUnreadId, setFirstUnreadId] = useState<number | null>(null);
+  const [jumpTargetId, setJumpTargetId] = useState<number | null>(null);
   const nearBottomRef = useRef(true);
   const mountedRef = useRef(true);
   const typingRef = useRef(false);
@@ -333,6 +353,35 @@ export default function StudentChatPage() {
     api.chatRead(maxId).catch(() => {});
   }, []);
 
+  // Mark read only what the reader can actually see: the last message
+  // with any part inside the visible list area. Messages below the fold
+  // stay unread, so the next visit jumps to them instead of the bottom.
+  // Cheap on a low-end phone — one rAF-throttled scan, breaking as soon
+  // as messages pass below the viewport.
+  const markVisibleRead = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const listRect = el.getBoundingClientRect();
+    let lastSeen = 0;
+    const ids = [...msgElRef.current.keys()].filter((id) => id > 0).sort((a, b) => a - b);
+    for (const id of ids) {
+      const node = msgElRef.current.get(id);
+      if (!node) continue;
+      const r = node.getBoundingClientRect();
+      if (r.top >= listRect.bottom) break;
+      if (r.bottom > listRect.top) lastSeen = id;
+    }
+    if (lastSeen > 0) markRead(lastSeen);
+  }, [markRead]);
+
+  const scheduleMarkVisible = useCallback(() => {
+    if (markVisibleRafRef.current) return;
+    markVisibleRafRef.current = requestAnimationFrame(() => {
+      markVisibleRafRef.current = 0;
+      markVisibleRead();
+    });
+  }, [markVisibleRead]);
+
   const scrollToBottom = useCallback(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -359,31 +408,75 @@ export default function StudentChatPage() {
   }, []);
 
   const fetchLatest = useCallback(async () => {
-    const r = await api.chatMessages();
+    // First load: fetch the unread count alongside the messages — the
+    // count locates the first unread message (see the jump below).
+    const firstLoad = !jumpDoneRef.current;
+    if (firstLoad) jumpDoneRef.current = true;
+    const [r, unreadR] = firstLoad
+      ? await Promise.all([api.chatMessages(), api.chatUnread()])
+      : [await api.chatMessages(), null];
     if (!mountedRef.current) return;
     if (!r.ok) {
       setErr(r.error);
       return;
     }
-    const wasEmpty = maxIdRef.current === 0;
-    setMessages((prev) => mergeMessages(prev, r.data.messages));
-    setHasMore(r.data.hasMore);
+    let incoming = r.data.messages;
+    let hasMoreBatch = r.data.hasMore;
+    if (firstLoad) {
+      // Decide the jump exactly once per mount, BEFORE anything marks
+      // messages read — the read position captured here is the one the
+      // reader left behind on their previous visit.
+      const unread = unreadR && unreadR.ok ? unreadR.data.unread : 0;
+      if (unread > 0) {
+        // The unread messages are the last `unread` non-mine messages in
+        // the room. If the loaded window holds fewer, the boundary is
+        // above it — pull older batches (max 3) until it is in view.
+        const nonMineCount = (list: ChatMessage[]) => list.filter((m) => !m.mine).length;
+        let guard = 0;
+        while (unread > nonMineCount(incoming) && hasMoreBatch && incoming.length > 0 && guard < 3) {
+          guard += 1;
+          const older = await api.chatMessages(incoming[0].id);
+          if (!mountedRef.current) return;
+          if (!older.ok) break;
+          incoming = mergeMessages(incoming, older.data.messages);
+          hasMoreBatch = older.data.hasMore;
+        }
+        const nonMine = incoming.filter((m) => !m.mine);
+        const target = nonMine.length >= unread ? nonMine[nonMine.length - unread] : nonMine[0];
+        if (target) {
+          setFirstUnreadId(target.id);
+          setJumpTargetId(target.id);
+        } else {
+          setJumpTargetId(-1);
+        }
+      } else {
+        // Nothing unread — open at the bottom (latest message).
+        setJumpTargetId(-1);
+      }
+    }
+    setMessages((prev) => mergeMessages(prev, incoming));
+    setHasMore(hasMoreBatch);
     applyMeta(r.data);
-    const latest = r.data.messages.length ? r.data.messages[r.data.messages.length - 1].id : 0;
+    const latest = incoming.length ? incoming[incoming.length - 1].id : 0;
     if (latest > maxIdRef.current) {
       maxIdRef.current = latest;
-      markRead(latest);
-      // Scroll only if the reader is already near the bottom — never yank
-      // them away from older messages they are reading.
-      if (wasEmpty || nearBottomRef.current) setTimeout(scrollToBottom, 0);
+      if (!firstLoad) {
+        // Scroll only if the reader is already near the bottom — never
+        // yank them away from older messages they are reading. Read
+        // position follows what is actually visible, not the latest id.
+        if (nearBottomRef.current) setTimeout(scrollToBottom, 0);
+        setTimeout(() => scheduleMarkVisible(), 0);
+      }
+      // First load: the jump effect scrolls, then marks what is visible.
     }
-  }, [markRead, scrollToBottom, applyMeta]);
+  }, [scrollToBottom, applyMeta, scheduleMarkVisible]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+      if (markVisibleRafRef.current) cancelAnimationFrame(markVisibleRafRef.current);
       // Never leave the mic running if the page unmounts mid-recording.
       const rec = recRef.current;
       if (rec) {
@@ -460,6 +553,26 @@ export default function StudentChatPage() {
     return undefined;
   }, [typingNames, scrollToBottom]);
 
+  // Jump to first unread (2026-12-09): once, right after the first load
+  // renders — the first unread message at the top of the view (or the
+  // bottom when everything is already read). Re-runs only if the target
+  // element was not in the DOM yet.
+  useEffect(() => {
+    if (jumpTargetId === null) return;
+    if (jumpTargetId === -1) {
+      scrollToBottom();
+      setJumpTargetId(null);
+      scheduleMarkVisible();
+      return;
+    }
+    const node = msgElRef.current.get(jumpTargetId);
+    if (node) {
+      node.scrollIntoView({ block: 'start' });
+      setJumpTargetId(null);
+      scheduleMarkVisible();
+    }
+  }, [jumpTargetId, messages, scrollToBottom, scheduleMarkVisible]);
+
   // Keyboard (WhatsApp-like): when the on-screen keyboard opens, the
   // visual viewport shrinks and the layout resizes — keep the view
   // pinned to the latest message if the reader was already at the bottom,
@@ -479,6 +592,8 @@ export default function StudentChatPage() {
     const el = listRef.current;
     if (!el) return;
     nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+    // Advancing the read position follows what the reader actually sees.
+    scheduleMarkVisible();
   };
 
   const loadOlder = async () => {
@@ -494,6 +609,7 @@ export default function StudentChatPage() {
     setMessages((prev) => mergeMessages(prev, r.data.messages));
     setHasMore(r.data.hasMore);
     applyMeta(r.data);
+    setTimeout(() => scheduleMarkVisible(), 0);
   };
 
   // Typing indicator: send "typing" at most once per 2s while typing,
@@ -912,8 +1028,24 @@ export default function StudentChatPage() {
       );
     }
     const read = (m.readBy ?? 0) >= 1;
+    // Jump to first unread (2026-12-09): a thin divider above the first
+    // message the reader had not seen when they opened the chat.
+    if (m.id === firstUnreadId) {
+      listRows.push(
+        <div key={`unread-${m.id}`} className={styles.unreadDivider}>
+          <span>{t('নতুন মেসেজ')}</span>
+        </div>,
+      );
+    }
     listRows.push(
-      <div key={m.id} className={`${styles.msg}${m.mine ? ` ${styles.mine}` : ''}`}>
+      <div
+        key={m.id}
+        ref={(el) => {
+          if (el) msgElRef.current.set(m.id, el);
+          else msgElRef.current.delete(m.id);
+        }}
+        className={`${styles.msg}${m.mine ? ` ${styles.mine}` : ''}`}
+      >
         <div className={`${styles.bubble}${m.kind === 'IMAGE' ? ` ${styles.bubblePhoto}` : ''}`}>
           {!m.mine && (
             <div className={styles.sender} style={{ color: senderColor(m.senderId) }}>
