@@ -57,9 +57,11 @@ app.use(chatRouter);
 // (req.path here is relative to /api, e.g. "/students", "/auth/status".)
 // /student/* is skipped here because the student routes enforce their own
 // session (qap_student_session) — the admin qap_session must not be
-// demanded of students.
+// demanded of students. /receipt/* is skipped too: the receipt handler
+// enforces its own auth — an admin session opens any receipt, a student
+// session opens only that student's own receipts (see payments.ts).
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/student/')) return next();
+  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/student/') || req.path.startsWith('/receipt/')) return next();
   return requireAuth(req, res, next);
 });
 

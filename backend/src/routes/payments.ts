@@ -3,8 +3,10 @@
 // the remaining due for a tuition month, is refused in Bengali.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
-import { asyncHandler, ok } from './common';
+import { asyncHandler, ok, fail } from './common';
 import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, TUITION_HEAD, DEFAULT_FEES } from '../lib/helpers';
+import { getSessionUser } from '../lib/auth';
+import { getStudentSession } from './student';
 import { paymentOut } from '../lib/serializers';
 import { feeSetupMap, paidByMonth, buildLedger, buildReceiptObject, nextReceiptNo } from '../services/qap';
 
@@ -69,6 +71,29 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
 paymentsRouter.get('/api/receipt/:receiptNo', asyncHandler(async (req, res) => {
   const rows = (await prisma.payment.findMany()).filter((p) => s(p.receiptNo) === s(req.params.receiptNo) && p.status !== 'বাতিল' && !p.void);
   if (!rows.length) throw new Error('এই নম্বরের রসিদ পাওয়া যায়নি।');
+  // Receipts are reachable from the student dashboard too (রশিদ ডাউনলোড
+  // button) — the global /api guard skips /receipt/* for this reason (see
+  // index.ts). An admin session opens any receipt; a student session opens
+  // ONLY that student's own receipts. Anyone else gets 401/403 — receipt
+  // numbers are sequential, so they must not be guessable.
+  const admin = await getSessionUser(req);
+  if (!admin) {
+    const st = await getStudentSession(req);
+    if (!st) {
+      res.status(401).json(fail('লগইন করুন।'));
+      return;
+    }
+    const owner = await prisma.student.findUnique({ where: { id: st.id } });
+    // studentId is set on every payment created through the app; fall back
+    // to the name+roll match for any legacy row without one.
+    const own = !!owner && rows.every((p) =>
+      p.studentId === owner.id ||
+      (p.studentId == null && s(p.studentName) === s(owner.name) && s(p.roll) === s(owner.roll)));
+    if (!own) {
+      res.status(403).json(fail('এই রসিদটি আপনার নয়।'));
+      return;
+    }
+  }
   const first = rows[0];
   let student: { name: string; roll: string; className: string; uniqueId: string; division: string; institution: string; program: string; mobile: string; monthlyFee: number; admissionDate: string } | null =
     (await prisma.student.findMany()).find((st) => s(st.name) === s(first.studentName) && s(st.roll) === s(first.roll)) || null;
