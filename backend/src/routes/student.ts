@@ -24,10 +24,11 @@ import type { Request, Response, RequestHandler } from 'express';
 import type { StudentPayment } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, toBn } from '../lib/helpers';
 import { hashPassword, verifyPassword, requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
-import { buildLedger, nextReceiptNo } from '../services/qap';
+import { buildLedger, nextReceiptNo, getActiveDiscounts } from '../services/qap';
+import type { LedgerMonth } from '../services/qap';
 
 export const studentRouter = Router();
 
@@ -159,6 +160,12 @@ const studentPaymentOut = (p: StudentPayment) => ({
   id: p.id,
   studentId: p.studentId,
   month: s(p.month),
+  // Multi-month request (2026-12-08): the full covered-month list; a
+  // single-month request has months = [month].
+  months: s(p.months) ? s(p.months).split(',').map((m) => m.trim()).filter(Boolean) : [s(p.month)],
+  // Component selection (2026-12-08): month → covered component keys, or
+  // null = all due components of the covered months (legacy/full payment).
+  components: requestComponents(p),
   amount: p.amount,
   method: s(p.method),
   trxId: s(p.trxId),
@@ -166,6 +173,64 @@ const studentPaymentOut = (p: StudentPayment) => ({
   note: s(p.note),
   createdAt: p.createdAt.toISOString(),
 });
+
+// The months a StudentPayment request covers (its `months` list, or the
+// single `month` for old requests).
+export function requestMonths(p: { month: string; months?: string | null }): string[] {
+  const list = s(p.months) ? s(p.months).split(',').map((m) => m.trim()).filter(Boolean) : [s(p.month)];
+  return [...new Set(list)].sort();
+}
+
+// Fee-component keys used in the payment-selection map.
+export const COMPONENT_KEYS = ['tuition', 'exam', 'sheet'] as const;
+export type ComponentKey = (typeof COMPONENT_KEYS)[number];
+export function componentHead(key: ComponentKey): string {
+  return key === 'tuition' ? TUITION_HEAD : key === 'exam' ? EXAM_HEAD : SHEET_HEAD;
+}
+export function componentNameBn(component: ComponentKey): string {
+  return component === 'tuition' ? 'মাসিক ফি' : component === 'exam' ? 'পরীক্ষার ফি' : 'শীট ফি';
+}
+// Remaining due of one fee component of one ledger month (never negative).
+export function remainderFor(entry: LedgerMonth, component: ComponentKey): number {
+  if (component === 'tuition') return Math.max(0, entry.tuition - entry.paidTuition);
+  if (component === 'exam') return Math.max(0, entry.exam - entry.paidExam);
+  return Math.max(0, entry.sheet - entry.paidSheet);
+}
+
+// Parse a StudentPayment's component selection: null = all due
+// components of the covered months (legacy / full payment); otherwise a
+// map month → component keys. Invalid keys/months are dropped.
+export function requestComponents(p: { months?: string | null; month: string; components?: string | null }): Record<string, ComponentKey[]> | null {
+  const raw = s(p.components);
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const out: Record<string, ComponentKey[]> = {};
+    const months = requestMonths(p);
+    Object.keys(parsed as Record<string, unknown>).forEach((ym) => {
+      if (!/^\d{4}-\d{2}$/.test(ym) || !months.includes(ym)) return;
+      const list = (parsed as Record<string, unknown>)[ym];
+      if (!Array.isArray(list)) return;
+      const keys = (list as unknown[]).filter((k): k is ComponentKey => k === 'tuition' || k === 'exam' || k === 'sheet');
+      if (keys.length) out[ym] = [...new Set(keys)];
+    });
+    return Object.keys(out).length ? out : null;
+  } catch { return null; }
+}
+
+// The (month, component) pairs a request covers: its selection when
+// present, else every component of every covered month.
+export function requestPairs(p: { months?: string | null; month: string; components?: string | null }): { month: string; component: ComponentKey }[] {
+  const sel = requestComponents(p);
+  const months = requestMonths(p);
+  const pairs: { month: string; component: ComponentKey }[] = [];
+  months.forEach((ym) => {
+    const keys: ComponentKey[] = sel && sel[ym] ? sel[ym] : ['tuition', 'exam', 'sheet'];
+    keys.forEach((component) => pairs.push({ month: ym, component }));
+  });
+  return pairs;
+}
 
 // ---- Public: login / logout ----
 
@@ -224,7 +289,7 @@ studentRouter.get('/api/student/ledger', requireStudentAuth, asyncHandler(async 
   }
   const allPayments = await prisma.payment.findMany();
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const ledger = buildLedger(full, allPayments, feeSetupRows);
+  const ledger = buildLedger(full, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
   const payments = allPayments
     .filter((p) => s(p.studentName) === s(full.name) && s(p.roll) === s(full.roll))
     .sort((a, b) => s(b.date).localeCompare(s(a.date)));
@@ -242,16 +307,43 @@ studentRouter.get('/api/student/ledger', requireStudentAuth, asyncHandler(async 
 
 // Submit an online fee payment (bKash/Nagad send-money + TrxID). The
 // payment starts PENDING; the admin approves it from /student-payments.
-// Server-enforced: only a due/partly month, exactly the remaining due,
-// one pending payment per month, and no reused TrxID.
+// One request may cover ONE month (as before) or SEVERAL due months at
+// once (2026-12-08 multi-month) — one TrxID, one combined receipt on
+// approval. PARTIAL PAYMENT PER COMPONENT (2026-12-08): the client may
+// also send `components` — a map month → component keys
+// ('tuition'/'exam'/'sheet') — so a student can pay e.g. only the
+// tuition of Oct+Nov now, and Oct+Nov exam+sheet + Dec tuition later.
+// Without `components` the request covers ALL due components of the
+// selected months (the old behaviour). Server-enforced: every selected
+// (month, component) due with a positive remainder, amount exactly the
+// selected components' combined remaining due, one pending payment per
+// (month, component) — a component already paid or pending cannot be
+// selected again — and no reused TrxID.
 studentRouter.post('/api/student/payments', requireStudentAuth, asyncHandler(async (req, res) => {
   const st = sessionStudent(req);
   const d = req.body || {};
-  const month = s(d.month);
+  const monthsRaw: string[] = Array.isArray(d.months) ? (d.months as unknown[]).map((m) => s(m)) : [s(d.month)];
+  const monthsFromBody: string[] = [...new Set(monthsRaw.filter((m: string) => /^\d{4}-\d{2}$/.test(m)))].sort();
+  // Optional component selection: { "2026-10": ["tuition"], ... }.
+  // Its keys win as the covered months when present.
+  let sentComponents: Record<string, ComponentKey[]> | null = null;
+  if (d.components && typeof d.components === 'object' && !Array.isArray(d.components)) {
+    const parsed = d.components as Record<string, unknown>;
+    const map: Record<string, ComponentKey[]> = {};
+    Object.keys(parsed).forEach((ym) => {
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      const list = parsed[ym];
+      if (!Array.isArray(list)) return;
+      const keys = (list as unknown[]).filter((k): k is ComponentKey => k === 'tuition' || k === 'exam' || k === 'sheet');
+      if (keys.length) map[ym] = [...new Set(keys)];
+    });
+    if (Object.keys(map).length) sentComponents = map;
+  }
+  const months: string[] = sentComponents ? Object.keys(sentComponents).sort() : monthsFromBody;
+  if (!months.length) throw new Error('সঠিক মাস দিন।');
   const amount = num(d.amount);
   const method = s(d.method);
   const trxId = s(d.trxId);
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('সঠিক মাস দিন।');
   if (method !== 'বিকাশ' && method !== 'নগদ') throw new Error('পেমেন্টের মাধ্যম নির্বাচন করুন (বিকাশ / নগদ)।');
   if (!trxId) throw new Error('ট্রানজেকশন আইডি (TrxID) দিন।');
   if (amount <= 0) throw new Error('টাকার পরিমাণ সঠিক নয়।');
@@ -260,19 +352,40 @@ studentRouter.post('/api/student/payments', requireStudentAuth, asyncHandler(asy
     res.status(401).json({ ok: false, error: 'লগইন করুন।' });
     return;
   }
-  const ledger = buildLedger(full, await prisma.payment.findMany(), await prisma.feeSetup.findMany());
-  const entry = ledger.months.find((m) => m.month === month);
-  if (!entry || (entry.status !== 'due' && entry.status !== 'partly')) {
-    throw new Error('এই মাসের ফি এখন দেওয়া যাবে না (' + monthLabelBn(month) + ')।');
-  }
-  if (amount !== entry.due) {
-    throw new Error(monthLabelBn(month) + ' মাসের বাকি ৳' + entry.due + ' — ঠিক এই পরিমাণ দিতে হবে।');
-  }
-  const existingPending = await prisma.studentPayment.findFirst({
-    where: { studentId: full.id, month, status: 'PENDING' },
+  const ledger = buildLedger(full, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma));
+  const pairs: { month: string; component: ComponentKey }[] = [];
+  months.forEach((ym) => {
+    const keys: ComponentKey[] = sentComponents && sentComponents[ym] ? sentComponents[ym] : ['tuition', 'exam', 'sheet'];
+    keys.forEach((component) => pairs.push({ month: ym, component }));
   });
-  if (existingPending) {
-    throw new Error('এই মাসের পেমেন্ট ইতিমধ্যে অপেক্ষমাণ আছে — অ্যাডমিন অনুমোদন করলে জানতে পারবেন।');
+  let totalDue = 0;
+  for (const { month: ym, component } of pairs) {
+    const entry = ledger.months.find((m) => m.month === ym);
+    if (!entry || (entry.status !== 'due' && entry.status !== 'partly')) {
+      throw new Error('এই মাসের ফি এখন দেওয়া যাবে না (' + monthLabelBn(ym) + ')।');
+    }
+    const rem = remainderFor(entry, component);
+    if (rem <= 0) {
+      throw new Error(monthLabelBn(ym) + ' মাসের ' + componentNameBn(component) + ' ইতিমধ্যে পরিশোধিত হয়েছে।');
+    }
+    totalDue += rem;
+  }
+  if (amount !== totalDue) {
+    throw new Error(!sentComponents && months.length === 1
+      ? monthLabelBn(months[0]) + ' মাসের বাকি ৳' + totalDue + ' — ঠিক এই পরিমাণ দিতে হবে।'
+      : 'নির্বাচিত ফিগুলোর মোট বাকি ৳' + totalDue + ' — ঠিক এই পরিমাণ দিতে হবে।');
+  }
+  // One pending payment per (month, component): a component already
+  // covered by a pending request (single or multi-month, full or
+  // partial) cannot be selected again until that request is approved or
+  // rejected. A legacy pending request (no selection stored) covers all
+  // components of its months.
+  const pending = await prisma.studentPayment.findMany({ where: { studentId: full.id, status: 'PENDING' } });
+  for (const { month: ym, component } of pairs) {
+    const clash = pending.find((p) => requestPairs(p).some((pr) => pr.month === ym && pr.component === component));
+    if (clash) {
+      throw new Error(monthLabelBn(ym) + ' মাসের ' + componentNameBn(component) + ' ইতিমধ্যে অপেক্ষমাণ আছে — অ্যাডমিন অনুমোদন করলে জানতে পারবেন।');
+    }
   }
   // Duplicate-TrxID guard, same rule as admissions: a TrxID already used
   // in a pending or approved student payment — or in a pending/approved
@@ -299,7 +412,12 @@ studentRouter.post('/api/student/payments', requireStudentAuth, asyncHandler(asy
     throw new Error('এই ট্রানজেকশন আইডিটি ইতিমধ্যে ব্যবহার করা হয়েছে। অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি দিন।');
   }
   const created = await prisma.studentPayment.create({
-    data: { studentId: full.id, month, amount, method, trxId, status: 'PENDING', note: '' },
+    data: {
+      studentId: full.id, month: months[0],
+      months: months.length > 1 ? months.join(',') : '',
+      components: sentComponents ? JSON.stringify(sentComponents) : '',
+      amount, method, trxId, status: 'PENDING', note: '',
+    },
   });
   res.json(ok({ payment: studentPaymentOut(created) }));
 }));
@@ -374,22 +492,55 @@ studentRouter.get('/api/admin/student-payments', adminGuard, asyncHandler(async 
     include: { student: true },
     orderBy: { createdAt: 'desc' },
   });
-  res.json(ok(rows.map((p) => ({
-    ...studentPaymentOut(p),
-    studentName: s(p.student?.name),
-    roll: s(p.student?.roll),
-    className: s(p.student?.className),
-    uniqueId: s(p.student?.uniqueId),
-    mobile: s(p.student?.mobile),
-  }))));
+  const feeSetupRows = await prisma.feeSetup.findMany();
+  const discounts = await getActiveDiscounts(prisma);
+  const allPayments = await prisma.payment.findMany();
+  res.json(ok(rows.map((p) => {
+    // Per-month breakdown (current remaining due) so the admin sees
+    // exactly which months AND components a request covers before
+    // approving. `selected` is the request's component keys for that
+    // month, or null = all due components (legacy / full payment).
+    const months = requestMonths(p);
+    const sel = requestComponents(p);
+    let monthBreakdown: { month: string; due: number; status: string; tuitionDue: number; examDue: number; sheetDue: number; selected: ComponentKey[] | null }[] = [];
+    if (p.student) {
+      const ledger = buildLedger(p.student, allPayments, feeSetupRows, discounts);
+      monthBreakdown = months.map((ym) => {
+        const entry = ledger.months.find((m) => m.month === ym);
+        return {
+          month: ym,
+          due: entry ? entry.due : 0,
+          status: entry ? entry.status : '',
+          tuitionDue: entry ? remainderFor(entry, 'tuition') : 0,
+          examDue: entry ? remainderFor(entry, 'exam') : 0,
+          sheetDue: entry ? remainderFor(entry, 'sheet') : 0,
+          selected: sel ? (sel[ym] || null) : null,
+        };
+      });
+    }
+    return {
+      ...studentPaymentOut(p),
+      monthBreakdown,
+      studentName: s(p.student?.name),
+      roll: s(p.student?.roll),
+      className: s(p.student?.className),
+      uniqueId: s(p.student?.uniqueId),
+      mobile: s(p.student?.mobile),
+    };
+  })));
 }));
 
-// Approve: creates the real Payment row exactly like an admin-collected
-// payment (same receipt-number generation, head "Tuition Fee", same
-// fields) and marks the submission APPROVED — in one transaction, so the
-// month shows as paid in the ledger right away. The live ledger is
-// re-checked first: if the month was paid at the office meanwhile, or
-// the amount now exceeds the remaining due, approval is refused.
+// Approve: creates the real Payment rows exactly like an admin-collected
+// payment (same receipt-number generation, same fields) and marks the
+// submission APPROVED — in one transaction, so the months show as paid in
+// the ledger right away. The live ledger is re-checked first: if a month
+// was paid at the office meanwhile, or the amount now exceeds the
+// remaining due, approval is refused.
+// COMBINED RECEIPT (2026-12-08 correction): one multi-month request gets
+// ONE receipt number for the whole payment — each covered month's three
+// components (tuition / exam / sheet) are fee lines of that one receipt,
+// one grand total, paid-through = the last month. No separate receipt per
+// month. A single-month request keeps exactly one receipt, as before.
 studentRouter.post('/api/admin/student-payments/:id/approve', adminGuard, asyncHandler(async (req, res) => {
   const id = rowParam(req);
   const cur = await prisma.studentPayment.findUnique({ where: { id }, include: { student: true } });
@@ -397,13 +548,28 @@ studentRouter.post('/api/admin/student-payments/:id/approve', adminGuard, asyncH
   if (cur.status !== 'PENDING') throw new Error('এই পেমেন্টটি ইতিমধ্যে নিষ্পত্তি হয়েছে।');
   const student = cur.student;
   if (!student) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const ledger = buildLedger(student, await prisma.payment.findMany(), await prisma.feeSetup.findMany());
-  const entry = ledger.months.find((m) => m.month === s(cur.month));
-  if (!entry || (entry.status !== 'due' && entry.status !== 'partly')) {
-    throw new Error('এই মাসের ফি ইতিমধ্যে পরিশোধিত হয়েছে — অনুমোদন করা যাবে না।');
+  const months = requestMonths(cur);
+  const feeSetupRows = await prisma.feeSetup.findMany();
+  const ledger = buildLedger(student, await prisma.payment.findMany(), feeSetupRows, await getActiveDiscounts(prisma));
+  // Component-scoped re-check: only the (month, component) pairs this
+  // request covers count toward its remaining due. If a pair was paid at
+  // the office meanwhile, or the amount now exceeds the selected pairs'
+  // remaining due, approval is refused.
+  const pairs = requestPairs(cur);
+  let totalRemaining = 0;
+  for (const { month: ym, component } of pairs) {
+    const entry = ledger.months.find((m) => m.month === ym);
+    if (!entry || (entry.status !== 'due' && entry.status !== 'partly')) {
+      throw new Error(monthLabelBn(ym) + ' মাসের ফি ইতিমধ্যে পরিশোধিত হয়েছে — অনুমোদন করা যাবে না।');
+    }
+    totalRemaining += remainderFor(entry, component);
   }
-  if (cur.amount > entry.due) {
-    throw new Error(monthLabelBn(cur.month) + ' মাসের বাকি ৳' + entry.due + ' — জমা ৳' + cur.amount + ' এর বেশি।');
+  if (cur.amount > totalRemaining) {
+    throw new Error(
+      months.length > 1
+        ? 'নির্বাচিত মাসগুলোর মোট বাকি ৳' + totalRemaining + ' — জমা ৳' + cur.amount + ' এর বেশি।'
+        : monthLabelBn(months[0]) + ' মাসের বাকি ৳' + totalRemaining + ' — জমা ৳' + cur.amount + ' এর বেশি।',
+    );
   }
   // Same method mapping as admissions: 'নগদ' (the Nagad label) → 'Nagad';
   // 'বিকাশ' stays as-is (the receipt renders it as bKash).
@@ -411,17 +577,34 @@ studentRouter.post('/api/admin/student-payments/:id/approve', adminGuard, asyncH
   const result = await prisma.$transaction(async (tx) => {
     const receiptNo = String(nextReceiptNo(await tx.payment.findMany()));
     const dateStr = nowDhaka();
-    const note = 'অনলাইন পেমেন্ট, TrxID: ' + s(cur.trxId);
-    await tx.payment.create({
-      data: {
-        receiptNo, date: dateStr, studentId: student.id, studentName: student.name, roll: student.roll,
-        className: student.className, month: s(cur.month), amount: cur.amount, method, note, head: TUITION_HEAD, status: '',
-      },
-    });
+    const note = months.length > 1
+      ? 'অনলাইন পেমেন্ট (' + toBn(months.length) + ' মাসের ফি একসাথে), TrxID: ' + s(cur.trxId)
+      : 'অনলাইন পেমেন্ট, TrxID: ' + s(cur.trxId);
+    // The payment covers ONLY its selected (month, component) pairs, in
+    // order (earliest month first, tuition → exam → sheet), up to each
+    // pair's remaining due — all sharing ONE receipt number. A partly-paid
+    // month keeps its unselected components as due.
+    const order: ComponentKey[] = ['tuition', 'exam', 'sheet'];
+    const ordered = [...pairs].sort((a, b) => a.month.localeCompare(b.month) || order.indexOf(a.component) - order.indexOf(b.component));
+    let left = cur.amount;
+    for (const { month: ym, component } of ordered) {
+      const entry = ledger.months.find((m) => m.month === ym);
+      if (!entry || left <= 0) continue;
+      const rem = remainderFor(entry, component);
+      if (rem <= 0) continue;
+      const take = Math.min(rem, left);
+      await tx.payment.create({
+        data: {
+          receiptNo, date: dateStr, studentId: student.id, studentName: student.name, roll: student.roll,
+          className: student.className, month: ym, amount: take, method, note, head: componentHead(component), status: '',
+        },
+      });
+      left -= take;
+    }
     const updated = await tx.studentPayment.update({ where: { id }, data: { status: 'APPROVED' } });
     return { receiptNo, payment: updated };
   });
-  res.json(ok({ receiptNo: result.receiptNo, payment: studentPaymentOut(result.payment) }));
+  res.json(ok({ receiptNo: result.receiptNo, receiptNos: [result.receiptNo], payment: studentPaymentOut(result.payment) }));
 }));
 
 // Reject only marks the submission REJECTED — no Payment row, no ledger

@@ -102,6 +102,44 @@
   box-shadow: 0 0 0 2px rgba(0, 168, 132, 0.25);
 }
 
+/* Student ID field: "QAP-" stays fixed as a non-editable prefix; the
+   student types only the digits after it. Looks exactly like .input. */
+.idField {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid #d1d7db;
+  border-radius: 10px;
+  padding: 0 0 0 13px;
+  margin: 0 0 14px;
+  background: #fff;
+}
+
+.idField:focus-within {
+  border-color: #00a884;
+  box-shadow: 0 0 0 2px rgba(0, 168, 132, 0.25);
+}
+
+.idPrefix {
+  flex: none;
+  font-size: 15px;
+  color: #667781;
+  user-select: none;
+}
+
+.idInput {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 11px 13px 11px 2px;
+  font-size: 15px;
+  font-family: inherit;
+  color: #111b21;
+}
+
 .submit {
   width: 100%;
   background: #00a884;

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type LedgerData, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
+import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import Ledger from '@/components/Ledger';
@@ -11,6 +11,37 @@ import PublicRoutine from '@/components/PublicRoutine';
 import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
 import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
+
+// ---- Fee components (2026-12-08, component-level payment) ----
+// The three monthly fee components, in ledger order. A month is fully
+// paid only when ALL its components are paid; a component already paid
+// (or waiting in a pending request) can never be selected again.
+const COMP_ORDER: FeeComponentKey[] = ['tuition', 'exam', 'sheet'];
+const compLabel = (c: FeeComponentKey) =>
+  c === 'tuition' ? 'মাসিক ফি' : c === 'exam' ? 'পরীক্ষার ফি' : 'শীট ফি';
+// Remaining due of one component of one ledger month. Older backends send
+// no component breakdown — then tuition falls back to the month's due
+// and exam/sheet are 0 (not offered).
+const compRem = (m: LedgerMonth, c: FeeComponentKey): number => {
+  if (c === 'tuition' && m.tuition === undefined) {
+    return m.status === 'due' || m.status === 'partly' ? m.due : 0;
+  }
+  const exp = c === 'tuition' ? m.tuition || 0 : c === 'exam' ? m.exam || 0 : m.sheet || 0;
+  const paid = c === 'tuition' ? m.paidTuition || 0 : c === 'exam' ? m.paidExam || 0 : m.paidSheet || 0;
+  return Math.max(0, exp - paid);
+};
+const compExpected = (m: LedgerMonth, c: FeeComponentKey): number => {
+  if (c === 'tuition') return m.tuition === undefined ? compRem(m, 'tuition') : m.tuition || 0;
+  if (c === 'exam') return m.exam || 0;
+  return m.sheet || 0;
+};
+const compPct = (m: LedgerMonth, c: FeeComponentKey): number => (m.discountPct ? m.discountPct[c] || 0 : 0);
+// "YYYY-MM" + n months.
+const addMonth = (ym: string, n: number): string => {
+  const p = ym.split('-').map(Number);
+  const d = new Date(p[0] || 2000, (p[1] || 1) - 1 + n, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+};
 
 // Student dashboard — the logged-in student sees ONLY their own data:
 // profile, fee & dues (12-month ledger), payment history, their class's
@@ -27,8 +58,13 @@ export default function StudentDashboardPage() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
 
-  // Pay-fee form.
-  const [payMonth, setPayMonth] = useState('');
+  // Pay-fee form — component-level selection (2026-12-08, approved
+  // dashboard mockup v1 Part 3 + two-level selection): `selected` maps a
+  // month to the fee components chosen for this payment. A month tick
+  // selects the whole month's unpaid components; the chips inside select
+  // parts. Only selected components are totalled and paid.
+  const [selected, setSelected] = useState<Record<string, FeeComponentKey[]>>({});
+  const [payFormOpen, setPayFormOpen] = useState(false);
   const [payMethod, setPayMethod] = useState('বিকাশ');
   const [payTrx, setPayTrx] = useState('');
   const [payBusy, setPayBusy] = useState(false);
@@ -204,8 +240,19 @@ export default function StudentDashboardPage() {
     };
   }, [openSection, sheetsLoaded]);
 
-  // (No logout button on the student dashboard — the top header was
-  // removed 2026-12-07 per the approved redesign; the session lasts 7 days.)
+  // Logout (2026-12-08, user instruction with circled screenshot): a
+  // লগআউট button at the top-right of the dashboard band. Clears the
+  // student session (server deletes the session row + clears the
+  // qap_student_session cookie) and goes back to the student login.
+  const handleLogout = async () => {
+    try {
+      await api.studentLogout();
+    } catch {
+      // Even if the call fails, the local session is unusable — still
+      // send the student to the login page.
+    }
+    router.replace('/student/login');
+  };
 
   if (loading || !data) {
     return (
@@ -217,13 +264,54 @@ export default function StudentDashboardPage() {
 
   const student: Student = data.student;
   const ledger: LedgerData = data.ledger;
-  // Months the student may pay now: due or partly paid, with no payment
-  // already waiting for admin approval for that month.
-  const pendingMonths = new Set((data.pendingPayments || []).map((p) => p.month));
+  // (month, component) pairs already covered by a pending online payment
+  // — those components can never be selected again until the request is
+  // approved or rejected. A pending request without a stored selection
+  // covers all components of its months (legacy / full payment).
+  const pendingPairs = new Set<string>();
+  (data.pendingPayments || []).forEach((p) => {
+    const months = p.months && p.months.length ? p.months : [p.month];
+    months.forEach((ym) => {
+      const keys = p.components && p.components[ym] ? p.components[ym] : COMP_ORDER;
+      keys.forEach((c) => pendingPairs.add(ym + '|' + c));
+    });
+  });
+  const isPending = (ym: string, c: FeeComponentKey) => pendingPairs.has(ym + '|' + c);
+  // Components of a month the student may choose right now: unpaid and
+  // not pending.
+  const selectableComps = (m: LedgerMonth): FeeComponentKey[] =>
+    COMP_ORDER.filter((c) => compRem(m, c) > 0 && !isPending(m.month, c));
+  // Months the student may pay now: due or partly paid, with at least one
+  // selectable component.
   const payable = (ledger.months || []).filter(
-    (m) => (m.status === 'due' || m.status === 'partly') && !pendingMonths.has(m.month),
+    (m) => (m.status === 'due' || m.status === 'partly') && selectableComps(m).length > 0,
   );
-  const payEntry = payable.find((m) => m.month === payMonth);
+  // Current selection: months with ≥1 chosen component, and its total.
+  const selectedMonths = Object.keys(selected)
+    .filter((ym) => (selected[ym] || []).length > 0)
+    .sort();
+  const monthOf = (ym: string) => (ledger.months || []).find((m) => m.month === ym);
+  const selectedCount = selectedMonths.reduce((a, ym) => a + (selected[ym] || []).length, 0);
+  const selectedTotal = selectedMonths.reduce((sum, ym) => {
+    const m = monthOf(ym);
+    if (!m) return sum;
+    return sum + (selected[ym] || []).reduce((a, c) => a + compRem(m, c), 0);
+  }, 0);
+  const toggleComponent = (m: LedgerMonth, c: FeeComponentKey) => {
+    setSelected((prev) => {
+      const cur = prev[m.month] || [];
+      const next = cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c];
+      return { ...prev, [m.month]: next };
+    });
+  };
+  const toggleMonth = (m: LedgerMonth) => {
+    const avail = selectableComps(m);
+    setSelected((prev) => {
+      const cur = prev[m.month] || [];
+      const allOn = avail.length > 0 && avail.every((c) => cur.includes(c));
+      return { ...prev, [m.month]: allOn ? [] : [...avail] };
+    });
+  };
   // Fee-progress ring (design 7, 2026-12-07): billable months are the
   // months from the admission month through the current month — statuses
   // paid/partly/due only ('upcoming' and pre-admission months never count).
@@ -232,21 +320,95 @@ export default function StudentDashboardPage() {
     (m) => m.status === 'paid' || m.status === 'partly' || m.status === 'due',
   );
   const paidMonths = billableMonths.filter((m) => m.status === 'paid');
-  // Paid months with their tuition payment (date + receipt) — for the
-  // all-paid view (2026-12-08, approved mockup). Only ledger months with
-  // status 'paid' are listed, joined to the matching Tuition Fee payment
-  // (payments[] also holds other heads, e.g. exam fees — those are never
-  // shown here). Newest month first; voided payments are skipped.
-  const paidMonthRows = (ledger.months || [])
-    .filter((m) => m.status === 'paid')
-    .map((m) => {
-      const pay = (data.payments || [])
-        .filter((p) => p.month === m.month && (p.head === 'Tuition Fee' || p.head === 'বেতন') && p.status !== 'বাতিল')
-        .sort((a, b) => b.row - a.row)[0];
-      return { month: m, pay };
-    })
-    .reverse();
-  const paidTotal = paidMonthRows.reduce((sum, r) => sum + r.month.paid, 0);
+  // Paid list, grouped BY PAYMENT (2026-12-08, approved mockup v1): one
+  // block per receipt number. A month split across two payments appears
+  // in two blocks; one receipt covering three months is one block.
+  type PaidBlockEntry = { month: string; labelBn: string; tuition: number; exam: number; sheet: number; total: number; full: boolean };
+  type PaidBlock = { receiptNo: string; date: string; entries: PaidBlockEntry[]; total: number };
+  const blocksByReceipt = new Map<string, PaidBlock>();
+  (ledger.months || []).forEach((m) => {
+    (m.receipts || []).forEach((r) => {
+      const total = (r.tuition || 0) + (r.exam || 0) + (r.sheet || 0);
+      if (total <= 0) return;
+      const expected = compExpected(m, 'tuition') + compExpected(m, 'exam') + compExpected(m, 'sheet');
+      const entry: PaidBlockEntry = {
+        month: m.month, labelBn: m.labelBn,
+        tuition: r.tuition || 0, exam: r.exam || 0, sheet: r.sheet || 0, total,
+        full: expected > 0 && total >= expected,
+      };
+      let b = blocksByReceipt.get(r.receiptNo);
+      if (!b) {
+        b = { receiptNo: r.receiptNo, date: r.date || '', entries: [], total: 0 };
+        blocksByReceipt.set(r.receiptNo, b);
+      }
+      b.entries.push(entry);
+      b.total += total;
+      if (r.date && (!b.date || r.date < b.date)) b.date = r.date;
+    });
+  });
+  // Older backends send no per-month receipts — fall back to the old
+  // per-month tuition join (one block per paid month).
+  if (blocksByReceipt.size === 0) {
+    (ledger.months || [])
+      .filter((m) => m.status === 'paid')
+      .forEach((m) => {
+        const pay = (data.payments || [])
+          .filter((p) => p.month === m.month && (p.head === 'Tuition Fee' || p.head === 'বেতন') && p.status !== 'বাতিল')
+          .sort((a, b) => b.row - a.row)[0];
+        if (!pay) return;
+        blocksByReceipt.set(pay.receiptNo, {
+          receiptNo: pay.receiptNo, date: pay.date || '', total: m.paid,
+          entries: [{ month: m.month, labelBn: m.labelBn, tuition: m.paid, exam: 0, sheet: 0, total: m.paid, full: true }],
+        });
+      });
+  }
+  const paidBlocks = [...blocksByReceipt.values()]
+    .map((b) => ({ ...b, entries: [...b.entries].sort((x, y) => x.month.localeCompare(y.month)) }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.receiptNo.localeCompare(a.receiptNo));
+  const paidTotal = paidBlocks.reduce((sum, b) => sum + b.total, 0);
+  const paidCompTotals = paidBlocks.reduce(
+    (acc, b) => {
+      b.entries.forEach((e) => {
+        acc.tuition += e.tuition;
+        acc.exam += e.exam;
+        acc.sheet += e.sheet;
+      });
+      return acc;
+    },
+    { tuition: 0, exam: 0, sheet: 0 },
+  );
+  const fullyPaidCount = (ledger.months || []).filter((m) => m.status === 'paid').length;
+  const hasMultiMonthBlock = paidBlocks.some((b) => b.entries.length > 1);
+  // Block title: one month → its label; consecutive months → a range
+  // ("অক্টোবর – ডিসেম্বর ২০২৬"); otherwise the months joined with ' ও '.
+  const blockTitle = (b: PaidBlock): string => {
+    const months = b.entries.map((e) => e.month).sort();
+    if (months.length === 1) return monthLabelBn(months[0]);
+    const consecutive = months.every((ym, i) => i === 0 || ym === addMonth(months[i - 1], 1));
+    if (consecutive) {
+      const first = monthLabelBn(months[0]);
+      const last = monthLabelBn(months[months.length - 1]);
+      const sameYear = first.split(' ')[1] === last.split(' ')[1];
+      return sameYear ? first.split(' ')[0] + ' – ' + last : first + ' – ' + last;
+    }
+    const labels = months.map((ym) => monthLabelBn(ym));
+    return labels.slice(0, -1).join(', ') + ' ও ' + labels[labels.length - 1];
+  };
+  // Block pill: what this receipt covers at a glance.
+  const blockPill = (b: PaidBlock): string | null => {
+    if (b.entries.length === 1 && b.entries[0].full) return null;
+    if (b.entries.every((e) => e.full)) return toBn(b.entries.length) + ' মাস একসাথে';
+    const sets = b.entries.map((e) => COMP_ORDER.filter((c) => (e[c] || 0) > 0).join('+'));
+    if (sets.every((s) => s === sets[0])) {
+      const keys = COMP_ORDER.filter((c) => (b.entries[0][c] || 0) > 0);
+      return keys.length === 1 ? 'শুধু ' + compLabel(keys[0]) : keys.map(compLabel).join(' + ');
+    }
+    if (b.entries.some((e) => e.full)) return 'বাকি অংশ + নতুন মাস';
+    return 'আংশিক পেমেন্ট';
+  };
+  // Month-status summary (mockup Part 4): fully-paid and partly-paid
+  // months with their status pill.
+  const monthStatusRows = (ledger.months || []).filter((m) => m.status === 'paid' || m.status === 'partly');
   const ringPct =
     billableMonths.length === 0 ? 100 : Math.round((100 * paidMonths.length) / billableMonths.length);
   const ringMonthsLeft = billableMonths.length - paidMonths.length;
@@ -281,31 +443,46 @@ export default function StudentDashboardPage() {
   };
 
   const openPay = (month: string) => {
-    setPayMonth(month);
+    // Pre-select the whole month's unpaid components (the month tick),
+    // then reveal the pay form (one section at a time) and scroll to it.
+    const m = monthOf(month);
+    if (m) setSelected((prev) => ({ ...prev, [month]: selectableComps(m) }));
+    setPayFormOpen(true);
     setPayTrx('');
     setPayErr('');
     setMsg('');
-    // Reveal the pay form (one section at a time), then scroll to it.
     setOpenSection('pay');
     setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
 
   const submitPay = async () => {
-    if (!payEntry) return;
+    if (!selectedMonths.length || selectedTotal <= 0) return;
     if (!payTrx.trim()) {
       setPayErr(t('ট্রানজেকশন আইডি (TrxID) দিন।'));
       return;
     }
     setPayBusy(true);
     setPayErr('');
-    const r = await api.studentPay({ month: payEntry.month, amount: payEntry.due, method: payMethod, trxId: payTrx.trim() });
+    const components: Record<string, FeeComponentKey[]> = {};
+    selectedMonths.forEach((ym) => {
+      components[ym] = selected[ym] || [];
+    });
+    const r = await api.studentPay({
+      month: selectedMonths[0],
+      months: selectedMonths,
+      components,
+      amount: selectedTotal,
+      method: payMethod,
+      trxId: payTrx.trim(),
+    });
     setPayBusy(false);
     if (!r.ok) {
       setPayErr(r.error);
       return;
     }
-    setMsg(t('পেমেন্ট জমা হয়েছে — অ্যাডমিন অনুমোদন করলে এই মাস পরিশোধিত দেখাবে।'));
-    setPayMonth('');
+    setMsg(t('পেমেন্ট জমা হয়েছে — অ্যাডমিন অনুমোদন করলে নির্বাচিত ফি পরিশোধিত দেখাবে।'));
+    setSelected({});
+    setPayFormOpen(false);
     setPayTrx('');
     load();
   };
@@ -505,6 +682,19 @@ export default function StudentDashboardPage() {
             <span />
           </button>
           <span className="student-menu-title">{t('আমার ড্যাশবোর্ড')}</span>
+          <button
+            type="button"
+            className="student-logout-btn"
+            onClick={handleLogout}
+            aria-label={t('লগআউট')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>{t('লগআউট')}</span>
+          </button>
           {menuOpen && (
             <nav className="student-menu" aria-label={t('মেনু')}>
               {menuItems.map((item) => (
@@ -800,186 +990,297 @@ export default function StudentDashboardPage() {
         <Ledger ledger={ledgerForView} onCollect={openPay} collectLabel="এই মাসের ফি দিন" />
       </section>)}
 
-      {/* Pay fee */}
+      {/* Pay fee — component-level selection (2026-12-08, approved dashboard
+          mockup v2, Part 3 style ONLY): month tick + component chips,
+          combined-total box for selected components only, paid list grouped
+          BY PAYMENT into blocks with one receipt button per block. */}
       {openSection === 'pay' && (
       <section className="panel" id="student-pay">
         <h2>{t('ফি দিন')}</h2>
-        {payable.length === 0 ? (
-          <>
-            {paidMonthRows.length > 0 && (
-              <>
-                <div className="student-paid-box">
-                  <div className="student-paid-total">
-                    <span aria-hidden="true">✓</span> {t('সব ফি পরিশোধিত')}
-                  </div>
-                  <div className="student-paid-meta">
-                    {toBn(paidMonthRows.length)} {t('মাসের ফি দেওয়া হয়েছে')} • {t('মোট')} ৳{toBn(paidTotal)}
-                  </div>
-                </div>
-                <h3 className="student-due-h">{t('পরিশোধিত মাসগুলো')}</h3>
-                <div className="student-paid-months">
-                  {paidMonthRows.map(({ month: m, pay }) => (
-                    <div key={m.month} className="student-paid-month">
-                      <div className="student-paid-month-label">
-                        <b>{m.labelBn}</b>
-                        {pay ? (
-                          <>
-                            <span>
-                              {t('পরিশোধ:')} {fmtDateBn(pay.date)}
-                            </span>
-                            <span>
-                              {t('রশিদ নং')} {toBn(pay.receiptNo)}
-                            </span>
-                          </>
-                        ) : (
-                          <span>—</span>
-                        )}
-                      </div>
-                      <div className="student-paid-month-amt">
-                        <b>৳{toBn(m.paid)}</b>
-                        {pay && (
-                          <Link href={`/receipt/${pay.receiptNo}`} target="_blank" rel="noreferrer" className="student-receipt-btn">
-                            {t('রশিদ ডাউনলোড')}
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {!earliestDue && (
-                  <p className="student-paid-note">
-                    {t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই, তাই এখন পেমেন্ট করা যাবে না। নতুন মাসের ফি এলে এখান থেকেই দিতে পারবেন।')}
-                    <br />
-                    <b>{t('পেমেন্ট ফর্মটি শুধু বকেয়া থাকলেই দেখাবে।')}</b>
-                  </p>
-                )}
-              </>
-            )}
-            {earliestDue ? (
-              <p className="muted">{t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')}</p>
-            ) : (
-              paidMonthRows.length === 0 && <p className="muted">{t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}</p>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="student-due-box">
-              <div className="student-due-total">
-                <small>{t('মোট বকেয়া')}</small>
-                <b>৳{toBn(payableTotal)}</b>
-              </div>
-              <div className="student-due-meta">
-                {toBn(payable.length)} {t('মাসের বকেয়া')}
-                <small>
-                  {t('মাসিক ফি')} ৳{toBn(ledger.monthlyFee)}
-                </small>
-              </div>
+        <p className="muted" style={{ marginTop: -6 }}>{t('আংশিক পেমেন্ট — ফি’র অংশ বেছে নেওয়া')}</p>
+        {ledger.totalDue === 0 && paidBlocks.length > 0 && (
+          <div className="student-paid-box">
+            <div className="student-paid-total">
+              <span aria-hidden="true">✓</span> {t('সব ফি পরিশোধিত')}
             </div>
+            <div className="student-paid-meta">
+              {toBn(fullyPaidCount)} {t('মাসের ফি দেওয়া হয়েছে')} • {t('মোট')} ৳{toBn(paidTotal)}
+              {(paidCompTotals.exam > 0 || paidCompTotals.sheet > 0) && (
+                <>
+                  <br />
+                  {t('মাসিক')} ৳{toBn(paidCompTotals.tuition)} • {t('পরীক্ষা')} ৳{toBn(paidCompTotals.exam)} • {t('শীট')} ৳{toBn(paidCompTotals.sheet)}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {payable.length > 0 && (
+          <>
             <h3 className="student-due-h">{t('বকেয়া মাসগুলো')}</h3>
             <div className="student-due-months">
-              {payable.map((m) => (
-                <div key={m.month} className={`student-due-month${payMonth === m.month ? ' selected' : ''}`}>
-                  <div className="student-due-month-label">
-                    <b>{m.labelBn}</b>
-                    <span>{t('বকেয়া')}</span>
+              {payable.map((m) => {
+                const avail = selectableComps(m);
+                const cur = selected[m.month] || [];
+                const onCount = avail.filter((c) => cur.includes(c)).length;
+                const allOn = avail.length > 0 && onCount === avail.length;
+                return (
+                  <div key={m.month} className={`student-due-month${onCount > 0 ? ' selected' : ''}`}>
+                    <div className="student-due-month-label" style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={allOn}
+                          ref={(el) => {
+                            if (el) el.indeterminate = onCount > 0 && !allOn;
+                          }}
+                          onChange={() => toggleMonth(m)}
+                          aria-label={m.labelBn}
+                          style={{ width: 20, height: 20, flex: 'none', accentColor: '#087868' }}
+                        />
+                        <b>{m.labelBn}</b>
+                        <span style={{ color: m.status === 'partly' ? '#8a6d00' : '#d32f2f', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+                          {m.status === 'partly' ? t('আংশিক পরিশোধিত') : t('বাকি')}
+                        </span>
+                      </div>
+                      <div className="student-comp-chips">
+                        {COMP_ORDER.map((c) => {
+                          const rem = compRem(m, c);
+                          const exp = compExpected(m, c);
+                          if (exp <= 0 && rem <= 0) return null;
+                          if (rem <= 0) {
+                            return (
+                              <span key={c} className="student-comp-chip paid">
+                                ✓ {t(compLabel(c))} ৳{toBn(exp)}
+                              </span>
+                            );
+                          }
+                          if (isPending(m.month, c)) {
+                            return (
+                              <span key={c} className="student-comp-chip pending">
+                                {t(compLabel(c))} ৳{toBn(rem)} • {t('অপেক্ষমাণ')}
+                              </span>
+                            );
+                          }
+                          const on = cur.includes(c);
+                          const pct = compPct(m, c);
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              className={`student-comp-chip${on ? ' on' : ''}`}
+                              onClick={() => toggleComponent(m, c)}
+                              aria-pressed={on}
+                            >
+                              {on ? '☑' : '☐'} {t(compLabel(c))} ৳{toBn(rem)}
+                              {pct > 0 ? ` (${toBn(pct)}% ${t('ছাড়')})` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
-                  <div className="student-due-month-amt">
-                    <b>৳{toBn(m.due)}</b>
-                    {payMonth === m.month ? (
-                      <span className="student-due-picked">{t('নির্বাচিত')}</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="student-due-pick"
-                        onClick={() => {
-                          setPayMonth(m.month);
-                          setPayTrx('');
-                          setPayErr('');
-                        }}
-                      >
-                        {t('এই মাসের ফি দিন')}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <h3 className="student-due-h">{t('কিভাবে ফি দেবেন')}</h3>
-            <div className="student-howto">
-              <div className="student-howto-step">
-                <b className="student-howto-num">১.</b>
-                <span>{t('বিকাশ বা নগদ অ্যাপ খুলে Send Money-তে যান')}</span>
-              </div>
-              <div className="student-howto-step">
-                <b className="student-howto-num">২.</b>
-                <span>
-                  <a href="tel:01776997688">০১৭৭৬-৯৯৭৬৮৮</a>
-                  <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
-                    {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
-                  </button>
-                  <br />
-                  {t('নম্বরে টাকা পাঠান')}
-                </span>
-              </div>
-              <div className="student-howto-step">
-                <b className="student-howto-num">৩.</b>
-                <span>{t('নিচে মাস, মাধ্যম ও ট্রানজেকশন আইডি দিন')}</span>
-              </div>
-              <div className="student-howto-step">
-                <b className="student-howto-num">৪.</b>
-                <span>{t('অ্যাডমিন যাচাই করে অনুমোদন করবেন')}</span>
-              </div>
-              <p className="student-howto-note">
-                {t('প্রতি মাসের জন্য আলাদা পেমেন্ট দিতে হবে — এক মাসের টাকা একবারে পাঠান।')}
-              </p>
-            </div>
-            <div>
-              <label>{t('মাস')}</label>
-              <select value={payMonth} onChange={(e) => setPayMonth(e.target.value)}>
-                <option value="">{t('মাস নির্বাচন করুন')}</option>
-                {payable.map((m) => (
-                  <option key={m.month} value={m.month}>
-                    {m.labelBn} — ৳{toBn(m.due)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {payEntry && (
-              <>
-                <p>
-                  {t('পরিমাণ:')} <b>৳{toBn(payEntry.due)}</b>
-                </p>
-                <div>
-                  <label>{t('মাধ্যম')}</label>
-                  <div>
-                    <label style={{ marginRight: 16 }}>
-                      <input type="radio" checked={payMethod === 'বিকাশ'} onChange={() => setPayMethod('বিকাশ')} /> {t('বিকাশ')}
-                    </label>
-                    <label>
-                      <input type="radio" checked={payMethod === 'নগদ'} onChange={() => setPayMethod('নগদ')} /> {t('নগদ')}
-                    </label>
-                  </div>
+            {selectedCount > 0 && (
+              <div className="student-combined-box">
+                <div className="student-combined-head">
+                  <b>{t('নির্বাচিত ফি')}</b>
+                  <span>
+                    {toBn(selectedCount)} {t('টি ফি নির্বাচিত')}
+                  </span>
                 </div>
-                <div>
-                  <label>{t('ট্রানজেকশন আইডি (TrxID)')}</label>
-                  <input value={payTrx} onChange={(e) => setPayTrx(e.target.value)} placeholder="TrxID" />
+                <div className="student-combined-total">
+                  {t('মোট')} ৳{toBn(selectedTotal)}
                 </div>
-                {payErr && <div className="err">{payErr}</div>}
-                <button className="btn" disabled={payBusy} onClick={submitPay}>
-                  {payBusy ? t('জমা হচ্ছে…') : t('পেমেন্ট জমা দিন')}
+                <button type="button" className="student-combined-btn" onClick={() => setPayFormOpen((v) => !v)}>
+                  {t('নির্বাচিত ফি পেমেন্ট করুন')}
                 </button>
+              </div>
+            )}
+            {selectedCount > 0 && payFormOpen && (
+              <>
+                <h3 className="student-due-h">{t('কিভাবে ফি দেবেন')}</h3>
+                <div className="student-howto">
+                  <div className="student-howto-step">
+                    <b className="student-howto-num">১.</b>
+                    <span>{t('বিকাশ বা নগদ অ্যাপ খুলে Send Money-তে যান')}</span>
+                  </div>
+                  <div className="student-howto-step">
+                    <b className="student-howto-num">২.</b>
+                    <span>
+                      <a href="tel:01776997688">০১৭৭৬-৯৯৭৬৮৮</a>
+                      <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
+                        {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
+                      </button>
+                      <br />
+                      {t('নম্বরে টাকা পাঠান')}
+                    </span>
+                  </div>
+                  <div className="student-howto-step">
+                    <b className="student-howto-num">৩.</b>
+                    <span>{t('নিচে মাধ্যম ও ট্রানজেকশন আইডি দিন')}</span>
+                  </div>
+                  <div className="student-howto-step">
+                    <b className="student-howto-num">৪.</b>
+                    <span>{t('অ্যাডমিন যাচাই করে অনুমোদন করবেন')}</span>
+                  </div>
+                  <p className="student-howto-note">
+                    {t('একসাথে একাধিক মাসের ফি দেওয়া যাবে — বেছে নেওয়া ফিগুলোর মোট টাকা একবারে পাঠান।')}
+                  </p>
+                </div>
+                <div>
+                  <p>
+                    {t('নির্বাচিত:')} <b>{selectedMonths.map((ym) => monthLabelBn(ym)).join(', ')}</b> — {t('মোট')}{' '}
+                    <b>৳{toBn(selectedTotal)}</b>
+                  </p>
+                  <div>
+                    <label>{t('মাধ্যম')}</label>
+                    <div>
+                      <label style={{ marginRight: 16 }}>
+                        <input type="radio" checked={payMethod === 'বিকাশ'} onChange={() => setPayMethod('বিকাশ')} /> {t('বিকাশ')}
+                      </label>
+                      <label>
+                        <input type="radio" checked={payMethod === 'নগদ'} onChange={() => setPayMethod('নগদ')} /> {t('নগদ')}
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <label>{t('ট্রানজেকশন আইডি (TrxID)')}</label>
+                    <input value={payTrx} onChange={(e) => setPayTrx(e.target.value)} placeholder="TrxID" />
+                  </div>
+                  {payErr && <div className="err">{payErr}</div>}
+                  <button className="btn" disabled={payBusy} onClick={submitPay}>
+                    {payBusy ? t('জমা হচ্ছে…') : t('পেমেন্ট জমা দিন')}
+                  </button>
+                </div>
               </>
             )}
+          </>
+        )}
+        {payable.length === 0 && ledger.totalDue === 0 && (
+          <p className="student-paid-note">
+            {t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই, তাই এখন পেমেন্ট করা যাবে না। নতুন মাসের ফি এলে এখান থেকেই দিতে পারবেন।')}
+          </p>
+        )}
+        {payable.length === 0 && earliestDue && (
+          <p className="muted">{t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')}</p>
+        )}
+        {paidBlocks.length > 0 && (
+          <>
+            <h3 className="student-due-h">{t('পরিশোধিত মাসগুলো')}</h3>
+            <div className="student-paid-months">
+              {paidBlocks.map((b) => {
+                const pill = blockPill(b);
+                return (
+                  <div key={b.receiptNo} className={`student-paid-block${b.entries.length > 1 ? ' multi' : ''}`}>
+                    <div className="student-paid-block-head">
+                      <div style={{ minWidth: 0 }}>
+                        <b>{blockTitle(b)}</b>
+                        {pill && (
+                          <span className="student-due-picked" style={{ marginLeft: 8 }}>
+                            {pill}
+                          </span>
+                        )}
+                      </div>
+                      <b style={{ whiteSpace: 'nowrap' }}>
+                        {b.entries.length > 1 ? `${t('মোট')} ৳${toBn(b.total)}` : `৳${toBn(b.total)}`}
+                      </b>
+                    </div>
+                    {b.entries.length === 1 ? (
+                      <div className="student-paid-block-lines">
+                        {COMP_ORDER.filter((c) => (b.entries[0][c] || 0) > 0).map((c) => (
+                          <div key={c}>
+                            {t(compLabel(c))} ৳{toBn(b.entries[0][c])}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="student-paid-block-lines">
+                        {b.entries.map((e) => (
+                          <div key={e.month} className="student-paid-block-row">
+                            <span>
+                              {e.labelBn}
+                              {e.full ? '' : ' — ' + COMP_ORDER.filter((c) => (e[c] || 0) > 0).map((c) => t(compLabel(c))).join(' + ')}
+                            </span>
+                            <b>৳{toBn(e.total)}</b>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="student-paid-block-foot">
+                      <div className="student-paid-month-label">
+                        {b.date && <span>{t('পরিশোধ:')} {fmtDateBn(b.date)}</span>}
+                        <span>
+                          {t('রশিদ নং')} {toBn(b.receiptNo)}
+                        </span>
+                      </div>
+                      <Link href={`/receipt/${b.receiptNo}`} target="_blank" rel="noreferrer" className="student-receipt-btn">
+                        {t('রশিদ ডাউনলোড')}
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {hasMultiMonthBlock && (
+              <p className="student-paid-note" style={{ background: '#eef8f4', borderColor: '#bfe6cf', color: '#1f2937' }}>
+                {t('৩ মাসের একটাই রশিদ — যেকোনো মাসের পাশে নয়, পুরো ব্লকের একটাই রশিদ বোতাম।')}
+              </p>
+            )}
+          </>
+        )}
+        {monthStatusRows.length > 0 && (
+          <>
+            <h3 className="student-due-h">{t('মাসের অবস্থা')}</h3>
+            <div className="student-paid-months">
+              {monthStatusRows.map((m) => {
+                const remaining = COMP_ORDER.filter((c) => compRem(m, c) > 0);
+                return (
+                  <div key={m.month} className="student-paid-month">
+                    <div className="student-paid-month-label">
+                      <b>{m.labelBn}</b>
+                      {m.status === 'partly' && remaining.length > 0 && (
+                        <span>
+                          {remaining.map((c) => t(compLabel(c))).join(' ও ')} {t('বাকি')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="student-paid-month-amt">
+                      {m.status === 'paid' ? (
+                        <span className="student-due-picked">✓ {t('সম্পূর্ণ পরিশোধিত')}</span>
+                      ) : (
+                        <span className="student-status-partly">{t('আংশিক')}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </>
         )}
         {(data.pendingPayments || []).length > 0 && (
           <div style={{ marginTop: 16 }}>
             <h3>{t('অপেক্ষমাণ পেমেন্ট')}</h3>
-            {(data.pendingPayments || []).map((p: StudentPayment) => (
-              <p key={p.id} className="muted">
-                {monthLabelBn(p.month)} — ৳{toBn(p.amount)} ({p.method}, TrxID: {p.trxId}) • <b>{statusBn(p.status)}</b>
-              </p>
-            ))}
+            {(data.pendingPayments || []).map((p: StudentPayment) => {
+              const months = p.months && p.months.length ? p.months : [p.month];
+              const compText = p.components
+                ? months
+                    .map(
+                      (ym) =>
+                        monthLabelBn(ym) +
+                        (p.components && p.components[ym]
+                          ? ' (' + p.components[ym].map((c) => t(compLabel(c))).join(', ') + ')'
+                          : ''),
+                    )
+                    .join(', ')
+                : months.map((ym) => monthLabelBn(ym)).join(', ');
+              return (
+                <p key={p.id} className="muted">
+                  {compText} — ৳{toBn(p.amount)} ({p.method}, TrxID: {p.trxId}) • <b>{statusBn(p.status)}</b>
+                </p>
+              );
+            })}
           </div>
         )}
       </section>)}

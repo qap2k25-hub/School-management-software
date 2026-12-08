@@ -19,7 +19,8 @@ import { PrismaClient } from '@prisma/client';
 import {
   s, num, intNum, pad2, pad4, toBn, todayDhaka, nowDhaka, currentMonthStr,
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
-  classLabelBn, normalizeClass, isTuitionHead, methodEn, methodBn,
+  classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
+  isCoachingProgram, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
   transliterateBn, amountInWords, GLOBAL_PERIOD_TIMES, DEFAULT_FEES, MONTHS_BN, CLASS_ORDER,
 } from '../lib/helpers';
 import type { PaymentLike, StudentLike } from '../lib/serializers';
@@ -29,6 +30,12 @@ export async function getSettingsMap(prisma: PrismaClient): Promise<Record<strin
   const map: Record<string, string> = {};
   rows.forEach((r) => { map[r.key] = r.value; });
   return map;
+}
+
+// Active monthly discounts (2026-12-08) — the rows buildLedger needs.
+export async function getActiveDiscounts(prisma: PrismaClient): Promise<DiscountLike[]> {
+  const rows = await prisma.monthlyDiscount.findMany({ where: { active: true } });
+  return rows.map((r) => ({ month: r.month, className: r.className, feeType: r.feeType, percent: r.percent, active: r.active }));
 }
 
 export async function getRoutineMeta(prisma: PrismaClient): Promise<Record<string, string>> {
@@ -48,6 +55,112 @@ export function feeSetupMap(feeSetupRows: { className: string; monthlyFee: numbe
   return map;
 }
 
+export type FeeSetupFull = { className: string; monthlyFee: number; examFee: number; sheetFee: number };
+
+// Full per-class fee setup: monthly tuition + monthly exam fee + monthly
+// sheet fee. Exam/sheet default to ৳0 — the feature is dormant until the
+// admin sets amounts (see the 2026-12-08 exam+sheet fee feature).
+export function feeSetupFullMap(
+  feeSetupRows: { className: string; monthlyFee: number; examFee?: number; sheetFee?: number }[],
+): Record<string, { monthlyFee: number; examFee: number; sheetFee: number }> {
+  const map: Record<string, { monthlyFee: number; examFee: number; sheetFee: number }> = {};
+  Object.keys(DEFAULT_FEES).forEach((c) => { map[c] = { monthlyFee: DEFAULT_FEES[c], examFee: 0, sheetFee: 0 }; });
+  (feeSetupRows || []).forEach((r) => {
+    const cls = normalizeClass(r.className);
+    if (cls) {
+      map[cls] = {
+        monthlyFee: num(r.monthlyFee) || DEFAULT_FEES[cls] || 0,
+        examFee: Math.max(0, Math.round(num(r.examFee))),
+        sheetFee: Math.max(0, Math.round(num(r.sheetFee))),
+      };
+    }
+  });
+  return map;
+}
+
+export type DiscountLike = { month: string; className: string; feeType: string; percent: number; active?: boolean };
+
+// Discount percent for one fee component of one month + class: an
+// exact-class active row wins over an 'ALL' row; feeType 'all' covers
+// every component. 0 when no discount applies.
+export function discountPercentFor(
+  discounts: DiscountLike[], month: string, className: string, feeType: 'tuition' | 'exam' | 'sheet',
+): number {
+  let pct = 0;
+  let foundExact = false;
+  (discounts || []).forEach((d) => {
+    if (d.active === false) return;
+    if (s(d.month) !== month) return;
+    if (d.feeType !== feeType && d.feeType !== 'all') return;
+    const p = Math.max(0, Math.min(100, Math.round(num(d.percent))));
+    if (s(d.className) === className) { pct = p; foundExact = true; }
+    else if (s(d.className) === 'ALL' && !foundExact) { pct = p; }
+  });
+  return pct;
+}
+
+export type MonthFees = {
+  tuition: number; exam: number; sheet: number; total: number;
+  isCoaching: boolean;
+  discountPct: { tuition: number; exam: number; sheet: number };
+};
+
+// Expected fee components for ONE month, after admission-month proration
+// and monthly discounts. The admission month's TUITION is the pro-rated
+// admissionMonthFee; exam/sheet are full from the admission month onward.
+// Exam/sheet apply ONLY to coaching-division students (program
+// 'Adarsha Coaching', or empty = legacy coaching student); other
+// divisions pay tuition only. Per-student overrides win over the class
+// setup; waived means the student never pays that fee.
+export function resolveMonthFees(
+  student: StudentLike,
+  classFees: { monthlyFee: number; examFee: number; sheetFee: number },
+  discounts: DiscountLike[],
+  month: string,
+): MonthFees {
+  const isCoaching = isCoachingProgram(student.program);
+  const admissionMonth = s(student.admissionDate) ? String(student.admissionDate).substring(0, 7) : '';
+  const monthlyFee = student.monthlyFee || classFees.monthlyFee || 0;
+  const tuitionBase = month === admissionMonth && student.admissionMonthFee != null
+    ? (student.admissionMonthFee as number)
+    : monthlyFee;
+  const pctT = discountPercentFor(discounts, month, student.className, 'tuition');
+  const pctE = discountPercentFor(discounts, month, student.className, 'exam');
+  const pctS = discountPercentFor(discounts, month, student.className, 'sheet');
+  const tuition = Math.max(0, Math.round(tuitionBase * (1 - pctT / 100)));
+  let exam = 0;
+  let sheet = 0;
+  if (isCoaching) {
+    const examBase = student.examFeeWaived ? 0
+      : (student.examFeeOverride != null ? (student.examFeeOverride as number) : classFees.examFee);
+    const sheetBase = student.sheetFeeWaived ? 0
+      : (student.sheetFeeOverride != null ? (student.sheetFeeOverride as number) : classFees.sheetFee);
+    exam = Math.max(0, Math.round(examBase * (1 - pctE / 100)));
+    sheet = Math.max(0, Math.round(sheetBase * (1 - pctS / 100)));
+  }
+  return { tuition, exam, sheet, total: tuition + exam + sheet, isCoaching, discountPct: { tuition: pctT, exam: pctE, sheet: pctS } };
+}
+
+export type PaidComponents = { tuition: number; exam: number; sheet: number };
+
+// What a student actually paid per component, per month — from Payment
+// rows whose head is one of the three monthly components. Ad-hoc other
+// heads (ভর্তি ফি, জরিমানা, …) never count toward a month's due.
+export function paidComponentsByMonth(payments: PaymentLike[], studentName: string, roll: string): Record<string, PaidComponents> {
+  const map: Record<string, PaidComponents> = {};
+  (payments || []).forEach((p) => {
+    if (p.status === 'বাতিল' || p.void) return;
+    if (!isFeeComponentHead(p.head)) return;
+    if (s(p.studentName) === s(studentName) && s(p.roll) === s(roll)) {
+      const m = map[p.month] || (map[p.month] = { tuition: 0, exam: 0, sheet: 0 });
+      if (isTuitionHead(p.head)) m.tuition += p.amount;
+      else if (isExamHead(p.head)) m.exam += p.amount;
+      else if (isSheetHead(p.head)) m.sheet += p.amount;
+    }
+  });
+  return map;
+}
+
 // ---- Pro-rated admission-month fee (user rule, 2026-12-07) ----
 // Admitted 1st–10th of the month → full monthly fee. 11th–20th → 30%
 // less (pay 70%); full fee from the next month onward. 21st or later →
@@ -59,6 +172,31 @@ export function proratedAdmissionFee(monthlyFee: number, day: number): { fee: nu
   if (day >= 21) return { fee: 0, rule: 'office' };
   if (day >= 11) return { fee: Math.round(monthlyFee * 0.7), rule: 'reduced' };
   return { fee: monthlyFee, rule: 'full' };
+}
+
+export type PaidReceipt = { receiptNo: string; date: string; tuition: number; exam: number; sheet: number };
+
+// Which receipts paid which components of which month — from Payment
+// rows. One month split across two payments appears under two receipt
+// numbers; the student dashboard groups its paid list BY receipt.
+export function paidReceiptsByMonth(payments: PaymentLike[], studentName: string, roll: string): Record<string, PaidReceipt[]> {
+  const map: Record<string, Record<string, PaidReceipt>> = {};
+  (payments || []).forEach((p) => {
+    if (p.status === 'বাতিল' || p.void) return;
+    if (!isFeeComponentHead(p.head)) return;
+    if (s(p.studentName) === s(studentName) && s(p.roll) === s(roll)) {
+      const byReceipt = map[p.month] || (map[p.month] = {});
+      const r = byReceipt[s(p.receiptNo)] || (byReceipt[s(p.receiptNo)] = { receiptNo: s(p.receiptNo), date: s(p.date), tuition: 0, exam: 0, sheet: 0 });
+      if (isTuitionHead(p.head)) r.tuition += p.amount;
+      else if (isExamHead(p.head)) r.exam += p.amount;
+      else if (isSheetHead(p.head)) r.sheet += p.amount;
+    }
+  });
+  const out: Record<string, PaidReceipt[]> = {};
+  Object.keys(map).forEach((m) => {
+    out[m] = Object.values(map[m]).sort((a, b) => s(a.date).localeCompare(s(b.date)) || s(a.receiptNo).localeCompare(s(b.receiptNo)));
+  });
+  return out;
 }
 
 export function paidByMonth(payments: PaymentLike[], studentName: string, roll: string): Record<string, number> {
@@ -77,31 +215,57 @@ export type LedgerMonth = {
   month: string; labelBn: string; labelEn: string; paid: number;
   due: number; status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
   hasCollect: boolean;
+  // Three-component breakdown (2026-12-08 exam+sheet fee feature):
+  // expected amounts after discounts, and what was paid per component.
+  tuition: number; exam: number; sheet: number;
+  paidTuition: number; paidExam: number; paidSheet: number;
+  discountPct: { tuition: number; exam: number; sheet: number };
+  isCoaching: boolean;
+  // Receipts that paid this month, per component (2026-12-08): a month
+  // split across two payments lists two receipts here.
+  receipts: PaidReceipt[];
 };
 export type Ledger = {
   admissionMonth: string; monthlyFee: number; months: LedgerMonth[];
   paidThrough: string; totalDue: number;
+  isCoaching: boolean; examFee: number; sheetFee: number;
 };
 
 // 12-month ledger for one student. Dues count only from the admission month
 // through the current running month. A Paid month has NO collect option.
+// Each month's expected amount is tuition + exam + sheet (coaching only,
+// after overrides and monthly discounts); a component's overpayment never
+// offsets another component's due — due is the sum of the per-component
+// remainders. The `discounts` list is the active MonthlyDiscount rows.
 export function buildLedger(
   student: StudentLike,
   payments: PaymentLike[],
-  feeSetupRows: { className: string; monthlyFee: number }[],
+  feeSetupRows: { className: string; monthlyFee: number; examFee?: number; sheetFee?: number }[],
+  discounts: DiscountLike[] = [],
 ): Ledger {
   const year = currentYearStr();
   const curMonth = currentMonthStr();
   const admissionMonth = s(student.admissionDate) ? String(student.admissionDate).substring(0, 7) : year + '-01';
-  const fees = feeSetupMap(feeSetupRows);
-  const monthlyFee = student.monthlyFee || fees[student.className] || DEFAULT_FEES[student.className] || 0;
-  const paidMap = paidByMonth(payments, student.name, student.roll);
+  const fees = feeSetupFullMap(feeSetupRows);
+  const classFees = fees[student.className] || { monthlyFee: DEFAULT_FEES[student.className] || 0, examFee: 0, sheetFee: 0 };
+  const monthlyFee = student.monthlyFee || classFees.monthlyFee || 0;
+  const isCoaching = isCoachingProgram(student.program);
+  const paidMap = paidComponentsByMonth(payments, student.name, student.roll);
+  const receiptsMap = paidReceiptsByMonth(payments, student.name, student.roll);
   const months: LedgerMonth[] = [];
   let totalDue = 0;
   for (let m = 1; m <= 12; m++) {
     const ym = year + '-' + pad2(m);
-    const paid = paidMap[ym] || 0;
-    const entry: LedgerMonth = { month: ym, labelBn: monthLabelBn(ym), labelEn: monthLabelEn(ym), paid, due: 0, status: 'upcoming', hasCollect: false };
+    const paidC = paidMap[ym] || { tuition: 0, exam: 0, sheet: 0 };
+    const paid = paidC.tuition + paidC.exam + paidC.sheet;
+    const f = resolveMonthFees(student, classFees, discounts, ym);
+    const entry: LedgerMonth = {
+      month: ym, labelBn: monthLabelBn(ym), labelEn: monthLabelEn(ym), paid, due: 0, status: 'upcoming', hasCollect: false,
+      tuition: f.tuition, exam: f.exam, sheet: f.sheet,
+      paidTuition: paidC.tuition, paidExam: paidC.exam, paidSheet: paidC.sheet,
+      discountPct: f.discountPct, isCoaching,
+      receipts: receiptsMap[ym] || [],
+    };
     if (ym < admissionMonth) { entry.status = 'not-admitted'; entry.hasCollect = false; }
     else if (ym > curMonth) { entry.status = 'upcoming'; entry.due = 0; entry.hasCollect = true; }
     else {
@@ -113,10 +277,15 @@ export function buildLedger(
       // paid. Other months, and students without a set value, behave
       // exactly as before.
       const prorated = ym === admissionMonth && student.admissionMonthFee != null;
-      const expected = prorated ? (student.admissionMonthFee as number) : monthlyFee;
-      if (paid >= expected && (expected > 0 || prorated)) { entry.status = 'paid'; entry.due = 0; entry.hasCollect = false; }
-      else if (paid > 0) { entry.status = 'partly'; entry.due = expected - paid; entry.hasCollect = true; totalDue += entry.due; }
-      else { entry.status = 'due'; entry.due = expected; entry.hasCollect = true; totalDue += expected; }
+      const expected = f.total;
+      // Per-component remainders: an overpayment on one component (e.g.
+      // an old ad-hoc exam-fee payment) never cancels another's due.
+      const due = Math.max(0, f.tuition - paidC.tuition)
+        + Math.max(0, f.exam - paidC.exam)
+        + Math.max(0, f.sheet - paidC.sheet);
+      if (due === 0 && (expected > 0 || prorated)) { entry.status = 'paid'; entry.due = 0; entry.hasCollect = false; }
+      else if (paid > 0) { entry.status = 'partly'; entry.due = due; entry.hasCollect = true; totalDue += due; }
+      else { entry.status = 'due'; entry.due = due; entry.hasCollect = true; totalDue += due; }
     }
     months.push(entry);
   }
@@ -125,7 +294,7 @@ export function buildLedger(
     if (months[i].status === 'paid') through = months[i].month;
     else if (months[i].month >= admissionMonth && months[i].month <= curMonth) break;
   }
-  return { admissionMonth, monthlyFee, months, paidThrough: through, totalDue };
+  return { admissionMonth, monthlyFee, months, paidThrough: through, totalDue, isCoaching, examFee: classFees.examFee, sheetFee: classFees.sheetFee };
 }
 
 export type ReceiptLine = { month: string; head: string; amount: number };
@@ -162,7 +331,10 @@ export function buildReceiptObject(
     lines: lines.map((l) => ({
       month: l.month, monthEn: monthLabelEn(l.month), monthBn: monthLabelBn(l.month),
       head: l.head,
-      description: isTuitionHead(l.head) ? 'Monthly Tuition Fee' : l.head,
+      description: isTuitionHead(l.head) ? 'Monthly Tuition Fee'
+        : l.head === EXAM_HEAD ? 'Exam Fee'
+        : l.head === SHEET_HEAD ? 'Sheet Fee'
+        : l.head,
       amount: num(l.amount),
     })),
     total,
@@ -350,6 +522,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string) {
   const feeSetupRows = await prisma.feeSetup.findMany();
   const fees = feeSetupMap(feeSetupRows);
   let expected = 0, collected = 0, paidCount = 0, dueCount = 0, totalDueAmount = 0;
+  const discounts = await prisma.monthlyDiscount.findMany({ where: { active: true } });
   const paidStudentsThisMonth: Record<string, boolean> = {};
   payments.forEach((p) => {
     if (p.month === m && isTuitionHead(p.head)) { collected += p.amount; paidStudentsThisMonth[p.studentName + '|' + p.roll] = true; }
@@ -357,7 +530,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string) {
   const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; paidThrough: string }[] = [];
   for (const st of active) {
     const fee = st.monthlyFee || fees[st.className] || DEFAULT_FEES[st.className] || 0;
-    const ledger = buildLedger(st, payments, feeSetupRows);
+    const ledger = buildLedger(st, payments, feeSetupRows, discounts);
     expected += fee;
     totalDueAmount += ledger.totalDue;
     if (paidStudentsThisMonth[st.name + '|' + st.roll]) paidCount++;

@@ -19,6 +19,12 @@ interface StudentForm {
   monthlyFee: number | string;
   admissionDate: string;
   admissionMonthFee: number | ''; // pro-rated fee owed for the admission month only ('' = not set → full monthly fee)
+  // Per-student fee overrides (2026-12-08): '' = class default; waived =
+  // the student never pays that fee (coaching exam/sheet fees only).
+  examFeeOverride: number | '';
+  examFeeWaived: boolean;
+  sheetFeeOverride: number | '';
+  sheetFeeWaived: boolean;
   status: string;
   division: string;
   program: string;
@@ -64,6 +70,10 @@ const empty: StudentForm = {
   monthlyFee: 500,
   admissionDate: todayStr(),
   admissionMonthFee: 500,
+  examFeeOverride: '',
+  examFeeWaived: false,
+  sheetFeeOverride: '',
+  sheetFeeWaived: false,
   status: 'সক্রিয়',
   division: '', // 5–8 has no division; the admin picks Science/Arts for 9–10
   program: 'Adarsha Coaching',
@@ -117,6 +127,17 @@ function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+// Admin student list (2026-12-08, approved mockup v3): each row shows the
+// student's circular profile photo ABOVE the ID. No uploaded photo → the
+// initial letter on a deterministic colour (same palette as the mockup).
+const AVATAR_COLORS = ['#087868', '#0b3d5c', '#2563eb', '#7c3aed', '#d97706', '#db2777', '#16a34a'];
+const avatarColor = (s: Student) => {
+  const key = s.uniqueId || s.name || '';
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+};
 
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
@@ -173,6 +194,8 @@ function StudentsPageInner() {
       monthlyFee: Number(form.monthlyFee),
       roll: String(form.roll),
       admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
+      examFeeOverride: form.examFeeOverride === '' ? null : Number(form.examFeeOverride),
+      sheetFeeOverride: form.sheetFeeOverride === '' ? null : Number(form.sheetFeeOverride),
     };
     const r = editRow
       ? await api.put<{ row: number; uniqueId?: string }>('/api/students/' + editRow, body)
@@ -375,6 +398,68 @@ function StudentsPageInner() {
               </div>
             </div>
           </div>
+          {/* Per-student fee overrides (2026-12-08, mockup v3): the class
+              setup stays the default; a student may pay a different exam /
+              sheet fee, or be waived. Only coaching-division students pay
+              exam/sheet fees, so this applies to them. */}
+          <div className="panel" style={{ marginTop: 4 }}>
+            <h3 style={{ margin: '0 0 4px' }}>{t('ফি ব্যতিক্রম (ছাত্রভিত্তিক)')}</h3>
+            <p className="muted" style={{ margin: '0 0 10px' }}>
+              {t('শ্রেণির ফি সেটআপই ডিফল্ট থাকবে — শুধু এই ছাত্রের জন্য ব্যতিক্রম থাকলে এখানে দিন। শুধুমাত্র আদর্শ কোচিং বিভাগের ছাত্রদের জন্য প্রযোজ্য।')}
+            </p>
+            <div className="row">
+              <div>
+                <label>{t('পরীক্ষার ফি')}</label>
+                <select
+                  value={form.examFeeWaived ? 'waived' : form.examFeeOverride === '' ? 'default' : 'custom'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'waived') setForm({ ...form, examFeeWaived: true, examFeeOverride: '' });
+                    else if (v === 'default') setForm({ ...form, examFeeWaived: false, examFeeOverride: '' });
+                    else setForm({ ...form, examFeeWaived: false });
+                  }}
+                >
+                  <option value="default">{t('ডিফল্ট (শ্রেণির সেটআপ)')}</option>
+                  <option value="waived">{t('মওকুফ (দিতে হবে না)')}</option>
+                  <option value="custom">{t('নিজের অংক')}</option>
+                </select>
+                {!form.examFeeWaived && form.examFeeOverride !== '' && (
+                  <input
+                    type="number"
+                    value={form.examFeeOverride}
+                    onChange={(e) => setForm({ ...form, examFeeOverride: e.target.value === '' ? '' : Number(e.target.value) })}
+                    placeholder={t('টাকার অংক')}
+                    style={{ marginTop: 6 }}
+                  />
+                )}
+              </div>
+              <div>
+                <label>{t('শীট ফি')}</label>
+                <select
+                  value={form.sheetFeeWaived ? 'waived' : form.sheetFeeOverride === '' ? 'default' : 'custom'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'waived') setForm({ ...form, sheetFeeWaived: true, sheetFeeOverride: '' });
+                    else if (v === 'default') setForm({ ...form, sheetFeeWaived: false, sheetFeeOverride: '' });
+                    else setForm({ ...form, sheetFeeWaived: false });
+                  }}
+                >
+                  <option value="default">{t('ডিফল্ট (শ্রেণির সেটআপ)')}</option>
+                  <option value="waived">{t('মওকুফ (দিতে হবে না)')}</option>
+                  <option value="custom">{t('নিজের অংক')}</option>
+                </select>
+                {!form.sheetFeeWaived && form.sheetFeeOverride !== '' && (
+                  <input
+                    type="number"
+                    value={form.sheetFeeOverride}
+                    onChange={(e) => setForm({ ...form, sheetFeeOverride: e.target.value === '' ? '' : Number(e.target.value) })}
+                    placeholder={t('টাকার অংক')}
+                    style={{ marginTop: 6 }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
           <div className="row">
             <div>
               <label>{t('বিভাগ')}</label>
@@ -550,8 +635,23 @@ function StudentsPageInner() {
           <tbody>
             {shown.map((s) => (
               <tr key={s.row}>
-                <td>{s.uniqueId}</td>
-                <td>{s.name}</td>
+                <td>
+                  <span className="student-list-photo">
+                    {s.photo ? (
+                      <img src={s.photo} alt="" />
+                    ) : (
+                      <span className="student-list-initial" style={{ background: avatarColor(s) }}>
+                        {s.name ? s.name.charAt(0) : '?'}
+                      </span>
+                    )}
+                  </span>
+                  <span className="student-list-id">{s.uniqueId}</span>
+                </td>
+                <td>
+                  <Link className="student-list-name" href={`/students/${s.row}/profile`}>
+                    {s.name} <span aria-hidden="true">›</span>
+                  </Link>
+                </td>
                 <td>
                   {s.className} ({classBn(s.className)})
                 </td>
@@ -566,7 +666,7 @@ function StudentsPageInner() {
                   <button
                     className="btn small secondary"
                     onClick={() => {
-                      setForm({ ...empty, ...s, monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '' });
+                      setForm({ ...empty, ...s, monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '', examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '' });
                       setEditRow(s.row);
                     }}
                   >

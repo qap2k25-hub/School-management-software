@@ -50,6 +50,8 @@ export default function SettingsPage() {
       monthlyFee: Number(row.monthlyFee),
       admissionFee: Number(row.admissionFee || 0),
       otherFee: Number(row.otherFee || 0),
+      examFee: Number(row.examFee || 0),
+      sheetFee: Number(row.sheetFee || 0),
     });
     if (!r.ok) {
       setErr(r.error);
@@ -154,11 +156,15 @@ export default function SettingsPage() {
       </div>
       <div className="panel">
         <h2>{t('ফি সেটআপ (মাসিক টিউশন ফি)')}</h2>
+        <p className="muted">{t('পরীক্ষার ফি ও শীট ফি শুধুমাত্র আদর্শ কোচিং বিভাগের ছাত্রদের জন্য প্রতি মাসে যোগ হয়। ৳০ থাকলে ওই ফি ধরা হয় না।')}</p>
+        <div style={{ overflowX: 'auto' }}>
         <table>
           <thead>
             <tr>
               <th>{t('শ্রেণি')}</th>
               <th>{t('মাসিক ফি')}</th>
+              <th>{t('পরীক্ষার ফি')}</th>
+              <th>{t('শীট ফি')}</th>
               <th>{t('ভর্তি ফি')}</th>
               <th>{t('অন্যান্য')}</th>
               <th></th>
@@ -173,6 +179,20 @@ export default function SettingsPage() {
                     type="number"
                     value={f.monthlyFee}
                     onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, monthlyFee: Number(e.target.value) } : x)))}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    value={f.examFee || 0}
+                    onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, examFee: Number(e.target.value) } : x)))}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    value={f.sheetFee || 0}
+                    onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, sheetFee: Number(e.target.value) } : x)))}
                   />
                 </td>
                 <td>
@@ -198,6 +218,7 @@ export default function SettingsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
       <div className="panel">
         <h2>{t('শ্রেণি তালিকা')}</h2>

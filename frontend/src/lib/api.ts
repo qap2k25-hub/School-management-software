@@ -253,7 +253,7 @@ export const api = {
   studentLogout: () => call<{ ok: boolean }>('/api/public/student/logout', { method: 'POST', body: '{}' }),
   studentMe: () => call<{ student: Student }>('/api/student/me'),
   studentLedger: () => call<StudentLedgerData>('/api/student/ledger'),
-  studentPay: (body: { month: string; amount: number; method: string; trxId: string }) =>
+  studentPay: (body: { month: string; months?: string[]; components?: Record<string, FeeComponentKey[]>; amount: number; method: string; trxId: string }) =>
     call<{ payment: StudentPayment }>('/api/student/payments', { method: 'POST', body: JSON.stringify(body) }),
   studentProfile: (body: { photo?: string; mobile?: string }) =>
     call<{ student: Student; passwordChanged: boolean }>('/api/student/profile', { method: 'POST', body: JSON.stringify(body) }),
@@ -274,9 +274,16 @@ export const api = {
   listStudentPayments: (status?: string) =>
     call<StudentPaymentAdmin[]>(status ? `/api/admin/student-payments?status=${encodeURIComponent(status)}` : '/api/admin/student-payments'),
   approveStudentPayment: (id: number) =>
-    call<{ receiptNo: string; payment: StudentPayment }>(`/api/admin/student-payments/${id}/approve`, { method: 'POST', body: '{}' }),
+    call<{ receiptNo: string; receiptNos: string[]; payment: StudentPayment }>(`/api/admin/student-payments/${id}/approve`, { method: 'POST', body: '{}' }),
   rejectStudentPayment: (id: number) =>
     call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
+
+  // ---- Monthly fee discounts (admin, Super Admin only) ----
+  listFeeDiscounts: () => call<MonthlyDiscount[]>('/api/fee-discounts'),
+  saveFeeDiscount: (body: { month: string; className: string; feeType: string; percent: number }) =>
+    call<MonthlyDiscount>('/api/fee-discounts', { method: 'POST', body: JSON.stringify(body) }),
+  deleteFeeDiscount: (id: number) =>
+    call<{ deleted: boolean }>(`/api/fee-discounts/${id}`, { method: 'DELETE' }),
 
   // ---- Student class chat + push notifications ----
   // Per-class group chat (room = the student's own className). Polling is
@@ -400,6 +407,12 @@ export interface Student {
   photo: string;
   admissionId: number | null;
   admissionMonthFee: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
+  // Per-student fee overrides (2026-12-08): null override = class
+  // default; waived = the student never pays that fee.
+  examFeeOverride: number | null;
+  examFeeWaived: boolean;
+  sheetFeeOverride: number | null;
+  sheetFeeWaived: boolean;
 }
 
 export interface Teacher {
@@ -1175,6 +1188,20 @@ export interface LedgerMonth {
   due: number;
   status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
   hasCollect: boolean;
+  // Three-component breakdown (2026-12-08 exam+sheet fee feature):
+  // expected amounts after discounts, and what was paid per component.
+  // Older backends omit these — the UI falls back to tuition-only.
+  tuition?: number;
+  exam?: number;
+  sheet?: number;
+  paidTuition?: number;
+  paidExam?: number;
+  paidSheet?: number;
+  discountPct?: { tuition: number; exam: number; sheet: number };
+  isCoaching?: boolean;
+  // Receipts that paid this month, per component — a month split across
+  // two payments lists two receipts here (paid list groups BY receipt).
+  receipts?: { receiptNo: string; date: string; tuition: number; exam: number; sheet: number }[];
 }
 
 export interface LedgerData {
@@ -1183,6 +1210,9 @@ export interface LedgerData {
   paidThrough: string;
   totalDue: number;
   months: LedgerMonth[];
+  isCoaching?: boolean;
+  examFee?: number;
+  sheetFee?: number;
 }
 
 export interface StudentDetailData {
@@ -1196,10 +1226,16 @@ export interface StudentDetailData {
 // ---- Student login + dashboard (2026-12-07) ----
 // An online fee payment submitted by a student: PENDING until the admin
 // approves it from /student-payments (which creates the real Payment row).
+// `months` is the full covered-month list (one request = one TrxID = one
+// combined receipt); `components` is the month → component-key map, or
+// null = all due components of the covered months (legacy/full payment).
+export type FeeComponentKey = 'tuition' | 'exam' | 'sheet';
 export interface StudentPayment {
   id: number;
   studentId: number;
   month: string;
+  months?: string[];
+  components?: Record<string, FeeComponentKey[]> | null;
   amount: number;
   method: string;
   trxId: string;
@@ -1214,6 +1250,17 @@ export interface StudentPaymentAdmin extends StudentPayment {
   className: string;
   uniqueId: string;
   mobile: string;
+  // Per-month breakdown (current remaining due + which components this
+  // request covers): `selected` null = all due components.
+  monthBreakdown?: {
+    month: string;
+    due: number;
+    status: string;
+    tuitionDue: number;
+    examDue: number;
+    sheetDue: number;
+    selected: FeeComponentKey[] | null;
+  }[];
 }
 
 export interface StudentLedgerData {
@@ -1363,6 +1410,20 @@ export interface FeeSetupRow {
   admissionFee: number;
   otherFee: number;
   note: string;
+  // Monthly exam + sheet fees (2026-12-08, coaching only; ৳0 = unset).
+  examFee?: number;
+  sheetFee?: number;
+}
+
+// Monthly special discount (2026-12-08): one month + one class
+// ('ALL' = every class) + one fee type + a percent. That month only.
+export interface MonthlyDiscount {
+  id: number;
+  month: string;
+  className: string;
+  feeType: 'tuition' | 'exam' | 'sheet' | 'all';
+  percent: number;
+  active: boolean;
 }
 
 export interface ReportData {

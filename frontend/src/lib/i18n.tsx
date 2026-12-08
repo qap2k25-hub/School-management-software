@@ -523,6 +523,22 @@ const EN: Record<string, string> = {
   'বন্ধ করুন': 'Close',
   'নোটিশের শিরোনাম দিন।': 'Please enter the notice title.',
   'এখান থেকে নোটিশ দিলে তা প্রথম পাতার নোটিশ বোর্ডে দেখাবে। প্রতিটা নোটিশের জন্য আলাদা করে ঠিক করা যায় সেটা ডাউনলোড করা যাবে কি না।': 'Notices added here appear on the front page notice board. For each notice you can separately set whether it can be downloaded.',
+  // Admin student profile (2026-12-08) + receipt PDF download (2026-12-08)
+  'ছাত্রের প্রোফাইল': 'Student Profile',
+  'ছাত্রের তথ্য': 'Student Information',
+  'লগইন তথ্য': 'Login Information',
+  'ছবি ও মোবাইল বদলাতে ছাত্র তালিকায় গিয়ে সম্পাদনা করুন।': 'To change the photo or mobile, edit the student from the student list.',
+  'ছাত্র তালিকায় যান': 'Go to student list',
+  'স্টুডেন্ট আইডি:': 'Student ID:',
+  'পাসওয়ার্ড:': 'Password:',
+  'অভিভাবকের মোবাইল নম্বর': 'Guardian mobile number',
+  'মোবাইল ২:': 'Mobile 2:',
+  'মোবাইল ৩:': 'Mobile 3:',
+  'ছাত্র /student/login পাতায় এই আইডি ও অভিভাবকের মোবাইল নম্বর দিয়ে লগইন করে।': 'The student logs in at /student/login with this ID and the guardian mobile number.',
+  'ডাউনলোড হচ্ছে…': 'Downloading…',
+  'PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।': 'Could not download the PDF. Please try again.',
+  'PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves only the Student Copy as a PDF (A5 landscape).',
+  'PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves both copies as a PDF (A5 landscape).',
 };
 
 export function translate(s: string, lang: Lang): string {

@@ -68,6 +68,15 @@ model Student {
   // so a 70% payment shows as fully paid, not as a part-payment with 30%
   // still due. Later months always use the full monthlyFee.
   admissionMonthFee Int?
+  // Per-student fee overrides (2026-12-08, exam+sheet fee feature): the
+  // class-level FeeSetup is the default, but individual students may have
+  // exceptions. Null override = class default; waived = the student never
+  // pays that fee (0). Monthly-fee override uses the existing monthlyFee
+  // field (0 = class default — buildLedger falls back to the class fee).
+  examFeeOverride  Int?
+  examFeeWaived    Boolean @default(false)
+  sheetFeeOverride Int?
+  sheetFeeWaived   Boolean @default(false)
   // Student-login password hash (2026-12-07): the login password is the
   // guardian's mobile (Student.mobile). Empty for students created before
   // this feature — the login route backfills it on the first successful
@@ -190,9 +199,34 @@ model FeeSetup {
   monthlyFee   Int      @default(0)
   admissionFee Int      @default(0)
   otherFee     Int      @default(0)
+  // Monthly exam + sheet fees (2026-12-08): coaching-division students
+  // only, every month, on top of the monthly tuition fee. Default ৳0 —
+  // the feature is dormant until the admin sets amounts.
+  examFee      Int      @default(0)
+  sheetFee     Int      @default(0)
   note         String   @default("")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+// Monthly special discount (2026-12-08, exam+sheet fee feature): e.g.
+// "এ মাসে টিউশন ফি ২০% মওকুফ সবার জন্য". Applies to ONE month only,
+// to one fee type (tuition | exam | sheet | all) of one class — or ALL
+// classes when className is 'ALL'. An exact-class row wins over an 'ALL'
+// row for the same month + fee type. The admin manages these from
+// /fee-discounts; inactive rows are kept for history, not applied.
+model MonthlyDiscount {
+  id        Int      @id @default(autoincrement())
+  month     String // "YYYY-MM"
+  className String // 'Five' .. 'Ten' | 'ALL'
+  feeType   String // 'tuition' | 'exam' | 'sheet' | 'all'
+  percent   Int      @default(0) // 0–100
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([month, className, feeType])
+  @@index([month])
 }
 
 model Subject {
@@ -642,7 +676,17 @@ model StudentPayment {
   id        Int      @id @default(autoincrement())
   studentId Int
   student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  month     String // "YYYY-MM"
+  month     String // "YYYY-MM" — the first month of the request
+  // Multi-month payment (2026-12-08): comma-separated "YYYY-MM" list of
+  // ALL months the request covers. '' = single-month request (month only).
+  // One request = one TrxID = one combined receipt on approval.
+  months    String   @default("")
+  // Partial payment per component (2026-12-08): JSON map month →
+  // component keys covered by this request, e.g.
+  // {"2026-10":["tuition"],"2026-11":["tuition","exam"]}.
+  // '' = all due components of the covered months (legacy / full
+  // payment). A component already paid can never be selected again.
+  components String  @default("")
   amount    Int      @default(0)
   method    String   @default("") // 'বিকাশ' | 'নগদ'
   trxId     String   @default("")
