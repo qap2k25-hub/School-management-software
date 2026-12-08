@@ -22,6 +22,20 @@ export default function Ledger({ ledger, onCollect, collectLabel }: { ledger: Le
             <div className="muted">
               {t('পরিশোধ:')} ৳{toBn(m.paid || 0)} • {t('বকেয়া:')} ৳{toBn(m.due || 0)}
             </div>
+            {/* Three-component breakdown (2026-12-08): expected amounts
+                after discounts; ✓ = that component fully paid. Only when
+                the backend sends the breakdown (older backends omit it). */}
+            {m.tuition !== undefined && (() => {
+              const parts: string[] = [];
+              const pct = m.discountPct || { tuition: 0, exam: 0, sheet: 0 };
+              const tag = (p: number) => (p > 0 ? ' (' + toBn(p) + '% ' + t('ছাড়') + ')' : '');
+              const done = (exp: number, paid: number) => (exp > 0 && paid >= exp ? ' ✓' : '');
+              if ((m.tuition || 0) > 0) parts.push(t('মাসিক ফি') + ' ৳' + toBn(m.tuition || 0) + tag(pct.tuition) + done(m.tuition || 0, m.paidTuition || 0));
+              if ((m.exam || 0) > 0) parts.push(t('পরীক্ষার ফি') + ' ৳' + toBn(m.exam || 0) + tag(pct.exam) + done(m.exam || 0, m.paidExam || 0));
+              if ((m.sheet || 0) > 0) parts.push(t('শীট ফি') + ' ৳' + toBn(m.sheet || 0) + tag(pct.sheet) + done(m.sheet || 0, m.paidSheet || 0));
+              if (!parts.length) return null;
+              return <div className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>{parts.join(' • ')}</div>;
+            })()}
             {m.status === 'not-admitted' && <div className="muted">{t('ভর্তি হয়নি')}</div>}
             {m.hasCollect && (
               <button className="btn small" style={{ marginTop: 6 }} onClick={() => onCollect && onCollect(m.month)}>

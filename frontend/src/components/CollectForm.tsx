@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { api, type LedgerData, type PaymentResult, type Student } from '@/lib/api';
+import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PaymentResult, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { monthLabelBn, toBn } from '@/lib/utils';
 
@@ -13,6 +13,26 @@ interface Line {
   // coming from a month button.
   feeOnly?: boolean;
 }
+
+// The three monthly fee components, in ledger order.
+const COMPONENTS: { key: FeeComponentKey; head: string; label: string }[] = [
+  { key: 'tuition', head: 'Tuition Fee', label: 'মাসিক ফি' },
+  { key: 'exam', head: 'পরীক্ষার ফি', label: 'পরীক্ষার ফি' },
+  { key: 'sheet', head: 'শীট ফি', label: 'শীট ফি' },
+];
+
+// Remaining due of one component of one ledger month. Older backends send
+// no component breakdown — then tuition falls back to the month's due
+// (or the student's monthly fee for an upcoming month) and exam/sheet
+// are 0 (not offered).
+const compRem = (m: LedgerMonth, c: FeeComponentKey, student: Student): number => {
+  if (c === 'tuition') {
+    if (m.tuition !== undefined) return Math.max(0, (m.tuition || 0) - (m.paidTuition || 0));
+    return m.status === 'upcoming' ? student.monthlyFee || 0 : m.due || 0;
+  }
+  if (c === 'exam') return m.exam !== undefined ? Math.max(0, (m.exam || 0) - (m.paidExam || 0)) : 0;
+  return m.sheet !== undefined ? Math.max(0, (m.sheet || 0) - (m.paidSheet || 0)) : 0;
+};
 
 export default function CollectForm({
   student,
@@ -28,22 +48,51 @@ export default function CollectForm({
   onDone?: (data: PaymentResult) => void;
 }) {
   const { t } = useLang();
-  const [lines, setLines] = useState<Line[]>(() =>
-    presetMonth ? [{ month: presetMonth, head: 'Tuition Fee', amount: student?.monthlyFee || 0 }] : [],
-  );
+  const [lines, setLines] = useState<Line[]>(() => {
+    if (!presetMonth) return [];
+    const m = ledger?.months?.find((x) => x.month === presetMonth);
+    const amt = m ? compRem(m, 'tuition', student) : student?.monthlyFee || 0;
+    return amt > 0 ? [{ month: presetMonth, head: 'Tuition Fee', amount: amt }] : [];
+  });
   const [method, setMethod] = useState('নগদ');
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const collectable = (ledger?.months || []).filter((m) => m.hasCollect);
-  // Month buttons add a Tuition line. The guard is tuition-only: a month
-  // that already has a Tuition line cannot be added again, but a
-  // non-tuition fee line for the same month must not block it (a tuition
-  // line and an Admission/Examination/etc. line may share a month).
-  const addLine = (m: { month: string }) => {
-    if (lines.find((l) => l.month === m.month && l.head === 'Tuition Fee')) return;
-    setLines([...lines, { month: m.month, head: 'Tuition Fee', amount: student.monthlyFee || 0 }]);
+  // Two-level selection (2026-12-08, same as the student dues view): a
+  // month tick selects the whole month's unpaid components at once; the
+  // component chips select parts. The `lines` array is the source of
+  // truth — a chip is on when its (month, head) line exists. Already-paid
+  // components (remaining 0) never get a chip.
+  const hasLine = (month: string, head: string) => lines.some((l) => l.month === month && l.head === head);
+  const addComponentLine = (m: LedgerMonth, c: (typeof COMPONENTS)[number]) => {
+    if (hasLine(m.month, c.head)) return;
+    const rem = compRem(m, c.key, student);
+    if (rem <= 0) return;
+    setLines([...lines, { month: m.month, head: c.head, amount: rem }]);
+  };
+  const removeComponentLine = (month: string, head: string) =>
+    setLines(lines.filter((l) => !(l.month === month && l.head === head)));
+  const toggleComponent = (m: LedgerMonth, c: (typeof COMPONENTS)[number]) => {
+    if (hasLine(m.month, c.head)) removeComponentLine(m.month, c.head);
+    else addComponentLine(m, c);
+  };
+  const monthComponents = (m: LedgerMonth) => COMPONENTS.filter((c) => compRem(m, c.key, student) > 0);
+  const toggleMonth = (m: LedgerMonth) => {
+    const comps = monthComponents(m);
+    const allOn = comps.length > 0 && comps.every((c) => hasLine(m.month, c.head));
+    if (allOn) {
+      setLines(lines.filter((l) => !(l.month === m.month && COMPONENTS.some((c) => c.head === l.head))));
+    } else {
+      const next = [...lines];
+      comps.forEach((c) => {
+        if (!next.some((l) => l.month === m.month && l.head === c.head)) {
+          next.push({ month: m.month, head: c.head, amount: compRem(m, c.key, student) });
+        }
+      });
+      setLines(next);
+    }
   };
   // "Add fee": a non-tuition fee (Admission, Examination, Session, ...)
   // as an extra line in the same receipt. Month defaults to the first
@@ -89,18 +138,51 @@ export default function CollectForm({
         {t('ফি আদায়')} — {student.name} ({student.className}, {t('রোল')} {toBn(student.roll)})
       </h2>
       {err && <div className="err">{err}</div>}
-      <p className="muted">{t('মাস নির্বাচন করুন (এক রশিদে একাধিক মাস নেওয়া যাবে):')}</p>
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        {collectable.map((m) => (
-          <button
-            key={m.month}
-            className="btn small secondary"
-            disabled={lines.some((l) => l.month === m.month && l.head === 'Tuition Fee')}
-            onClick={() => addLine(m)}
-          >
-            {m.labelBn} — {m.status === 'partly' ? t('আংশিক') : t('বকেয়া/আসন্ন')}
-          </button>
-        ))}
+      <p className="muted">{t('মাস ও ফির অংশ নির্বাচন করুন (এক রশিদে একাধিক মাস নেওয়া যাবে):')}</p>
+      <div className="student-due-months">
+        {collectable.map((m) => {
+          const comps = monthComponents(m);
+          const onCount = comps.filter((c) => hasLine(m.month, c.head)).length;
+          const allOn = comps.length > 0 && onCount === comps.length;
+          return (
+            <div key={m.month} className={`student-due-month${onCount > 0 ? ' selected' : ''}`}>
+              <div className="student-due-month-label" style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={allOn}
+                    ref={(el) => {
+                      if (el) el.indeterminate = onCount > 0 && !allOn;
+                    }}
+                    onChange={() => toggleMonth(m)}
+                    aria-label={m.labelBn}
+                    style={{ width: 20, height: 20, flex: 'none', accentColor: '#087868' }}
+                  />
+                  <b>{m.labelBn}</b>
+                  <span style={{ color: m.status === 'partly' ? '#8a6d00' : '#d32f2f' }}>
+                    {m.status === 'partly' ? t('আংশিক') : m.status === 'upcoming' ? t('আসন্ন') : t('বকেয়া')}
+                  </span>
+                </div>
+                <div className="student-comp-chips">
+                  {comps.map((c) => {
+                    const on = hasLine(m.month, c.head);
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        className={`student-comp-chip${on ? ' on' : ''}`}
+                        onClick={() => toggleComponent(m, c)}
+                        aria-pressed={on}
+                      >
+                        {on ? '☑' : '☐'} {t(c.label)} ৳{toBn(compRem(m, c.key, student))}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
       {lines.map((l, i) => (
         <div className="row" key={i}>
@@ -135,7 +217,7 @@ export default function CollectForm({
                 setLines(c);
               }}
             >
-              {(feeCategories.length ? feeCategories : ['Tuition Fee']).map((h) => (
+              {[...new Set([...(feeCategories.length ? feeCategories : ['Tuition Fee']), l.head])].map((h) => (
                 <option key={h} value={h}>
                   {h}
                 </option>

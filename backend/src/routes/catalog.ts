@@ -77,11 +77,24 @@ catalogRouter.post('/api/fee-setup', requireRole('SUPER_ADMIN'), asyncHandler(as
   const d = req.body || {};
   const cls = normalizeClass(d.className);
   if (!cls) throw new Error('শ্রেণি নির্বাচন করুন।');
-  const vals = { className: cls, monthlyFee: num(d.monthlyFee), admissionFee: num(d.admissionFee), otherFee: num(d.otherFee), note: '' };
   const target = await prisma.feeSetup.findUnique({ where: { className: cls } });
+  // Preserve any field the client did not send (older clients send only
+  // monthlyFee) — never zero a fee the admin set earlier by accident.
+  const pick = (key: string, fallback: number) =>
+    d[key] === undefined || d[key] === '' || d[key] === null ? fallback : Math.max(0, Math.round(num(d[key])));
+  const vals = {
+    className: cls,
+    monthlyFee: pick('monthlyFee', target?.monthlyFee ?? 0),
+    admissionFee: pick('admissionFee', target?.admissionFee ?? 0),
+    otherFee: pick('otherFee', target?.otherFee ?? 0),
+    // Monthly exam + sheet fees (2026-12-08): coaching only, ৳0 = dormant.
+    examFee: pick('examFee', target?.examFee ?? 0),
+    sheetFee: pick('sheetFee', target?.sheetFee ?? 0),
+    note: '',
+  };
   if (target) await prisma.feeSetup.update({ where: { id: target.id }, data: vals });
   else await prisma.feeSetup.create({ data: vals });
-  res.json(ok({ className: cls, monthlyFee: num(d.monthlyFee) }));
+  res.json(ok({ className: cls, monthlyFee: vals.monthlyFee, examFee: vals.examFee, sheetFee: vals.sheetFee }));
 }));
 
 catalogRouter.get('/api/fee-categories', asyncHandler(async (_req, res) => {

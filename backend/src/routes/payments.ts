@@ -4,11 +4,11 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, fail } from './common';
-import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, TUITION_HEAD, DEFAULT_FEES } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, DEFAULT_FEES } from '../lib/helpers';
 import { getSessionUser } from '../lib/auth';
 import { getStudentSession } from './student';
 import { paymentOut } from '../lib/serializers';
-import { feeSetupMap, paidByMonth, buildLedger, buildReceiptObject, nextReceiptNo } from '../services/qap';
+import { feeSetupMap, paidByMonth, buildLedger, buildReceiptObject, nextReceiptNo, getActiveDiscounts } from '../services/qap';
 
 export const paymentsRouter = Router();
 
@@ -39,18 +39,42 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
   const monthlyFee = student.monthlyFee || fees[student.className] || DEFAULT_FEES[student.className] || 0;
   const allPayments = await prisma.payment.findMany();
   const paidMap = paidByMonth(allPayments, student.name, student.roll);
+  const ledger = buildLedger(student, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
   const lines = (d.lines as { month: string; head?: string; amount: number }[]).map((l) => ({
     month: s(l.month), head: s(l.head) || TUITION_HEAD, amount: num(l.amount),
   }));
   // Paid-month guard: a Paid month has NO collect option; the server refuses it too.
+  // Component-aware (2026-12-08 exam+sheet fees): each fee component of a
+  // month (tuition / exam / sheet) has its own remaining amount — a line
+  // may not exceed its component's remainder, and lines in the same
+  // request accumulate. Non-component heads (ভর্তি ফি, জরিমানা, …) keep
+  // the old behaviour (no guard — they are separate fees, not the month).
+  const addedInRequest: Record<string, number> = {};
   lines.forEach((l) => {
     if (l.amount <= 0) throw new Error('টাকার পরিমাণ সঠিক নয়।');
+    if (!isFeeComponentHead(l.head)) return;
+    const entry = ledger.months.find((m) => m.month === l.month);
+    let remaining: number;
+    let headBn: string;
     if (isTuitionHead(l.head)) {
-      const already = paidMap[l.month] || 0;
-      const remaining = monthlyFee - already;
-      if (remaining <= 0) throw new Error('এই মাসের বেতন ইতিমধ্যে পুরো দেওয়া হয়েছে (' + monthLabelBn(l.month) + ')।');
-      if (l.amount > remaining) throw new Error(monthLabelBn(l.month) + ' মাসের বাকি ' + remaining + ' টাকা — এর বেশি নেওয়া যাবে না।');
+      headBn = 'বেতন';
+      remaining = entry ? Math.max(0, entry.tuition - entry.paidTuition) : Math.max(0, monthlyFee - (paidMap[l.month] || 0));
+    } else if (isExamHead(l.head)) {
+      headBn = EXAM_HEAD;
+      remaining = entry ? Math.max(0, entry.exam - entry.paidExam) : 0;
+    } else {
+      headBn = SHEET_HEAD;
+      remaining = entry ? Math.max(0, entry.sheet - entry.paidSheet) : 0;
     }
+    const key = l.month + '|' + l.head;
+    const alreadyAdded = addedInRequest[key] || 0;
+    if (remaining - alreadyAdded <= 0) {
+      throw new Error('এই মাসের ' + headBn + ' ইতিমধ্যে পুরো দেওয়া হয়েছে (' + monthLabelBn(l.month) + ')।');
+    }
+    if (l.amount > remaining - alreadyAdded) {
+      throw new Error(monthLabelBn(l.month) + ' মাসের ' + headBn + ' বাকি ' + (remaining - alreadyAdded) + ' টাকা — এর বেশি নেওয়া যাবে না।');
+    }
+    addedInRequest[key] = alreadyAdded + l.amount;
   });
   const receiptNo = String(nextReceiptNo(allPayments));
   const dateStr = nowDhaka();
@@ -62,7 +86,7 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
       },
     });
   }
-  const ledgerAfter = buildLedger(student, await prisma.payment.findMany(), feeSetupRows);
+  const ledgerAfter = buildLedger(student, await prisma.payment.findMany(), feeSetupRows, await getActiveDiscounts(prisma));
   const receipt = buildReceiptObject(receiptNo, dateStr, student, lines, method, note, ledgerAfter);
   const total = lines.reduce((a, l) => a + l.amount, 0);
   res.json(ok({ receiptNo, date: dateStr, lines, total, paidThrough: ledgerAfter.paidThrough, totalDueAfter: ledgerAfter.totalDue, receipt, smsStatus: { sent: false, reason: 'sms-not-configured' } }));
@@ -99,7 +123,7 @@ paymentsRouter.get('/api/receipt/:receiptNo', asyncHandler(async (req, res) => {
     (await prisma.student.findMany()).find((st) => s(st.name) === s(first.studentName) && s(st.roll) === s(first.roll)) || null;
   if (!student) student = { name: first.studentName, roll: first.roll, className: first.className, uniqueId: '', division: '', institution: '', program: '', mobile: '', monthlyFee: 0, admissionDate: '' };
   const lines = rows.map((p) => ({ month: p.month, head: p.head, amount: p.amount }));
-  const ledger = buildLedger(student, await prisma.payment.findMany(), await prisma.feeSetup.findMany());
+  const ledger = buildLedger(student, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma));
   // The receipt page decides which copies to show from this flag — it is set
   // server-side from the session that authenticated the request (never from
   // client-side cookie reading): admins see both copies, students see ONLY

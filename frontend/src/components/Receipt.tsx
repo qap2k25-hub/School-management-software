@@ -1,9 +1,48 @@
 'use client';
 
-import type { ReceiptData } from '@/lib/api';
+import { Fragment } from 'react';
+import type { ReceiptData, ReceiptLine } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { toBn } from '@/lib/utils';
 
 function Copy({ r, label }: { r: ReceiptData; label: string }) {
+  // Combined receipt (2026-12-08, approved mockup): when one receipt
+  // covers several months, group the fee lines by month with a Subtotal
+  // row per month, and show the grey band "N মাসের ফি একসাথে
+  // পরিশোধিত – …" under the title. A single-month receipt renders
+  // exactly as before (flat lines + Total).
+  const monthGroups = (() => {
+    const order: string[] = [];
+    const map = new Map<string, { month: string; monthEn: string; lines: ReceiptLine[]; subtotal: number }>();
+    (r.lines || []).forEach((l) => {
+      let g = map.get(l.month);
+      if (!g) {
+        g = { month: l.month, monthEn: l.monthEn || l.month, lines: [], subtotal: 0 };
+        map.set(l.month, g);
+        order.push(l.month);
+      }
+      g.lines.push(l);
+      g.subtotal += Number(l.amount || 0);
+    });
+    return order.map((m) => map.get(m)!);
+  })();
+  const isMulti = monthGroups.length > 1;
+  const bandText = (() => {
+    if (!isMulti) return '';
+    const labels = monthGroups.map((g) => {
+      const l = g.lines[0];
+      return l.monthBn || l.monthEn || l.month;
+    });
+    const parts = labels.map((lb) => {
+      const sp = lb.split(' ');
+      return { name: sp.slice(0, -1).join(' ') || lb, year: sp[sp.length - 1] };
+    });
+    const sameYear = parts.every((p) => p.year === parts[0].year);
+    const names = parts.map((p) => p.name);
+    const joined = names.length > 1 ? names.slice(0, -1).join(', ') + ' ও ' + names[names.length - 1] : names[0];
+    const monthsText = sameYear ? joined + ' ' + parts[0].year : labels.slice(0, -1).join(', ') + ' ও ' + labels[labels.length - 1];
+    return `${toBn(labels.length)} মাসের ফি একসাথে পরিশোধিত – ${monthsText}`;
+  })();
   return (
     <div className="receipt-copy">
       <div className="rc-head">
@@ -31,6 +70,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
         <div>{label}</div>
         <div>Fee Receipt</div>
       </div>
+      {isMulti && <div className="rc-band">{bandText}</div>}
       <table className="rc-details">
         <tbody>
           <tr>
@@ -84,13 +124,30 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           </tr>
         </thead>
         <tbody>
-          {(r.lines || []).map((l, i) => (
-            <tr key={i}>
-              <td>{l.monthEn || l.month}</td>
-              <td>{l.description || l.head}</td>
-              <td style={{ textAlign: 'right' }}>{Number(l.amount || 0).toLocaleString('en-US')}</td>
-            </tr>
-          ))}
+          {isMulti
+            ? monthGroups.map((g) => (
+                <Fragment key={g.month}>
+                  {g.lines.map((l, i) => (
+                    <tr key={g.month + '-' + i}>
+                      <td>{i === 0 ? l.monthEn || l.month : ''}</td>
+                      <td>{l.description || l.head}</td>
+                      <td style={{ textAlign: 'right' }}>{Number(l.amount || 0).toLocaleString('en-US')}</td>
+                    </tr>
+                  ))}
+                  <tr className="rc-subtotal">
+                    <td>{g.monthEn}</td>
+                    <td>Subtotal</td>
+                    <td style={{ textAlign: 'right' }}>{g.subtotal.toLocaleString('en-US')}</td>
+                  </tr>
+                </Fragment>
+              ))
+            : (r.lines || []).map((l, i) => (
+                <tr key={i}>
+                  <td>{l.monthEn || l.month}</td>
+                  <td>{l.description || l.head}</td>
+                  <td style={{ textAlign: 'right' }}>{Number(l.amount || 0).toLocaleString('en-US')}</td>
+                </tr>
+              ))}
         </tbody>
       </table>
       <div className="rc-total">

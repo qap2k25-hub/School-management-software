@@ -32,6 +32,7 @@ import { publicRouter } from './routes/public';
 import { studentRouter } from './routes/student';
 import { chatRouter } from './routes/chat';
 import { sheetsRouter } from './routes/sheets';
+import { feeDiscountsRouter } from './routes/feeDiscounts';
 import { requireAuth } from './lib/auth';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
@@ -70,6 +71,7 @@ app.use('/api', (req, res, next) => {
 app.use(metaRouter);
 app.use(studentsRouter);
 app.use(paymentsRouter);
+app.use(feeDiscountsRouter);
 app.use(teachersRouter);
 app.use(expensesRouter);
 app.use(routineRouter);

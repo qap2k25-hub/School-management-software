@@ -26,6 +26,12 @@ export function studentOut(st: Student) {
     mobile3: s(st.mobile3), mobile3Relation: s(st.mobile3Relation),
     photo: s(st.photo), admissionId: st.admissionId ?? null,
     admissionMonthFee: st.admissionMonthFee ?? null,
+    // Per-student fee overrides (2026-12-08): null override = class
+    // default; waived = the student never pays that fee.
+    examFeeOverride: st.examFeeOverride ?? null,
+    examFeeWaived: !!st.examFeeWaived,
+    sheetFeeOverride: st.sheetFeeOverride ?? null,
+    sheetFeeWaived: !!st.sheetFeeWaived,
   };
 }
 
@@ -68,6 +74,14 @@ export function feeSetupOut(f: FeeSetup) {
   return {
     row: f.id, className: f.className, monthlyFee: f.monthlyFee,
     admissionFee: f.admissionFee, otherFee: f.otherFee, note: f.note,
+    examFee: f.examFee, sheetFee: f.sheetFee,
+  };
+}
+
+export function discountOut(d: { id: number; month: string; className: string; feeType: string; percent: number; active: boolean }) {
+  return {
+    id: d.id, month: s(d.month), className: s(d.className),
+    feeType: s(d.feeType), percent: d.percent, active: !!d.active,
   };
 }
 
@@ -88,6 +102,8 @@ export type StudentLike = {
   admissionDate: string; uniqueId?: string; division?: string;
   institution?: string; program?: string; mobile?: string; status?: string;
   admissionMonthFee?: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
+  examFeeOverride?: number | null; examFeeWaived?: boolean;
+  sheetFeeOverride?: number | null; sheetFeeWaived?: boolean;
 };
 export type PaymentLike = {
   studentName: string; roll: string; month: string; amount: number;

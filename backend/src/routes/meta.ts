@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
 import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR } from '../lib/helpers';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
-import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard } from '../services/qap';
+import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts } from '../services/qap';
 import { requireRole } from '../lib/auth';
 
 export const metaRouter = Router();
@@ -136,8 +136,9 @@ metaRouter.get('/api/reports', asyncHandler(async (req, res) => {
   });
   const allPayments = await prisma.payment.findMany();
   const defaulters: { row: number; name: string; className: string; roll: string; mobile: string; due: number; paidThrough: string }[] = [];
+  const discounts = await getActiveDiscounts(prisma);
   for (const st of students) {
-    const ledger = buildLedger(st, allPayments, feeSetupRows);
+    const ledger = buildLedger(st, allPayments, feeSetupRows, discounts);
     if (ledger.totalDue > 0) defaulters.push({ row: st.id, name: st.name, className: st.className, roll: st.roll, mobile: st.mobile, due: ledger.totalDue, paidThrough: ledger.paidThrough });
   }
   defaulters.sort((a, b) => b.due - a.due);

@@ -2,16 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api, type StudentPaymentAdmin } from '@/lib/api';
+import { api, type FeeComponentKey, type StudentPaymentAdmin } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, monthLabelBn, toBn } from '@/lib/utils';
+
+const compLabel = (c: string) =>
+  c === 'tuition' ? 'মাসিক ফি' : c === 'exam' ? 'পরীক্ষার ফি' : 'শীট ফি';
 
 // Admin inbox for online student fee payments (from the student
 // dashboard): bKash/Nagad send-money + TrxID. The admin FIRST checks
 // their own bKash/Nagad app that the money arrived (a TrxID cannot be
-// auto-verified), then approves — approving creates the real Payment row
-// (same receipt-number generation, head "Tuition Fee") so the month shows
-// as paid in the ledger. Rejecting only marks it rejected.
+// auto-verified), then approves — approving creates the real Payment rows
+// (same receipt-number generation, one combined receipt for the whole
+// request) so the covered months/components show as paid in the ledger.
+// A request may cover several months and only some components of each
+// month — the breakdown below shows exactly which. Rejecting only marks
+// it rejected.
 export default function StudentPaymentsPage() {
   const { t } = useLang();
   const [list, setList] = useState<StudentPaymentAdmin[]>([]);
@@ -35,7 +41,8 @@ export default function StudentPaymentsPage() {
 
   const decide = async (p: StudentPaymentAdmin, action: 'approve' | 'reject') => {
     if (action === 'approve') {
-      if (!confirm(t('অনুমোদনের আগে আপনার বিকাশ/নগদ অ্যাপে দেখে নিন টাকাটা সত্যিই এসেছে কিনা। অনুমোদন করলে এই মাসের ফি পরিশোধিত হিসেবে ধরা হবে এবং রসিদ তৈরি হবে। নিশ্চিত?'))) return;
+      const months = p.months && p.months.length ? p.months : [p.month];
+      if (!confirm(t('অনুমোদনের আগে আপনার বিকাশ/নগদ অ্যাপে দেখে নিন টাকাটা সত্যিই এসেছে কিনা। অনুমোদন করলে {months} মাসের নির্বাচিত ফি পরিশোধিত হিসেবে ধরা হবে এবং একটাই রশিদ তৈরি হবে। নিশ্চিত?', { months: months.map((ym) => monthLabelBn(ym)).join(', ') }))) return;
     } else if (!confirm(t('এই পেমেন্টটি বাতিল করবেন?'))) {
       return;
     }
@@ -49,7 +56,7 @@ export default function StudentPaymentsPage() {
         setErr(r.error);
         return;
       }
-      setMsg(t('অনুমোদিত হয়েছে — রসিদ নং {receipt}। এই মাসের ফি পরিশোধিত।', { receipt: r.data.receiptNo }));
+      setMsg(t('অনুমোদিত হয়েছে — রশিদ নং {receipt}। নির্বাচিত ফি পরিশোধিত।', { receipt: r.data.receiptNo }));
     } else {
       const r = await api.rejectStudentPayment(p.id);
       setBusy(false);
@@ -122,7 +129,29 @@ export default function StudentPaymentsPage() {
                     </span>
                   </td>
                   <td>{classBn(p.className)}</td>
-                  <td>{monthLabelBn(p.month)}</td>
+                  <td>
+                    {(p.monthBreakdown && p.monthBreakdown.length
+                      ? p.monthBreakdown
+                      : [{ month: p.month, due: 0, status: '', tuitionDue: 0, examDue: 0, sheetDue: 0, selected: null }]
+                    ).map((b) => {
+                      const keys: FeeComponentKey[] =
+                        b.selected && b.selected.length ? b.selected : (['tuition', 'exam', 'sheet'] as FeeComponentKey[]);
+                      const dues = { tuition: b.tuitionDue, exam: b.examDue, sheet: b.sheetDue };
+                      const parts = keys
+                        .filter((k) => (dues[k] || 0) > 0)
+                        .map((k) => `${t(compLabel(k))} ৳${toBn(dues[k])}`);
+                      return (
+                        <div key={b.month} style={{ marginBottom: 4 }}>
+                          <b>{monthLabelBn(b.month)}</b>
+                          {parts.length ? (
+                            <> — {parts.join(', ')}</>
+                          ) : (
+                            <span className="muted"> ({t('বাকি নেই')})</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </td>
                   <td>৳{toBn(p.amount)}</td>
                   <td>{p.method}</td>
                   <td>{p.trxId}</td>
