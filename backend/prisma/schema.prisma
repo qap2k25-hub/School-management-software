@@ -1,0 +1,812 @@
+// QAP (Quest Academy Pabna) — Prisma schema.
+// PostgreSQL is the ONLY store for the website backend; there is no sync
+// with the Google Sheet. Row numbers exposed by the API ("row") are the
+// auto-increment integer ids below, renamed in the serializers.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id            Int       @id @default(autoincrement())
+  name          String
+  className     String
+  roll          String    @default("")
+  mobile        String    @default("")
+  monthlyFee    Int       @default(0)
+  admissionDate String    @default("") // "YYYY-MM-DD"
+  status        String    @default("সক্রিয়")
+  division      String    @default("")
+  program       String    @default("")
+  course        String    @default("")
+  uniqueId      String    @unique @default("")
+  institution   String    @default("")
+  dob           String    @default("")
+  // Admission-form fields (paper ভর্তির আবেদন ফরম, 2026-12-07): the same
+  // fields the online admission form collects, so an approved admission
+  // can auto-create the student with its full data, and the admin
+  // manual add-student form can enter them directly. Empty for students
+  // added before this feature.
+  nameEn           String @default("")
+  nameAr           String @default("")
+  fatherName       String @default("")
+  fatherNameEn     String @default("")
+  fatherNameAr     String @default("")
+  motherName       String @default("")
+  motherNameEn     String @default("")
+  motherNameAr     String @default("")
+  guardianName     String @default("")
+  guardianRelation String @default("")
+  permVillage      String @default("")
+  permPostOffice   String @default("")
+  permUpazila      String @default("")
+  permDistrict     String @default("")
+  curVillage       String @default("")
+  curPostOffice    String @default("")
+  curUpazila       String @default("")
+  curDistrict      String @default("")
+  prevInstitution  String @default("")
+  prevClass        String @default("")
+  nationality      String @default("")
+  religion         String @default("")
+  mobile2          String @default("")
+  mobile2Relation  String @default("")
+  mobile3          String @default("")
+  mobile3Relation  String @default("")
+  photo            String @default("") // base64 data URL (passport photo, ≤1MB), like Event.image
+  admissionId      Int? // the Admission row this student came from (null for manual adds)
+  // Pro-rated admission-month fee (2026-12-07 rule): the fee owed for the
+  // admission month only — full fee if admitted 1st–10th, 70% if 11th–20th,
+  // or the office-decided amount if 21st+. Null = the full monthly fee
+  // applies (all students from before this rule, and manual adds where the
+  // admin leaves it unset). buildLedger uses this for the admission month
+  // so a 70% payment shows as fully paid, not as a part-payment with 30%
+  // still due. Later months always use the full monthlyFee.
+  admissionMonthFee Int?
+  // Student-login password hash (2026-12-07): the login password is the
+  // guardian's mobile (Student.mobile). Empty for students created before
+  // this feature — the login route backfills it on the first successful
+  // mobile-match login (lazy backfill), so no admin work is needed. New
+  // students get it set at creation (admission approval / manual add).
+  passwordHash String @default("")
+  payments      Payment[]
+  studentPayments StudentPayment[]
+  studentSessions StudentSession[]
+  chatMessages    ChatMessage[]
+  chatReads       ChatRead[]
+  chatPresences   ChatPresence[]
+  pushSubscriptions PushSubscription[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Payment {
+  id          Int      @id @default(autoincrement())
+  receiptNo   String
+  date        String   @default("") // "YYYY-MM-DD HH:mm" (Asia/Dhaka)
+  studentId   Int?
+  student     Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  studentName String   @default("")
+  roll        String   @default("")
+  className   String   @default("")
+  month       String   @default("") // "YYYY-MM"
+  amount      Int      @default(0)
+  method      String   @default("নগদ")
+  note        String   @default("")
+  head        String   @default("Tuition Fee")
+  // status "" = active, "বাতিল" = voided. `void` mirrors it as a boolean.
+  status      String   @default("")
+  void        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([receiptNo])
+  @@index([studentName, roll])
+  @@index([month])
+}
+
+model Teacher {
+  id            Int             @id @default(autoincrement())
+  name          String
+  mobile        String          @default("")
+  monthlySalary Int             @default(0)
+  employeeId    String?         @unique
+  email         String          @default("")
+  designation   String          @default("")
+  department    String          @default("")
+  joiningDate   String          @default("")
+  gender        String          @default("")
+  bloodGroup    String          @default("")
+  address       String          @default("")
+  photo         String          @default("")
+  qualifications String         @default("") // শিক্ষাগত যোগ্যতা — shown on the public teachers section, edited from the teacher panel
+  salaries      TeacherSalary[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model TeacherSalary {
+  id          Int      @id @default(autoincrement())
+  teacherId   Int?
+  teacher     Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  teacherName String   @default("")
+  mobile      String   @default("")
+  month       String   @default("") // "YYYY-MM"
+  amount      Int      @default(0)
+  date        String   @default("") // "YYYY-MM-DD"
+  method      String   @default("নগদ")
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([month])
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  date        String   @default("") // "YYYY-MM-DD"
+  description String
+  head        String   @default("") // expense category name
+  amount      Int      @default(0)
+  note        String   @default("")
+  vendor      String   @default("")
+  method      String   @default("")
+  voucherNo   String   @default("")
+  refNo       String   @default("")
+  photoUrl    String   @default("")
+  dataUrl     String   @default("") // base64 data URL of a scanned receipt, if attached
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
+
+model ExpenseCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  status      String   @default("সক্রিয়")
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FeeCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  status      String   @default("সক্রিয়")
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FeeSetup {
+  id           Int      @id @default(autoincrement())
+  className    String   @unique
+  monthlyFee   Int      @default(0)
+  admissionFee Int      @default(0)
+  otherFee     Int      @default(0)
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Subject {
+  id        Int      @id @default(autoincrement())
+  name      String
+  code      String   @default("")
+  className String   @default("")
+  type      String   @default("Theory")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([className])
+}
+
+model ClassList {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Setting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RoutineCell {
+  id        Int      @id @default(autoincrement())
+  className String
+  day       String   @default("") // Bengali day name, e.g. "শনিবার"
+  dayIndex  Int // 0 = Saturday .. 6 = Friday
+  period    Int
+  start     String   @default("") // "HH:mm" — GLOBAL per period number
+  end       String   @default("")
+  subject   String   @default("")
+  teacher   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([className, dayIndex, period])
+  @@index([teacher])
+}
+
+model RoutineMeta {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique // "rangeDays" | "rangeStart"
+  value     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  username     String    @unique
+  passwordHash String
+  role         String // "SUPER_ADMIN" | "ADMIN"
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Notice {
+  id           Int      @id @default(autoincrement())
+  title        String
+  body         String   @default("")
+  date         String   @default("") // "YYYY-MM-DD"
+  active       Boolean  @default(true)
+  category     String   @default("") // জরুরি | বকেয়া | ভর্তি | রুটিন | অন্যান্য
+  downloadable Boolean  @default(false) // admin toggle: when true, the public board shows a "PDF ডাউনলোড" button for this notice
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Visitor messages sent from the public website (name + phone + message).
+// Read and answered in the admin inbox (/messages). Not linked to students.
+model Message {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String
+  message   String
+  read      Boolean  @default(false)
+  replied   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Student testimonials shown on the public homepage (bottom section,
+// 10 Minute School style). Demo rows are seeded by the migration; the
+// admin edits/replaces them later from the testimonials panel (/testimonials).
+model Testimonial {
+  id         Int      @id @default(autoincrement())
+  name       String
+  classLabel String   @default("") // শ্রেণি/স্কুল, e.g. "নবম শ্রেণি"
+  comment    String   @default("")
+  avatarKind String   @default("male") // "male" | "female" — flat illustration avatar
+  gradient   String   @default("maroon") // maroon | olive | navy | teal | magenta
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Uploaded homepage banners (image banners below the header). The admin
+// uploads a banner image from the banners panel (/banners); the active one
+// is shown on the public homepage INSTEAD of the built-in HTML admission
+// banner. Only one banner is active at a time — activating one deactivates
+// the others. The image is stored as a base64 data URL (Vercel has no
+// persistent filesystem); uploads are capped at ~500KB. No rows are seeded
+// — with no active banner the HTML admission banner is the fallback.
+model Banner {
+  id        Int      @id @default(autoincrement())
+  imageUrl  String   // data:image/(jpeg|png|webp);base64,... (max ~500KB image)
+  linkUrl   String   @default("") // optional: tap the banner to open this link
+  title     String   @default("") // optional admin label, e.g. "ভর্তি ব্যানার"
+  active    Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// HTML admission banner text settings (the red strip below the header).
+// The admin edits these from the banner-settings panel (/banner-settings);
+// the homepage loads them from /api/public/banner-settings. A single row
+// (id=1). No row is seeded — with no row the API returns the built-in
+// defaults below, so the banner keeps working before the admin ever saves.
+model BannerSettings {
+  id         Int      @id @default(1)
+  isActive   Boolean  @default(true) // show/hide the whole HTML banner
+  line1      String   @default("আদর্শ কোচিং বিভাগে")
+  badge      String   @default("ভর্তি চলছে!")
+  line3      String   @default("পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত")
+  greenLabel String   @default("ভর্তি হতে")
+  greenText  String   @default("ভর্তি হতে যোগাযোগ করুন")
+  redLabel   String   @default("কল করুন")
+  phone      String   @default("০১৭৭৬-৯৯৭৬৮৮") // display text (Bengali digits OK)
+  showPhoto  Boolean  @default(true) // desktop photo on/off (mobile photo is already off via CSS)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Directors shown in the homepage Director Panel (above the notice board).
+// The admin edits them from the directors panel (/directors): name, role,
+// mobile, qualifications and photo. The public homepage loads them from
+// /api/public/directors; tapping a card expands it to show the director's
+// educational qualifications and mobile with a WhatsApp link (like the
+// teachers section). The photo is a base64 data URL (uploaded, ≤500KB) or a
+// /directors/*.jpg path; empty shows the name's first letter. Qualifications
+// are newline-separated, one per line. Seeded by the migration with the three
+// directors from the admission leaflet (2026-12-04).
+model Director {
+  id             Int      @id @default(autoincrement())
+  name           String
+  role           String   @default("") // পদবি, e.g. "নির্বাহী পরিচালক"
+  mobile         String   @default("") // digits, e.g. "01300949251"
+  qualifications String   @default("") // newline-separated, one per line
+  photo          String   @default("") // base64 data URL or /directors/*.jpg
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// Admission steps shown in the "ভর্তি প্রক্রিয়া" section of every public
+// division page (coaching, madrasa, quran, computer). The steps are the
+// 10 Minute School checklist card (white card, green circled checkmarks);
+// the admin edits the text and adds new steps from /admission-steps. The
+// text is one flowing line per step ("title — description"). Seeded from
+// the hardcoded steps in frontend/src/lib/divisions.ts (STD_STEPS for
+// madrasa/quran/coaching, its own 4 for computer). The public division
+// page loads the active ones from /api/public/admission-steps?division=;
+// with no rows for a division it falls back to the hardcoded steps.
+model AdmissionStep {
+  id        Int      @id @default(autoincrement())
+  division  String   // 'coaching' | 'madrasa' | 'quran' | 'computer'
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Per-division public-page content (admin-customizable from
+// /division-customize, one row / list per division). The public division
+// page reads these from /api/public/division-content?division= and falls
+// back to the hardcoded values in frontend/src/lib/divisions.ts when a
+// division has no rows. Seeded from divisions.ts. The admission steps
+// live in their own model (AdmissionStep) and are NOT duplicated here.
+// DivisionInfo.img is either a /divisions/*.webp path or a base64 data URL
+// (uploaded photo, ≤1MB, same approach as Banner/Event images).
+model DivisionInfo {
+  id        Int      @id @default(autoincrement())
+  division  String   @unique // 'coaching' | 'madrasa' | 'quran' | 'computer'
+  name      String
+  sub       String   @default("")
+  tagline   String   @default("")
+  about     String   @default("")
+  dates     String   @default("") // ভর্তির তারিখ
+  schedule  String   @default("") // ক্লাসের সময়
+  img       String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// প্রয়োজনীয় কাগজপত্র — one item per row, per division, admin order.
+model DivisionDoc {
+  id        Int      @id @default(autoincrement())
+  division  String
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// কোর্স ও শ্রেণি — one course per row, per division. Coaching's batch
+// cards read their class fees from these rows too (via courseFor).
+model DivisionCourse {
+  id        Int      @id @default(autoincrement())
+  division  String
+  name      String
+  detail    String   @default("")
+  fee       String   @default("") // e.g. "৳৫০০"; empty = no fee shown
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// আমাদের বৈশিষ্ট্য — one feature per row, per division. title is
+// optional (some features are text-only); shown as "title — text".
+model DivisionFeature {
+  id        Int      @id @default(autoincrement())
+  division  String
+  title     String   @default("")
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Class detail pages (public /class/[key], one per class Five–Ten).
+// The admin edits each class's name, subjects, description and monthly
+// fee from /class-customize, and its "এই ক্লাসে যা থাকছে" features from
+// the same page (ClassFeature rows). The public class page reads them
+// from /api/public/class-details?class= and falls back to the hardcoded
+// defaults in frontend/src/lib/classes.ts when a class has no rows.
+// Seeded by the migration with all 6 classes and 5 features each.
+model ClassDetail {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique // 'five' | 'six' | ... — any lowercase key; the admin can add new classes (e.g. 'four') from /class-customize, no code needed
+  name        String   // e.g. "পঞ্চম শ্রেণি"
+  subjects    String   @default("") // e.g. "বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
+  description String   @default("")
+  fee         Int      @default(0) // monthly fee in ৳
+  group       String   @default("") // batch card on the coaching page, e.g. "ক্লাস ৫-৮" / "এসএসসি" — the coaching page groups its batch cards by this
+  paymentInfo String   @default("") // "যেভাবে পেমেন্ট করবেন" text
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// "এই ক্লাসে যা থাকছে" — one item per row, per class, admin order.
+model ClassFeature {
+  id        Int      @id @default(autoincrement())
+  classKey  String   // the class it belongs to ('five' .. 'ten', or any admin-added key)
+  text      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কী কী থাকছে" — expandable accordion items (title + description) on
+// the class detail page, admin order. First item open by default.
+model ClassAccordion {
+  id          Int      @id @default(autoincrement())
+  classKey    String
+  title       String
+  description String   @default("")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কোর্স এক্সক্লুসিভ ফিচার" — feature cards (title + description) on
+// the class detail page, admin order.
+model ClassExclusive {
+  id          Int      @id @default(autoincrement())
+  classKey    String
+  title       String
+  description String   @default("")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "কোর্স সিলেবাস" — expandable subject rows (subject + topics) on the
+// class detail page, admin order.
+model ClassSyllabus {
+  id        Int      @id @default(autoincrement())
+  classKey  String
+  subject   String
+  topics    String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// "সচরাচর জিজ্ঞাসা" — expandable Q&A on the class detail page, admin order.
+model ClassFaq {
+  id        Int      @id @default(autoincrement())
+  classKey  String
+  question  String
+  answer    String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([classKey])
+}
+
+// Event photos shown in the homepage Events marquee (below the notice
+// board, above the testimonials). Two rows of photos scroll forever in
+// opposite directions, like Ten Minute School's gallery wall. The admin
+// adds / changes / reorders the photos from the events panel (/events).
+// The image is a base64 data URL (uploaded, ≤1MB). The public homepage
+// loads the active ones from /api/public/events; with no active events it
+// falls back to the site's own images as placeholders. No rows are seeded.
+// Tapping a photo opens a popup with the title, date and description —
+// the description is the admin's free text from the /events form.
+model Event {
+  id          Int      @id @default(autoincrement())
+  title       String   @default("") // admin label, e.g. "বার্ষিক ক্রীড়া প্রতিযোগিতা"
+  eventDate   String   @default("") // display date, e.g. "১২ ডিসেম্বর ২০২৬"
+  description String? // admin's free text, shown in the tap-to-open popup
+  image       String   @default("") // data:image/(jpeg|png|webp);base64,... (max ~1MB image)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Online admission applications (ভর্তির আবেদন ফরম, paper form 2026-12-07).
+// Submitted from the public two-step form (/admission?class=<key>): step 1
+// collects the paper form's fields, step 2 takes the payment (form fee
+// ৳100 + one month's class fee, bKash/Nagad send-money + TrxID or cash at
+// the office). The admin reviews them in /admissions; approving creates
+// the Student AND records the payment as cleared in one step (see
+// routes/admissions.ts), so the admin never re-types the student.
+// Stream rules (user, 2026-12-07): classes 5–8 → stream is মাদরাসা/স্কুল
+// only; classes 9–10 → institution (স্কুল/মাদরাসা) + section (বিজ্ঞান/মানবিক).
+model Admission {
+  id               Int      @id @default(autoincrement())
+  classKey         String // 'five' .. 'ten' (or an admin-added key)
+  division         String   @default("আদর্শ কোচিং") // QAP division; the class pages are coaching
+  stream           String   @default("") // 5–8: শাখা — 'মাদরাসা' / 'স্কুল'
+  institution      String   @default("") // 9–10: প্রতিষ্ঠান — 'স্কুল' / 'মাদরাসা'
+  section          String   @default("") // 9–10: বিভাগ — 'বিজ্ঞান' / 'মানবিক'
+  studentNameBn    String
+  studentNameEn    String   @default("")
+  studentNameAr    String   @default("")
+  fatherNameBn     String   @default("")
+  fatherNameEn     String   @default("")
+  fatherNameAr     String   @default("")
+  motherNameBn     String   @default("")
+  motherNameEn     String   @default("")
+  motherNameAr     String   @default("")
+  guardianName     String   @default("")
+  guardianRelation String   @default("")
+  permVillage      String   @default("")
+  permPostOffice   String   @default("")
+  permUpazila      String   @default("")
+  permDistrict     String   @default("")
+  curVillage       String   @default("")
+  curPostOffice    String   @default("")
+  curUpazila       String   @default("")
+  curDistrict      String   @default("")
+  dob              String   @default("") // "YYYY-MM-DD" (per birth certificate)
+  prevInstitution  String   @default("")
+  prevClass        String   @default("")
+  nationality      String   @default("")
+  religion         String   @default("")
+  mobile1          String   @default("")
+  mobile1Relation  String   @default("")
+  mobile2          String   @default("")
+  mobile2Relation  String   @default("")
+  mobile3          String   @default("")
+  mobile3Relation  String   @default("")
+  photo            String   @default("") // base64 data URL (passport photo, ≤1MB)
+  paymentMethod    String   @default("") // 'বিকাশ' | 'নগদ' | 'অফিসে নগদ'
+  trxId            String   @default("")
+  formFee          Int      @default(100)
+  monthlyFee       Int      @default(0) // the ADMISSION MONTH's fee after pro-rating (see proration), not the class's full monthly fee
+  proration        String   @default("full") // 'full' (admitted 1st–10th) | 'reduced' (11th–20th, 70%) | 'office' (21st+, admin decides at approval)
+  amount           Int      @default(0) // formFee + monthlyFee
+  status           String   @default("pending") // pending | approved | rejected
+  studentId        Int? // set on approval
+  receiptNo        String   @default("") // set on approval
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status])
+  @@index([classKey])
+}
+
+// Student fee payments submitted online from the student dashboard
+// (/student): bKash/Nagad send-money + TrxID. They start PENDING — the
+// admin approves them from /student-payments, which creates the real
+// Payment row (same receipt-number generation, head "Tuition Fee") and
+// marks this row APPROVED; rejecting only marks REJECTED. A TrxID used
+// in a PENDING or APPROVED row cannot be reused (checked in code, like
+// admissions). A fake TrxID cannot be auto-detected without the
+// bKash/Nagad merchant API — the admin checks their bKash/Nagad app
+// before approving.
+model StudentPayment {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  month     String // "YYYY-MM"
+  amount    Int      @default(0)
+  method    String   @default("") // 'বিকাশ' | 'নগদ'
+  trxId     String   @default("")
+  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([status])
+}
+
+// Student login sessions — opaque random tokens, only the sha256 digest
+// is stored (same pattern as the admin Session model, but a separate
+// table + cookie, qap_student_session, so the two logins never mix).
+model StudentSession {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([studentId])
+}
+
+// Class chat messages (2026-12-07): per-class group chat for logged-in
+// students — text only, one room per class (classKey = Student.className,
+// e.g. 'Nine'). A student only ever reads/posts their own class's room
+// (enforced server-side from the session, never from client input).
+// Admins can read all rooms and delete any message from /chats.
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  classKey  String // Student.className of the room, e.g. 'Nine'
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  text      String
+  // Chat media (mockup #5, 2026-12-07): 'TEXT' | 'IMAGE' | 'AUDIO'.
+  // mediaUrl is a base64 data URL (image jpeg/png/webp, audio
+  // webm/mp4/mpeg/ogg) for short notes, or the streaming URL
+  // /api/student/chat/audio/<id> for long voice notes (bytes live in
+  // ChatVoiceMedia); caption is an optional photo caption;
+  // audioDuration is the voice length in whole seconds (direct notes
+  // 1-120, long notes up to 1800).
+  kind      String   @default("TEXT")
+  mediaUrl  String?
+  caption   String?
+  audioDuration Int?
+  createdAt DateTime @default(now())
+
+  @@index([classKey, createdAt])
+  @@index([studentId])
+}
+
+// Long voice notes (up to 30 min, one bubble — 2026-12-07): a 20-30 min
+// recording is several MB and can never go in one POST (Vercel ~4.5MB
+// request limit) nor as one base64 value in ChatMessage. So the client
+// uploads ~1MB pieces (ChatVoiceChunk, base64) under one upload id,
+// then finalizes: the server assembles the bytes into ChatVoiceMedia
+// (BYTEA) and creates ONE ChatMessage whose mediaUrl is the streaming
+// URL /api/student/chat/audio/<messageId>. The chat list never carries
+// the bytes — only the URL — so polling stays light. Short notes
+// (<=120s) still use the direct base64 data-URL path in mediaUrl.
+model ChatVoiceMedia {
+  id        String   @id @default(cuid())
+  messageId String   @unique
+  data      Bytes
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+}
+
+// One row per in-progress long-voice upload (id = client-generated
+// UUID). Chunks belong to it; both are deleted on finalize.
+model ChatVoiceUpload {
+  id        String   @id
+  studentId String
+  classKey  String
+  createdAt DateTime @default(now())
+}
+
+model ChatVoiceChunk {
+  id         String   @id @default(cuid())
+  uploadId   String
+  chunkIndex Int
+  data       String
+  createdAt  DateTime @default(now())
+
+  @@unique([uploadId, chunkIndex])
+  @@index([uploadId, chunkIndex])
+}
+
+// Per-student unread tracking for the class chat: one row per student
+// per class, holding the newest message id the student has seen. The
+// dashboard bell counts the class's messages above that id (excluding
+// the student's own messages).
+model ChatRead {
+  id                Int      @id @default(autoincrement())
+  studentId         Int
+  student           Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classKey          String
+  lastReadMessageId Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  @@unique([studentId, classKey])
+}
+
+// Presence + typing for the class chat (WhatsApp-style redesign,
+// 2026-12-07): one row per student per class. lastSeenAt is refreshed
+// on every messages poll (3s while the chat is open and the tab is
+// visible); isTyping is set by the typing endpoint and treated as
+// expired when updatedAt is older than ~5s. Only same-class students
+// ever see each other's presence — the API resolves the room from the
+// session's student record, never from client input.
+model ChatPresence {
+  id         Int      @id @default(autoincrement())
+  studentId  Int
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classKey   String
+  lastSeenAt DateTime @default(now())
+  isTyping   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([studentId, classKey])
+  @@index([classKey])
+}
+
+// Web Push subscriptions for class-chat notifications (VAPID — free, no
+// Firebase, no SMS). One row per browser subscription; the endpoint is
+// globally unique. `keys` is JSON {p256dh, auth}. Dead subscriptions
+// (push service answers 410/404) are pruned on send.
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  keys      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([studentId])
+}
+
+// Study sheets (2026-12-08, approved mockup v1): class study sheets (PDFs)
+// teachers give. Stored as BYTEA in PostgreSQL, same pattern as
+// ChatVoiceMedia — no new storage service, no running cost. A student
+// lists and reads ONLY their own class's sheets (className = the
+// Student.className key, e.g. 'Nine'); the admin uploads and deletes them
+// from /sheets. The list endpoints never carry the bytes — only the file
+// endpoint streams them, with the same class check.
+model StudySheet {
+  id        Int      @id @default(autoincrement())
+  className String // 'Five' | 'Six' | 'Seven' | 'Eight' | 'Nine' | 'Ten'
+  subject   String // e.g. 'রসায়ন'
+  title     String // e.g. 'অধ্যায় ১: রসায়নের ধারণা'
+  fileName  String
+  mimeType  String   @default("application/pdf")
+  data      Bytes
+  sizeBytes Int
+  sortOrder Int      @default(0)
+  date      String   @default("") // display date, 'YYYY-MM-DD'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([className, sortOrder, createdAt])
+}

@@ -1,0 +1,1373 @@
+// Same-origin: /api/* is proxied to the Express backend by the rewrites in
+// next.config.js, so the session cookie is first-party (see next.config.js).
+// The backend used to be called cross-site (different vercel.app subdomain),
+// and iPhone Safari blocked that cross-site session cookie — a successful
+// login bounced back to /login with no error. BASE is empty on purpose; the
+// backend URL lives only in next.config.js now.
+const BASE = '';
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      ...init,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    });
+  } catch {
+    return { ok: false, error: 'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।' };
+  }
+  let json: { ok?: boolean; data?: T; error?: string } = {};
+  try {
+    json = await res.json();
+  } catch {
+    return { ok: false, error: 'সার্ভার থেকে ভুল উত্তর এসেছে।' };
+  }
+  if (json.ok) return { ok: true, data: json.data as T };
+  return { ok: false, error: json.error || 'অজানা ত্রুটি।' };
+}
+
+export const api = {
+  get: <T>(path: string) => call<T>(path),
+  post: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'POST', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  put: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'PUT', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  patch: <T>(path: string, body?: unknown) =>
+    call<T>(path, { method: 'PATCH', body: body === undefined ? '{}' : JSON.stringify(body) }),
+  del: <T>(path: string) => call<T>(path, { method: 'DELETE' }),
+
+  bootstrap: () => call<Bootstrap>('/api/bootstrap'),
+  dashboard: (month: string) => call<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}`),
+  dues: (month: string) => call<PendingFee[]>(`/api/dues?month=${encodeURIComponent(month)}`),
+  reports: (month: string) => call<ReportData>(`/api/reports?month=${encodeURIComponent(month)}`),
+
+  // ---- Auth (session cookie, see backend API contract) ----
+  // authStatus also returns the current session user, so the login page
+  // needs only this one call (no separate /me first).
+  authStatus: () => call<{ setupNeeded: boolean; user: AuthUser | null }>('/api/auth/status'),
+  setup: (body: { name: string; username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/setup', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body: { username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  logout: () => call<{ ok: boolean }>('/api/auth/logout', { method: 'POST', body: '{}' }),
+  me: () => call<{ user: AuthUser }>('/api/auth/me'),
+  listUsers: () => call<AuthUser[]>('/api/auth/users'),
+  createUser: (body: { name: string; username: string; password: string }) =>
+    call<{ user: AuthUser }>('/api/auth/users', { method: 'POST', body: JSON.stringify(body) }),
+  updateUser: (id: number, body: { active?: boolean; password?: string }) =>
+    call<{ user: AuthUser }>(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // ---- Public (no login needed) ----
+  publicInfo: () => call<PublicInfo>('/api/public/info'),
+  publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
+  publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
+  publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
+  publicEvents: () => call<PublicEvent[]>('/api/public/events'),
+  publicAdmissionSteps: (division: string) =>
+    call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
+  publicDivisionContent: (division: string) =>
+    call<PublicDivisionContent>(`/api/public/division-content?division=${encodeURIComponent(division)}`),
+  publicClassDetails: (classKey?: string) =>
+    call<PublicClassDetail[]>(
+      classKey
+        ? `/api/public/class-details?class=${encodeURIComponent(classKey)}`
+        : '/api/public/class-details',
+    ),
+  publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
+  publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
+  publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
+  publicRoutine: () => call<RoutineData>('/api/public/routine'),
+  sendMessage: (body: MessageInput) =>
+    call<{ id: number }>('/api/public/messages', { method: 'POST', body: JSON.stringify(body) }),
+
+  // ---- Notices (admin) ----
+  listNotices: () => call<NoticeAdmin[]>('/api/notices'),
+  createNotice: (body: NoticeInput) =>
+    call<{ row: number; id: number }>('/api/notices', { method: 'POST', body: JSON.stringify(body) }),
+  updateNotice: (id: number, body: Partial<NoticeInput>) =>
+    call<{ row: number }>(`/api/notices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteNotice: (id: number) => call<{ deleted: boolean }>(`/api/notices/${id}`, { method: 'DELETE' }),
+
+  // ---- Testimonials (admin) ----
+  listTestimonials: () => call<TestimonialAdmin[]>('/api/testimonials'),
+  createTestimonial: (body: TestimonialInput) =>
+    call<{ row: number; id: number }>('/api/testimonials', { method: 'POST', body: JSON.stringify(body) }),
+  updateTestimonial: (id: number, body: Partial<TestimonialInput>) =>
+    call<{ row: number }>(`/api/testimonials/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteTestimonial: (id: number) => call<{ deleted: boolean }>(`/api/testimonials/${id}`, { method: 'DELETE' }),
+
+  // ---- Directors (admin) ----
+  listDirectors: () => call<DirectorAdmin[]>('/api/directors'),
+  createDirector: (body: DirectorInput) =>
+    call<{ row: number; id: number }>('/api/directors', { method: 'POST', body: JSON.stringify(body) }),
+  updateDirector: (id: number, body: Partial<DirectorInput>) =>
+    call<{ row: number }>(`/api/directors/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDirector: (id: number) => call<{ deleted: boolean }>(`/api/directors/${id}`, { method: 'DELETE' }),
+
+  // ---- Events (admin) ----
+  // Event photos for the homepage Events marquee (base64 data URL, max
+  // ~1MB). The public homepage reads the active ones from
+  // /api/public/events; with none active it shows placeholder images.
+  listEvents: () => call<EventAdmin[]>('/api/events'),
+  createEvent: (body: EventInput) =>
+    call<{ row: number; id: number }>('/api/events', { method: 'POST', body: JSON.stringify(body) }),
+  updateEvent: (id: number, body: Partial<EventInput>) =>
+    call<{ row: number }>(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteEvent: (id: number) => call<{ deleted: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
+
+  // ---- Admission steps (admin) ----
+  // The "ভর্তি প্রক্রিয়া" steps on every public division page (Ten Minute
+  // School checklist card). The public page reads the active ones from
+  // /api/public/admission-steps?division=; with no rows for a division it
+  // falls back to the hardcoded steps in divisions.ts.
+  listAdmissionSteps: () => call<AdmissionStepAdmin[]>('/api/admission-steps'),
+  createAdmissionStep: (body: AdmissionStepInput) =>
+    call<{ row: number; id: number }>('/api/admission-steps', { method: 'POST', body: JSON.stringify(body) }),
+  updateAdmissionStep: (id: number, body: Partial<AdmissionStepInput>) =>
+    call<{ row: number }>(`/api/admission-steps/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteAdmissionStep: (id: number) => call<{ deleted: boolean }>(`/api/admission-steps/${id}`, { method: 'DELETE' }),
+
+  // ---- Division content (admin) ----
+  // Per-division public-page content (info, docs, courses, features),
+  // edited from /division-customize. The public page reads it from
+  // /api/public/division-content?division= and falls back to divisions.ts.
+  getDivisionInfo: (division: string) =>
+    call<DivisionInfoAdmin | null>(`/api/division-info?division=${encodeURIComponent(division)}`),
+  saveDivisionInfo: (body: DivisionInfoInput) =>
+    call<{ row: number; id: number }>('/api/division-info', { method: 'PUT', body: JSON.stringify(body) }),
+  listDivisionDocs: (division: string) =>
+    call<DivisionDocAdmin[]>(`/api/division-docs?division=${encodeURIComponent(division)}`),
+  createDivisionDoc: (body: DivisionDocInput) =>
+    call<{ row: number; id: number }>('/api/division-docs', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionDoc: (id: number, body: Partial<DivisionDocInput>) =>
+    call<{ row: number }>(`/api/division-docs/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionDoc: (id: number) => call<{ deleted: boolean }>(`/api/division-docs/${id}`, { method: 'DELETE' }),
+  listDivisionCourses: (division: string) =>
+    call<DivisionCourseAdmin[]>(`/api/division-courses?division=${encodeURIComponent(division)}`),
+  createDivisionCourse: (body: DivisionCourseInput) =>
+    call<{ row: number; id: number }>('/api/division-courses', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionCourse: (id: number, body: Partial<DivisionCourseInput>) =>
+    call<{ row: number }>(`/api/division-courses/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionCourse: (id: number) => call<{ deleted: boolean }>(`/api/division-courses/${id}`, { method: 'DELETE' }),
+  listDivisionFeatures: (division: string) =>
+    call<DivisionFeatureAdmin[]>(`/api/division-features?division=${encodeURIComponent(division)}`),
+  createDivisionFeature: (body: DivisionFeatureInput) =>
+    call<{ row: number; id: number }>('/api/division-features', { method: 'POST', body: JSON.stringify(body) }),
+  updateDivisionFeature: (id: number, body: Partial<DivisionFeatureInput>) =>
+    call<{ row: number }>(`/api/division-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteDivisionFeature: (id: number) => call<{ deleted: boolean }>(`/api/division-features/${id}`, { method: 'DELETE' }),
+
+  // ---- Class details (admin, /class-customize) ----
+  getClassDetail: (classKey: string) =>
+    call<ClassDetailAdmin | null>(`/api/class-details?class=${encodeURIComponent(classKey)}`),
+  listClassDetails: () => call<ClassDetailAdmin[]>('/api/class-details'),
+  createClassDetail: (body: ClassDetailInput) =>
+    call<{ row: number; id: number }>('/api/class-details', { method: 'POST', body: JSON.stringify(body) }),
+  saveClassDetail: (body: ClassDetailInput) =>
+    call<{ row: number; id: number }>('/api/class-details', { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassDetail: (id: number) => call<{ deleted: boolean }>(`/api/class-details/${id}`, { method: 'DELETE' }),
+  listClassFeatures: (classKey: string) =>
+    call<ClassFeatureAdmin[]>(`/api/class-features?class=${encodeURIComponent(classKey)}`),
+  createClassFeature: (body: ClassFeatureInput) =>
+    call<{ row: number; id: number }>('/api/class-features', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassFeature: (id: number, body: Partial<ClassFeatureInput>) =>
+    call<{ row: number }>(`/api/class-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassFeature: (id: number) => call<{ deleted: boolean }>(`/api/class-features/${id}`, { method: 'DELETE' }),
+  // ---- Class section lists (admin, /class-customize) ----
+  // Accordion ("কী কী থাকছে"), exclusive features, syllabus, FAQ — each
+  // list/create/update/delete, same pattern as the features above.
+  listClassAccordion: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-accordion?class=${encodeURIComponent(classKey)}`),
+  createClassAccordion: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-accordion', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassAccordion: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-accordion/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassAccordion: (id: number) => call<{ deleted: boolean }>(`/api/class-accordion/${id}`, { method: 'DELETE' }),
+  listClassExclusive: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-exclusive?class=${encodeURIComponent(classKey)}`),
+  createClassExclusive: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-exclusive', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassExclusive: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-exclusive/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassExclusive: (id: number) => call<{ deleted: boolean }>(`/api/class-exclusive/${id}`, { method: 'DELETE' }),
+  listClassSyllabus: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-syllabus?class=${encodeURIComponent(classKey)}`),
+  createClassSyllabus: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-syllabus', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassSyllabus: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-syllabus/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassSyllabus: (id: number) => call<{ deleted: boolean }>(`/api/class-syllabus/${id}`, { method: 'DELETE' }),
+  listClassFaq: (classKey: string) =>
+    call<ClassSectionAdmin[]>(`/api/class-faq?class=${encodeURIComponent(classKey)}`),
+  createClassFaq: (body: ClassSectionInput) =>
+    call<{ row: number; id: number }>('/api/class-faq', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassFaq: (id: number, body: Partial<ClassSectionInput>) =>
+    call<{ row: number }>(`/api/class-faq/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassFaq: (id: number) => call<{ deleted: boolean }>(`/api/class-faq/${id}`, { method: 'DELETE' }),
+
+  // ---- Banners (admin) ----
+  // Uploaded homepage banner images (base64 data URL, max ~500KB). The
+  // active one is shown on the homepage instead of the HTML admission banner.
+  listBanners: () => call<BannerAdmin[]>('/api/banners'),
+  createBanner: (body: BannerInput) =>
+    call<{ row: number; id: number }>('/api/banners', { method: 'POST', body: JSON.stringify(body) }),
+  updateBanner: (id: number, body: Partial<BannerInput>) =>
+    call<{ row: number }>(`/api/banners/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  activateBanner: (id: number) =>
+    call<{ row: number }>(`/api/banners/${id}/activate`, { method: 'POST', body: '{}' }),
+  deleteBanner: (id: number) => call<{ deleted: boolean }>(`/api/banners/${id}`, { method: 'DELETE' }),
+
+  // ---- Banner text settings (admin) ----
+  // The HTML admission banner's text (lines, badge, button labels, phone)
+  // is edited from /banner-settings; the homepage reads the same values
+  // from the public route above.
+  getBannerSettings: () => call<BannerSettings>('/api/admin/banner-settings'),
+  updateBannerSettings: (body: BannerSettingsInput) =>
+    call<BannerSettings>('/api/admin/banner-settings', { method: 'PUT', body: JSON.stringify(body) }),
+
+  // ---- Messages (admin inbox) ----
+  listMessages: () => call<MessageAdmin[]>('/api/messages'),
+  updateMessage: (id: number, body: Partial<Pick<MessageAdmin, 'read' | 'replied'>>) =>
+    call<MessageAdmin>(`/api/messages/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMessage: (id: number) => call<{ deleted: boolean }>(`/api/messages/${id}`, { method: 'DELETE' }),
+
+  // ---- Admissions (online ভর্তির আবেদন ফরম) ----
+  // Public submit (no login); the admin inbox below is SUPER_ADMIN/ADMIN.
+  submitAdmission: (body: AdmissionInput) =>
+    call<{ id: number; amount: number }>('/api/public/admissions', { method: 'POST', body: JSON.stringify(body) }),
+  listAdmissions: (status?: string) =>
+    call<AdmissionAdmin[]>(status ? `/api/admissions?status=${encodeURIComponent(status)}` : '/api/admissions'),
+  getAdmission: (id: number) => call<AdmissionDetail>(`/api/admissions/${id}`),
+  updateAdmission: (id: number, body: { status: 'approved' | 'rejected'; admissionMonthFee?: number }) =>
+    call<AdmissionApproveResult>(`/api/admissions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteAdmission: (id: number) => call<{ deleted: boolean }>(`/api/admissions/${id}`, { method: 'DELETE' }),
+
+  // ---- Student login + dashboard ----
+  // Students log in with their Student ID (uniqueId) + the guardian's
+  // mobile as password (own session cookie, qap_student_session).
+  studentLogin: (body: { uniqueId: string; password: string }) =>
+    call<{ student: Student }>('/api/public/student/login', { method: 'POST', body: JSON.stringify(body) }),
+  studentLogout: () => call<{ ok: boolean }>('/api/public/student/logout', { method: 'POST', body: '{}' }),
+  studentMe: () => call<{ student: Student }>('/api/student/me'),
+  studentLedger: () => call<StudentLedgerData>('/api/student/ledger'),
+  studentPay: (body: { month: string; amount: number; method: string; trxId: string }) =>
+    call<{ payment: StudentPayment }>('/api/student/payments', { method: 'POST', body: JSON.stringify(body) }),
+  studentProfile: (body: { photo?: string; mobile?: string }) =>
+    call<{ student: Student; passwordChanged: boolean }>('/api/student/profile', { method: 'POST', body: JSON.stringify(body) }),
+  studentChangePassword: (body: { currentPassword: string; newPassword: string }) =>
+    call<{ ok: boolean }>('/api/student/change-password', { method: 'POST', body: JSON.stringify(body) }),
+
+  // ---- Study sheets (student) ----
+  // Own class's sheets only (server-enforced); metadata, no file bytes.
+  studentSheets: () => call<StudySheet[]>('/api/student/sheets'),
+
+  // ---- Study sheets (admin) ----
+  listSheets: () => call<StudySheetAdmin[]>('/api/sheets'),
+  createSheet: (body: StudySheetInput) =>
+    call<{ row: number; id: number }>('/api/sheets', { method: 'POST', body: JSON.stringify(body) }),
+  deleteSheet: (id: number) => call<{ deleted: boolean }>(`/api/sheets/${id}`, { method: 'DELETE' }),
+
+  // ---- Online student payments (admin review) ----
+  listStudentPayments: (status?: string) =>
+    call<StudentPaymentAdmin[]>(status ? `/api/admin/student-payments?status=${encodeURIComponent(status)}` : '/api/admin/student-payments'),
+  approveStudentPayment: (id: number) =>
+    call<{ receiptNo: string; payment: StudentPayment }>(`/api/admin/student-payments/${id}/approve`, { method: 'POST', body: '{}' }),
+  rejectStudentPayment: (id: number) =>
+    call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
+
+  // ---- Student class chat + push notifications ----
+  // Per-class group chat (room = the student's own className). Polling is
+  // 3s, client-side, only while the chat view is open and the tab is visible.
+  vapidKey: () => call<{ publicKey: string }>('/api/public/vapid-key'),
+  chatMessages: (before?: number) =>
+    call<ChatMessagesData>(before ? `/api/student/chat/messages?before=${before}` : '/api/student/chat/messages'),
+  chatSend: (text: string) =>
+    call<{ message: ChatMessage }>('/api/student/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
+  // Chat media (mockup #5): send a photo or voice note. mediaUrl is a
+  // base64 data URL (client-compressed image / MediaRecorder audio).
+  chatSendMedia: (kind: 'IMAGE' | 'AUDIO', mediaUrl: string, caption?: string, audioDuration?: number) =>
+    call<{ message: ChatMessage }>('/api/student/chat/messages', {
+      method: 'POST',
+      body: JSON.stringify({ kind, mediaUrl, caption, audioDuration }),
+    }),
+  // Long voice notes (up to 30 min, one bubble): chunked upload — one
+  // ~1MB piece at a time (base64, no data: prefix), then finalize into
+  // a single message. Chunk upload is idempotent, so the client retries
+  // a failed chunk once.
+  chatVoiceChunk: (uploadId: string, chunkIndex: number, data: string) =>
+    call<{ received: number; chunks: number }>('/api/student/chat/voice-chunks', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, chunkIndex, data }),
+    }),
+  chatVoiceFinish: (uploadId: string, durationSec: number, mimeType: string) =>
+    call<{ message: ChatMessage }>('/api/student/chat/voice-finish', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, durationSec, mimeType }),
+    }),
+  chatRead: (lastReadMessageId: number) =>
+    call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
+  chatTyping: (isTyping: boolean) =>
+    call<{ ok: boolean }>('/api/student/chat/typing', { method: 'POST', body: JSON.stringify({ isTyping }) }),
+  chatUnread: () => call<{ unread: number; classKey: string }>('/api/student/chat/unread'),
+  pushSubscribe: (subscription: unknown) =>
+    call<{ ok: boolean }>('/api/student/push-subscribe', { method: 'POST', body: JSON.stringify({ subscription }) }),
+  pushUnsubscribe: (endpoint: string) =>
+    call<{ ok: boolean }>('/api/student/push-unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
+
+  // ---- Class chat moderation (admin) ----
+  adminChatClasses: () => call<ChatClassSummary[]>('/api/admin/chats'),
+  adminChatMessages: (classKey: string, before?: number) =>
+    call<ChatMessagesData>(
+      before
+        ? `/api/admin/chats/${encodeURIComponent(classKey)}/messages?before=${before}`
+        : `/api/admin/chats/${encodeURIComponent(classKey)}/messages`,
+    ),
+  adminDeleteChatMessage: (id: number) =>
+    call<{ deleted: boolean }>(`/api/admin/chats/messages/${id}`, { method: 'DELETE' }),
+};
+
+// ---------- Types (shapes from backend/API.md) ----------
+
+export interface Settings {
+  instituteName: string;
+  address: string;
+  phone: string;
+  email: string;
+  session: string;
+  admissionFee?: number;
+  smsSenderId?: string;
+  smsTokenSaved?: boolean;
+  smsFeeTemplate?: string;
+  smsCheckInTemplate?: string;
+  smsCheckOutTemplate?: string;
+  smsBirthdayTemplate?: string;
+  smsResultTemplate?: string;
+  autoFee?: boolean;
+  autoAttendance?: boolean;
+  autoBirthday?: boolean;
+  rangeDays?: number;
+  rangeStart?: string;
+  sheetUrl?: string;
+  dataMode?: string;
+}
+
+export interface Student {
+  row: number;
+  name: string;
+  className: string;
+  roll: string;
+  mobile: string;
+  monthlyFee: number;
+  admissionDate: string;
+  status: string;
+  division: string;
+  program: string;
+  course: string;
+  uniqueId: string;
+  institution: string;
+  dob: string;
+  // Admission-form fields (see backend Student model) — the manual
+  // add/edit form uses these; older students have ''.
+  nameEn: string;
+  nameAr: string;
+  fatherName: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherName: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  photo: string;
+  admissionId: number | null;
+  admissionMonthFee: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
+}
+
+export interface Teacher {
+  row: number;
+  name: string;
+  mobile: string;
+  monthlySalary: number;
+  employeeId: string;
+  email: string;
+  designation: string;
+  department: string;
+  joiningDate: string;
+  gender: string;
+  bloodGroup: string;
+  address: string;
+  photo: string;
+  qualifications: string;
+}
+
+export interface Subject {
+  id: number;
+  row: number;
+  name: string;
+  code: string;
+  className: string;
+  type: string;
+}
+
+export interface Category {
+  row: number;
+  name: string;
+  status: string;
+  description: string;
+}
+
+export interface RoutineCell {
+  className: string;
+  dayIndex: number;
+  day?: string;
+  period: number;
+  subject: string;
+  teacher: string;
+  start: string;
+  end: string;
+}
+
+export interface PeriodTime {
+  period: number;
+  start: string;
+  end: string;
+}
+
+export interface RoutineData {
+  savedCells: RoutineCell[];
+  periodTimes: PeriodTime[];
+  rangeDays: number;
+  rangeStart: string;
+}
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  username: string;
+  role: string;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface PublicClassInfo {
+  className: string;
+  monthlyFee: number;
+  admissionFee?: number;
+}
+
+export interface PublicTeacherInfo {
+  name: string;
+  designation?: string;
+  department?: string;
+  photo?: string;
+  qualifications?: string;
+  mobile?: string;
+}
+
+export interface PublicInfo {
+  instituteName: string;
+  address: string;
+  phone: string;
+  email: string;
+  session: string;
+  classes: PublicClassInfo[];
+  teachers: PublicTeacherInfo[];
+  rangeDays: number;
+  rangeStart: string;
+}
+
+export interface PublicNotice {
+  id: number;
+  title: string;
+  body: string;
+  date: string;
+  category: string;
+  downloadable: boolean;
+}
+
+export interface PublicTestimonial {
+  id: number;
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+}
+
+export interface TestimonialAdmin {
+  row: number;
+  id: number;
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface TestimonialInput {
+  name: string;
+  classLabel: string;
+  comment: string;
+  avatarKind: string;
+  gradient: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Directors — the homepage Director Panel. The public version is what the
+// homepage renders; tapping a card expands it to show the qualifications
+// (newline-separated in the admin, one per line) and the mobile with a
+// WhatsApp link. The photo is a base64 data URL (uploaded) or a
+// /directors/*.jpg path; empty shows the name's first letter.
+export interface PublicDirector {
+  id: number;
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
+}
+
+export interface DirectorAdmin {
+  row: number;
+  id: number;
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DirectorInput {
+  name: string;
+  role: string;
+  mobile: string;
+  qualifications: string;
+  photo: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Events — the homepage Events marquee (two photo rows scrolling in
+// opposite directions, like Ten Minute School's gallery wall). The public
+// version is what the homepage renders; the marquee shows the photos only
+// (title/date are the admin's labels for managing the list). The image is
+// a base64 data URL (uploaded, ≤1MB). With no active events the homepage
+// shows its placeholder images instead.
+export interface PublicEvent {
+  id: number;
+  title: string;
+  eventDate: string;
+  description?: string | null;
+  image: string;
+}
+
+export interface EventAdmin {
+  row: number;
+  id: number;
+  title: string;
+  eventDate: string;
+  description?: string | null;
+  image: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface EventInput {
+  title: string;
+  eventDate: string;
+  description?: string | null;
+  image: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Admission steps — the "ভর্তি প্রক্রিয়া" checklist on every public
+// division page (Ten Minute School card: white card, green circled
+// checkmarks, flowing regular text). The text is one flowing line per
+// step ("title — description"). The admin edits it from /admission-steps;
+// the public page reads the active ones per division.
+export interface PublicAdmissionStep {
+  id: number;
+  division: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface AdmissionStepAdmin {
+  row: number;
+  id: number;
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface AdmissionStepInput {
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Division content — per-division public-page content (info, docs,
+// courses, features), edited from /division-customize. The public page
+// reads it from /api/public/division-content?division= and falls back to
+// the hardcoded values in divisions.ts when a division has no rows.
+export interface PublicDivisionInfo {
+  id: number;
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface PublicDivisionDoc {
+  id: number;
+  division: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionCourse {
+  id: number;
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionFeature {
+  id: number;
+  division: string;
+  title: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicDivisionContent {
+  info: PublicDivisionInfo | null;
+  docs: PublicDivisionDoc[];
+  courses: PublicDivisionCourse[];
+  features: PublicDivisionFeature[];
+}
+
+export interface DivisionInfoAdmin {
+  row: number;
+  id: number;
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface DivisionInfoInput {
+  division: string;
+  name: string;
+  sub: string;
+  tagline: string;
+  about: string;
+  dates: string;
+  schedule: string;
+  img: string;
+}
+
+export interface DivisionDocAdmin {
+  row: number;
+  id: number;
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionDocInput {
+  division: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface DivisionCourseAdmin {
+  row: number;
+  id: number;
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionCourseInput {
+  division: string;
+  name: string;
+  detail: string;
+  fee: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface DivisionFeatureAdmin {
+  row: number;
+  id: number;
+  division: string;
+  title: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface DivisionFeatureInput {
+  division: string;
+  title: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// ---- Class details (public /class/[key] + admin /class-customize) ----
+export interface PublicClassFeature {
+  id: number;
+  classKey: string;
+  text: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassDetail {
+  id: number;
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  group: string;
+  paymentInfo: string;
+  active: boolean;
+  features: PublicClassFeature[];
+  accordion: PublicClassAccordion[];
+  exclusive: PublicClassExclusive[];
+  syllabus: PublicClassSyllabus[];
+  faq: PublicClassFaq[];
+}
+
+export interface PublicClassAccordion {
+  id: number;
+  classKey: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassExclusive {
+  id: number;
+  classKey: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassSyllabus {
+  id: number;
+  classKey: string;
+  subject: string;
+  topics: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface PublicClassFaq {
+  id: number;
+  classKey: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface ClassDetailAdmin {
+  row: number;
+  id: number;
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  group: string;
+  paymentInfo: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassDetailInput {
+  key: string;
+  name: string;
+  subjects: string;
+  description: string;
+  fee: number;
+  group: string;
+  paymentInfo: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface ClassFeatureAdmin {
+  row: number;
+  id: number;
+  classKey: string;
+  text: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassFeatureInput {
+  classKey: string;
+  text: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// One admin row of any of the four two-field section lists (accordion /
+// exclusive / syllabus / faq). f1/f2 are the two text fields: title+
+// description, subject+topics, or question+answer, depending on the list.
+export interface ClassSectionAdmin {
+  row: number;
+  id: number;
+  classKey: string;
+  f1: string;
+  f2: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassSectionInput {
+  classKey: string;
+  f1: string;
+  f2: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+export interface PublicBanner {
+  id: number;
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
+}
+
+export interface BannerAdmin {
+  row: number;
+  id: number;
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface BannerInput {
+  imageUrl: string;
+  linkUrl: string;
+  title: string;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// HTML admission banner text settings — the single row (id=1) edited from
+// /banner-settings and read by the homepage from /api/public/banner-settings.
+export interface BannerSettings {
+  id: number;
+  isActive: boolean;
+  line1: string;
+  badge: string;
+  line3: string;
+  greenLabel: string;
+  greenText: string;
+  redLabel: string;
+  phone: string;
+  showPhoto: boolean;
+}
+
+export interface BannerSettingsInput {
+  isActive?: boolean;
+  line1?: string;
+  badge?: string;
+  line3?: string;
+  greenLabel?: string;
+  greenText?: string;
+  redLabel?: string;
+  phone?: string;
+  showPhoto?: boolean;
+}
+
+export interface NoticeAdmin {
+  row: number;
+  id: number;
+  title: string;
+  body: string;
+  date: string;
+  active: boolean;
+  category: string;
+  downloadable: boolean;
+}
+
+// Study sheet (2026-12-08): a class study sheet (PDF). The list carries
+// metadata only — the PDF streams from /api/student/sheets/:id/file.
+export interface StudySheet {
+  id: number;
+  className: string;
+  subject: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sortOrder: number;
+  date: string;
+  createdAt: string;
+}
+
+export type StudySheetAdmin = StudySheet;
+
+export interface StudySheetInput {
+  className: string;
+  subject: string;
+  title: string;
+  fileName: string;
+  file: string; // data:application/pdf;base64,... (max 3MB)
+  sortOrder: number;
+  date: string;
+}
+
+export interface NoticeInput {
+  title: string;
+  body: string;
+  date: string;
+  active: boolean;
+  category: string;
+  downloadable: boolean;
+}
+
+export interface MessageAdmin {
+  id: number;
+  name: string;
+  phone: string;
+  message: string;
+  read: boolean;
+  replied: boolean;
+  createdAt: string;
+}
+
+export interface MessageInput {
+  name: string;
+  phone: string;
+  message: string;
+}
+
+// ---- Admissions (online ভর্তির আবেদন ফরম) ----
+// The public form submits AdmissionInput; the admin inbox lists
+// AdmissionAdmin (no photo — the list stays light) and opens one
+// AdmissionDetail (with photo). Approving returns the created student.
+export interface AdmissionInput {
+  classKey: string;
+  stream: string;
+  institution: string;
+  section: string;
+  studentNameBn: string;
+  studentNameEn: string;
+  studentNameAr: string;
+  fatherNameBn: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherNameBn: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  dob: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile1: string;
+  mobile1Relation: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  photo: string;
+  paymentMethod: string;
+  trxId: string;
+  declaration: boolean;
+}
+
+export interface AdmissionAdmin {
+  id: number;
+  classKey: string;
+  division: string;
+  stream: string;
+  institution: string;
+  section: string;
+  studentNameBn: string;
+  studentNameEn: string;
+  studentNameAr: string;
+  fatherNameBn: string;
+  fatherNameEn: string;
+  fatherNameAr: string;
+  motherNameBn: string;
+  motherNameEn: string;
+  motherNameAr: string;
+  guardianName: string;
+  guardianRelation: string;
+  permVillage: string;
+  permPostOffice: string;
+  permUpazila: string;
+  permDistrict: string;
+  curVillage: string;
+  curPostOffice: string;
+  curUpazila: string;
+  curDistrict: string;
+  dob: string;
+  prevInstitution: string;
+  prevClass: string;
+  nationality: string;
+  religion: string;
+  mobile1: string;
+  mobile1Relation: string;
+  mobile2: string;
+  mobile2Relation: string;
+  mobile3: string;
+  mobile3Relation: string;
+  paymentMethod: string;
+  trxId: string;
+  formFee: number;
+  monthlyFee: number;
+  proration: string; // 'full' | 'reduced' | 'office'
+  amount: number;
+  status: string;
+  studentId: number | null;
+  receiptNo: string;
+  createdAt: string;
+}
+
+export interface AdmissionDetail extends AdmissionAdmin {
+  photo: string;
+}
+
+export interface AdmissionApproveResult {
+  admission: AdmissionDetail;
+  student: { row: number; uniqueId: string; name: string };
+  receiptNo: string;
+  amount: number;
+}
+
+export interface Bootstrap {
+  pinLockOn: boolean;
+  mode: string;
+  settings: Settings;
+  classes: string[];
+  feeSetup: Record<string, number>;
+  feeCategories: Category[];
+  expenseCategories: Category[];
+  subjects: Subject[];
+  teachers: Teacher[];
+  students: Student[];
+  routine: RoutineData;
+  sms: { senderId: string; tokenSaved: boolean; autoFee: boolean; autoAttendance: boolean; autoBirthday: boolean };
+}
+
+export interface PaymentRow {
+  row: number;
+  receiptNo: string;
+  date: string;
+  studentName: string;
+  roll: string;
+  className: string;
+  month: string;
+  amount: number;
+  method: string;
+  note: string;
+  head: string;
+  status: string;
+  void: boolean;
+}
+
+export interface PendingFee {
+  row: number;
+  name: string;
+  className: string;
+  roll: string;
+  mobile: string;
+  monthlyFee: number;
+  due: number;
+  paidThrough: string;
+}
+
+export interface DashboardData {
+  activeStudents: number;
+  totalStudents: number;
+  totalTeachers: number;
+  expected: number;
+  collected: number;
+  dueCount: number;
+  paidCount: number;
+  totalDueAmount: number;
+  totalExpenses: number;
+  teacherSalaryForMonth: number;
+  net: number;
+  recentPayments: PaymentRow[];
+  feeByMonth: { month: string; labelBn: string; collected: number; pending: number }[];
+  classPerformance: { className: string; students: number; collected: number }[];
+  pendingFees: PendingFee[];
+}
+
+export interface LedgerMonth {
+  month: string;
+  labelBn: string;
+  labelEn: string;
+  paid: number;
+  due: number;
+  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
+  hasCollect: boolean;
+}
+
+export interface LedgerData {
+  admissionMonth: string;
+  monthlyFee: number;
+  paidThrough: string;
+  totalDue: number;
+  months: LedgerMonth[];
+}
+
+export interface StudentDetailData {
+  student: Student;
+  payments: PaymentRow[];
+  ledger: LedgerData;
+  totalPaid: number;
+  totalDue: number;
+}
+
+// ---- Student login + dashboard (2026-12-07) ----
+// An online fee payment submitted by a student: PENDING until the admin
+// approves it from /student-payments (which creates the real Payment row).
+export interface StudentPayment {
+  id: number;
+  studentId: number;
+  month: string;
+  amount: number;
+  method: string;
+  trxId: string;
+  status: string; // PENDING | APPROVED | REJECTED
+  note: string;
+  createdAt: string;
+}
+
+export interface StudentPaymentAdmin extends StudentPayment {
+  studentName: string;
+  roll: string;
+  className: string;
+  uniqueId: string;
+  mobile: string;
+}
+
+export interface StudentLedgerData {
+  student: Student;
+  ledger: LedgerData;
+  payments: PaymentRow[];
+  pendingPayments: StudentPayment[];
+}
+
+// ---- Student class chat (2026-12-07) ----
+// Per-class group chat: one room per class (classKey = Student.className,
+// e.g. 'Nine'). A student only sees their own class's room. Push
+// notifications are VAPID Web Push (free, no Firebase, no SMS).
+export interface ChatMessage {
+  id: number;
+  classKey: string;
+  senderId: number;
+  senderName: string;
+  senderUniqueId: string;
+  mine: boolean;
+  text: string;
+  createdAt: string;
+  // Chat media (mockup #5): 'TEXT' | 'IMAGE' | 'AUDIO'. mediaUrl is a
+  // base64 data URL for photo/voice messages; caption is an optional
+  // photo caption; audioDuration is the voice length in seconds.
+  kind: 'TEXT' | 'IMAGE' | 'AUDIO';
+  mediaUrl?: string;
+  caption?: string;
+  audioDuration?: number;
+  // Read receipt (WhatsApp-style redesign): how many classmates have
+  // read up to this message. Own messages show blue ticks once readBy >= 1.
+  readBy?: number;
+  // Client-side only: an optimistic message still being sent shows a
+  // single gray tick until the server confirms it.
+  status?: 'sending';
+}
+
+export interface ChatMessagesData {
+  classKey: string;
+  messages: ChatMessage[];
+  hasMore: boolean;
+  // WhatsApp-style redesign (student endpoint only; the admin endpoint
+  // leaves these out): class size, classmates online right now, and who
+  // is currently typing.
+  memberCount?: number;
+  onlineCount?: number;
+  typingNames?: string[];
+}
+
+// Admin moderation list: one row per class that has students.
+export interface ChatClassSummary {
+  classKey: string;
+  messageCount: number;
+  latestText: string;
+  latestSenderName: string;
+  latestCreatedAt: string;
+}
+
+export interface ReceiptLine {
+  month: string;
+  monthEn: string;
+  monthBn: string;
+  head: string;
+  description: string;
+  amount: number;
+}
+
+export interface ReceiptData {
+  receiptNo: string;
+  date: string;
+  instituteNameBn: string;
+  instituteDeptBn: string;
+  addressBn: string;
+  phone: string;
+  sessionBn: string;
+  instituteNameEn: string;
+  addressEn: string;
+  email: string;
+  sessionEn: string;
+  studentNameEn: string;
+  studentNameBn: string;
+  uniqueId: string;
+  roll: string;
+  className: string;
+  classNameBn: string;
+  division: string;
+  institution: string;
+  program: string;
+  guardianMobile: string;
+  paidThroughMonth: string;
+  paidThroughMonthBn: string;
+  lines: ReceiptLine[];
+  total: number;
+  totalInWords: string;
+  method: string;
+  methodBn: string;
+  note: string;
+  totalDueAfter: number;
+  /** Set server-side from the session on GET /api/receipt/:no: 'admin' sees
+      both copies, 'student' sees ONLY the Student Copy. Absent (e.g. the
+      receipt returned by admin payment approval) means admin — both copies. */
+  viewer?: 'admin' | 'student';
+}
+
+export interface PaymentResult {
+  receiptNo: string;
+  date: string;
+  lines: unknown[];
+  total: number;
+  paidThrough: string;
+  totalDueAfter: number;
+  receipt: ReceiptData;
+  smsStatus: { sent: boolean; reason: string };
+}
+
+export interface Expense {
+  row: number;
+  date: string;
+  description: string;
+  head: string;
+  amount: number;
+  note: string;
+  vendor: string;
+  method: string;
+  voucherNo: string;
+  refNo: string;
+  photoUrl: string;
+  dataUrl: string;
+}
+
+export interface SalaryRecord {
+  row: number;
+  date: string;
+  teacherName: string;
+  mobile: string;
+  month: string;
+  amount: number;
+  method: string;
+  note: string;
+  teacherRow: number | null;
+}
+
+export interface FeeSetupRow {
+  row: number;
+  className: string;
+  monthlyFee: number;
+  admissionFee: number;
+  otherFee: number;
+  note: string;
+}
+
+export interface ReportData {
+  month: string;
+  dayBook: { date: string; type: string; description: string; amount: number }[];
+  classReport: { className: string; students: number; expected: number; collected: number; due: number }[];
+  defaulters: PendingFee[];
+}

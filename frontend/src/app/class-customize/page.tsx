@@ -1,0 +1,661 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  api,
+  type ApiResult,
+  type ClassDetailAdmin,
+  type ClassDetailInput,
+  type ClassFeatureAdmin,
+  type ClassSectionAdmin,
+  type ClassSectionInput,
+} from '@/lib/api';
+import { EmptyState } from '@/components/graphics';
+import { useLang } from '@/lib/i18n';
+import {
+  CLASS_DETAILS,
+  CLASS_KEYS,
+  CLASS_LABELS,
+  DEFAULT_PAYMENT_INFO,
+  type ClassKey,
+} from '@/lib/classes';
+
+// Per-class customization — every class's public detail page
+// (/class/[key]), item by item, from the admin panel (the same pattern
+// as /division-customize: class pills on top, the class's own fields,
+// then its lists with reorder / add / delete / active). Pick a class
+// above, then edit below. With no rows for a class the public page shows
+// the hardcoded defaults from lib/classes.ts.
+//
+// Adding a class: the "+ নতুন শ্রেণি" form creates a new class (any
+// lowercase key, e.g. 'four') with the default sections seeded, so its
+// detail page works immediately — and the coaching page's batch cards
+// render from the API, so the new class appears there automatically.
+// No code change and no deploy is needed to add a class.
+type SectionKind = 'accordion' | 'exclusive' | 'syllabus' | 'faq';
+
+const SECTION_LABELS: Record<SectionKind, { title: string; f1: string; f2: string; add: string; empty: string }> = {
+  accordion: { title: 'কী কী থাকছে', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'আইটেম যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো অ্যাকর্ডিয়ন আইটেম যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
+  exclusive: { title: 'কোর্স এক্সক্লুসিভ ফিচার', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'ফিচার যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো এক্সক্লুসিভ ফিচার যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
+  syllabus: { title: 'কোর্স সিলেবাস', f1: 'বিষয়', f2: 'টপিক / বিবরণ', add: 'বিষয় যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো সিলেবাসের বিষয় যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
+  faq: { title: 'সচরাচর জিজ্ঞাসা', f1: 'প্রশ্ন', f2: 'উত্তর', add: 'প্রশ্ন যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো প্রশ্নোত্তর যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
+};
+
+const sectionApi = (kind: SectionKind) => {
+  switch (kind) {
+    case 'accordion':
+      return { list: api.listClassAccordion, create: api.createClassAccordion, update: api.updateClassAccordion, remove: api.deleteClassAccordion };
+    case 'exclusive':
+      return { list: api.listClassExclusive, create: api.createClassExclusive, update: api.updateClassExclusive, remove: api.deleteClassExclusive };
+    case 'syllabus':
+      return { list: api.listClassSyllabus, create: api.createClassSyllabus, update: api.updateClassSyllabus, remove: api.deleteClassSyllabus };
+    case 'faq':
+      return { list: api.listClassFaq, create: api.createClassFaq, update: api.updateClassFaq, remove: api.deleteClassFaq };
+  }
+};
+
+const emptyDetail = (key: string): ClassDetailInput => {
+  const d = CLASS_DETAILS[key as ClassKey];
+  return {
+    key,
+    name: d?.name ?? '',
+    subjects: d?.subjects ?? '',
+    description: d?.description ?? '',
+    fee: d?.fee ?? 0,
+    group: d?.group ?? 'ক্লাস ৫-৮',
+    paymentInfo: d?.paymentInfo ?? DEFAULT_PAYMENT_INFO,
+    active: true,
+  };
+};
+
+const emptySections = (): Record<SectionKind, ClassSectionAdmin[]> => ({
+  accordion: [],
+  exclusive: [],
+  syllabus: [],
+  faq: [],
+});
+
+const emptyDrafts = (): Record<SectionKind, Record<number, { f1: string; f2: string }>> => ({
+  accordion: {},
+  exclusive: {},
+  syllabus: {},
+  faq: {},
+});
+
+const emptyNew = (): Record<SectionKind, { f1: string; f2: string }> => ({
+  accordion: { f1: '', f2: '' },
+  exclusive: { f1: '', f2: '' },
+  syllabus: { f1: '', f2: '' },
+  faq: { f1: '', f2: '' },
+});
+
+export default function ClassCustomizePage() {
+  const { t } = useLang();
+  const [classes, setClasses] = useState<ClassDetailAdmin[]>([]);
+  const [classKey, setClassKey] = useState<string>('five');
+  const [detail, setDetail] = useState<ClassDetailInput>(() => emptyDetail('five'));
+  const [detailSaved, setDetailSaved] = useState(false);
+  const [features, setFeatures] = useState<ClassFeatureAdmin[]>([]);
+  const [featureDrafts, setFeatureDrafts] = useState<Record<number, string>>({});
+  const [newFeature, setNewFeature] = useState('');
+  const [sections, setSections] = useState<Record<SectionKind, ClassSectionAdmin[]>>(emptySections);
+  const [sectionDrafts, setSectionDrafts] = useState<Record<SectionKind, Record<number, { f1: string; f2: string }>>>(emptyDrafts);
+  const [newSection, setNewSection] = useState<Record<SectionKind, { f1: string; f2: string }>>(emptyNew);
+  const [showAddClass, setShowAddClass] = useState(false);
+  const [newClass, setNewClass] = useState<ClassDetailInput>({
+    key: '', name: '', subjects: '', description: '', fee: 0,
+    group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+  });
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const loadClasses = async (): Promise<ClassDetailAdmin[]> => {
+    const r = await api.listClassDetails();
+    if (r.ok && r.data.length) {
+      setClasses(r.data);
+      return r.data;
+    }
+    return classes;
+  };
+
+  const load = async (key: string) => {
+    const [rDetail, rFeatures, rAcc, rExc, rSyl, rFaq] = await Promise.all([
+      api.getClassDetail(key),
+      api.listClassFeatures(key),
+      api.listClassAccordion(key),
+      api.listClassExclusive(key),
+      api.listClassSyllabus(key),
+      api.listClassFaq(key),
+    ]);
+    if (rDetail.ok && rDetail.data) {
+      const d = rDetail.data;
+      setDetail({
+        key, name: d.name, subjects: d.subjects,
+        description: d.description, fee: d.fee, group: d.group,
+        paymentInfo: d.paymentInfo, active: d.active,
+      });
+      setDetailSaved(true);
+    } else {
+      setDetail(emptyDetail(key));
+      setDetailSaved(false);
+    }
+    if (rFeatures.ok) {
+      const list = [...rFeatures.data].sort((a, b) => a.sortOrder - b.sortOrder || a.row - b.row);
+      setFeatures(list);
+      const fd: Record<number, string> = {};
+      list.forEach((x) => { fd[x.row] = x.text; });
+      setFeatureDrafts(fd);
+    }
+    const sectionResults: [SectionKind, ApiResult<ClassSectionAdmin[]>][] = [
+      ['accordion', rAcc],
+      ['exclusive', rExc],
+      ['syllabus', rSyl],
+      ['faq', rFaq],
+    ];
+    const nextSections = emptySections();
+    const nextDrafts = emptyDrafts();
+    sectionResults.forEach(([kind, r]) => {
+      if (r.ok) {
+        const list = [...r.data].sort((a, b) => a.sortOrder - b.sortOrder || a.row - b.row);
+        nextSections[kind] = list;
+        list.forEach((x) => { nextDrafts[kind][x.row] = { f1: x.f1, f2: x.f2 }; });
+      }
+    });
+    setSections(nextSections);
+    setSectionDrafts(nextDrafts);
+    if (!rDetail.ok) setErr(rDetail.error);
+    else if (!rFeatures.ok) setErr(rFeatures.error);
+  };
+
+  useEffect(() => {
+    loadClasses();
+    load(classKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pickClass = (key: string) => {
+    setClassKey(key);
+    setErr('');
+    setMsg('');
+    setNewFeature('');
+    setNewSection(emptyNew());
+    load(key);
+  };
+
+  const saveDetail = async () => {
+    if (!detail.name.trim()) {
+      setErr(t('শ্রেণির নাম দিন।'));
+      return;
+    }
+    const r = await api.saveClassDetail({
+      ...detail,
+      name: detail.name.trim(),
+      subjects: detail.subjects.trim(),
+      description: detail.description.trim(),
+      group: detail.group.trim(),
+      paymentInfo: detail.paymentInfo.trim(),
+      fee: Number(detail.fee) || 0,
+    });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('শ্রেণির তথ্য সংরক্ষিত হয়েছে।'));
+    setDetailSaved(true);
+    loadClasses();
+    load(classKey);
+  };
+
+  const deleteClass = async () => {
+    if (!detailSaved) return;
+    if (!confirm(t('এই শ্রেণিটি মুছবেন? এর সব তথ্য ও তালিকা মুছে যাবে।'))) return;
+    const row = classes.find((c) => c.key === classKey)?.row;
+    if (!row) return;
+    const r = await api.deleteClassDetail(row);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('শ্রেণি মুছা হয়েছে।'));
+    const list = await loadClasses();
+    const next = list.find((c) => c.key !== classKey) || list[0];
+    if (next) pickClass(next.key);
+  };
+
+  const addClass = async () => {
+    const key = newClass.key.trim().toLowerCase();
+    if (!/^[a-z][a-z0-9-]{0,29}$/.test(key)) {
+      setErr(t('শ্রেণির কী ইংরেজি ছোট হাতের অক্ষরে দিন (যেমন: four)।'));
+      return;
+    }
+    if (!newClass.name.trim()) {
+      setErr(t('শ্রেণির নাম দিন।'));
+      return;
+    }
+    const r = await api.createClassDetail({
+      ...newClass,
+      key,
+      name: newClass.name.trim(),
+      subjects: newClass.subjects.trim(),
+      description: newClass.description.trim(),
+      group: newClass.group.trim() || 'ক্লাস ৫-৮',
+      paymentInfo: newClass.paymentInfo.trim(),
+      fee: Number(newClass.fee) || 0,
+    });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('নতুন শ্রেণি যোগ হয়েছে — এর পেজ এখনই দেখা যাবে।'));
+    setShowAddClass(false);
+    setNewClass({
+      key: '', name: '', subjects: '', description: '', fee: 0,
+      group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+    });
+    await loadClasses();
+    pickClass(key);
+  };
+
+  // Generic reorder: swap sortOrder with the neighbour above/below.
+  const moveFeature = async (index: number, dir: -1 | 1) => {
+    const a = features[index];
+    const b = features[index + dir];
+    if (!a || !b) return;
+    const r1 = await api.updateClassFeature(a.row, { sortOrder: b.sortOrder });
+    if (!r1.ok) {
+      setErr(r1.error);
+      return;
+    }
+    const r2 = await api.updateClassFeature(b.row, { sortOrder: a.sortOrder });
+    if (!r2.ok) {
+      setErr(r2.error);
+      return;
+    }
+    load(classKey);
+  };
+
+  const delFeature = async (row: number) => {
+    if (!confirm(t('এই বৈশিষ্ট্যটি মুছবেন?'))) return;
+    const r = await api.deleteClassFeature(row);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('মুছা হয়েছে।'));
+    load(classKey);
+  };
+
+  const toggleFeature = async (item: ClassFeatureAdmin) => {
+    const r = await api.updateClassFeature(item.row, { active: !item.active });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    load(classKey);
+  };
+
+  const saveFeature = async (row: number) => {
+    const cur = features.find((x) => x.row === row);
+    const text = (featureDrafts[row] || '').trim();
+    if (!cur || text === cur.text) return;
+    if (!text) {
+      setErr(t('বৈশিষ্ট্যের লেখা দিন।'));
+      setFeatureDrafts((d) => ({ ...d, [row]: cur.text }));
+      return;
+    }
+    const r = await api.updateClassFeature(row, { text });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('আপডেট হয়েছে।'));
+    load(classKey);
+  };
+
+  const addFeature = async () => {
+    const text = newFeature.trim();
+    if (!text) {
+      setErr(t('বৈশিষ্ট্যের লেখা দিন।'));
+      return;
+    }
+    const r = await api.createClassFeature({ classKey, text, active: true });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('যোগ হয়েছে।'));
+    setNewFeature('');
+    load(classKey);
+  };
+
+  // ---- Generic section-list handlers (accordion / exclusive / syllabus / faq) ----
+  const moveSection = async (kind: SectionKind, index: number, dir: -1 | 1) => {
+    const list = sections[kind];
+    const a = list[index];
+    const b = list[index + dir];
+    if (!a || !b) return;
+    const apis = sectionApi(kind);
+    const r1 = await apis.update(a.row, { sortOrder: b.sortOrder });
+    if (!r1.ok) {
+      setErr(r1.error);
+      return;
+    }
+    const r2 = await apis.update(b.row, { sortOrder: a.sortOrder });
+    if (!r2.ok) {
+      setErr(r2.error);
+      return;
+    }
+    load(classKey);
+  };
+
+  const delSection = async (kind: SectionKind, row: number) => {
+    if (!confirm(t('এই আইটেমটি মুছবেন?'))) return;
+    const r = await sectionApi(kind).remove(row);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('মুছা হয়েছে।'));
+    load(classKey);
+  };
+
+  const toggleSection = async (kind: SectionKind, item: ClassSectionAdmin) => {
+    const r = await sectionApi(kind).update(item.row, { active: !item.active });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    load(classKey);
+  };
+
+  const saveSection = async (kind: SectionKind, row: number) => {
+    const cur = sections[kind].find((x) => x.row === row);
+    const draft = sectionDrafts[kind][row] || { f1: '', f2: '' };
+    const f1 = draft.f1.trim();
+    const f2 = draft.f2.trim();
+    if (!cur || (f1 === cur.f1 && f2 === cur.f2)) return;
+    if (!f1) {
+      setErr(t('শিরোনামের লেখা দিন।'));
+      setSectionDrafts((d) => ({ ...d, [kind]: { ...d[kind], [row]: { f1: cur.f1, f2: cur.f2 } } }));
+      return;
+    }
+    const r = await sectionApi(kind).update(row, { f1, f2 });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('আপডেট হয়েছে।'));
+    load(classKey);
+  };
+
+  const addSection = async (kind: SectionKind) => {
+    const draft = newSection[kind];
+    const f1 = draft.f1.trim();
+    const f2 = draft.f2.trim();
+    if (!f1) {
+      setErr(t('শিরোনামের লেখা দিন।'));
+      return;
+    }
+    const body: ClassSectionInput = { classKey, f1, f2, active: true };
+    const r = await sectionApi(kind).create(body);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('যোগ হয়েছে।'));
+    setNewSection((n) => ({ ...n, [kind]: { f1: '', f2: '' } }));
+    load(classKey);
+  };
+
+  const fieldStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' };
+
+  const pillClasses: { key: string; name: string }[] =
+    classes.length > 0
+      ? classes.map((c) => ({ key: c.key, name: c.name }))
+      : CLASS_KEYS.map((k) => ({ key: k, name: CLASS_LABELS[k] }));
+  const classLabel = pillClasses.find((c) => c.key === classKey)?.name || detail.name || classKey;
+
+  const renderSectionEditor = (kind: SectionKind) => {
+    const labels = SECTION_LABELS[kind];
+    const list = sections[kind];
+    return (
+      <div key={kind}>
+        <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t(labels.title)}</h2>
+        {list.length === 0 ? (
+          <EmptyState kind="generic">{t(labels.empty)}</EmptyState>
+        ) : (
+          <div className="notice-list">
+            {list.map((x, i) => (
+              <article className="notice-card" key={x.row}>
+                <label>{t(labels.f1)}</label>
+                <input
+                  value={sectionDrafts[kind][x.row]?.f1 ?? x.f1}
+                  onChange={(e) => setSectionDrafts((d) => ({ ...d, [kind]: { ...d[kind], [x.row]: { f1: e.target.value, f2: d[kind][x.row]?.f2 ?? x.f2 } } }))}
+                  onBlur={() => saveSection(kind, x.row)}
+                  style={fieldStyle}
+                />
+                <div style={{ height: 10 }} />
+                <label>{t(labels.f2)}</label>
+                <textarea
+                  value={sectionDrafts[kind][x.row]?.f2 ?? x.f2}
+                  onChange={(e) => setSectionDrafts((d) => ({ ...d, [kind]: { ...d[kind], [x.row]: { f1: d[kind][x.row]?.f1 ?? x.f1, f2: e.target.value } } }))}
+                  onBlur={() => saveSection(kind, x.row)}
+                  rows={2}
+                  style={fieldStyle}
+                />
+                <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
+                    <input type="checkbox" style={{ width: 'auto' }} checked={x.active} onChange={() => toggleSection(kind, x)} />
+                    {t('সক্রিয়')}
+                  </label>
+                  <span style={{ flex: 1 }} />
+                  <button type="button" className="btn small secondary" disabled={i === 0} onClick={() => moveSection(kind, i, -1)}>
+                    ↑ {t('উপরে তুলুন')}
+                  </button>
+                  <button type="button" className="btn small secondary" disabled={i === list.length - 1} onClick={() => moveSection(kind, i, 1)}>
+                    ↓ {t('নিচে নামান')}
+                  </button>
+                  <button type="button" className="btn small danger" onClick={() => delSection(kind, x.row)}>{t('মুছুন')}</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        <div className="card" style={{ marginTop: 16 }}>
+          <label>{t(labels.f1)}</label>
+          <input
+            value={newSection[kind].f1}
+            onChange={(e) => setNewSection((n) => ({ ...n, [kind]: { ...n[kind], f1: e.target.value } }))}
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t(labels.f2)}</label>
+          <textarea
+            value={newSection[kind].f2}
+            onChange={(e) => setNewSection((n) => ({ ...n, [kind]: { ...n[kind], f2: e.target.value } }))}
+            rows={2}
+            style={fieldStyle}
+          />
+          <div style={{ marginTop: 12 }}>
+            <button type="button" className="btn" onClick={() => addSection(kind)}>{t(labels.add)}</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <h1 style={{ fontSize: 19 }}>{t('ক্লাস কাস্টমাইজ')}</h1>
+      <p className="muted">
+        {t('যে শ্রেণিতে ঢুকবেন, সেই শ্রেণির পেজের সবকিছু এখান থেকে বদলানো যায় — নাম, বিষয়, বিবরণ, মাসিক বেতন, ব্যাচ, পেমেন্টের তথ্য আর নিচের তালিকাগুলো। কোনো শ্রেণিতে কিছু না থাকলে সাইটে আগের লেখাগুলোই দেখাবে। নতুন শ্রেণি (যেমন চতুর্থ শ্রেণি) এখান থেকেই যোগ করা যায় — কোডিং বা ডিপ্লয় লাগে না।')}
+      </p>
+      {err && <div className="err">{err}</div>}
+      {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        {pillClasses.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            className={c.key === classKey ? 'btn small' : 'btn small secondary'}
+            onClick={() => pickClass(c.key)}
+          >
+            {c.name}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="btn small secondary"
+          onClick={() => setShowAddClass(!showAddClass)}
+        >
+          + {t('নতুন শ্রেণি')}
+        </button>
+      </div>
+
+      {showAddClass && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{t('নতুন শ্রেণি যোগ করুন')}</h2>
+          <label>{t('শ্রেণির কী (ইংরেজি ছোট হাতের অক্ষরে, যেমন: four)')}</label>
+          <input
+            value={newClass.key}
+            onChange={(e) => setNewClass((v) => ({ ...v, key: e.target.value }))}
+            placeholder="four"
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t('শ্রেণির নাম')}</label>
+          <input
+            value={newClass.name}
+            onChange={(e) => setNewClass((v) => ({ ...v, name: e.target.value }))}
+            placeholder="চতুর্থ শ্রেণি"
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t('বিষয়সমূহ')}</label>
+          <input
+            value={newClass.subjects}
+            onChange={(e) => setNewClass((v) => ({ ...v, subjects: e.target.value }))}
+            placeholder="বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t('বিবরণ')}</label>
+          <textarea
+            value={newClass.description}
+            onChange={(e) => setNewClass((v) => ({ ...v, description: e.target.value }))}
+            rows={2}
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t('মাসিক বেতন (টাকা)')}</label>
+          <input
+            type="number"
+            min={0}
+            value={newClass.fee}
+            onChange={(e) => setNewClass((v) => ({ ...v, fee: Number(e.target.value) || 0 }))}
+            style={fieldStyle}
+          />
+          <div style={{ height: 10 }} />
+          <label>{t('ব্যাচ (কোচিং পেজে কোন কার্ডে দেখাবে — যেমন: ক্লাস ৫-৮)')}</label>
+          <input
+            value={newClass.group}
+            onChange={(e) => setNewClass((v) => ({ ...v, group: e.target.value }))}
+            style={fieldStyle}
+          />
+          <div style={{ marginTop: 12 }}>
+            <button type="button" className="btn" onClick={addClass}>{t('শ্রেণি যোগ করুন')}</button>
+          </div>
+        </div>
+      )}
+
+      <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{classLabel}</h2>
+
+      {/* ---- শ্রেণির তথ্য ---- */}
+      <h2 style={{ fontSize: 16, margin: '18px 0 10px' }}>{t('শ্রেণির তথ্য')}</h2>
+      <div className="card">
+        <label>{t('শ্রেণির নাম')}</label>
+        <input value={detail.name} onChange={(e) => setDetail((v) => ({ ...v, name: e.target.value }))} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('বিষয়সমূহ (যেমন: বাংলা, ইংরেজি, গণিত ও বিজ্ঞান)')}</label>
+        <input value={detail.subjects} onChange={(e) => setDetail((v) => ({ ...v, subjects: e.target.value }))} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('বিবরণ (পেজের উপরের লেখা)')}</label>
+        <textarea value={detail.description} onChange={(e) => setDetail((v) => ({ ...v, description: e.target.value }))} rows={3} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('মাসিক বেতন (টাকা)')}</label>
+        <input
+          type="number"
+          min={0}
+          value={detail.fee}
+          onChange={(e) => setDetail((v) => ({ ...v, fee: Number(e.target.value) || 0 }))}
+          style={fieldStyle}
+        />
+        <div style={{ height: 10 }} />
+        <label>{t('ব্যাচ (কোচিং পেজের কার্ড — যেমন: ক্লাস ৫-৮ বা এসএসসি)')}</label>
+        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('যেভাবে পেমেন্ট করবেন (পেজের নিচের লেখা)')}</label>
+        <textarea value={detail.paymentInfo} onChange={(e) => setDetail((v) => ({ ...v, paymentInfo: e.target.value }))} rows={2} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={detail.active} onChange={(e) => setDetail((v) => ({ ...v, active: e.target.checked }))} />
+          {t('সক্রিয় (পেজে দেখাবে)')}
+        </label>
+        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn" onClick={saveDetail}>{t('তথ্য সংরক্ষণ করুন')}</button>
+          {detailSaved && (
+            <button type="button" className="btn danger" onClick={deleteClass}>{t('শ্রেণি মুছুন')}</button>
+          )}
+          {!detailSaved ? <span className="muted" style={{ marginLeft: 10, fontSize: 13 }}>{t('এখনো সংরক্ষিত হয়নি — সাইটে আগের লেখাগুলো দেখাচ্ছে।')}</span> : null}
+        </div>
+      </div>
+
+      {/* ---- এই ক্লাসে যা থাকছে ---- */}
+      <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t('এই ক্লাসে যা থাকছে')}</h2>
+      {features.length === 0 ? (
+        <EmptyState kind="generic">{t('এই শ্রেণিতে এখনো কোনো বৈশিষ্ট্য যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।')}</EmptyState>
+      ) : (
+        <div className="notice-list">
+          {features.map((x, i) => (
+            <article className="notice-card" key={x.row}>
+              <textarea
+                value={featureDrafts[x.row] ?? x.text}
+                onChange={(e) => setFeatureDrafts((d) => ({ ...d, [x.row]: e.target.value }))}
+                onBlur={() => saveFeature(x.row)}
+                rows={2}
+                style={fieldStyle}
+              />
+              <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
+                  <input type="checkbox" style={{ width: 'auto' }} checked={x.active} onChange={() => toggleFeature(x)} />
+                  {t('সক্রিয়')}
+                </label>
+                <span style={{ flex: 1 }} />
+                <button type="button" className="btn small secondary" disabled={i === 0} onClick={() => moveFeature(i, -1)}>
+                  ↑ {t('উপরে তুলুন')}
+                </button>
+                <button type="button" className="btn small secondary" disabled={i === features.length - 1} onClick={() => moveFeature(i, 1)}>
+                  ↓ {t('নিচে নামান')}
+                </button>
+                <button type="button" className="btn small danger" onClick={() => delFeature(x.row)}>{t('মুছুন')}</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <div className="card" style={{ marginTop: 16 }}>
+        <label>{t('নতুন বৈশিষ্ট্য')}</label>
+        <textarea value={newFeature} onChange={(e) => setNewFeature(e.target.value)} rows={2} style={fieldStyle} />
+        <div style={{ marginTop: 12 }}>
+          <button type="button" className="btn" onClick={addFeature}>{t('বৈশিষ্ট্য যোগ করুন')}</button>
+        </div>
+      </div>
+
+      {renderSectionEditor('accordion')}
+      {renderSectionEditor('exclusive')}
+      {renderSectionEditor('syllabus')}
+      {renderSectionEditor('faq')}
+    </div>
+  );
+}

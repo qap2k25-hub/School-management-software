@@ -1,0 +1,294 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { api, type FeeSetupRow, type Settings } from '@/lib/api';
+import { useAuth } from '@/components/AuthProvider';
+import { useBootstrap } from '@/components/BootstrapProvider';
+import { useLang, type Lang } from '@/lib/i18n';
+
+export default function SettingsPage() {
+  const { bootstrap, reload } = useBootstrap();
+  const { user, loading: authLoading } = useAuth();
+  const { t, lang, setLang } = useLang();
+  const [s, setS] = useState<Settings | null>(null);
+  const [fees, setFees] = useState<FeeSetupRow[]>([]);
+  const [classes, setClasses] = useState<string[]>([]);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [newClass, setNewClass] = useState('');
+
+  const load = async () => {
+    const r = await api.get<Settings>('/api/settings');
+    if (r.ok) setS(r.data);
+    else setErr(r.error);
+    const f = await api.get<FeeSetupRow[]>('/api/fee-setup');
+    if (f.ok) setFees(f.data);
+    const c = await api.get<string[]>('/api/classes');
+    if (c.ok) setClasses(c.data);
+  };
+  useEffect(() => {
+    // Settings are Super Admin only (the backend also returns 403 for
+    // Admins) — do not even load the form data for anyone else.
+    if (!authLoading && user?.role === 'SUPER_ADMIN') load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user]);
+
+  const save = async () => {
+    if (!s) return;
+    const r = await api.post<{ saved: boolean }>('/api/settings', s);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('সেটিংস সংরক্ষিত হয়েছে।'));
+    reload();
+  };
+
+  const saveFee = async (row: FeeSetupRow) => {
+    const r = await api.post<{ className: string; monthlyFee: number }>('/api/fee-setup', {
+      className: row.className,
+      monthlyFee: Number(row.monthlyFee),
+      admissionFee: Number(row.admissionFee || 0),
+      otherFee: Number(row.otherFee || 0),
+    });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setMsg(t('{cls}-এর ফি সংরক্ষিত হয়েছে।', { cls: row.className }));
+    load();
+  };
+
+  const addClass = async () => {
+    if (!newClass.trim()) return;
+    const r = await api.post<{ className: string }>('/api/classes', { name: newClass.trim() });
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setNewClass('');
+    load();
+  };
+
+  const delClass = async (n: string) => {
+    if (!confirm(n + ' ' + t('শ্রেণি মুছবেন?'))) return;
+    const r = await api.del<{ deleted: boolean }>('/api/classes/' + encodeURIComponent(n));
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    load();
+  };
+
+  if (authLoading) return <p>{t('লোড হচ্ছে…')}</p>;
+
+  if (user?.role !== 'SUPER_ADMIN') {
+    return (
+      <div>
+        <h1 style={{ fontSize: 19 }}>{t('সেটিংস')}</h1>
+        <div className="err">{t('এই পাতা দেখার অনুমতি নেই।')}</div>
+      </div>
+    );
+  }
+
+  if (!s) return <p>{t('লোড হচ্ছে…')}</p>;
+
+  return (
+    <div>
+      <h1 style={{ fontSize: 19 }}>{t('সেটিংস')}</h1>
+      {err && <div className="err">{err}</div>}
+      {msg && <div className="okmsg">{msg}</div>}
+      <p>
+        {t('ডেটা মোড:')}{' '}
+        <span className="badge">{bootstrap?.mode === 'postgres' ? t('PostgreSQL (নিজস্ব ডেটাবেস)') : bootstrap?.mode || '—'}</span>{' '}
+        <span className="muted">{t('— এই ওয়েবসাইটের তথ্য নিজস্ব PostgreSQL-এ থাকে; Google Sheet-এর সাথে সিঙ্ক হয় না।')}</span>
+      </p>
+      <div className="panel">
+        <h2>{t('ভাষা')}</h2>
+        <p className="muted">{t('ভাষা পরিবর্তন করলে অ্যাডমিন প্যানেলের ভাষা বদলে যাবে। প্রথম পাতা সবসময় বাংলায় থাকবে।')}</p>
+        <p>
+          {t('বর্তমান ভাষা')}: <b>{lang === 'bn' ? 'বাংলা' : 'English'}</b>
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className={lang === 'bn' ? 'btn' : 'btn secondary'} onClick={() => setLang('bn' as Lang)}>
+            বাংলা
+          </button>
+          <button className={lang === 'en' ? 'btn' : 'btn secondary'} onClick={() => setLang('en' as Lang)}>
+            English
+          </button>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>{t('প্রতিষ্ঠান')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('প্রতিষ্ঠানের নাম')}</label>
+            <input value={s.instituteName} onChange={(e) => setS({ ...s, instituteName: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ঠিকানা')}</label>
+            <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>{t('ফোন')}</label>
+            <input value={s.phone} readOnly />
+          </div>
+          <div>
+            <label>{t('ইমেইল')}</label>
+            <input value={s.email} readOnly />
+          </div>
+          <div>
+            <label>{t('শিক্ষাবর্ষ')}</label>
+            <input value={s.session} onChange={(e) => setS({ ...s, session: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ভর্তি ফি')}</label>
+            <input type="number" value={s.admissionFee || 0} onChange={(e) => setS({ ...s, admissionFee: Number(e.target.value) })} />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('ফি সেটআপ (মাসিক টিউশন ফি)')}</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>{t('শ্রেণি')}</th>
+              <th>{t('মাসিক ফি')}</th>
+              <th>{t('ভর্তি ফি')}</th>
+              <th>{t('অন্যান্য')}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {fees.map((f) => (
+              <tr key={f.className}>
+                <td>{f.className}</td>
+                <td>
+                  <input
+                    type="number"
+                    value={f.monthlyFee}
+                    onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, monthlyFee: Number(e.target.value) } : x)))}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    value={f.admissionFee || 0}
+                    onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, admissionFee: Number(e.target.value) } : x)))}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    value={f.otherFee || 0}
+                    onChange={(e) => setFees(fees.map((x) => (x.className === f.className ? { ...x, otherFee: Number(e.target.value) } : x)))}
+                  />
+                </td>
+                <td>
+                  <button className="btn small" onClick={() => saveFee(f)}>
+                    {t('সংরক্ষণ')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="panel">
+        <h2>{t('শ্রেণি তালিকা')}</h2>
+        {classes.map((c) => (
+          <span key={c} className="tag" style={{ margin: 3 }}>
+            {c}{' '}
+            <button onClick={() => delClass(c)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
+              ✕
+            </button>
+          </span>
+        ))}
+        <div className="row" style={{ marginTop: 10 }}>
+          <div>
+            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম')} />
+          </div>
+          <div style={{ flex: '0 0 auto' }}>
+            <button className="btn" onClick={addClass}>
+              {t('যোগ করুন')}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>{t('রুটিনের সেটিংস')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('দিন সংখ্যা (১–৩১)')}</label>
+            <input
+              type="number"
+              min="1"
+              max="31"
+              value={s.rangeDays}
+              onChange={(e) => setS({ ...s, rangeDays: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <label>{t('প্রথম দিন')}</label>
+            <input type="date" value={s.rangeStart} onChange={(e) => setS({ ...s, rangeStart: e.target.value })} />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('SMS সেটিংস')}</h2>
+        <p className="err">{t('SMS পাঠানো কনফিগার করা হয়নি — কোনো SMS টোকেন সংরক্ষিত নেই, তাই এই অ্যাপ থেকে SMS পাঠানো হবে না। নিচের ফিল্ডগুলো শুধু টেমপ্লেট/সেটিংস সংরক্ষণের জন্য।')}</p>
+        <div className="row">
+          <div>
+            <label>{t('Sender ID')}</label>
+            <input value={s.smsSenderId || 'QAP'} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('টোকেন সংরক্ষিত?')}</label>
+            <input value={s.smsTokenSaved ? t('হ্যাঁ') : t('না')} readOnly />
+          </div>
+        </div>
+        <label>{t('ফি টেমপ্লেট')}</label>
+        <textarea rows={2} value={s.smsFeeTemplate || ''} onChange={(e) => setS({ ...s, smsFeeTemplate: e.target.value })} />
+        <label>{t('চেক-ইন টেমপ্লেট')}</label>
+        <textarea rows={2} value={s.smsCheckInTemplate || ''} onChange={(e) => setS({ ...s, smsCheckInTemplate: e.target.value })} />
+        <label>{t('চেক-আউট টেমপ্লেট')}</label>
+        <textarea rows={2} value={s.smsCheckOutTemplate || ''} onChange={(e) => setS({ ...s, smsCheckOutTemplate: e.target.value })} />
+        <label>{t('জন্মদিন টেমপ্লেট')}</label>
+        <textarea rows={2} value={s.smsBirthdayTemplate || ''} onChange={(e) => setS({ ...s, smsBirthdayTemplate: e.target.value })} />
+        <label>{t('রেজাল্ট টেমপ্লেট')}</label>
+        <textarea rows={2} value={s.smsResultTemplate || ''} onChange={(e) => setS({ ...s, smsResultTemplate: e.target.value })} />
+        <div className="row">
+          <div>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoFee} onChange={(e) => setS({ ...s, autoFee: e.target.checked })} />{' '}
+              {t('অটো ফি SMS')}
+            </label>
+          </div>
+          <div>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoAttendance} onChange={(e) => setS({ ...s, autoAttendance: e.target.checked })} />{' '}
+              {t('অটো হাজিরা SMS')}
+            </label>
+          </div>
+          <div>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} checked={!!s.autoBirthday} onChange={(e) => setS({ ...s, autoBirthday: e.target.checked })} />{' '}
+              {t('অটো জন্মদিন SMS')}
+            </label>
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+    </div>
+  );
+}
