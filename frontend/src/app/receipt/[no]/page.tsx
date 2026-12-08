@@ -24,7 +24,7 @@ export default function ReceiptPage({ params }: { params: { no: string } }) {
 
   // Real PDF download (2026-12-08): capture exactly what this viewer sees
   // on screen — Student Copy only for a student session, both copies for an
-  // admin — and save it as one A4 landscape PDF. Client-side only
+  // admin — and save it as one A5 landscape PDF. Client-side only
   // (html2canvas + jsPDF, loaded on demand): the browser's own text
   // rendering keeps Bengali conjuncts correct, and no server PDF engine is
   // needed. The Print button stays as it was.
@@ -37,9 +37,9 @@ export default function ReceiptPage({ params }: { params: { no: string } }) {
       const html2canvas = (await import('html2canvas')).default;
       const { jsPDF } = await import('jspdf');
       const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-      const pageW = 297;
-      const pageH = 210;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+      const pageW = 210;
+      const pageH = 148;
       const imgW = pageW;
       const imgH = (canvas.height * imgW) / canvas.width;
       if (imgH <= pageH) {
@@ -72,8 +72,8 @@ export default function ReceiptPage({ params }: { params: { no: string } }) {
       <div ref={receiptRef}>{r ? <Receipt receipt={r} /> : <p>{t('লোড হচ্ছে…')}</p>}</div>
       <p className="muted no-print">
         {r && r.viewer === 'student'
-          ? t('PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A4 ল্যান্ডস্কেপ)।')
-          : t('PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A4 ল্যান্ডস্কেপ)।')}
+          ? t('PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A5 ল্যান্ডস্কেপ)।')
+          : t('PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A5 ল্যান্ডস্কেপ)।')}
       </p>
     </div>
   );

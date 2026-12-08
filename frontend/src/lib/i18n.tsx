@@ -537,8 +537,8 @@ const EN: Record<string, string> = {
   'ছাত্র /student/login পাতায় এই আইডি ও অভিভাবকের মোবাইল নম্বর দিয়ে লগইন করে।': 'The student logs in at /student/login with this ID and the guardian mobile number.',
   'ডাউনলোড হচ্ছে…': 'Downloading…',
   'PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।': 'Could not download the PDF. Please try again.',
-  'PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A4 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves only the Student Copy as a PDF (A4 landscape).',
-  'PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A4 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves both copies as a PDF (A4 landscape).',
+  'PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves only the Student Copy as a PDF (A5 landscape).',
+  'PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves both copies as a PDF (A5 landscape).',
 };
 
 export function translate(s: string, lang: Lang): string {
