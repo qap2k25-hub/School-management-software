@@ -1416,7 +1416,8 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-sheet-reader-bar { display: flex; align-items: center; gap: 10px; background: #eef7f4; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .student-sheet-back { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #fff; border: 1px solid #cfe3dc; color: #085850; font-size: 18px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; }
 .student-sheet-reader-title { font-size: 16px; color: #0b3d5c; min-width: 0; overflow-wrap: anywhere; }
-.student-sheet-open { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; padding: 13px 0; background: linear-gradient(135deg, #0b3d5c, #085850); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 700; text-decoration: none; }
+.student-sheet-pages { width: 100%; box-sizing: border-box; }
+.student-sheet-pages .student-sheet-page { display: block; width: 100%; height: auto; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #d7dee8; border-radius: 8px; background: #fff; }
 .student-sheet-download { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; padding: 13px 0; background: linear-gradient(135deg, #00a884, #087868); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 700; text-decoration: none; }
 .student-copy-chip { display: inline-flex; align-items: center; margin-left: 6px; border: 0; background: #087868; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 340px) {
