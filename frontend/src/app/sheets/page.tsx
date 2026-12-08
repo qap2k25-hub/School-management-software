@@ -9,9 +9,13 @@ import { CLASS_ORDER, classBn, fmtDateBn, toBn, todayStr } from '@/lib/utils';
 // Study sheets (admin, 2026-12-08): upload a class's study sheet (PDF) so
 // that class's students see it in their dashboard's শীট section — in the
 // in-app reader, or downloaded. PDFs are stored in the database (BYTEA),
-// max 3MB. One sheet per class + subject + chapter; the list shows all
-// classes, grouped in class order (Five–Ten).
-const MAX_PDF_BYTES = 3 * 1024 * 1024;
+// max 30MB. Files over 3MB upload in ~1MB chunks (same pattern as long
+// voice notes) and are reassembled into ONE complete PDF on the server.
+// One sheet per class + subject + chapter; the list shows all classes,
+// grouped in class order (Five–Ten).
+const MAX_PDF_BYTES = 30 * 1024 * 1024; // assembled-file cap
+const DIRECT_MAX_PDF_BYTES = 3 * 1024 * 1024; // single-request cap
+const SHEET_CHUNK_BYTES = 1024 * 1024; // 1MB binary per upload chunk
 
 interface SheetForm {
   className: string;
@@ -21,6 +25,20 @@ interface SheetForm {
   sortOrder: string;
   fileName: string;
   file: string;
+}
+
+// Base64-encode one upload chunk (a ~1MB Blob slice) — the raw base64
+// without the "data:..." prefix, so the server can decode and append it.
+// Same helper as the long-voice upload in the student chat.
+async function blobToBase64(blob: Blob): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(blob);
+  });
+  const comma = dataUrl.indexOf(',');
+  return comma >= 0 ? dataUrl.slice(comma + 1) : '';
 }
 
 const emptyForm = (): SheetForm => ({
@@ -41,6 +59,10 @@ export default function SheetsPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
+  // The picked file (kept for chunked upload) and chunked-upload progress
+  // ({done, total} chunks) — same pattern as long voice notes.
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
 
   const load = async () => {
     const r = await api.listSheets();
@@ -59,17 +81,80 @@ export default function SheetsPage() {
       return;
     }
     if (file.size > MAX_PDF_BYTES) {
-      setFileErr(t('PDF সর্বোচ্চ ৩ MB হতে পারবে।'));
+      setFileErr(t('PDF সর্বোচ্চ ৩০ MB হতে পারবে।'));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm((prev) =>
-        prev ? { ...prev, file: String(reader.result || ''), fileName: file.name } : prev,
-      );
+    setPickedFile(file);
+    if (file.size <= DIRECT_MAX_PDF_BYTES) {
+      // Small file: read the whole data URL now, direct upload on save.
+      const reader = new FileReader();
+      reader.onload = () => {
+        setForm((prev) =>
+          prev ? { ...prev, file: String(reader.result || ''), fileName: file.name } : prev,
+        );
+        setFileErr('');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      // Large file: chunked upload on save — keep the File and don't read
+      // a ~40MB data URL into memory.
+      setForm((prev) => (prev ? { ...prev, file: '', fileName: file.name } : prev));
       setFileErr('');
+    }
+  };
+
+  // Large PDF (>3MB, up to 30MB): upload in ~1MB pieces, then finalize
+  // into ONE complete PDF on the server. Shows progress; one automatic
+  // retry per chunk; failure shows a short error — never a crash.
+  const saveChunked = async () => {
+    if (!form || !pickedFile) return;
+    setBusy(true);
+    setErr('');
+    const uploadId =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const totalChunks = Math.max(1, Math.ceil(pickedFile.size / SHEET_CHUNK_BYTES));
+    setUploading({ done: 0, total: totalChunks });
+    const fail = (msg: string) => {
+      setUploading(null);
+      setBusy(false);
+      setErr(msg);
     };
-    reader.readAsDataURL(file);
+    try {
+      for (let i = 0; i < totalChunks; i += 1) {
+        const piece = pickedFile.slice(i * SHEET_CHUNK_BYTES, (i + 1) * SHEET_CHUNK_BYTES);
+        const b64 = await blobToBase64(piece);
+        let r = await api.sheetChunk(uploadId, i, b64);
+        if (!r.ok) r = await api.sheetChunk(uploadId, i, b64); // one retry
+        if (!r.ok) {
+          fail(r.error);
+          return;
+        }
+        setUploading({ done: i + 1, total: totalChunks });
+      }
+      const fin = await api.sheetFinish(uploadId, {
+        className: form.className,
+        subject: form.subject.trim(),
+        title: form.title.trim(),
+        fileName: form.fileName || 'sheet.pdf',
+        sortOrder: parseInt(form.sortOrder, 10) || 0,
+        date: form.date || todayStr(),
+      });
+      setUploading(null);
+      setBusy(false);
+      if (!fin.ok) {
+        setErr(fin.error);
+        return;
+      }
+      setMsg(t('শীট যোগ হয়েছে — ওই ক্লাসের ছাত্ররা এখন ড্যাশবোর্ডে দেখতে পারবে।'));
+      setForm(null);
+      setPickedFile(null);
+      setFileErr('');
+      load();
+    } catch {
+      fail(t('শীট আপলোড করা যায়নি — আবার চেষ্টা করুন।'));
+    }
   };
 
   const save = async () => {
@@ -82,8 +167,14 @@ export default function SheetsPage() {
       setErr(t('শীটের শিরোনাম দিন।'));
       return;
     }
-    if (!form.file) {
+    if (!form.file && !pickedFile) {
       setErr(t('PDF ফাইল বেছে নিন।'));
+      return;
+    }
+    // Large file (>3MB): chunked upload; the server reassembles it into
+    // one complete PDF.
+    if (pickedFile && pickedFile.size > DIRECT_MAX_PDF_BYTES) {
+      await saveChunked();
       return;
     }
     setBusy(true);
@@ -104,6 +195,7 @@ export default function SheetsPage() {
     }
     setMsg(t('শীট যোগ হয়েছে — ওই ক্লাসের ছাত্ররা এখন ড্যাশবোর্ডে দেখতে পারবে।'));
     setForm(null);
+    setPickedFile(null);
     setFileErr('');
     load();
   };
@@ -133,7 +225,7 @@ export default function SheetsPage() {
       <button
         type="button"
         className="btn"
-        onClick={() => { setForm(emptyForm()); setErr(''); setMsg(''); setFileErr(''); }}
+        onClick={() => { setForm(emptyForm()); setErr(''); setMsg(''); setFileErr(''); setPickedFile(null); setUploading(null); }}
         style={{ marginBottom: 14 }}
       >
         {t('নতুন শীট')}
@@ -193,7 +285,7 @@ export default function SheetsPage() {
               />
             </div>
             <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              {form.fileName ? `${t('বেছে নেওয়া হয়েছে:')} ${form.fileName}` : t('PDF — সর্বোচ্চ ৩ MB।')}
+              {form.fileName ? `${t('বেছে নেওয়া হয়েছে:')} ${form.fileName}` : t('PDF — সর্বোচ্চ ৩০ MB।')}
             </div>
             {fileErr && <div className="err" style={{ marginTop: 8 }}>{fileErr}</div>}
           </div>
@@ -201,8 +293,13 @@ export default function SheetsPage() {
             <button type="button" className="btn" disabled={busy} onClick={save}>
               {busy ? t('আপলোড হচ্ছে…') : t('শীট যোগ করুন')}
             </button>
-            <button type="button" className="btn secondary" onClick={() => { setForm(null); setFileErr(''); }}>{t('বাতিল')}</button>
+            <button type="button" className="btn secondary" onClick={() => { setForm(null); setFileErr(''); setPickedFile(null); }}>{t('বাতিল')}</button>
           </div>
+          {uploading && (
+            <div className="muted" style={{ marginTop: 10 }}>
+              {t('আপলোড হচ্ছে…')} {toBn(Math.round((uploading.done / uploading.total) * 100))}%
+            </div>
+          )}
         </div>
       )}
 

@@ -268,6 +268,16 @@ export const api = {
   listSheets: () => call<StudySheetAdmin[]>('/api/sheets'),
   createSheet: (body: StudySheetInput) =>
     call<{ row: number; id: number }>('/api/sheets', { method: 'POST', body: JSON.stringify(body) }),
+  sheetChunk: (uploadId: string, chunkIndex: number, data: string) =>
+    call<{ received: number; chunks: number }>('/api/sheets/chunks', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, chunkIndex, data }),
+    }),
+  sheetFinish: (uploadId: string, body: Omit<StudySheetInput, 'file'>) =>
+    call<{ row: number; id: number }>('/api/sheets/finish', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId, ...body }),
+    }),
   deleteSheet: (id: number) => call<{ deleted: boolean }>(`/api/sheets/${id}`, { method: 'DELETE' }),
 
   // ---- Online student payments (admin review) ----
@@ -985,7 +995,7 @@ export interface StudySheetInput {
   subject: string;
   title: string;
   fileName: string;
-  file: string; // data:application/pdf;base64,... (max 3MB)
+  file: string; // data:application/pdf;base64,... (direct upload, max 3MB; over 3MB uses chunked upload, max 30MB)
   sortOrder: number;
   date: string;
 }

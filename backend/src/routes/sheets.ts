@@ -19,9 +19,18 @@ import { getStudentSession, requireStudentAuth, sessionStudent, type StudentSess
 
 export const sheetsRouter = Router();
 
-// 3MB PDF cap: base64 is ~4MB, under Vercel's ~4.5MB request limit and
-// the 10MB express.json limit. Chapter handouts are well under this.
-const MAX_PDF_BYTES = 3 * 1024 * 1024;
+// PDF caps: a direct single-request upload is 3MB (base64 ~4MB, under
+// Vercel's ~4.5MB request limit and the 10MB express.json limit).
+// Larger PDFs (up to 30MB) go by chunked upload — same pattern as the
+// long-voice upload: the admin client sends ~1MB pieces, then finalizes;
+// the server assembles the bytes into ONE StudySheet PDF and deletes the
+// pieces. A 30MB PDF is ~40MB base64 and can never fit in one POST.
+const MAX_PDF_BYTES = 3 * 1024 * 1024; // direct single-request cap
+const MAX_SHEET_PDF_BYTES = 30 * 1024 * 1024; // assembled-file cap
+const MAX_SHEET_CHUNKS = 32; // 32 x 1MB covers 30MB
+const MAX_CHUNK_B64_CHARS = 2000000; // ~1.5MB binary per chunk, same as voice
+const BASE64_CHUNK = /^[A-Za-z0-9+/=]+$/;
+const UPLOAD_ID_RE = /^[0-9a-fA-F-]{8,64}$/;
 const PDF_DATA_URL = /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/;
 
 const guard = requireRole('SUPER_ADMIN', 'ADMIN');
@@ -61,7 +70,8 @@ sheetsRouter.get('/api/sheets', guard, asyncHandler(async (_req, res) => {
   res.json(ok(list.map(sheetMetaOut)));
 }));
 
-// ---- Admin: upload a sheet (PDF as a base64 data URL) ----
+// ---- Admin: upload a sheet (PDF as a base64 data URL, direct, ≤3MB;
+// larger files use the chunked endpoints below) ----
 sheetsRouter.post('/api/sheets', guard, asyncHandler(async (req, res) => {
   const d = req.body || {};
   const className = s(d.className);
@@ -95,6 +105,129 @@ sheetsRouter.post('/api/sheets', guard, asyncHandler(async (req, res) => {
       sortOrder: num(d.sortOrder),
       date: s(d.date) || todayDhaka(),
     },
+  });
+  res.json(ok({ row: created.id, id: created.id }));
+}));
+
+// Best-effort cleanup of an admin's abandoned chunked uploads (older
+// than 1h) — runs when a new chunked upload starts, never fails the
+// request. Same pattern as the long-voice cleanup.
+async function cleanupOldSheetUploads(adminId: number): Promise<void> {
+  try {
+    const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+    const old = await prisma.sheetUpload.findMany({
+      where: { adminId, createdAt: { lt: cutoff } },
+      select: { id: true },
+    });
+    if (!old.length) return;
+    const ids = old.map((u) => u.id);
+    await prisma.sheetChunk.deleteMany({ where: { uploadId: { in: ids } } });
+    await prisma.sheetUpload.deleteMany({ where: { id: { in: ids } } });
+  } catch {
+    /* cleanup is best-effort */
+  }
+}
+
+// Upload one piece of a sheet PDF: {uploadId, chunkIndex, data}
+// (data = raw base64 of ~1MB of the PDF, no data: prefix). Idempotent —
+// re-sending the same chunk index replaces it, so the client can retry
+// a failed chunk once without duplicating anything. Same pattern as
+// POST /api/student/chat/voice-chunks.
+sheetsRouter.post('/api/sheets/chunks', guard, asyncHandler(async (req, res) => {
+  const user = await getSessionUser(req).catch(() => null);
+  if (!user) throw new Error('লগইন করুন।');
+  const uploadId = s(req.body?.uploadId);
+  const chunkIndex = num(req.body?.chunkIndex);
+  const data = s(req.body?.data);
+  if (!UPLOAD_ID_RE.test(uploadId)) throw new Error('আপলোড আইডি সঠিক নয়।');
+  if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= MAX_SHEET_CHUNKS) {
+    throw new Error('ফাইলের অংশের নম্বর সঠিক নয়।');
+  }
+  if (!data || data.length > MAX_CHUNK_B64_CHARS || !BASE64_CHUNK.test(data)) {
+    throw new Error('ফাইলের অংশটি সঠিক নয় বা অনেক বড়।');
+  }
+  const existing = await prisma.sheetUpload.findUnique({ where: { id: uploadId } });
+  if (!existing) {
+    // First chunk of a new upload: create the upload row (and clean up
+    // this admin's abandoned uploads older than 1 hour).
+    await cleanupOldSheetUploads(user.id);
+    await prisma.sheetUpload.create({
+      data: { id: uploadId, adminId: user.id },
+    });
+  } else if (existing.adminId !== user.id) {
+    throw new Error('এই আপলোডটি আপনার নয়।');
+  }
+  await prisma.sheetChunk.upsert({
+    where: { uploadId_chunkIndex: { uploadId, chunkIndex } },
+    create: { uploadId, chunkIndex, data },
+    update: { data },
+  });
+  const count = await prisma.sheetChunk.count({ where: { uploadId } });
+  res.json(ok({ received: chunkIndex, chunks: count }));
+}));
+
+// Finish a chunked sheet upload: {uploadId, className, subject, title,
+// fileName, sortOrder, date}. Assembles the chunks in index order into
+// ONE complete PDF, validates it exactly like the direct upload (%PDF
+// magic, ≤30MB), creates the StudySheet row, then deletes the upload +
+// chunk rows.
+sheetsRouter.post('/api/sheets/finish', guard, asyncHandler(async (req, res) => {
+  const user = await getSessionUser(req).catch(() => null);
+  if (!user) throw new Error('লগইন করুন।');
+  const d = req.body || {};
+  const uploadId = s(d.uploadId);
+  const className = s(d.className);
+  const subject = s(d.subject);
+  const title = s(d.title);
+  const fileName = s(d.fileName) || 'sheet.pdf';
+  if (!UPLOAD_ID_RE.test(uploadId)) throw new Error('আপলোড আইডি সঠিক নয়।');
+  if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
+    throw new Error('শ্রেণি নির্বাচন করুন।');
+  }
+  if (!subject) throw new Error('বিষয় দিন।');
+  if (!title) throw new Error('শীটের শিরোনাম দিন।');
+  const upload = await prisma.sheetUpload.findUnique({ where: { id: uploadId } });
+  if (!upload || upload.adminId !== user.id) {
+    throw new Error('আপলোড পাওয়া যায়নি — আবার চেষ্টা করুন।');
+  }
+  const chunks = await prisma.sheetChunk.findMany({
+    where: { uploadId },
+    orderBy: { chunkIndex: 'asc' },
+  });
+  if (!chunks.length || chunks.length > MAX_SHEET_CHUNKS) {
+    throw new Error('ফাইলের অংশ পাওয়া যায়নি — আবার চেষ্টা করুন।');
+  }
+  // No gaps: chunk indexes must be exactly 0..n-1.
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (chunks[i].chunkIndex !== i) throw new Error('ফাইলের অংশ অসম্পূর্ণ — আবার চেষ্টা করুন।');
+  }
+  const buffers = chunks.map((c) => Buffer.from(c.data, 'base64'));
+  const sizeBytes = buffers.reduce((n, b) => n + b.length, 0);
+  if (sizeBytes <= 0 || sizeBytes > MAX_SHEET_PDF_BYTES) {
+    throw new Error('PDF সর্বোচ্চ ৩০ MB হতে পারবে।');
+  }
+  const buf = Buffer.concat(buffers);
+  // A real PDF starts with %PDF — reject anything else outright.
+  if (buf.subarray(0, 4).toString('latin1') !== '%PDF') {
+    throw new Error('ফাইলটি PDF নয়।');
+  }
+  const created = await prisma.$transaction(async (tx) => {
+    const sheet = await tx.studySheet.create({
+      data: {
+        className,
+        subject,
+        title,
+        fileName,
+        mimeType: 'application/pdf',
+        data: buf,
+        sizeBytes,
+        sortOrder: num(d.sortOrder),
+        date: s(d.date) || todayDhaka(),
+      },
+    });
+    await tx.sheetChunk.deleteMany({ where: { uploadId } });
+    await tx.sheetUpload.delete({ where: { id: uploadId } });
+    return sheet;
   });
   res.json(ok({ row: created.id, id: created.id }));
 }));
