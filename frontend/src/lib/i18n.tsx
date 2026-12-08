@@ -540,6 +540,9 @@ const EN: Record<string, string> = {
   'ছাত্র /student/login পাতায় এই আইডি ও অভিভাবকের মোবাইল নম্বর দিয়ে লগইন করে।': 'The student logs in at /student/login with this ID and the guardian mobile number.',
   'ডাউনলোড হচ্ছে…': 'Downloading…',
   'PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।': 'Could not download the PDF. Please try again.',
+  'PDF রিডার চালু করা যাচ্ছে না — ডাউনলোড করে দেখুন।': 'The PDF reader could not start — please download it to view.',
+  'PDF ফাইলটি নামানো যাচ্ছে না — নেট চেক করে আবার চেষ্টা করুন।': 'The PDF file could not be downloaded — check your connection and try again.',
+  'PDF-টি পড়া যাচ্ছে না — ডাউনলোড করে দেখুন।': 'This PDF could not be read — please download it to view.',
   'PDF ডাউনলোড বোতামে চাপলে শুধু Student Copy-এর PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves only the Student Copy as a PDF (A5 landscape).',
   'PDF ডাউনলোড বোতামে চাপলে দুটি কপির PDF নামবে (A5 ল্যান্ডস্কেপ)।': 'Tapping PDF Download saves both copies as a PDF (A5 landscape).',
 };
