@@ -100,7 +100,12 @@ paymentsRouter.get('/api/receipt/:receiptNo', asyncHandler(async (req, res) => {
   if (!student) student = { name: first.studentName, roll: first.roll, className: first.className, uniqueId: '', division: '', institution: '', program: '', mobile: '', monthlyFee: 0, admissionDate: '' };
   const lines = rows.map((p) => ({ month: p.month, head: p.head, amount: p.amount }));
   const ledger = buildLedger(student, await prisma.payment.findMany(), await prisma.feeSetup.findMany());
-  res.json(ok(buildReceiptObject(first.receiptNo, first.date, student, lines, first.method, first.note, ledger)));
+  // The receipt page decides which copies to show from this flag — it is set
+  // server-side from the session that authenticated the request (never from
+  // client-side cookie reading): admins see both copies, students see ONLY
+  // the Student Copy.
+  const receipt = buildReceiptObject(first.receiptNo, first.date, student, lines, first.method, first.note, ledger);
+  res.json(ok({ ...receipt, viewer: admin ? 'admin' : 'student' }));
 }));
 
 paymentsRouter.post('/api/payments/:receiptNo/void', asyncHandler(async (req, res) => {

@@ -1275,6 +1275,10 @@ export interface ReceiptData {
   methodBn: string;
   note: string;
   totalDueAfter: number;
+  /** Set server-side from the session on GET /api/receipt/:no: 'admin' sees
+      both copies, 'student' sees ONLY the Student Copy. Absent (e.g. the
+      receipt returned by admin payment approval) means admin — both copies. */
+  viewer?: 'admin' | 'student';
 }
 
 export interface PaymentResult {

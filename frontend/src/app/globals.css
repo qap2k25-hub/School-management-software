@@ -239,6 +239,9 @@ html[data-theme='dark'] .dirty-banner { background: #3d3410; border-color: #6b5a
 /* Receipt print */
 .receipt-area { background: #fff; color: #000; }
 .receipt-copies { display: grid; grid-template-columns: 1fr 16px 1fr; gap: 0; }
+/* Student view: only the Student Copy renders — one copy, same size as a
+   copy is in the two-copy layout, centered on the page (screen and print). */
+.receipt-copies.receipt-single { grid-template-columns: minmax(0, 560px); justify-content: center; }
 .receipt-copy { padding: 14px; border: 2px solid #000; display: flex; flex-direction: column; }
 /* Flex-column copy: the spacer below the payment/totals grows to fill the
    page when there are few fee lines, so only the signature stays anchored
@@ -303,6 +306,11 @@ html[data-theme='dark'] .dirty-banner { background: #3d3410; border-color: #6b5a
      lines — only the signature stays anchored at the bottom. 189mm leaves
      1mm slack against rounding so no blank second page is produced. */
   .receipt-copies { height: 100%; }
+  /* Single (student) copy in print: same ~138mm width as one copy in the
+     two-copy layout, centered on the A4 landscape page, full 189mm height
+     — so the page is filled vertically and the copy sits centered, not
+     squeezed into a half-empty left half. */
+  .receipt-copies.receipt-single { grid-template-columns: minmax(0, 138mm); justify-content: center; }
   .receipt-copy { height: 100%; }
   .rc-total { padding: 3px 6px; font-size: 11px; }
   /* Print colours exactly as on screen: browsers drop background colours

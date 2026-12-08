@@ -148,6 +148,19 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
 export default function Receipt({ receipt }: { receipt: ReceiptData | null }) {
   const { t } = useLang();
   if (!receipt) return <p className="muted">{t('রশিদ পাওয়া যায়নি।')}</p>;
+  // Students see ONLY the Student Copy — the Office Copy must not render at
+  // all, so neither the view nor the print/PDF contains it. Admins (and any
+  // receipt without a viewer flag, e.g. from admin payment approval) keep
+  // both copies exactly as before.
+  if (receipt.viewer === 'student') {
+    return (
+      <div className="receipt-area print-area">
+        <div className="receipt-copies receipt-single">
+          <Copy r={receipt} label="Student Copy" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="receipt-area print-area">
       <div className="receipt-copies">

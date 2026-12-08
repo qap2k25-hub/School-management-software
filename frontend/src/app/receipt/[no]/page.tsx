@@ -29,7 +29,11 @@ export default function ReceiptPage({ params }: { params: { no: string } }) {
         </button>
       </div>
       {r ? <Receipt receipt={r} /> : <p>{t('লোড হচ্ছে…')}</p>}
-      <p className="muted no-print">{t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}</p>
+      <p className="muted no-print">
+        {r && r.viewer === 'student'
+          ? t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, শুধু Student Copy) ছাপা হবে।')
+          : t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}
+      </p>
     </div>
   );
 }

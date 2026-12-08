@@ -22,7 +22,7 @@
 // data arrives later via /api/* with the session. If the /student shell
 // ever embeds per-student data, remove /student from this cache. POSTs
 // and authenticated API responses are never cached.
-const CACHE_NAME = 'qap-202612080414';
+const CACHE_NAME = 'qap-202612080502';
 const APP_SHELL = [
   '/offline.html',
   '/manifest.json',
