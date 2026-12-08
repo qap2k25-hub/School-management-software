@@ -118,6 +118,17 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+// Admin student list (2026-12-08, approved mockup v3): each row shows the
+// student's circular profile photo ABOVE the ID. No uploaded photo → the
+// initial letter on a deterministic colour (same palette as the mockup).
+const AVATAR_COLORS = ['#087868', '#0b3d5c', '#2563eb', '#7c3aed', '#d97706', '#db2777', '#16a34a'];
+const avatarColor = (s: Student) => {
+  const key = s.uniqueId || s.name || '';
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+};
+
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
@@ -550,8 +561,23 @@ function StudentsPageInner() {
           <tbody>
             {shown.map((s) => (
               <tr key={s.row}>
-                <td>{s.uniqueId}</td>
-                <td>{s.name}</td>
+                <td>
+                  <span className="student-list-photo">
+                    {s.photo ? (
+                      <img src={s.photo} alt="" />
+                    ) : (
+                      <span className="student-list-initial" style={{ background: avatarColor(s) }}>
+                        {s.name ? s.name.charAt(0) : '?'}
+                      </span>
+                    )}
+                  </span>
+                  <span className="student-list-id">{s.uniqueId}</span>
+                </td>
+                <td>
+                  <Link className="student-list-name" href={`/students/${s.row}/profile`}>
+                    {s.name} <span aria-hidden="true">›</span>
+                  </Link>
+                </td>
                 <td>
                   {s.className} ({classBn(s.className)})
                 </td>
