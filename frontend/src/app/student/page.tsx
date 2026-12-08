@@ -97,6 +97,13 @@ export default function StudentDashboardPage() {
   const [sheetsLoaded, setSheetsLoaded] = useState(false);
   const [sheetsErr, setSheetsErr] = useState('');
   const [openSheet, setOpenSheet] = useState<StudySheet | null>(null);
+  // Study-sheet PDF viewer (2026-12-08, PDF.js): WKWebView cannot
+  // display a PDF at all — not in an iframe, not even as a top-level
+  // page — so the PDF is drawn page-by-page onto canvases inside the
+  // app. The worker is self-hosted at /pdf.worker.min.mjs (same origin,
+  // no CDN). pdfStatus tracks the current sheet's render.
+  const [pdfStatus, setPdfStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const pdfPagesRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
@@ -239,6 +246,56 @@ export default function StudentDashboardPage() {
       alive = false;
     };
   }, [openSection, sheetsLoaded]);
+
+  // Study-sheet PDF viewer — PDF.js canvas rendering (2026-12-08):
+  // whenever a sheet opens, fetch its PDF bytes (session cookie rides
+  // along) and draw EVERY page onto a <canvas> stacked vertically.
+  // Scale 1.5 for readability, times devicePixelRatio so text stays
+  // sharp on retina phones; CSS width 100% keeps it inside phone width.
+  useEffect(() => {
+    if (!openSheet) return;
+    let cancelled = false;
+    setPdfStatus('loading');
+    const host = pdfPagesRef.current;
+    if (host) host.innerHTML = '';
+    (async () => {
+      try {
+        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        const res = await fetch(`/api/student/sheets/${openSheet.id}/file`, { credentials: 'include' });
+        if (!res.ok) throw new Error('sheet fetch failed');
+        const data = await res.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data }).promise;
+        if (cancelled) return;
+        const hostEl = pdfPagesRef.current;
+        if (!hostEl) return;
+        const dpr = window.devicePixelRatio || 1;
+        for (let p = 1; p <= pdf.numPages; p++) {
+          if (cancelled) return;
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
+          canvas.height = Math.max(1, Math.floor(viewport.height * dpr));
+          canvas.className = 'student-sheet-page';
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+          await page.render({
+            canvasContext: ctx,
+            viewport: page.getViewport({ scale: 1.5 * dpr }),
+          }).promise;
+          if (cancelled) return;
+          hostEl.appendChild(canvas);
+        }
+        if (!cancelled) setPdfStatus('ready');
+      } catch {
+        if (!cancelled) setPdfStatus('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openSheet]);
 
   // Logout (2026-12-08, user instruction with circled screenshot): a
   // লগআউট button at the top-right of the dashboard band. Clears the
@@ -1325,11 +1382,11 @@ export default function StudentDashboardPage() {
         <PublicRoutine fixedClass={student.className} />
       </section>)}
 
-      {/* Study sheets (2026-12-08, approved mockup v1): own class's
-          sheets in serial order; tap a row, then 'PDF খুলুন' to read it
-          in the phone's own PDF viewer (WKWebView cannot render a PDF
-          inside an iframe), or the download icon to save the PDF.
-          Empty until the admin uploads a sheet. */}
+      {/* Study sheets (2026-12-08): own class's sheets in serial order;
+          tap a row to read it in the app — the PDF is drawn page-by-page
+          onto canvases by PDF.js (WKWebView cannot display a PDF at all,
+          not in an iframe, not even as a top-level page), or the download
+          icon to save the PDF. Empty until the admin uploads a sheet. */}
       {openSection === 'sheets' && (
       <section className="panel" id="student-sheets">
         <h2>{t('শীট')}</h2>
@@ -1351,23 +1408,22 @@ export default function StudentDashboardPage() {
               {openSheet.subject}
               {openSheet.date ? ` • ${fmtDateBn(openSheet.date)}` : ''}
             </p>
-            {/* iOS in-app browsers (WKWebView) cannot render a PDF inside
-                an iframe — the frame stays blank. Open the PDF as a
-                top-level page instead; the phone's native PDF viewer
-                handles scroll + zoom. */}
-            <a
-              className="student-sheet-open"
-              href={`/api/student/sheets/${openSheet.id}/file`}
-              target="_blank"
-              rel="noopener"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-              </svg>
-              {t('PDF খুলুন')}
-            </a>
+            {/* PDF.js inline viewer: the pages are drawn onto canvases
+                inside the app — no iframe, no new tab, no browser PDF
+                viewer involved (WKWebView has none). */}
+            {pdfStatus === 'loading' && (
+              <p className="muted" style={{ margin: '12px 0', fontSize: 14, textAlign: 'center' }}>
+                {t('লোড হচ্ছে…')}
+              </p>
+            )}
+            {pdfStatus === 'error' && (
+              <p className="err" style={{ margin: '12px 0', fontSize: 14, textAlign: 'center' }}>
+                {t('PDF খোলা যাচ্ছে না — ডাউনলোড করে দেখুন।')}
+              </p>
+            )}
+            <div ref={pdfPagesRef} className="student-sheet-pages" />
             <p className="muted" style={{ margin: '8px 0 0', fontSize: 13, textAlign: 'center' }}>
-              {t('ফোনের নিজের PDF ভিউয়ারে খুলবে — স্ক্রল ও জুম করা যাবে।')}
+              {t('পাতাগুলো অ্যাপের ভেতরেই দেখা যাবে — নিচে স্ক্রল করুন।')}
             </p>
             <a
               className="btn student-sheet-download"
