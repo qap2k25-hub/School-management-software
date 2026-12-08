@@ -91,12 +91,14 @@ export default function StudentDashboardPage() {
   const [infoExpanded, setInfoExpanded] = useState(false);
   // Notices "আরও দেখুন" — collapsed by default (latest 4 only).
   const [noticesExpanded, setNoticesExpanded] = useState(false);
-  // Study sheets (2026-12-08, approved mockup v1): own class's sheets,
-  // loaded lazily on first open; openSheet = the sheet open in the reader.
+  // Study sheets (2026-12-08): own class's sheets, loaded lazily on
+  // first open. Download-only (2026-12-08, user decision): no in-app
+  // PDF viewing at all — tapping a sheet row downloads the PDF
+  // directly (the phone's own viewer opens it). The PDF.js reader,
+  // iframe reader and "PDF খুলুন" button were all removed.
   const [sheets, setSheets] = useState<StudySheet[]>([]);
   const [sheetsLoaded, setSheetsLoaded] = useState(false);
   const [sheetsErr, setSheetsErr] = useState('');
-  const [openSheet, setOpenSheet] = useState<StudySheet | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
@@ -116,9 +118,6 @@ export default function StudentDashboardPage() {
     setMenuOpen(false);
     const closing = openSection === key;
     setOpenSection(closing ? null : key);
-    // Opening the sheets section always starts at the list, not a reader
-    // left open from before.
-    if (key === 'sheets' && !closing) setOpenSheet(null);
     if (!closing) {
       // Scroll after React renders the newly shown section.
       setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -1325,47 +1324,15 @@ export default function StudentDashboardPage() {
         <PublicRoutine fixedClass={student.className} />
       </section>)}
 
-      {/* Study sheets (2026-12-08, approved mockup v1): own class's
-          sheets in serial order; tap a row to read it in the app (the
-          browser's PDF view, no download needed), or the download icon
-          to save the PDF. Empty until the admin uploads a sheet. */}
+      {/* Study sheets (2026-12-08): own class's sheets in serial order;
+          download-only (2026-12-08, user decision) — tapping a row
+          downloads the PDF directly; no in-app viewer of any kind.
+          Empty until the admin uploads a sheet. */}
       {openSection === 'sheets' && (
       <section className="panel" id="student-sheets">
         <h2>{t('শীট')}</h2>
         <p className="muted student-info-sub">{t('ক্লাসের পড়ার শীট')}</p>
-        {openSheet ? (
-          <div className="student-sheet-reader">
-            <div className="student-sheet-reader-bar">
-              <button
-                type="button"
-                className="student-sheet-back"
-                onClick={() => setOpenSheet(null)}
-                aria-label={t('তালিকায় ফিরুন')}
-              >
-                ←
-              </button>
-              <b className="student-sheet-reader-title">{openSheet.title}</b>
-            </div>
-            <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>
-              {openSheet.subject}
-              {openSheet.date ? ` • ${fmtDateBn(openSheet.date)}` : ''}
-            </p>
-            <iframe
-              title={openSheet.title}
-              src={`/api/student/sheets/${openSheet.id}/file`}
-              className="student-sheet-frame"
-            />
-            <a
-              className="btn student-sheet-download"
-              href={`/api/student/sheets/${openSheet.id}/file?download=1`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-              </svg>
-              {t('ডাউনলোড')}
-            </a>
-          </div>
-        ) : sheetsErr ? (
+        {sheetsErr ? (
           <p className="err">{sheetsErr}</p>
         ) : !sheetsLoaded ? (
           <p className="muted">{t('লোড হচ্ছে…')}</p>
@@ -1374,18 +1341,10 @@ export default function StudentDashboardPage() {
         ) : (
           <div className="student-sheet-list">
             {sheets.map((sh, i) => (
-              <div
+              <a
                 key={sh.id}
                 className="student-sheet-row"
-                role="button"
-                tabIndex={0}
-                onClick={() => setOpenSheet(sh)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setOpenSheet(sh);
-                  }
-                }}
+                href={`/api/student/sheets/${sh.id}/file?download=1`}
               >
                 <span className="student-sheet-num" aria-hidden="true">{toBn(i + 1)}</span>
                 <span className="student-sheet-main">
@@ -1395,17 +1354,15 @@ export default function StudentDashboardPage() {
                     {sh.date ? ` • ${fmtDateBn(sh.date)}` : ''}
                   </span>
                 </span>
-                <a
-                  href={`/api/student/sheets/${sh.id}/file?download=1`}
+                <span
                   className="student-sheet-dl"
-                  aria-label={`${t('ডাউনলোড')} — ${sh.title}`}
-                  onClick={(e) => e.stopPropagation()}
+                  aria-hidden="true"
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
                   </svg>
-                </a>
-              </div>
+                </span>
+              </a>
             ))}
           </div>
         )}
