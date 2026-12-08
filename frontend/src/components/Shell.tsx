@@ -80,20 +80,16 @@ function ThemeToggle() {
 
 // Sidebar order (division switcher, 2026-12-04): the division switcher sits
 // above the menu; the menu itself is flat — Dashboard, the division-scoped
-// pages, then the shared items. Homepage Customize is the only expandable
-// group, sitting after Reports.
-type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' };
+// pages, then the shared items — except for two expandable groups: 'ফি সেটআপ'
+// (all fee pages, after ভর্তির আবেদন) and Homepage Customize (after Reports).
+type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' | 'fees' };
 const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
   { type: 'link', href: '/students' },
   { type: 'link', href: '/admissions' },
-  { type: 'link', href: '/collect' },
-  { type: 'link', href: '/dues' },
-  { type: 'link', href: '/payments' },
-  { type: 'link', href: '/student-payments' },
+  { type: 'group', key: 'fees' },
   { type: 'link', href: '/chats' },
   { type: 'link', href: '/sheets' },
-  { type: 'link', href: '/fee-discounts' },
   { type: 'link', href: '/expenses' },
   { type: 'link', href: '/teachers' },
   { type: 'link', href: '/routine' },
@@ -103,6 +99,20 @@ const NAV_ENTRIES: NavEntry[] = [
   { type: 'group', key: 'homepage' },
   { type: 'link', href: '/users' },
   { type: 'link', href: '/settings' },
+];
+// 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
+// lives under one expandable menu. Unlike the Homepage Customize group it
+// does NOT hide the other menus when open — it expands in place. The group
+// auto-opens on its own sub-pages. 'মাসিক ফি সেটআপ' links to the per-class
+// amounts table in Settings (there is no standalone fee-setup page).
+const FEE_GROUP_HREFS = ['/settings', '/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
+const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+  { label: 'মাসিক ফি সেটআপ', href: '/settings', icon: '/settings' },
+  { label: 'মাসিক ছাড়', href: '/fee-discounts', icon: '/fee-discounts' },
+  { label: 'ফি আদায়', href: '/collect', icon: '/collect' },
+  { label: 'বকেয়া তালিকা', href: '/dues', icon: '/dues' },
+  { label: 'পেমেন্টের ইতিহাস', href: '/payments', icon: '/payments' },
+  { label: 'ছাত্র পেমেন্ট', href: '/student-payments', icon: '/students' },
 ];
 // Pages scoped to the selected division (their hrefs carry ?division=<key>);
 // the rest are shared and link plainly.
@@ -117,7 +127,7 @@ const NAV_LABELS: Record<string, string> = {
   '/admissions': 'ভর্তির আবেদন',
   '/collect': 'ফি আদায়',
   '/dues': 'বকেয়া তালিকা',
-  '/payments': 'আদায়ের ইতিহাস',
+  '/payments': 'পেমেন্টের ইতিহাস',
   '/student-payments': 'ছাত্র পেমেন্ট',
   '/chats': 'ছাত্র চ্যাট',
   '/sheets': 'শীট',
@@ -154,8 +164,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   // The Homepage Customize group: when open, the other main menus hide and
   // only that group (header + sub-items) shows; clicking its header closes
-  // it and restores all menus.
-  const [openGroup, setOpenGroup] = useState<'homepage' | null>(null);
+  // it and restores all menus. The ফি সেটআপ group shares the openGroup
+  // state but expands in place without hiding the other menus.
+  const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | null>(null);
   // Current division (each division is treated as a "branch"): picked in the
   // switcher above the menu, default 'coaching'. Synced from ?division= on
   // navigation (direct load / refresh / back-button included); the switcher
@@ -203,6 +214,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (homeActive) setOpenGroup('homepage');
   }, [homeActive]);
+
+  // Same auto-open for the ফি সেটআপ group on its sub-pages.
+  const feeActive = FEE_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (feeActive) setOpenGroup('fees');
+  }, [feeActive]);
 
   // Read the current division from ?division= (no useSearchParams in the
   // Shell, so no Suspense boundary is needed). Runs on navigation and on
@@ -351,11 +368,59 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
+            const renderFeeGroup = () => {
+              const isOpen = openGroup === 'fees';
+              // Role rules, as today: মাসিক ছাড় is Super Admin only;
+              // মাসিক ফি সেটআপ lives in Settings, which Admins cannot see.
+              const subs = FEE_GROUP_SUBS.filter((s) => {
+                if (s.href === '/fee-discounts') return isSuper;
+                if (s.href === '/settings') return !isAdmin;
+                return true;
+              });
+              return (
+                <div className="nav-group" key="fees">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${feeActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'fees')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/settings']}
+                    </span>
+                    {t('ফি সেটআপ')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {subs.map((s) => {
+                        const href = DIVISION_SCOPED_HREFS.includes(s.href)
+                          ? `${s.href}?division=${currentDivision}`
+                          : s.href;
+                        return (
+                          <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
+                            <span className="nav-ic" aria-hidden="true">
+                              {NavIcons[s.icon]}
+                            </span>
+                            {t(s.label)}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            };
             // When the Homepage Customize group is open, only it shows;
-            // otherwise all main menus show with the group collapsed.
+            // otherwise all main menus show with the groups collapsed.
+            // The ফি সেটআপ group expands in place and never hides menus.
             if (openGroup === 'homepage') return renderHomepageGroup();
             return NAV_ENTRIES.filter(visibleEntry).map((e) => {
-              if (e.type === 'group') return renderHomepageGroup();
+              if (e.type === 'group') return e.key === 'fees' ? renderFeeGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
                 ? `${e.href}?division=${currentDivision}`
                 : e.href;
