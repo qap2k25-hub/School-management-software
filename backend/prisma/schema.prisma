@@ -786,3 +786,27 @@ model PushSubscription {
 
   @@index([studentId])
 }
+
+// Study sheets (2026-12-08, approved mockup v1): class study sheets (PDFs)
+// teachers give. Stored as BYTEA in PostgreSQL, same pattern as
+// ChatVoiceMedia — no new storage service, no running cost. A student
+// lists and reads ONLY their own class's sheets (className = the
+// Student.className key, e.g. 'Nine'); the admin uploads and deletes them
+// from /sheets. The list endpoints never carry the bytes — only the file
+// endpoint streams them, with the same class check.
+model StudySheet {
+  id        Int      @id @default(autoincrement())
+  className String // 'Five' | 'Six' | 'Seven' | 'Eight' | 'Nine' | 'Ten'
+  subject   String // e.g. 'রসায়ন'
+  title     String // e.g. 'অধ্যায় ১: রসায়নের ধারণা'
+  fileName  String
+  mimeType  String   @default("application/pdf")
+  data      Bytes
+  sizeBytes Int
+  sortOrder Int      @default(0)
+  date      String   @default("") // display date, 'YYYY-MM-DD'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([className, sortOrder, createdAt])
+}

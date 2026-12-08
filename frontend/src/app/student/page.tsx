@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type LedgerData, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment } from '@/lib/api';
+import { api, type LedgerData, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import Ledger from '@/components/Ledger';
@@ -55,12 +55,19 @@ export default function StudentDashboardPage() {
   const [infoExpanded, setInfoExpanded] = useState(false);
   // Notices "আরও দেখুন" — collapsed by default (latest 4 only).
   const [noticesExpanded, setNoticesExpanded] = useState(false);
+  // Study sheets (2026-12-08, approved mockup v1): own class's sheets,
+  // loaded lazily on first open; openSheet = the sheet open in the reader.
+  const [sheets, setSheets] = useState<StudySheet[]>([]);
+  const [sheetsLoaded, setSheetsLoaded] = useState(false);
+  const [sheetsErr, setSheetsErr] = useState('');
+  const [openSheet, setOpenSheet] = useState<StudySheet | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const menuItems = [
+  const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
     { key: 'fee', label: 'ফি', id: 'student-fee' },
     { key: 'history', label: 'পেমেন্টের ইতিহাস', id: 'student-payment-history' },
     { key: 'routine', label: 'রুটিন', id: 'student-routine' },
+    { key: 'sheets', label: 'শীট', id: 'student-sheets', isNew: true },
     { key: 'chat', label: 'ক্লাস চ্যাট', id: 'student-class-chat' },
     { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
     { key: 'notifications', label: 'নোটিফিকেশন', id: 'notifications' },
@@ -73,6 +80,9 @@ export default function StudentDashboardPage() {
     setMenuOpen(false);
     const closing = openSection === key;
     setOpenSection(closing ? null : key);
+    // Opening the sheets section always starts at the list, not a reader
+    // left open from before.
+    if (key === 'sheets' && !closing) setOpenSheet(null);
     if (!closing) {
       // Scroll after React renders the newly shown section.
       setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -176,6 +186,23 @@ export default function StudentDashboardPage() {
       clearInterval(timer);
     };
   }, []);
+
+  // Study sheets — loaded lazily the first time the section opens (own
+  // class only, server-enforced). A fresh load after a failed one is
+  // retried on the next open.
+  useEffect(() => {
+    if (openSection !== 'sheets' || sheetsLoaded) return;
+    let alive = true;
+    api.studentSheets().then((r) => {
+      if (!alive) return;
+      setSheetsLoaded(true);
+      if (r.ok) setSheets(r.data);
+      else setSheetsErr(r.error);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openSection, sheetsLoaded]);
 
   // (No logout button on the student dashboard — the top header was
   // removed 2026-12-07 per the approved redesign; the session lasts 7 days.)
@@ -484,6 +511,7 @@ export default function StudentDashboardPage() {
                 <button key={item.id} type="button" className="student-menu-item" onClick={() => revealSection(item.key, item.id)}>
                   {t(item.label)}
                   <span className="student-menu-item-right">
+                    {item.isNew && <span className="student-menu-new">{t('নতুন')}</span>}
                     {item.key === 'chat' && unread > 0 && (
                       <span className="student-menu-badge">{toBn(unread)}</span>
                     )}
@@ -614,12 +642,15 @@ export default function StudentDashboardPage() {
             {t('চ্যাট')}
             {unread > 0 && <span className="student-chat-badge">{toBn(unread)}</span>}
           </Link>
-          <button type="button" className="btn btn-notice" onClick={() => revealSection('notices', 'student-notices')}>
+          {/* 4th button is শীট (2026-12-08, approved mockup v1) — the
+              নোটিশ button was replaced by it; নোটিশ stays in the ☰ menu
+              and still opens by default on dashboard load. */}
+          <button type="button" className="btn btn-sheet" onClick={() => revealSection('sheets', 'student-sheets')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 11l18-6v14L3 14v-3z" />
-              <path d="M7 14v4a2 2 0 0 0 4 0v-3" />
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
             </svg>
-            {t('নোটিশ')}
+            {t('শীট')}
           </button>
         </div>
       </section>
@@ -991,6 +1022,92 @@ export default function StudentDashboardPage() {
       {openSection === 'routine' && (
       <section className="panel" id="student-routine">
         <PublicRoutine fixedClass={student.className} />
+      </section>)}
+
+      {/* Study sheets (2026-12-08, approved mockup v1): own class's
+          sheets in serial order; tap a row to read it in the app (the
+          browser's PDF view, no download needed), or the download icon
+          to save the PDF. Empty until the admin uploads a sheet. */}
+      {openSection === 'sheets' && (
+      <section className="panel" id="student-sheets">
+        <h2>{t('শীট')}</h2>
+        <p className="muted student-info-sub">{t('ক্লাসের পড়ার শীট')}</p>
+        {openSheet ? (
+          <div className="student-sheet-reader">
+            <div className="student-sheet-reader-bar">
+              <button
+                type="button"
+                className="student-sheet-back"
+                onClick={() => setOpenSheet(null)}
+                aria-label={t('তালিকায় ফিরুন')}
+              >
+                ←
+              </button>
+              <b className="student-sheet-reader-title">{openSheet.title}</b>
+            </div>
+            <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>
+              {openSheet.subject}
+              {openSheet.date ? ` • ${fmtDateBn(openSheet.date)}` : ''}
+            </p>
+            <iframe
+              title={openSheet.title}
+              src={`/api/student/sheets/${openSheet.id}/file`}
+              className="student-sheet-frame"
+            />
+            <a
+              className="btn student-sheet-download"
+              href={`/api/student/sheets/${openSheet.id}/file?download=1`}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              {t('ডাউনলোড')}
+            </a>
+          </div>
+        ) : sheetsErr ? (
+          <p className="err">{sheetsErr}</p>
+        ) : !sheetsLoaded ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : sheets.length === 0 ? (
+          <p className="muted">{t('এখনো কোনো শীট দেওয়া হয়নি।')}</p>
+        ) : (
+          <div className="student-sheet-list">
+            {sheets.map((sh, i) => (
+              <div
+                key={sh.id}
+                className="student-sheet-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => setOpenSheet(sh)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setOpenSheet(sh);
+                  }
+                }}
+              >
+                <span className="student-sheet-num" aria-hidden="true">{toBn(i + 1)}</span>
+                <span className="student-sheet-main">
+                  <b>{sh.title}</b>
+                  <span className="muted">
+                    {sh.subject}
+                    {sh.date ? ` • ${fmtDateBn(sh.date)}` : ''}
+                  </span>
+                </span>
+                <a
+                  href={`/api/student/sheets/${sh.id}/file?download=1`}
+                  className="student-sheet-dl"
+                  aria-label={`${t('ডাউনলোড')} — ${sh.title}`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                  </svg>
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
       </section>)}
 
       {/* Notices — open by default on dashboard load (2026-12-08,

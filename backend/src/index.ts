@@ -31,6 +31,7 @@ import { authRouter } from './routes/auth';
 import { publicRouter } from './routes/public';
 import { studentRouter } from './routes/student';
 import { chatRouter } from './routes/chat';
+import { sheetsRouter } from './routes/sheets';
 import { requireAuth } from './lib/auth';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
@@ -52,6 +53,7 @@ app.use(authRouter);
 app.use(publicRouter);
 app.use(studentRouter);
 app.use(chatRouter);
+app.use(sheetsRouter);
 
 // Global guard: every other /api/* path requires a logged-in session.
 // (req.path here is relative to /api, e.g. "/students", "/auth/status".)

@@ -1279,6 +1279,9 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-ring-btns .btn-chat { position: relative; background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 3px 8px rgba(139,92,246,.35); }
 .student-chat-badge { position: absolute; top: -7px; right: -4px; min-width: 22px; height: 22px; line-height: 22px; padding: 0 6px; border-radius: 999px; background: #e53935; color: #fff; font-size: 13px; font-weight: 800; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); text-align: center; }
 .student-ring-btns .btn-notice { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 3px 8px rgba(245,158,11,.35); }
+/* ---- Student study sheets (2026-12-08, approved mockup v1): the 4th
+   pill button is শীট (amber, same slot the নোটিশ button had). ---- */
+.student-ring-btns .btn-sheet { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 3px 8px rgba(245,158,11,.35); }
 /* ---- Student hamburger menu (2026-12-07) — top band (colorful, 2026-12-08):
    the ☰ button sits on the gradient band with the dashboard title.
    The panel keeps overflow: visible so the dropdown is never clipped;
@@ -1293,6 +1296,9 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-menu-item span { color: #085850; }
 .student-menu-item-right { display: flex; align-items: center; gap: 8px; }
 .student-menu-item .student-menu-badge { min-width: 22px; height: 22px; line-height: 22px; padding: 0 6px; border-radius: 999px; background: #e53935; color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
+/* "নতুন" pill on a new menu item (শীট, 2026-12-08) — the generic
+   .student-menu-item span rule would recolour it, so this overrides it. */
+.student-menu-item .student-menu-new { background: #00a884; color: #fff; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
 .student-ring-btns .btn:hover { filter: none; }
 /* ---- Student fee-details view (2026-12-08, approved mockup): total-due
    box, due-months list and how-to-pay steps inside the pay section. ---- */
@@ -1344,6 +1350,21 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-info-value { font-weight: 700; color: #111; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .student-info-collapsed { mask-image: linear-gradient(to bottom, #000 88%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent 100%); }
 .student-info-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; margin: 12px 0 16px; padding: 12px 0; background: #fff; border: 2px solid #087868; border-radius: 12px; font-size: 16px; font-weight: 700; color: #087868; cursor: pointer; font-family: inherit; }
+/* ---- Student study sheets (2026-12-08, approved mockup v1): serial
+   list with a download icon, and the in-app PDF reader. ---- */
+.student-sheet-list { margin-top: 4px; }
+.student-sheet-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eef2f5; cursor: pointer; }
+.student-sheet-row:last-child { border-bottom: 0; }
+.student-sheet-num { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #087868; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+.student-sheet-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.student-sheet-main b { font-size: 15px; color: #111; overflow-wrap: anywhere; }
+.student-sheet-main .muted { font-size: 13px; }
+.student-sheet-dl { width: 38px; height: 38px; flex: none; border-radius: 50%; background: #087868; color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.student-sheet-reader-bar { display: flex; align-items: center; gap: 10px; background: #eef7f4; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.student-sheet-back { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #fff; border: 1px solid #cfe3dc; color: #085850; font-size: 18px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+.student-sheet-reader-title { font-size: 16px; color: #0b3d5c; min-width: 0; overflow-wrap: anywhere; }
+.student-sheet-frame { width: 100%; height: 65vh; min-height: 420px; border: 1px solid #d7dee8; border-radius: 12px; background: #fff; box-sizing: border-box; }
+.student-sheet-download { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; padding: 13px 0; background: linear-gradient(135deg, #00a884, #087868); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 700; text-decoration: none; }
 .student-copy-chip { display: inline-flex; align-items: center; margin-left: 6px; border: 0; background: #087868; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 340px) {
   .student-ring-card { flex-direction: column; text-align: center; }

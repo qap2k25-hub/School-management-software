@@ -260,6 +260,16 @@ export const api = {
   studentChangePassword: (body: { currentPassword: string; newPassword: string }) =>
     call<{ ok: boolean }>('/api/student/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
+  // ---- Study sheets (student) ----
+  // Own class's sheets only (server-enforced); metadata, no file bytes.
+  studentSheets: () => call<StudySheet[]>('/api/student/sheets'),
+
+  // ---- Study sheets (admin) ----
+  listSheets: () => call<StudySheetAdmin[]>('/api/sheets'),
+  createSheet: (body: StudySheetInput) =>
+    call<{ row: number; id: number }>('/api/sheets', { method: 'POST', body: JSON.stringify(body) }),
+  deleteSheet: (id: number) => call<{ deleted: boolean }>(`/api/sheets/${id}`, { method: 'DELETE' }),
+
   // ---- Online student payments (admin review) ----
   listStudentPayments: (status?: string) =>
     call<StudentPaymentAdmin[]>(status ? `/api/admin/student-payments?status=${encodeURIComponent(status)}` : '/api/admin/student-payments'),
@@ -938,6 +948,33 @@ export interface NoticeAdmin {
   active: boolean;
   category: string;
   downloadable: boolean;
+}
+
+// Study sheet (2026-12-08): a class study sheet (PDF). The list carries
+// metadata only — the PDF streams from /api/student/sheets/:id/file.
+export interface StudySheet {
+  id: number;
+  className: string;
+  subject: string;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sortOrder: number;
+  date: string;
+  createdAt: string;
+}
+
+export type StudySheetAdmin = StudySheet;
+
+export interface StudySheetInput {
+  className: string;
+  subject: string;
+  title: string;
+  fileName: string;
+  file: string; // data:application/pdf;base64,... (max 3MB)
+  sortOrder: number;
+  date: string;
 }
 
 export interface NoticeInput {
