@@ -33,6 +33,7 @@ export default function StudentDashboardPage() {
   const [payTrx, setPayTrx] = useState('');
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState('');
+  const [copiedNum, setCopiedNum] = useState(false);
 
   // Profile edit (photo + guardian mobile).
   const [photo, setPhoto] = useState('');
@@ -206,6 +207,9 @@ export default function StudentDashboardPage() {
   // waiting for admin approval (firstPayable).
   const earliestDue = (ledger.months || []).find((m) => m.status === 'due' || m.status === 'partly');
   const firstPayable = payable[0];
+  // Total of the months that can be paid right now (due/partly, no payment
+  // waiting) — shown in the profile due row and the pay section's total box.
+  const payableTotal = payable.reduce((sum, m) => sum + m.due, 0);
   const divisionBn =
     student.division === 'Science' ? t('বিজ্ঞান') : student.division === 'Arts' ? t('মানবিক') : '';
   // SVG ring geometry (r=43, 100px ring): circumference for the progress arc.
@@ -215,6 +219,17 @@ export default function StudentDashboardPage() {
   const ledgerForView: LedgerData = {
     ...ledger,
     months: (ledger.months || []).map((m) => (m.status === 'upcoming' ? { ...m, hasCollect: false } : m)),
+  };
+
+  // Copy the office bKash/Nagad number (shown in the how-to-pay steps).
+  const copyPayNumber = async () => {
+    try {
+      await navigator.clipboard.writeText('01776997688');
+      setCopiedNum(true);
+      setTimeout(() => setCopiedNum(false), 2000);
+    } catch {
+      setCopiedNum(false);
+    }
   };
 
   const openPay = (month: string) => {
@@ -451,9 +466,11 @@ export default function StudentDashboardPage() {
         <div className="student-ring-due">
           {firstPayable ? (
             <>
-              <span>{firstPayable.labelBn}</span>
+              <span>
+                {toBn(payable.length)} {t('মাসের বকেয়া')}
+              </span>
               <b style={{ color: '#d32f2f' }}>
-                {t('বকেয়া')} ৳{toBn(firstPayable.due)}
+                {t('বকেয়া')} ৳{toBn(payableTotal)}
               </b>
             </>
           ) : earliestDue ? (
@@ -628,9 +645,76 @@ export default function StudentDashboardPage() {
           <p className="muted">{t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}</p>
         ) : (
           <>
-            <p className="muted">
-              {t('বিকাশ / নগদে ০১৭৭৬-৯৯৭৬৮৮ নম্বরে সেন্ড মানি করুন, তারপর নিচে মাস, মাধ্যম ও ট্রানজেকশন আইডি দিন। অ্যাডমিন টাকা পৌঁছেছে যাচাই করে অনুমোদন করবেন।')}
-            </p>
+            <div className="student-due-box">
+              <div className="student-due-total">
+                <small>{t('মোট বকেয়া')}</small>
+                <b>৳{toBn(payableTotal)}</b>
+              </div>
+              <div className="student-due-meta">
+                {toBn(payable.length)} {t('মাসের বকেয়া')}
+                <small>
+                  {t('মাসিক ফি')} ৳{toBn(ledger.monthlyFee)}
+                </small>
+              </div>
+            </div>
+            <h3 className="student-due-h">{t('বকেয়া মাসগুলো')}</h3>
+            <div className="student-due-months">
+              {payable.map((m) => (
+                <div key={m.month} className={`student-due-month${payMonth === m.month ? ' selected' : ''}`}>
+                  <div className="student-due-month-label">
+                    <b>{m.labelBn}</b>
+                    <span>{t('বকেয়া')}</span>
+                  </div>
+                  <div className="student-due-month-amt">
+                    <b>৳{toBn(m.due)}</b>
+                    {payMonth === m.month ? (
+                      <span className="student-due-picked">{t('নির্বাচিত')}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="student-due-pick"
+                        onClick={() => {
+                          setPayMonth(m.month);
+                          setPayTrx('');
+                          setPayErr('');
+                        }}
+                      >
+                        {t('এই মাসের ফি দিন')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <h3 className="student-due-h">{t('কিভাবে ফি দেবেন')}</h3>
+            <div className="student-howto">
+              <div className="student-howto-step">
+                <b className="student-howto-num">১.</b>
+                <span>{t('বিকাশ বা নগদ অ্যাপ খুলে Send Money-তে যান')}</span>
+              </div>
+              <div className="student-howto-step">
+                <b className="student-howto-num">২.</b>
+                <span>
+                  <a href="tel:01776997688">০১৭৭৬-৯৯৭৬৮৮</a>
+                  <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
+                    {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
+                  </button>
+                  <br />
+                  {t('নম্বরে টাকা পাঠান')}
+                </span>
+              </div>
+              <div className="student-howto-step">
+                <b className="student-howto-num">৩.</b>
+                <span>{t('নিচে মাস, মাধ্যম ও ট্রানজেকশন আইডি দিন')}</span>
+              </div>
+              <div className="student-howto-step">
+                <b className="student-howto-num">৪.</b>
+                <span>{t('অ্যাডমিন যাচাই করে অনুমোদন করবেন')}</span>
+              </div>
+              <p className="student-howto-note">
+                {t('প্রতি মাসের জন্য আলাদা পেমেন্ট দিতে হবে — এক মাসের টাকা একবারে পাঠান।')}
+              </p>
+            </div>
             <div>
               <label>{t('মাস')}</label>
               <select value={payMonth} onChange={(e) => setPayMonth(e.target.value)}>

@@ -1286,6 +1286,31 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-menu-item-right { display: flex; align-items: center; gap: 8px; }
 .student-menu-item .student-menu-badge { min-width: 22px; height: 22px; line-height: 22px; padding: 0 6px; border-radius: 999px; background: #e53935; color: #fff; font-size: 13px; font-weight: 800; text-align: center; }
 .student-ring-btns .btn:hover { filter: none; }
+/* ---- Student fee-details view (2026-12-08, approved mockup): total-due
+   box, due-months list and how-to-pay steps inside the pay section. ---- */
+.student-due-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fdeeee; border: 1px solid #f3c1c1; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+.student-due-total small { display: block; font-size: 14px; color: #5b6b82; }
+.student-due-total b { font-size: 30px; font-weight: 800; color: #d32f2f; line-height: 1.2; white-space: nowrap; }
+.student-due-meta { text-align: right; font-size: 15px; font-weight: 700; color: #1f2937; line-height: 1.5; white-space: nowrap; }
+.student-due-meta small { display: block; font-weight: 600; color: #5b6b82; }
+.student-due-h { font-size: 16px; font-weight: 700; margin: 0 0 10px; }
+.student-due-months { display: grid; gap: 8px; margin-bottom: 16px; }
+.student-due-month { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #d7dee8; border-radius: 12px; padding: 12px 14px; }
+.student-due-month.selected { border-color: #087868; background: #eef8f4; }
+.student-due-month-label { min-width: 0; }
+.student-due-month-label b { display: block; font-size: 16px; }
+.student-due-month-label span { font-size: 13px; color: #d32f2f; font-weight: 600; }
+.student-due-month-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.student-due-month-amt > b { font-size: 17px; color: #d32f2f; }
+.student-due-pick { border: 1.5px solid #087868; color: #087868; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.student-due-picked { background: #087868; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.student-howto { background: #eef8f0; border: 1px solid #cde6d4; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+.student-howto-step { display: flex; gap: 8px; font-size: 15px; line-height: 1.5; margin-bottom: 8px; }
+.student-howto-step:last-of-type { margin-bottom: 0; }
+.student-howto-num { color: #087868; font-weight: 800; flex: none; }
+.student-howto-step a { color: inherit; text-decoration: none; font-weight: 700; }
+.student-howto-note { margin: 12px 0 0; font-size: 14px; font-weight: 600; color: #8a6d00; line-height: 1.5; }
+.student-copy-chip { display: inline-flex; align-items: center; margin-left: 6px; border: 0; background: #087868; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 340px) {
   .student-ring-card { flex-direction: column; text-align: center; }
   .student-ring-info { min-width: 0; }
