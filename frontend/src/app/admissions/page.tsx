@@ -80,7 +80,7 @@ export default function AdmissionsPage() {
 
   const decide = async (a: AdmissionAdmin, status: 'approved' | 'rejected') => {
     if (status === 'approved') {
-      if (!confirm(t('অনুমোদন করলে এই আবেদন থেকে ছাত্র তৈরি হবে এবং পেমেন্ট (ফরম ফি + এই মাসের বেতন) পরিশোধিত হিসেবে ধরা হবে। নিশ্চিত?'))) return;
+      if (!confirm(t('অনুমোদন করলে এই আবেদন থেকে ছাত্র তৈরি হবে এবং পেমেন্ট (ভর্তি ফি + এই মাসের বেতন) পরিশোধিত হিসেবে ধরা হবে। নিশ্চিত?'))) return;
     } else if (!confirm(t('এই আবেদনটি বাতিল করবেন?'))) {
       return;
     }
@@ -148,6 +148,54 @@ export default function AdmissionsPage() {
         {value}
       </p>
     ) : null;
+
+  // Behavior answers (2026-12-08 redesign): stored as a JSON map; old
+  // rows have ''. Returns [question, answer] pairs in form order.
+  const behaviorAnswers = (b: string): [string, string][] => {
+    if (!b) return [];
+    try {
+      const o = JSON.parse(b) as Record<string, string>;
+      const labels: Record<string, string> = {
+        mobile: 'মোবাইল ব্যবহার',
+        behavior: 'সাধারণ আচরণ',
+        obeys: 'পিতা-মাতার কথা শোনে',
+        study: 'পড়ালেখায় আগ্রহ',
+        religion: 'ধর্মীয় আগ্রহ',
+      };
+      return Object.keys(labels)
+        .filter((k) => o[k])
+        .map((k) => [labels[k], o[k]] as [string, string]);
+    } catch {
+      return [];
+    }
+  };
+
+  // Document upload (2026-12-08 redesign): image → thumbnail, PDF → link.
+  const docView = (label: string, dataUrl: string) => {
+    if (!dataUrl) return null;
+    if (dataUrl.startsWith('data:application/pdf')) {
+      return (
+        <p style={{ margin: '2px 0' }}>
+          <span className="muted">{label}: </span>
+          <a href={dataUrl} target="_blank" rel="noreferrer">
+            PDF খুলুন
+          </a>
+        </p>
+      );
+    }
+    return (
+      <div style={{ margin: '6px 0' }}>
+        <div className="muted" style={{ fontSize: 13 }}>
+          {label}
+        </div>
+        <img
+          src={dataUrl}
+          alt={label}
+          style={{ maxWidth: 220, border: '1px solid #d7dee8', borderRadius: 8, marginTop: 4 }}
+        />
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -232,12 +280,32 @@ export default function AdmissionsPage() {
                     {field(t('পূর্বের প্রতিষ্ঠান'), d.prevInstitution + (d.prevClass ? ` (${d.prevClass})` : ''))}
                     {field(t('জাতীয়তা'), d.nationality)}
                     {field(t('ধর্ম'), d.religion)}
+                    {field(t('লিঙ্গ'), d.gender)}
+                    {field(t('রক্তের গ্রুপ'), d.bloodGroup)}
+                    {field(t('বর্তমান প্রতিষ্ঠানের নাম'), d.currentInstitution)}
+                    {field(t('পিতার পেশা'), d.fatherOccupation)}
+                    {field(t('মাতার পেশা'), d.motherOccupation)}
+                    {field(t('পিতার হোয়াটসঅ্যাপ'), d.fatherWhatsapp)}
                     {field(t('মোবাইল ১'), d.mobile1 + (d.mobile1Relation ? ` (${d.mobile1Relation})` : ''))}
                     {field(t('মোবাইল ২'), d.mobile2 + (d.mobile2Relation ? ` (${d.mobile2Relation})` : ''))}
                     {field(t('মোবাইল ৩'), d.mobile3 + (d.mobile3Relation ? ` (${d.mobile3Relation})` : ''))}
+                    {behaviorAnswers(d.behavior).length > 0 && (
+                      <div style={{ marginTop: 8 }}>
+                        <p style={{ margin: '2px 0' }}>
+                          <span className="muted">{t('আচরণ ও দক্ষতা')}: </span>
+                        </p>
+                        {behaviorAnswers(d.behavior).map(([q, a]) => (
+                          <p key={q} style={{ margin: '2px 0 2px 12px' }}>
+                            • {q}: <b>{a}</b>
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    {docView(t('জন্মনিবন্ধন সনদের ফটোকপি'), d.birthCertDoc)}
+                    {docView(t('শিক্ষার্থীর পাসপোর্ট সাইজ ছবি'), d.passportPhotoDoc)}
                     <p style={{ margin: '8px 0 0' }}>
                       <span className="muted">{t('পেমেন্ট')}: </span>
-                      {t('ফরম ফি')} {money(d.formFee)} + {t('এই মাসের বেতন')} {money(d.monthlyFee)} = <b>{money(d.amount)}</b>
+                      {t('ভর্তি ফি')} {money(d.formFee)} + {t('এই মাসের বেতন')} {money(d.monthlyFee)} = <b>{money(d.amount)}</b>
                       {' • '}
                       {d.paymentMethod}
                       {d.trxId ? ` • TrxID: ${d.trxId}` : ''}

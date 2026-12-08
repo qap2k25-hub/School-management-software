@@ -1058,6 +1058,15 @@ export interface AdmissionInput {
   prevClass: string;
   nationality: string;
   religion: string;
+  gender: string; // 'ছেলে' | 'মেয়ে'
+  bloodGroup: string; // A+ | A- | B+ | B- | AB+ | AB- | O+ | O- | ''
+  currentInstitution: string; // বর্তমান প্রতিষ্ঠানের নাম
+  behavior: Record<string, string>; // the 5 behavior answers
+  birthCertDoc: string; // base64 data URL (image or PDF)
+  passportPhotoDoc: string; // base64 data URL (image)
+  fatherOccupation: string;
+  motherOccupation: string;
+  fatherWhatsapp: string;
   mobile1: string;
   mobile1Relation: string;
   mobile2: string;
@@ -1101,6 +1110,13 @@ export interface AdmissionAdmin {
   prevClass: string;
   nationality: string;
   religion: string;
+  gender: string;
+  bloodGroup: string;
+  currentInstitution: string;
+  behavior: string; // JSON map of the 5 behavior answers ('' for old rows)
+  fatherOccupation: string;
+  motherOccupation: string;
+  fatherWhatsapp: string;
   mobile1: string;
   mobile1Relation: string;
   mobile2: string;
@@ -1121,6 +1137,8 @@ export interface AdmissionAdmin {
 
 export interface AdmissionDetail extends AdmissionAdmin {
   photo: string;
+  birthCertDoc: string;
+  passportPhotoDoc: string;
 }
 
 export interface AdmissionApproveResult {

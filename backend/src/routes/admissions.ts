@@ -69,6 +69,10 @@ type AdmissionRow = {
   permVillage: string; permPostOffice: string; permUpazila: string; permDistrict: string;
   curVillage: string; curPostOffice: string; curUpazila: string; curDistrict: string;
   dob: string; prevInstitution: string; prevClass: string; nationality: string; religion: string;
+  gender: string; bloodGroup: string; currentInstitution: string;
+  behavior: string; // JSON map of the 5 behavior answers (2026-12-08 redesign)
+  birthCertDoc: string; passportPhotoDoc: string; // base64 data URLs
+  fatherOccupation: string; motherOccupation: string; fatherWhatsapp: string;
   mobile1: string; mobile1Relation: string; mobile2: string; mobile2Relation: string;
   mobile3: string; mobile3Relation: string; photo: string;
   paymentMethod: string; trxId: string; formFee: number; monthlyFee: number; amount: number;
@@ -76,16 +80,17 @@ type AdmissionRow = {
   status: string; studentId: number | null; receiptNo: string; createdAt: Date;
 };
 
-// List view — everything except the photo (a base64 image per row would
-// make the list heavy); the single view below includes it.
+// List view — everything except the photo and the two document uploads
+// (base64 images per row would make the list heavy); the single view below
+// includes them.
 const admissionListOut = (a: AdmissionRow) => {
-  const { photo: _photo, ...rest } = a;
+  const { photo: _photo, birthCertDoc: _bcd, passportPhotoDoc: _ppd, ...rest } = a;
   return {
     ...rest,
     createdAt: a.createdAt.toISOString(),
   };
 };
-const admissionOut = (a: AdmissionRow) => ({ ...admissionListOut(a), photo: s(a.photo) });
+const admissionOut = (a: AdmissionRow) => ({ ...admissionListOut(a), photo: s(a.photo), birthCertDoc: s(a.birthCertDoc), passportPhotoDoc: s(a.passportPhotoDoc) });
 
 const guard = requireRole('SUPER_ADMIN', 'ADMIN');
 
@@ -173,6 +178,12 @@ admissionsRouter.patch('/api/admissions/:id', guard, asyncHandler(async (req, re
         prevClass: s(cur.prevClass),
         nationality: s(cur.nationality),
         religion: s(cur.religion),
+        gender: s(cur.gender),
+        bloodGroup: s(cur.bloodGroup),
+        currentInstitution: s(cur.currentInstitution),
+        fatherOccupation: s(cur.fatherOccupation),
+        motherOccupation: s(cur.motherOccupation),
+        fatherWhatsapp: s(cur.fatherWhatsapp),
         className,
         roll: '',
         mobile: s(cur.mobile1),
