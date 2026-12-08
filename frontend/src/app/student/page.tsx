@@ -204,8 +204,19 @@ export default function StudentDashboardPage() {
     };
   }, [openSection, sheetsLoaded]);
 
-  // (No logout button on the student dashboard — the top header was
-  // removed 2026-12-07 per the approved redesign; the session lasts 7 days.)
+  // Logout (2026-12-08, user instruction with circled screenshot): a
+  // লগআউট button at the top-right of the dashboard band. Clears the
+  // student session (server deletes the session row + clears the
+  // qap_student_session cookie) and goes back to the student login.
+  const handleLogout = async () => {
+    try {
+      await api.studentLogout();
+    } catch {
+      // Even if the call fails, the local session is unusable — still
+      // send the student to the login page.
+    }
+    router.replace('/student/login');
+  };
 
   if (loading || !data) {
     return (
@@ -505,6 +516,19 @@ export default function StudentDashboardPage() {
             <span />
           </button>
           <span className="student-menu-title">{t('আমার ড্যাশবোর্ড')}</span>
+          <button
+            type="button"
+            className="student-logout-btn"
+            onClick={handleLogout}
+            aria-label={t('লগআউট')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>{t('লগআউট')}</span>
+          </button>
           {menuOpen && (
             <nav className="student-menu" aria-label={t('মেনু')}>
               {menuItems.map((item) => (
