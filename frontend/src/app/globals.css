@@ -1310,6 +1310,20 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-howto-num { color: #087868; font-weight: 800; flex: none; }
 .student-howto-step a { color: inherit; text-decoration: none; font-weight: 700; }
 .student-howto-note { margin: 12px 0 0; font-size: 14px; font-weight: 600; color: #8a6d00; line-height: 1.5; }
+/* All-paid view (2026-12-08, approved mockup): shown in the pay section
+   when nothing is payable — paid months with date + receipt download. */
+.student-paid-box { background: #e6f6ee; border: 1px solid #bfe6cf; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; text-align: center; }
+.student-paid-total { font-size: 20px; font-weight: 800; color: #087868; }
+.student-paid-meta { margin-top: 4px; font-size: 15px; color: #333; }
+.student-paid-months { display: grid; gap: 8px; margin-bottom: 16px; }
+.student-paid-month { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; border: 1.5px solid #d7dee8; border-radius: 12px; padding: 12px 14px; }
+.student-paid-month-label { min-width: 0; }
+.student-paid-month-label b { display: block; font-size: 16px; }
+.student-paid-month-label span { display: block; font-size: 13px; color: #44546a; line-height: 1.5; }
+.student-paid-month-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.student-paid-month-amt > b { font-size: 17px; }
+.student-receipt-btn { display: inline-block; border: 1.5px solid #087868; color: #087868; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.student-paid-note { background: #fff8e1; border: 1px solid #ffe082; border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #5d4037; }
 .student-copy-chip { display: inline-flex; align-items: center; margin-left: 6px; border: 0; background: #087868; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 340px) {
   .student-ring-card { flex-direction: column; text-align: center; }

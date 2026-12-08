@@ -199,6 +199,21 @@ export default function StudentDashboardPage() {
     (m) => m.status === 'paid' || m.status === 'partly' || m.status === 'due',
   );
   const paidMonths = billableMonths.filter((m) => m.status === 'paid');
+  // Paid months with their tuition payment (date + receipt) — for the
+  // all-paid view (2026-12-08, approved mockup). Only ledger months with
+  // status 'paid' are listed, joined to the matching Tuition Fee payment
+  // (payments[] also holds other heads, e.g. exam fees — those are never
+  // shown here). Newest month first; voided payments are skipped.
+  const paidMonthRows = (ledger.months || [])
+    .filter((m) => m.status === 'paid')
+    .map((m) => {
+      const pay = (data.payments || [])
+        .filter((p) => p.month === m.month && (p.head === 'Tuition Fee' || p.head === 'বেতন') && p.status !== 'বাতিল')
+        .sort((a, b) => b.row - a.row)[0];
+      return { month: m, pay };
+    })
+    .reverse();
+  const paidTotal = paidMonthRows.reduce((sum, r) => sum + r.month.paid, 0);
   const ringPct =
     billableMonths.length === 0 ? 100 : Math.round((100 * paidMonths.length) / billableMonths.length);
   const ringMonthsLeft = billableMonths.length - paidMonths.length;
@@ -486,8 +501,16 @@ export default function StudentDashboardPage() {
           <button
             type="button"
             className="btn btn-pay"
-            disabled={!firstPayable}
-            onClick={() => firstPayable && openPay(firstPayable.month)}
+            onClick={() => {
+              // Always enabled (2026-12-08, approved mockup): with dues it
+              // opens the pay form for the first payable month; with 0 dues
+              // it opens the all-paid view (paid months + receipts).
+              if (firstPayable) openPay(firstPayable.month);
+              else {
+                setOpenSection('pay');
+                setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+              }
+            }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -642,7 +665,62 @@ export default function StudentDashboardPage() {
       <section className="panel" id="student-pay">
         <h2>{t('ফি দিন')}</h2>
         {payable.length === 0 ? (
-          <p className="muted">{t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}</p>
+          <>
+            {paidMonthRows.length > 0 && (
+              <>
+                <div className="student-paid-box">
+                  <div className="student-paid-total">
+                    <span aria-hidden="true">✓</span> {t('সব ফি পরিশোধিত')}
+                  </div>
+                  <div className="student-paid-meta">
+                    {toBn(paidMonthRows.length)} {t('মাসের ফি দেওয়া হয়েছে')} • {t('মোট')} ৳{toBn(paidTotal)}
+                  </div>
+                </div>
+                <h3 className="student-due-h">{t('পরিশোধিত মাসগুলো')}</h3>
+                <div className="student-paid-months">
+                  {paidMonthRows.map(({ month: m, pay }) => (
+                    <div key={m.month} className="student-paid-month">
+                      <div className="student-paid-month-label">
+                        <b>{m.labelBn}</b>
+                        {pay ? (
+                          <>
+                            <span>
+                              {t('পরিশোধ:')} {fmtDateBn(pay.date)}
+                            </span>
+                            <span>
+                              {t('রশিদ নং')} {toBn(pay.receiptNo)}
+                            </span>
+                          </>
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </div>
+                      <div className="student-paid-month-amt">
+                        <b>৳{toBn(m.paid)}</b>
+                        {pay && (
+                          <Link href={`/receipt/${pay.receiptNo}`} target="_blank" rel="noreferrer" className="student-receipt-btn">
+                            {t('রশিদ ডাউনলোড')}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {!earliestDue && (
+                  <p className="student-paid-note">
+                    {t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই, তাই এখন পেমেন্ট করা যাবে না। নতুন মাসের ফি এলে এখান থেকেই দিতে পারবেন।')}
+                    <br />
+                    <b>{t('পেমেন্ট ফর্মটি শুধু বকেয়া থাকলেই দেখাবে।')}</b>
+                  </p>
+                )}
+              </>
+            )}
+            {earliestDue ? (
+              <p className="muted">{t('এই মাসের পেমেন্ট অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।')}</p>
+            ) : (
+              paidMonthRows.length === 0 && <p className="muted">{t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই।')}</p>
+            )}
+          </>
         ) : (
           <>
             <div className="student-due-box">
