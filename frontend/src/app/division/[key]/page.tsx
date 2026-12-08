@@ -165,8 +165,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   // field falls back to the hardcoded one too.
   const dcInfo = divContent?.info ?? null;
   const divName = dcInfo?.name || d.name;
-  const divSub = dcInfo?.sub || d.sub;
-  const divTagline = dcInfo?.tagline || d.tagline;
   const divImg = dcInfo?.img || d.img;
   const divAbout = dcInfo?.about || d.about;
   const divDates = dcInfo?.dates || d.dates;
@@ -233,10 +231,11 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           the navigation bar and above the division photo header. */}
       <PublicAdmissionBanner />
 
-      {/* Banner — coaching shows the designed banners (mobile v8 /
-          desktop v2, already carrying the name, tagline and badge), so
-          the page overlay is hidden for coaching; other divisions keep
-          the photo + name overlay. */}
+      {/* Banner — photo only, no overlaid text on any division
+          (2026-12-08): coaching shows its designed banners (mobile v8 /
+          desktop v2, already carrying the name, tagline and badge);
+          madrasa / quran / computer show their photo alone, with no
+          badge, title or description over it. */}
       <section className="div-banner">
         {d.key === 'coaching' ? (
           <picture>
@@ -244,17 +243,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
             <img src="/divisions/coaching-banner-desktop.png" alt={divName} />
           </picture>
         ) : (
-          <>
-            <img src={divImg} alt={divName} />
-            <div className="div-banner-shade" />
-            <div className="div-banner-text">
-              <span className="div-banner-badge">{t('ভর্তি চলছে')}</span>
-              <h1>
-                {divName} {divSub}
-              </h1>
-              <p>{divTagline}</p>
-            </div>
-          </>
+          <img src={divImg} alt={divName} />
         )}
       </section>
 
