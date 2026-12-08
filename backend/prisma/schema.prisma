@@ -854,3 +854,26 @@ model StudySheet {
 
   @@index([className, sortOrder, createdAt])
 }
+
+// Chunked sheet upload (2026-12-08): a 30MB PDF is ~40MB base64 and can
+// never fit in one POST (Vercel ~4.5MB request limit, 10MB express.json
+// limit). Same pattern as the long-voice upload: the admin client sends
+// ~1MB pieces, then finalizes; the server assembles the bytes into ONE
+// StudySheet PDF and deletes the pieces. Chunks are only a transport
+// detail — the stored sheet is never split.
+model SheetUpload {
+  id        String   @id
+  adminId   Int
+  createdAt DateTime @default(now())
+}
+
+model SheetChunk {
+  id         String   @id @default(cuid())
+  uploadId   String
+  chunkIndex Int
+  data       String
+  createdAt  DateTime @default(now())
+
+  @@unique([uploadId, chunkIndex])
+  @@index([uploadId, chunkIndex])
+}

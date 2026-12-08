@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, type LedgerData, type ReceiptData, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
@@ -26,6 +26,9 @@ function CollectFeeInner() {
   const [preset, setPreset] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [err, setErr] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState('');
+  const receiptRef = useRef<HTMLDivElement | null>(null);
 
   const search = async (v: string) => {
     const r = await api.get<Student[]>('/api/students?q=' + encodeURIComponent(v || ''));
@@ -42,6 +45,39 @@ function CollectFeeInner() {
     const r = await api.get<LedgerData>('/api/ledger/' + s.row);
     if (r.ok) setLedger(r.data);
     else setErr(r.error);
+  };
+
+  // Real PDF download (2026-12-08): the iPhone in-app browser (WKWebView)
+  // does not implement window.print(), so the "প্রিন্ট / PDF" button does
+  // nothing there. This button gives a working alternative on the same
+  // page — same pattern as the receipt page: capture exactly what is shown
+  // (both copies, admin-only page) and save one A5 landscape PDF.
+  const downloadPdf = async () => {
+    const el = receiptRef.current?.querySelector('.receipt-area') as HTMLElement | null;
+    if (!el || !receipt) return;
+    setPdfBusy(true);
+    setPdfErr('');
+    try {
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
+      const pageW = 210;
+      const pageH = 148;
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH <= pageH) {
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, (pageH - imgH) / 2, imgW, imgH);
+      } else {
+        const h = pageH;
+        const w = (canvas.width * h) / canvas.height;
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageW - w) / 2, 0, w, h);
+      }
+      pdf.save(`Receipt-${receipt.receiptNo}.pdf`);
+    } catch {
+      setPdfErr(t('PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।'));
+    }
+    setPdfBusy(false);
   };
 
   useEffect(() => {
@@ -109,14 +145,20 @@ function CollectFeeInner() {
           <h2 className="no-print">
             {t('রশিদ')} — {receipt.receiptNo}
           </h2>
-          <Receipt receipt={receipt} />
-          <div className="no-print" style={{ marginTop: 10 }}>
+          <div ref={receiptRef}>
+            <Receipt receipt={receipt} />
+          </div>
+          <div className="no-print" style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn" onClick={() => window.print()}>
               {t('প্রিন্ট / PDF')}
             </button>
+            <button className="btn secondary" onClick={downloadPdf} disabled={pdfBusy}>
+              {pdfBusy ? t('ডাউনলোড হচ্ছে…') : t('PDF ডাউনলোড')}
+            </button>
           </div>
+          {pdfErr && <div className="err no-print">{pdfErr}</div>}
           <p className="muted no-print" style={{ marginTop: 8 }}>
-            {t('প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}
+            {t('ফোনে প্রিন্ট বোতামে চাপলে কিছু না হলে PDF ডাউনলোড বোতামে চাপুন — দুটি কপির PDF (A5 ল্যান্ডস্কেপ) নামবে, সেটা খুলে প্রিন্ট করুন। কম্পিউটারে প্রিন্ট ডায়ালগে Orientation → Landscape বাছুন, তারপর Save as PDF করুন — রশিদটি এক পাতায় (A4 ল্যান্ডস্কেপ, দুটি কপি পাশাপাশি) ছাপা হবে।')}
           </p>
         </div>
       )}

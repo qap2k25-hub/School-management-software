@@ -69,6 +69,13 @@ export const NavIcons: Record<string, ReactNode> = {
       <path d="M12 7.5V12l3 2" />
     </Svg>
   ),
+  '/fee-discounts': (
+    <Svg>
+      <circle cx="7.5" cy="7.5" r="2.5" />
+      <circle cx="16.5" cy="16.5" r="2.5" />
+      <path d="M18.5 5.5l-13 13" />
+    </Svg>
+  ),
   '/expenses': (
     <Svg>
       <path d="M6 3.5h12V20l-2-1.4-2 1.4-2-1.4L10 20l-2-1.4L6 20V3.5z" />
