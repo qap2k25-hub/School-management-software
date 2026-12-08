@@ -102,7 +102,7 @@ export default function StudentDashboardPage() {
   // page — so the PDF is drawn page-by-page onto canvases inside the
   // app. The worker is self-hosted at /pdf.worker.min.mjs (same origin,
   // no CDN). pdfStatus tracks the current sheet's render.
-  const [pdfStatus, setPdfStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [pdfStatus, setPdfStatus] = useState<'loading' | 'ready' | 'error-worker' | 'error-download' | 'error-render'>('loading');
   const pdfPagesRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
@@ -249,51 +249,147 @@ export default function StudentDashboardPage() {
 
   // Study-sheet PDF viewer — PDF.js canvas rendering (2026-12-08):
   // whenever a sheet opens, fetch its PDF bytes (session cookie rides
-  // along) and draw EVERY page onto a <canvas> stacked vertically.
-  // Scale 1.5 for readability, times devicePixelRatio so text stays
-  // sharp on retina phones; CSS width 100% keeps it inside phone width.
+  // along) and draw the pages onto canvases inside the app.
+  // LAZY rendering (2026-12-08 fix): the first version rendered EVERY
+  // page eagerly at 1.5 x devicePixelRatio — on an iPhone 12 (dpr 3)
+  // each A4 canvas is ~2680x3790 px (~40 MB), so a 20-page handout
+  // needed ~800 MB at once and the phone gave up. Now each canvas is
+  // sized from the displayed width (reader width x 1.5, at most 2x —
+  // ~0.5 MP per page, light enough for a cheap low-end phone) and pages
+  // render
+  // only as the user scrolls to them; pages that scrolled far away
+  // are unloaded again, so only a few canvases live in memory at once.
+  // pdfStatus is specific per stage, so a failure says what broke:
+  // error-worker (PDF.js failed to load), error-download (the file
+  // could not be fetched), error-render (the PDF would not parse or
+  // a page would not draw).
   useEffect(() => {
     if (!openSheet) return;
     let cancelled = false;
     setPdfStatus('loading');
     const host = pdfPagesRef.current;
     if (host) host.innerHTML = '';
+    let observer: IntersectionObserver | null = null;
+    let pdfDoc: import('pdfjs-dist').PDFDocumentProxy | null = null;
     (async () => {
+      // (a) Load the PDF.js library + worker.
+      let pdfjsLib: typeof import('pdfjs-dist');
       try {
-        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib = await import('pdfjs-dist');
         pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+      } catch {
+        if (!cancelled) setPdfStatus('error-worker');
+        return;
+      }
+      // (b) Download the PDF bytes (student session cookie rides along).
+      let data: ArrayBuffer;
+      try {
         const res = await fetch(`/api/student/sheets/${openSheet.id}/file`, { credentials: 'include' });
-        if (!res.ok) throw new Error('sheet fetch failed');
-        const data = await res.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data }).promise;
+        if (!res.ok) throw new Error(`sheet fetch failed: ${res.status}`);
+        data = await res.arrayBuffer();
+      } catch {
+        if (!cancelled) setPdfStatus('error-download');
+        return;
+      }
+      // (c) Parse the PDF.
+      let pdf: import('pdfjs-dist').PDFDocumentProxy;
+      try {
+        pdf = await pdfjsLib.getDocument({ data }).promise;
+      } catch {
+        if (!cancelled) setPdfStatus('error-render');
+        return;
+      }
+      pdfDoc = pdf;
+      if (cancelled) return;
+      const hostEl = pdfPagesRef.current;
+      if (!hostEl) return;
+      const total = pdf.numPages;
+      if (total < 1) {
+        if (!cancelled) setPdfStatus('error-render');
+        return;
+      }
+      // Canvas size comes from the DISPLAYED width, not PDF points x
+      // dpr: reader width x 1.5 (never more than 2x) is ~540-800 px
+      // wide, ~0.5 MP per page — sharp enough to read on a phone and
+      // light enough for a cheap low-end phone (one page ~ one photo).
+      const cssW = hostEl.clientWidth || 360;
+      const targetW = Math.floor(Math.min(cssW * 1.5, cssW * 2));
+      type Slot = { el: HTMLDivElement; num: number; rendered: boolean; rendering: boolean; token: number };
+      const slots: Slot[] = [];
+      // One placeholder slot per page, sized to the page's own aspect
+      // ratio (cheap pre-pass: getPage only parses, it does not
+      // rasterise), so the scroll height is right before a page renders.
+      try {
+        const pages = await Promise.all(
+          Array.from({ length: total }, (_, i) => pdf.getPage(i + 1)),
+        );
         if (cancelled) return;
-        const hostEl = pdfPagesRef.current;
-        if (!hostEl) return;
-        const dpr = window.devicePixelRatio || 1;
-        for (let p = 1; p <= pdf.numPages; p++) {
-          if (cancelled) return;
-          const page = await pdf.getPage(p);
-          const viewport = page.getViewport({ scale: 1.5 });
+        pages.forEach((page, i) => {
+          const v = page.getViewport({ scale: 1 });
+          const slotEl = document.createElement('div');
+          slotEl.className = 'student-sheet-page-slot';
+          slotEl.style.aspectRatio = `${Math.max(1, v.width)} / ${Math.max(1, v.height)}`;
+          hostEl.appendChild(slotEl);
+          slots.push({ el: slotEl, num: i + 1, rendered: false, rendering: false, token: 0 });
+        });
+      } catch {
+        if (!cancelled) setPdfStatus('error-render');
+        return;
+      }
+      const renderPage = async (slot: Slot) => {
+        if (cancelled || slot.rendered || slot.rendering) return;
+        slot.rendering = true;
+        const token = ++slot.token;
+        try {
+          const page = await pdf.getPage(slot.num);
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: targetW / base.width });
           const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
-          canvas.height = Math.max(1, Math.floor(viewport.height * dpr));
+          canvas.width = Math.max(1, Math.floor(viewport.width));
+          canvas.height = Math.max(1, Math.floor(viewport.height));
           canvas.className = 'student-sheet-page';
           const ctx = canvas.getContext('2d');
-          if (!ctx) continue;
-          await page.render({
-            canvasContext: ctx,
-            viewport: page.getViewport({ scale: 1.5 * dpr }),
-          }).promise;
-          if (cancelled) return;
-          hostEl.appendChild(canvas);
+          if (!ctx) return;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          if (cancelled || slot.token !== token || !slot.el.isConnected) return;
+          slot.el.innerHTML = '';
+          slot.el.appendChild(canvas);
+          slot.rendered = true;
+          if (slot.num === 1 && !cancelled) setPdfStatus('ready');
+        } catch {
+          if (!cancelled) setPdfStatus('error-render');
+        } finally {
+          slot.rendering = false;
         }
-        if (!cancelled) setPdfStatus('ready');
-      } catch {
-        if (!cancelled) setPdfStatus('error');
-      }
+      };
+      const unloadPage = (slot: Slot) => {
+        if (!slot.rendered) return;
+        slot.token += 1;
+        slot.el.innerHTML = '';
+        slot.rendered = false;
+      };
+      // Render only as the user scrolls near a page; unload pages that
+      // scrolled far away, so only a few canvases live in memory at once.
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const slot = slots.find((s) => s.el === entry.target);
+            if (!slot) return;
+            if (entry.isIntersecting) void renderPage(slot);
+            else unloadPage(slot);
+          });
+        },
+        { rootMargin: '400px 0px 400px 0px' },
+      );
+      slots.forEach((slot) => observer!.observe(slot.el));
+      // First pages at once, so the reader is never an empty white box.
+      void renderPage(slots[0]);
+      if (slots[1]) void renderPage(slots[1]);
     })();
     return () => {
       cancelled = true;
+      if (observer) observer.disconnect();
+      if (pdfDoc) void pdfDoc.destroy();
     };
   }, [openSheet]);
 
@@ -1416,9 +1512,19 @@ export default function StudentDashboardPage() {
                 {t('লোড হচ্ছে…')}
               </p>
             )}
-            {pdfStatus === 'error' && (
+            {pdfStatus === 'error-worker' && (
               <p className="err" style={{ margin: '12px 0', fontSize: 14, textAlign: 'center' }}>
-                {t('PDF খোলা যাচ্ছে না — ডাউনলোড করে দেখুন।')}
+                {t('PDF রিডার চালু করা যাচ্ছে না — ডাউনলোড করে দেখুন।')}
+              </p>
+            )}
+            {pdfStatus === 'error-download' && (
+              <p className="err" style={{ margin: '12px 0', fontSize: 14, textAlign: 'center' }}>
+                {t('PDF ফাইলটি নামানো যাচ্ছে না — নেট চেক করে আবার চেষ্টা করুন।')}
+              </p>
+            )}
+            {pdfStatus === 'error-render' && (
+              <p className="err" style={{ margin: '12px 0', fontSize: 14, textAlign: 'center' }}>
+                {t('PDF-টি পড়া যাচ্ছে না — ডাউনলোড করে দেখুন।')}
               </p>
             )}
             <div ref={pdfPagesRef} className="student-sheet-pages" />

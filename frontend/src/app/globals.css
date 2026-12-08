@@ -1418,6 +1418,11 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-sheet-reader-title { font-size: 16px; color: #0b3d5c; min-width: 0; overflow-wrap: anywhere; }
 .student-sheet-pages { width: 100%; box-sizing: border-box; }
 .student-sheet-pages .student-sheet-page { display: block; width: 100%; height: auto; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #d7dee8; border-radius: 8px; background: #fff; }
+/* Lazy-render page slot: holds one page's aspect ratio so the scroll
+   height is right before the canvas is drawn; the slot itself carries
+   the frame, the canvas inside has none (no double border). */
+.student-sheet-pages .student-sheet-page-slot { width: 100%; box-sizing: border-box; margin-bottom: 10px; background: #fff; border: 1px solid #d7dee8; border-radius: 8px; overflow: hidden; }
+.student-sheet-pages .student-sheet-page-slot .student-sheet-page { margin-bottom: 0; border: 0; border-radius: 0; }
 .student-sheet-download { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; margin-top: 12px; padding: 13px 0; background: linear-gradient(135deg, #00a884, #087868); color: #fff; border-radius: 12px; font-size: 16px; font-weight: 700; text-decoration: none; }
 .student-copy-chip { display: inline-flex; align-items: center; margin-left: 6px; border: 0; background: #087868; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 340px) {
