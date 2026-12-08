@@ -100,18 +100,17 @@ export default function StudentDashboardPage() {
   const [sheetsLoaded, setSheetsLoaded] = useState(false);
   const [sheetsErr, setSheetsErr] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
+  // 2026-12-08 (user): only 4 items in the ☰ menu. ফি, রুটিন, শীট,
+  // ক্লাস চ্যাট and পেমেন্টের ইতিহাস are hidden from the menu — their
+  // sections stay and are reached from the profile-card pills
+  // (পেমেন্টের ইতিহাস has no pill). নোটিফিকেশন and ছবি ও মোবাইল also
+  // left the menu — their controls live inside the সেটিং section below
+  // (not sub-menus). ডাউনলোড also removed (placeholder, not needed) —
+  // its section is gone entirely.
   const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
-    { key: 'fee', label: 'ফি', id: 'student-fee' },
-    { key: 'history', label: 'পেমেন্টের ইতিহাস', id: 'student-payment-history' },
-    { key: 'routine', label: 'রুটিন', id: 'student-routine' },
-    { key: 'sheets', label: 'শীট', id: 'student-sheets', isNew: true },
-    { key: 'chat', label: 'ক্লাস চ্যাট', id: 'student-class-chat' },
     { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
-    { key: 'notifications', label: 'নোটিফিকেশন', id: 'notifications' },
-    { key: 'download', label: 'ডাউনলোড', id: 'student-download' },
     { key: 'result', label: 'রেজাল্ট', id: 'student-result' },
-    { key: 'edit', label: 'ছবি ও মোবাইল', id: 'student-profile-edit' },
     { key: 'settings', label: 'সেটিং', id: 'student-settings' },
   ];
   const revealSection = (key: string, id: string) => {
@@ -138,6 +137,16 @@ export default function StudentDashboardPage() {
       document.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
+
+  // Deep link /student#notifications (from the chat page menu): open
+  // Settings and land on the notification controls inside it
+  // (2026-12-08 — নোটিফিকেশন moved into সেটিং, no separate section).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash !== '#notifications') return;
+    setOpenSection('settings');
+    setTimeout(() => document.getElementById('notifications')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+  }, []);
 
   // Change password.
   const [curPw, setCurPw] = useState('');
@@ -882,53 +891,6 @@ export default function StudentDashboardPage() {
 
       {/* Photo & mobile edit — its own panel below the profile box.
           Hidden until opened from the ☰ menu (2026-12-08). */}
-      {openSection === 'edit' && (
-      <section className="panel" id="student-profile-edit">
-        <div className="student-profile-edit">
-          <h3>{t('ছবি ও মোবাইল বদলান')}</h3>
-          <div>
-            <label>{t('ছবি')}</label>
-            <div>
-              <button type="button" className="btn small secondary" onClick={() => photoInputRef.current?.click()}>
-                {photo ? t('ছবি বদলান') : t('ছবি বেছে নিন')}
-              </button>
-              {photo && (
-                <button type="button" className="btn small secondary" style={{ marginLeft: 8 }} onClick={removePhoto}>
-                  {t('ছবি মুছুন')}
-                </button>
-              )}
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  pickPhoto(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB।')}
-            </div>
-          </div>
-          <div>
-            <label>{t('অভিভাবকের মোবাইল নম্বর')}</label>
-            <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="01XXXXXXXXX" />
-            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              {t('মোবাইল নম্বরই আপনার পাসওয়ার্ড — বদলালে পাসওয়ার্ডও বদলে যাবে।')}
-            </div>
-          </div>
-          <div>
-            <button className="btn" disabled={profileBusy} onClick={saveProfile}>
-              {profileBusy ? t('সংরক্ষণ হচ্ছে…') : t('সংরক্ষণ করুন')}
-            </button>
-          </div>
-          {profileErr && <div className="err">{profileErr}</div>}
-          {profileMsg && <div className="msg-ok">{profileMsg}</div>}
-        </div>
-      </section>)}
-
       {/* Class chat */}
       {openSection === 'chat' && (
       <section className="panel" id="student-class-chat">
@@ -951,33 +913,6 @@ export default function StudentDashboardPage() {
 
       {/* Push notifications — moved here from the chat page (2026-12-07):
           the chat is a fixed full screen now, so nothing may sit below it. */}
-      {openSection === 'notifications' && (
-      <section className="panel" id="notifications">
-        <h2>{t('নোটিফিকেশন')}</h2>
-        {pushState === 'unsupported' ? (
-          <p className="muted">{t('এই ব্রাউজারে নোটিফিকেশন চালু করা যাবে না।')}</p>
-        ) : pushState === 'denied' ? (
-          <p className="muted">
-            {t('নোটিফিকেশনের অনুমতি বন্ধ আছে — ব্রাউজারের সাইট সেটিংস থেকে অনুমতি দিলে আবার চেষ্টা করুন।')}
-          </p>
-        ) : (
-          <>
-            <p className="muted">
-              {pushState === 'on'
-                ? t('নোটিফিকেশন চালু আছে — নতুন মেসেজ এলে চ্যাট বন্ধ থাকলেও ফোনের উপরে জানানো হবে।')
-                : t('চালু করলে চ্যাট বন্ধ থাকলেও নতুন মেসেজ এলে ফোনের উপরে নোটিফিকেশন আসবে।')}
-            </p>
-            <button className="btn" disabled={pushBusy} onClick={togglePush}>
-              {pushBusy ? t('অপেক্ষা করুন…') : pushState === 'on' ? t('নোটিফিকেশন বন্ধ করুন') : t('নোটিফিকেশন চালু করুন')}
-            </button>
-            <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
-              {t('আইফোনে নোটিফিকেশন পেতে ওয়েবসাইটটি হোম স্ক্রিনে যোগ করতে হয়।')}
-            </p>
-          </>
-        )}
-        {pushMsg && <div className="msg-ok">{pushMsg}</div>}
-      </section>)}
-
       {/* Fees & dues */}
       {openSection === 'fee' && (
       <section className="panel" id="student-fee">
@@ -1391,13 +1326,6 @@ export default function StudentDashboardPage() {
         </button>
       )}
 
-      {/* Download — placeholder (content later) */}
-      {openSection === 'download' && (
-      <section className="panel" id="student-download">
-        <h2>{t('ডাউনলোড')}</h2>
-        <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
-      </section>)}
-
       {/* Result — placeholder (content later) */}
       {openSection === 'result' && (
       <section className="panel" id="student-result">
@@ -1427,6 +1355,81 @@ export default function StudentDashboardPage() {
         <button className="btn" disabled={pwBusy} onClick={changePassword}>
           {pwBusy ? t('বদলানো হচ্ছে…') : t('পাসওয়ার্ড বদলান')}
         </button>
+
+        {/* নোটিফিকেশন — moved inside সেটিং 2026-12-08 (user): no
+            separate section, no sub-menu; the controls live here.
+            The id is kept so /student#notifications still lands here. */}
+        <div id="notifications" style={{ marginTop: 28 }}>
+          <h3>{t('নোটিফিকেশন')}</h3>
+          {pushState === 'unsupported' ? (
+            <p className="muted">{t('এই ব্রাউজারে নোটিফিকেশন চালু করা যাবে না।')}</p>
+          ) : pushState === 'denied' ? (
+            <p className="muted">
+              {t('নোটিফিকেশনের অনুমতি বন্ধ আছে — ব্রাউজারের সাইট সেটিংস থেকে অনুমতি দিলে আবার চেষ্টা করুন।')}
+            </p>
+          ) : (
+            <>
+              <p className="muted">
+                {pushState === 'on'
+                  ? t('নোটিফিকেশন চালু আছে — নতুন মেসেজ এলে চ্যাট বন্ধ থাকলেও ফোনের উপরে জানানো হবে।')
+                  : t('চালু করলে চ্যাট বন্ধ থাকলেও নতুন মেসেজ এলে ফোনের উপরে নোটিফিকেশন আসবে।')}
+              </p>
+              <button className="btn" disabled={pushBusy} onClick={togglePush}>
+                {pushBusy ? t('অপেক্ষা করুন…') : pushState === 'on' ? t('নোটিফিকেশন বন্ধ করুন') : t('নোটিফিকেশন চালু করুন')}
+              </button>
+              <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
+                {t('আইফোনে নোটিফিকেশন পেতে ওয়েবসাইটটি হোম স্ক্রিনে যোগ করতে হয়।')}
+              </p>
+            </>
+          )}
+          {pushMsg && <div className="msg-ok">{pushMsg}</div>}
+        </div>
+
+        {/* ছবি ও মোবাইল — moved inside সেটিং 2026-12-08 (user): no
+            separate section, no sub-menu; the form lives here. */}
+        <div className="student-profile-edit" id="student-profile-edit" style={{ marginTop: 28 }}>
+          <h3>{t('ছবি ও মোবাইল বদলান')}</h3>
+          <div>
+            <label>{t('ছবি')}</label>
+            <div>
+              <button type="button" className="btn small secondary" onClick={() => photoInputRef.current?.click()}>
+                {photo ? t('ছবি বদলান') : t('ছবি বেছে নিন')}
+              </button>
+              {photo && (
+                <button type="button" className="btn small secondary" style={{ marginLeft: 8 }} onClick={removePhoto}>
+                  {t('ছবি মুছুন')}
+                </button>
+              )}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  pickPhoto(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+              {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB।')}
+            </div>
+          </div>
+          <div>
+            <label>{t('অভিভাবকের মোবাইল নম্বর')}</label>
+            <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="01XXXXXXXXX" />
+            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+              {t('মোবাইল নম্বরই আপনার পাসওয়ার্ড — বদলালে পাসওয়ার্ডও বদলে যাবে।')}
+            </div>
+          </div>
+          <div>
+            <button className="btn" disabled={profileBusy} onClick={saveProfile}>
+              {profileBusy ? t('সংরক্ষণ হচ্ছে…') : t('সংরক্ষণ করুন')}
+            </button>
+          </div>
+          {profileErr && <div className="err">{profileErr}</div>}
+          {profileMsg && <div className="msg-ok">{profileMsg}</div>}
+        </div>
       </section>)}
 
       <p style={{ textAlign: 'center' }}>
