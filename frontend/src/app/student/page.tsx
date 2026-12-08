@@ -45,14 +45,16 @@ export default function StudentDashboardPage() {
 
   // Hamburger menu (2026-12-07, approved mockup): ☰ at the top-left of
   // the profile card; opens a dropdown that reveals each section.
-  // 2026-12-08: the dashboard shows ONLY the profile card by default —
-  // every section below it is hidden until opened from the menu or the
-  // card buttons (one section at a time; tapping the open one closes it).
+  // 2026-12-08: the নোটিশ section is OPEN by default on dashboard load
+  // (approved 2026-12-08) — one section at a time; opening another
+  // section closes it, tapping নোটিশ again closes it (profile-only).
   const [menuOpen, setMenuOpen] = useState(false);
-  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openSection, setOpenSection] = useState<string | null>('notices');
   // "আমার তথ্য" panel — collapsed by default (first 3 groups), "আরও দেখুন"
   // expands to all 6 groups (2026-12-08, approved mockup v3).
   const [infoExpanded, setInfoExpanded] = useState(false);
+  // Notices "আরও দেখুন" — collapsed by default (latest 4 only).
+  const [noticesExpanded, setNoticesExpanded] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuItems = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
@@ -443,6 +445,11 @@ export default function StudentDashboardPage() {
   ];
   // Collapsed by default: first 3 groups (12 rows); "আরও দেখুন" shows all 6.
   const infoVisibleGroups = infoExpanded ? infoGroups : infoGroups.slice(0, 3);
+
+  // Notices come oldest-first from the API (homepage board order) — the
+  // dashboard shows the LATEST 4 first; "আরও দেখুন" reveals older ones.
+  const noticesOrdered = [...notices].reverse();
+  const noticesShown = noticesExpanded ? noticesOrdered : noticesOrdered.slice(0, 4);
 
   return (
     <div className="student-wrap">
@@ -986,14 +993,15 @@ export default function StudentDashboardPage() {
         <PublicRoutine fixedClass={student.className} />
       </section>)}
 
-      {/* Notices */}
+      {/* Notices — open by default on dashboard load (2026-12-08,
+          approved); latest 4 first, "আরও দেখুন" reveals older ones. */}
       {openSection === 'notices' && (
       <section className="panel" id="student-notices">
         <h2>{t('নোটিশ')}</h2>
         {notices.length === 0 ? (
           <p className="muted">{t('এখনো কোনো নোটিশ প্রকাশিত হয়নি।')}</p>
         ) : (
-          notices.map((n) => (
+          noticesShown.map((n) => (
             <div key={n.id} style={{ marginBottom: 12 }}>
               <b>{n.title}</b> <span className="muted">({n.date})</span>
               {n.body && <p className="muted" style={{ margin: '4px 0 0' }}>{n.body}</p>}
@@ -1001,6 +1009,12 @@ export default function StudentDashboardPage() {
           ))
         )}
       </section>)}
+      {openSection === 'notices' && notices.length > 4 && (
+        <button type="button" className="student-info-more" onClick={() => setNoticesExpanded((v) => !v)}>
+          {noticesExpanded ? t('কম দেখুন') : t('আরও দেখুন')}
+          <span aria-hidden="true">{noticesExpanded ? '∧' : '∨'}</span>
+        </button>
+      )}
 
       {/* Download — placeholder (content later) */}
       {openSection === 'download' && (
