@@ -296,6 +296,33 @@ publicRouter.post('/api/public/messages', asyncHandler(async (req, res) => {
 // class fee); the client's amount is ignored. The photo is a base64 data
 // URL (≤1MB), like Event.image. The admin reviews it in /admissions;
 // approving auto-creates the Student and clears the payment.
+// Behavior answers (2026-12-08 redesign, step 3 — আচরণ ও দক্ষতা): the 5
+// kept questions with their pill options. Accepts the object the form
+// sends, or a JSON string of it; returns the canonical JSON string, or
+// null when any answer is missing or not one of the allowed options.
+const BEHAVIOR_KEYS = ['mobile', 'behavior', 'obeys', 'study', 'religion'] as const;
+const BEHAVIOR_OPTIONS: Record<string, string[]> = {
+  mobile: ['কম', 'মাঝারি', 'খুব বেশি'],
+  behavior: ['অনেক ভালো', 'মোটামুটি', 'ভালো নয়'],
+  obeys: ['সবসময়', 'মাঝে মাঝে', 'শোনে না'],
+  study: ['খুব আগ্রহী', 'মোটামুটি', 'কম আগ্রহী'],
+  religion: ['খুব আগ্রহী', 'মোটামুটি', 'কম আগ্রহী'],
+};
+function normBehavior(v: unknown): string | null {
+  let obj: unknown = v;
+  if (typeof v === 'string') {
+    try { obj = JSON.parse(v); } catch { return null; }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const out: Record<string, string> = {};
+  for (const k of BEHAVIOR_KEYS) {
+    const val = s((obj as Record<string, unknown>)[k]);
+    if (!BEHAVIOR_OPTIONS[k].includes(val)) return null;
+    out[k] = val;
+  }
+  return JSON.stringify(out);
+}
+
 publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   const d = req.body || {};
   const classKey = s(d.classKey).toLowerCase();
@@ -311,14 +338,22 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   if (!studentNameEn) throw new Error('ছাত্র/ছাত্রীর নাম (ইংরেজিতে) দিন।');
   if (!s(d.fatherNameBn)) throw new Error('পিতার নাম (বাংলায়) দিন।');
   if (!s(d.motherNameBn)) throw new Error('মাতার নাম (বাংলায়) দিন।');
-  if (!s(d.guardianName)) throw new Error('অভিভাবকের নাম দিন।');
-  if (!s(d.guardianRelation)) throw new Error('অভিভাবকের সাথে সম্পর্ক দিন।');
+  // Guardian is optional in the 2026-12-08 redesign (অভিভাবক — "যদি প্রয়োজন");
+  // the old form required guardian name/relation, the new form does not.
   if (!s(d.permVillage)) throw new Error('স্থায়ী ঠিকানার গ্রাম দিন।');
   if (!s(d.permPostOffice)) throw new Error('স্থায়ী ঠিকানার ডাকঘর দিন।');
   if (!s(d.permUpazila)) throw new Error('স্থায়ী ঠিকানার উপজেলা/থানা দিন।');
   if (!s(d.permDistrict)) throw new Error('স্থায়ী ঠিকানার জেলা দিন।');
   if (!s(d.dob)) throw new Error('জন্ম তারিখ দিন।');
   if (!s(d.mobile1)) throw new Error('মোবাইল নম্বর দিন।');
+  // Step 1 fields added by the 2026-12-08 redesign.
+  const gender = s(d.gender);
+  if (gender !== 'ছেলে' && gender !== 'মেয়ে') throw new Error('লিঙ্গ নির্বাচন করুন।');
+  const currentInstitution = s(d.currentInstitution);
+  if (!currentInstitution) throw new Error('বর্তমান প্রতিষ্ঠানের নাম দিন।');
+  // Behavior answers (step 3): all 5 questions must be answered.
+  const behavior = normBehavior(d.behavior);
+  if (!behavior) throw new Error('আচরণ ও দক্ষতা অংশের সব প্রশ্নের উত্তর দিন।');
   // Stream rules (user, 2026-12-07): 5–8 → শাখা মাদরাসা/স্কুল only;
   // 9–10 → প্রতিষ্ঠান স্কুল/মাদরাসা + বিভাগ বিজ্ঞান/মানবিক.
   const stream = s(d.stream);
@@ -364,7 +399,20 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   }
   const photo = s(d.photo);
   if (photo && !photo.startsWith('data:image/')) throw new Error('ছবিটি সঠিক নয়।');
-  if (photo && photo.length > 1500000) throw new Error('ছবি ১ MB-এর বেশি হতে পারবে না।');
+  if (photo && photo.length > 2800000) throw new Error('ছবি ২ MB-এর বেশি হতে পারবে না।');
+  // Document uploads (2026-12-08 redesign, step 4 — ঠিকানা ও কাগজপত্র):
+  // both required. Birth-cert may be a photo or a PDF scan; the passport
+  // photo is an image. Same ২MB limit as the student photo (approved demo).
+  const birthCertDoc = s(d.birthCertDoc);
+  if (!birthCertDoc || (!birthCertDoc.startsWith('data:image/') && !birthCertDoc.startsWith('data:application/pdf'))) {
+    throw new Error('জন্মনিবন্ধন সনদের ফটোকপি আপলোড করুন।');
+  }
+  if (birthCertDoc.length > 2800000) throw new Error('জন্মনিবন্ধন সনদের ফাইল ২ MB-এর বেশি হতে পারবে না।');
+  const passportPhotoDoc = s(d.passportPhotoDoc);
+  if (!passportPhotoDoc || !passportPhotoDoc.startsWith('data:image/')) {
+    throw new Error('শিক্ষার্থীর পাসপোর্ট সাইজ ছবি আপলোড করুন।');
+  }
+  if (passportPhotoDoc.length > 2800000) throw new Error('পাসপোর্ট সাইজ ছবি ২ MB-এর বেশি হতে পারবে না।');
 
   const monthlyFeeFull = detail ? num(detail.fee) : (DEFAULT_FEES[classNameForKey(classKey)] || 0);
   // Pro-rated admission-month fee (user rule, 2026-12-07): the amount is
@@ -407,6 +455,15 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
       prevClass: s(d.prevClass),
       nationality: s(d.nationality) || 'বাংলাদেশী',
       religion: s(d.religion),
+      gender,
+      bloodGroup: s(d.bloodGroup),
+      currentInstitution,
+      behavior,
+      birthCertDoc,
+      passportPhotoDoc,
+      fatherOccupation: s(d.fatherOccupation),
+      motherOccupation: s(d.motherOccupation),
+      fatherWhatsapp: s(d.fatherWhatsapp),
       mobile1: s(d.mobile1),
       mobile1Relation: s(d.mobile1Relation),
       mobile2: s(d.mobile2),

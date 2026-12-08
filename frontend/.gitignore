@@ -3,3 +3,6 @@ node_modules/
 .env.local
 .env
 out/
+# Generated at build time by scripts/make-blank-form-pdf.py (prebuild);
+# never committed — the online form's download/print links serve it.
+public/admission-blank-form.pdf
