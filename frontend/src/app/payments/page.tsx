@@ -74,7 +74,7 @@ function PaymentsPageInner() {
   return (
     <div>
       <h1 style={{ fontSize: 19 }}>
-        {t('আদায়ের ইতিহাস')}
+        {t('পেমেন্টের ইতিহাস')}
         {division ? ` — ${t(division.label)}` : ''}
       </h1>
       {err && <div className="err">{err}</div>}

@@ -168,7 +168,7 @@ export default function StudentPaymentsPage() {
                         </button>
                       </span>
                     ) : p.status === 'APPROVED' ? (
-                      <Link href="/payments">{t('আদায়ের ইতিহাস')}</Link>
+                      <Link href="/payments">{t('পেমেন্টের ইতিহাস')}</Link>
                     ) : (
                       <span className="muted">—</span>
                     )}
