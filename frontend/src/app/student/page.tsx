@@ -1326,9 +1326,10 @@ export default function StudentDashboardPage() {
       </section>)}
 
       {/* Study sheets (2026-12-08, approved mockup v1): own class's
-          sheets in serial order; tap a row to read it in the app (the
-          browser's PDF view, no download needed), or the download icon
-          to save the PDF. Empty until the admin uploads a sheet. */}
+          sheets in serial order; tap a row, then 'PDF খুলুন' to read it
+          in the phone's own PDF viewer (WKWebView cannot render a PDF
+          inside an iframe), or the download icon to save the PDF.
+          Empty until the admin uploads a sheet. */}
       {openSection === 'sheets' && (
       <section className="panel" id="student-sheets">
         <h2>{t('শীট')}</h2>
@@ -1350,11 +1351,24 @@ export default function StudentDashboardPage() {
               {openSheet.subject}
               {openSheet.date ? ` • ${fmtDateBn(openSheet.date)}` : ''}
             </p>
-            <iframe
-              title={openSheet.title}
-              src={`/api/student/sheets/${openSheet.id}/file`}
-              className="student-sheet-frame"
-            />
+            {/* iOS in-app browsers (WKWebView) cannot render a PDF inside
+                an iframe — the frame stays blank. Open the PDF as a
+                top-level page instead; the phone's native PDF viewer
+                handles scroll + zoom. */}
+            <a
+              className="student-sheet-open"
+              href={`/api/student/sheets/${openSheet.id}/file`}
+              target="_blank"
+              rel="noopener"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
+              </svg>
+              {t('PDF খুলুন')}
+            </a>
+            <p className="muted" style={{ margin: '8px 0 0', fontSize: 13, textAlign: 'center' }}>
+              {t('ফোনের নিজের PDF ভিউয়ারে খুলবে — স্ক্রল ও জুম করা যাবে।')}
+            </p>
             <a
               className="btn student-sheet-download"
               href={`/api/student/sheets/${openSheet.id}/file?download=1`}
