@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, normalizeClass, DEFAULT_FEES } from '../lib/helpers';
 import { studentOut, paymentOut } from '../lib/serializers';
-import { feeSetupMap, nextUniqueId, buildLedger } from '../services/qap';
+import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts } from '../services/qap';
 import { guardianPasswordHash } from './student';
 
 export const studentsRouter = Router();
@@ -26,7 +26,7 @@ studentsRouter.get('/api/students/:row', asyncHandler(async (req, res) => {
   payments.sort((a, b) => s(b.date).localeCompare(s(a.date)));
   const feeSetupRows = await prisma.feeSetup.findMany();
   const allPayments = await prisma.payment.findMany();
-  const ledger = buildLedger(st, allPayments, feeSetupRows);
+  const ledger = buildLedger(st, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
   const totalPaid = payments.filter((p) => p.status !== 'বাতিল' && !p.void).reduce((a, p) => a + p.amount, 0);
   res.json(ok({ student: studentOut(st), payments: payments.map(paymentOut), ledger, totalPaid, totalDue: ledger.totalDue }));
 }));
@@ -36,7 +36,7 @@ studentsRouter.get('/api/ledger/:studentRow', asyncHandler(async (req, res) => {
   if (Number.isNaN(row)) throw new Error('ছাত্র পাওয়া যায়নি।');
   const st = await prisma.student.findUnique({ where: { id: row } });
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany());
+  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma));
   res.json(ok(ledger));
 }));
 
@@ -75,6 +75,15 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       admissionMonthFee: d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null
         : Math.max(0, Math.round(num(d.admissionMonthFee))),
+      // Per-student fee overrides (2026-12-08): null = class default.
+      examFeeOverride: d.examFeeOverride === undefined || d.examFeeOverride === '' || d.examFeeOverride === null
+        ? null
+        : Math.max(0, Math.round(num(d.examFeeOverride))),
+      examFeeWaived: !!d.examFeeWaived,
+      sheetFeeOverride: d.sheetFeeOverride === undefined || d.sheetFeeOverride === '' || d.sheetFeeOverride === null
+        ? null
+        : Math.max(0, Math.round(num(d.sheetFeeOverride))),
+      sheetFeeWaived: !!d.sheetFeeWaived,
       // Student login: the password is the guardian mobile, hashed at
       // creation so the new student can log in immediately.
       passwordHash: await guardianPasswordHash(s(d.mobile)),
@@ -88,7 +97,7 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
   const d = req.body || {};
   const st = await prisma.student.findUnique({ where: { id: row } });
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const patch: Record<string, string | number | null> = {};
+  const patch: Record<string, string | number | boolean | null> = {};
   ['name', 'roll', 'mobile', 'admissionDate', 'status', 'division', 'program', 'course', 'institution', 'dob',
    // Admission-form fields (same list as POST).
    'nameEn', 'nameAr', 'fatherName', 'fatherNameEn', 'fatherNameAr',
@@ -106,6 +115,21 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
         ? null
         : Math.max(0, Math.round(num(d.admissionMonthFee)));
   }
+  // Per-student fee overrides (2026-12-08): null/'' = class default.
+  if (d.examFeeOverride !== undefined) {
+    patch.examFeeOverride =
+      d.examFeeOverride === '' || d.examFeeOverride === null
+        ? null
+        : Math.max(0, Math.round(num(d.examFeeOverride)));
+  }
+  if (d.examFeeWaived !== undefined) patch.examFeeWaived = !!d.examFeeWaived;
+  if (d.sheetFeeOverride !== undefined) {
+    patch.sheetFeeOverride =
+      d.sheetFeeOverride === '' || d.sheetFeeOverride === null
+        ? null
+        : Math.max(0, Math.round(num(d.sheetFeeOverride)));
+  }
+  if (d.sheetFeeWaived !== undefined) patch.sheetFeeWaived = !!d.sheetFeeWaived;
   if (d.className !== undefined) patch.className = normalizeClass(d.className);
   if (d.monthlyFee !== undefined && d.monthlyFee !== '') patch.monthlyFee = num(d.monthlyFee);
   // The guardian mobile IS the login password: if the admin changes it,

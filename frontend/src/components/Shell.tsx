@@ -93,6 +93,7 @@ const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/student-payments' },
   { type: 'link', href: '/chats' },
   { type: 'link', href: '/sheets' },
+  { type: 'link', href: '/fee-discounts' },
   { type: 'link', href: '/expenses' },
   { type: 'link', href: '/teachers' },
   { type: 'link', href: '/routine' },
@@ -120,6 +121,7 @@ const NAV_LABELS: Record<string, string> = {
   '/student-payments': 'ছাত্র পেমেন্ট',
   '/chats': 'ছাত্র চ্যাট',
   '/sheets': 'শীট',
+  '/fee-discounts': 'মাসিক ছাড়',
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
   '/routine': 'রুটিন',
@@ -241,6 +243,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const visibleEntry = (e: NavEntry) => {
     if (e.type !== 'link') return true;
     if (e.href === '/users') return isSuper;
+    if (e.href === '/fee-discounts') return isSuper;
     if (e.href === '/settings') return !isAdmin;
     return true;
   };

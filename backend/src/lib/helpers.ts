@@ -13,6 +13,27 @@ export const GLOBAL_PERIOD_TIMES = [
   { period: 3, start: '08:31', end: '09:10' },
 ];
 export const TUITION_HEAD = 'Tuition Fee';
+export const EXAM_HEAD = 'পরীক্ষার ফি';
+export const SHEET_HEAD = 'শীট ফি';
+// The coaching division's stored program value (see
+// frontend/src/lib/divisions.ts ADMIN_DIVISIONS). Exam + sheet fees
+// apply ONLY to these students. Students with an empty program are
+// legacy coaching students (the academy ran only coaching until now;
+// Madrasa starts in 2028) — they count as coaching too.
+export const COACHING_PROGRAM = 'Adarsha Coaching';
+export function isCoachingProgram(program: unknown): boolean {
+  const p = s(program);
+  return p === '' || p === COACHING_PROGRAM;
+}
+export function isExamHead(head: unknown): boolean {
+  return s(head) === EXAM_HEAD;
+}
+export function isSheetHead(head: unknown): boolean {
+  return s(head) === SHEET_HEAD;
+}
+export function isFeeComponentHead(head: unknown): boolean {
+  return isTuitionHead(head) || isExamHead(head) || isSheetHead(head);
+}
 export const DAY_NAMES = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
 export const WEEKDAYS_BN = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 export const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
