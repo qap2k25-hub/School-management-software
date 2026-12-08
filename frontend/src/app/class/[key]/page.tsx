@@ -7,7 +7,6 @@ import { useLang } from '@/lib/i18n';
 import {
   CLASS_DETAILS,
   CLASS_KEYS,
-  DEFAULT_PAYMENT_INFO,
   STD_ACCORDION,
   STD_EXCLUSIVE,
   STD_FAQ,
@@ -23,12 +22,14 @@ import PublicTeachers from '@/components/PublicTeachers';
 // Public class detail page — opened by tapping a class pill on the
 // coaching division page (or a class link anywhere else). Modelled on
 // the 10 Minute School course page flow the user approved: banner →
-// title → description → fee → big CTA → "এই ক্লাসে যা থাকছে" checklist
-// → "কী কী থাকছে" accordion → instructors (the coaching
-// division's teachers, automatically) → exclusive features → syllabus →
-// testimonials (the site's, automatically) → how to pay → FAQ → other
-// classes → full routine table for this class at the bottom → sticky
-// bottom bar with the fee + "ভর্তি হোন". Content comes from the admin
+// title → description → fee → big CTA → "কী কী থাকছে" accordion →
+// instructors (the coaching division's teachers, automatically) →
+// exclusive features → syllabus → testimonials (the site's,
+// automatically) → FAQ → other classes → full routine table for this
+// class at the bottom → sticky bottom bar with the fee + "ভর্তি হোন".
+// (The "এই ক্লাসে যা থাকছে" checklist and the "যেভাবে পেমেন্ট করবেন"
+// section were removed from every class page at the user's request,
+// 2026-12-08.) Content comes from the admin
 // (/class-customize) via the public API; with no rows for a class the
 // hardcoded defaults from lib/classes.ts are shown instead. The page
 // works for ANY class key the API returns — a class added later from the
@@ -189,10 +190,6 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   const subjects = detail?.subjects || fallback?.subjects || '';
   const description = detail?.description || fallback?.description || '';
   const fee = detail ? detail.fee : fallback?.fee ?? 0;
-  const featuresToShow =
-    detail && detail.features.length
-      ? detail.features.map((f) => f.text)
-      : fallback?.features ?? [];
   const accordionToShow =
     detail && detail.accordion.length
       ? detail.accordion.map((a) => ({ title: a.title, description: a.description }))
@@ -209,7 +206,6 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
     detail && detail.faq.length
       ? detail.faq.map((q) => ({ question: q.question, answer: q.answer }))
       : fallback?.faq ?? STD_FAQ;
-  const paymentInfo = detail?.paymentInfo || fallback?.paymentInfo || DEFAULT_PAYMENT_INFO;
 
   const others =
     allClasses.length > 0
@@ -273,20 +269,6 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
           <a className="cls-cta-call" href="tel:01776997688">
             {t('কল করুন')} {phone}
           </a>
-        </div>
-
-        <h2>{t('এই ক্লাসে যা থাকছে')}</h2>
-        <div className="cls-features">
-          {featuresToShow.map((text, i) => (
-            <div className="cls-feature" key={i}>
-              <span className="cls-check" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </span>
-              <span>{text}</span>
-            </div>
-          ))}
         </div>
 
         {/* কী কী থাকছে — expandable items, first one open by default. */}
@@ -402,12 +384,6 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
               </article>
             );
           })}
-        </div>
-
-        {/* যেভাবে পেমেন্ট করবেন */}
-        <h2>{t('যেভাবে পেমেন্ট করবেন')}</h2>
-        <div className="cls-pay">
-          <p>{paymentInfo}</p>
         </div>
 
         {/* সচরাচর জিজ্ঞাসা */}
