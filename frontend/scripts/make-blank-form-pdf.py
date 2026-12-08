@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """REAL blank paper admission form (খালি ফরম) — 2-page printable PDF.
 
-Generated at Vercel build time (frontend `prebuild` script) into
-frontend/public/admission-blank-form.pdf, so the online form's
-"ব্ল্যাংক ফরম ডাউনলোড" button and "প্রিন্ট ভিউ" link always serve a
-fresh copy. Also runnable locally:
-    python3 frontend/scripts/make-blank-form-pdf.py [--out PATH]
+LOCAL-ONLY generator. It does NOT run at build time: Vercel's build
+Python is PEP 668 externally-managed, so a build-time `pip install`
+of PyMuPDF fails and breaks the whole frontend build (seen 2026-12-08).
+Instead the finished PDF is committed as base64 text and decoded by a
+pure-Node prebuild step (no pip, no network):
+
+  1. Regenerate the PDF locally (this script):
+       python3 frontend/scripts/make-blank-form-pdf.py --out /tmp/blank-form-final.pdf
+  2. Re-encode it into the committed base64 source:
+       python3 -c "import base64; open('frontend/scripts/admission-blank-form.pdf.b64','w').write(base64.b64encode(open('/tmp/blank-form-final.pdf','rb').read()).decode())"
+  3. Commit the updated .b64 file (text — push-files handles it).
+  The frontend `prebuild` (node scripts/decode-blank-form-pdf.mjs)
+  decodes it into frontend/public/admission-blank-form.pdf at build time.
 
 Layout mirrors the approved demo (media/blank-form-new-demo.png, p1/p2):
   p1 = header + class/division boxes + 1. শিক্ষার্থীর তথ্য
