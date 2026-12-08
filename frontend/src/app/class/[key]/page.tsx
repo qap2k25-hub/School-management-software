@@ -17,15 +17,17 @@ import {
 import { money } from '@/lib/utils';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
+import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
 
 // Public class detail page — opened by tapping a class pill on the
 // coaching division page (or a class link anywhere else). Modelled on
 // the 10 Minute School course page flow the user approved: banner →
 // title → description → fee → big CTA → "এই ক্লাসে যা থাকছে" checklist
-// → routine strip → "কী কী থাকছে" accordion → instructors (the coaching
+// → "কী কী থাকছে" accordion → instructors (the coaching
 // division's teachers, automatically) → exclusive features → syllabus →
-// testimonials (the site's, automatically) → how to pay → FAQ → sticky
+// testimonials (the site's, automatically) → how to pay → FAQ → other
+// classes → full routine table for this class at the bottom → sticky
 // bottom bar with the fee + "ভর্তি হোন". Content comes from the admin
 // (/class-customize) via the public API; with no rows for a class the
 // hardcoded defaults from lib/classes.ts are shown instead. The page
@@ -161,6 +163,11 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   const key = params.key;
   const fallback = CLASS_DETAILS[key as ClassKey];
 
+  // Routine sheet class name ('Five'..'Ten') — the page key is lowercase
+  // ('five'..'ten'); capitalising it also works for a class added later
+  // from the admin (e.g. 'four' → 'Four').
+  const routineClass = key.charAt(0).toUpperCase() + key.slice(1);
+
   if (!detail && !fallback) {
     return (
       <div className="pub">
@@ -280,22 +287,6 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
               <span>{text}</span>
             </div>
           ))}
-        </div>
-
-        <h2>{t('ক্লাসের রুটিন')}</h2>
-        <div className="cls-routine">
-          <p>
-            <span className="cls-dot" aria-hidden="true" />
-            {t('সকাল ৭:১০ – ৯:১০')}
-          </p>
-          <p>
-            <span className="cls-dot" aria-hidden="true" />
-            {t('রবিবার ছুটি')}
-          </p>
-          <p>
-            <span className="cls-dot" aria-hidden="true" />
-            {t('সোমবার পরীক্ষা')}
-          </p>
         </div>
 
         {/* কী কী থাকছে — expandable items, first one open by default. */}
@@ -464,6 +455,13 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
             </Link>
           ))}
         </div>
+
+        {/* Full routine table for THIS class — moved here from the coaching
+            division page (2026-12-08): the division page has no routine
+            section anymore. fixedClass locks the sheet to this class and
+            hides the class pills; the sheet is visible as soon as the
+            page opens. */}
+        <PublicRoutine fixedClass={routineClass} />
       </section>
 
       <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />

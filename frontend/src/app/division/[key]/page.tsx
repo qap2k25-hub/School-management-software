@@ -8,7 +8,6 @@ import { money } from '@/lib/utils';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
-import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
 
 // Right chevron for the batch-card class pills.
@@ -185,7 +184,9 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
   // Tapping a class pill opens that class's detail page (/class/[key]) —
   // the 10 Minute School course-page flow (banner, fee, "ভর্তি হোন",
-  // "এই ক্লাসে যা থাকছে"). The routine section stays on this page.
+  // "এই ক্লাসে যা থাকছে"). Each class page shows that class's full
+  // routine table at the bottom (2026-12-08); this page has no routine
+  // section anymore.
   const courseFor = (clsEn: string) => coursesToShow.find((c) => COACHING_EN[c.name] === clsEn);
   const batchPills = (keys: string[]) =>
     keys.map((k) => {
@@ -407,8 +408,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         <div className="div-card">
           <p>{divSchedule}</p>
         </div>
-
-        {d.key === 'coaching' && <PublicRoutine />}
 
         {d.key === 'coaching' && <PublicTeachers />}
 
