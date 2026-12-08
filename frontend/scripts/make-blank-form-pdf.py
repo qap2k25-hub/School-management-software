@@ -59,8 +59,14 @@ def _ensure_deps():
         import PIL  # noqa: F401
         return
     except ImportError:
+        # Vercel's build Python is PEP 668 externally-managed, so a plain
+        # `pip install` fails with "externally-managed-environment" and
+        # breaks the whole frontend build (seen 2026-12-08, preview
+        # dpl_DyXaRsu3PAiquwkk5yGbZBhSAqjo). --break-system-packages is
+        # the documented override for a build-time venv-less install.
         subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", "-q", "pymupdf", "pillow"])
+            [sys.executable, "-m", "pip", "install", "--break-system-packages",
+             "-q", "pymupdf", "pillow"])
         import pymupdf  # noqa: F401
         import PIL  # noqa: F401
 
