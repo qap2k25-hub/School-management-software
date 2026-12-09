@@ -6,42 +6,16 @@ import { useRouter } from 'next/navigation';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
+import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
 import Ledger from '@/components/Ledger';
 import PublicRoutine from '@/components/PublicRoutine';
 import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
 import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
 
-// ---- Fee components (2026-12-08, component-level payment) ----
-// The three monthly fee components, in ledger order. A month is fully
-// paid only when ALL its components are paid; a component already paid
-// (or waiting in a pending request) can never be selected again.
-const COMP_ORDER: FeeComponentKey[] = ['tuition', 'exam', 'sheet'];
-const compLabel = (c: FeeComponentKey) =>
-  c === 'tuition' ? 'মাসিক ফি' : c === 'exam' ? 'পরীক্ষার ফি' : 'শীট ফি';
-// Remaining due of one component of one ledger month. Older backends send
-// no component breakdown — then tuition falls back to the month's due
-// and exam/sheet are 0 (not offered).
-const compRem = (m: LedgerMonth, c: FeeComponentKey): number => {
-  if (c === 'tuition' && m.tuition === undefined) {
-    return m.status === 'due' || m.status === 'partly' ? m.due : 0;
-  }
-  const exp = c === 'tuition' ? m.tuition || 0 : c === 'exam' ? m.exam || 0 : m.sheet || 0;
-  const paid = c === 'tuition' ? m.paidTuition || 0 : c === 'exam' ? m.paidExam || 0 : m.paidSheet || 0;
-  return Math.max(0, exp - paid);
-};
-const compExpected = (m: LedgerMonth, c: FeeComponentKey): number => {
-  if (c === 'tuition') return m.tuition === undefined ? compRem(m, 'tuition') : m.tuition || 0;
-  if (c === 'exam') return m.exam || 0;
-  return m.sheet || 0;
-};
-const compPct = (m: LedgerMonth, c: FeeComponentKey): number => (m.discountPct ? m.discountPct[c] || 0 : 0);
-// "YYYY-MM" + n months.
-const addMonth = (ym: string, n: number): string => {
-  const p = ym.split('-').map(Number);
-  const d = new Date(p[0] || 2000, (p[1] || 1) - 1 + n, 1);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-};
+// ---- Fee components ----
+// The helpers live in @/lib/feeComponents (shared with the separate
+// payment page /student/pay) so both derive amounts from the same rules.
 
 // Student dashboard — the logged-in student sees ONLY their own data:
 // profile, fee & dues (12-month ledger), payment history, their class's
@@ -64,12 +38,8 @@ export default function StudentDashboardPage() {
   // selects the whole month's unpaid components; the chips inside select
   // parts. Only selected components are totalled and paid.
   const [selected, setSelected] = useState<Record<string, FeeComponentKey[]>>({});
-  const [payFormOpen, setPayFormOpen] = useState(false);
-  const [payMethod, setPayMethod] = useState('বিকাশ');
-  const [payTrx, setPayTrx] = useState('');
-  const [payBusy, setPayBusy] = useState(false);
-  const [payErr, setPayErr] = useState('');
-  const [copiedNum, setCopiedNum] = useState(false);
+  // The pay form itself lives on its own page (/student/pay, 2026-12-09)
+  // — this page keeps only the selection; the button below navigates there.
 
   // Profile edit (photo + guardian mobile).
   const [photo, setPhoto] = useState('');
@@ -212,6 +182,40 @@ export default function StudentDashboardPage() {
       if (r.ok) setNotices(r.data);
     });
   }, [load]);
+
+  // Payment-page round trip (2026-12-09): coming back from /student/pay
+  // re-opens the pay section, and the selection saved before navigating
+  // is restored (components with nothing left to pay are dropped; the
+  // payment page itself does the full pending validation).
+  const payRestoredRef = useRef(false);
+  useEffect(() => {
+    if (!data || payRestoredRef.current) return;
+    payRestoredRef.current = true;
+    let reopen = false;
+    try {
+      if (sessionStorage.getItem(PAY_RETURN_KEY) === '1') {
+        sessionStorage.removeItem(PAY_RETURN_KEY);
+        reopen = true;
+      }
+    } catch {
+      // Storage unavailable — the dashboard simply opens as usual.
+    }
+    const saved = readPaySelection();
+    if (saved) {
+      const kept: Record<string, FeeComponentKey[]> = {};
+      saved.months.forEach((ym) => {
+        const m = (data.ledger.months || []).find((x) => x.month === ym);
+        if (!m) return;
+        const list = (saved.components[ym] || []).filter((c) => compRem(m, c) > 0);
+        if (list.length > 0) kept[ym] = list;
+      });
+      if (Object.keys(kept).length > 0) setSelected(kept);
+    }
+    if (reopen) {
+      setOpenSection('pay');
+      setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    }
+  }, [data]);
 
   // Class-chat unread count for the bell — refresh every 30s while the
   // tab is visible (the chat page itself clears the count on open).
@@ -439,60 +443,27 @@ export default function StudentDashboardPage() {
     months: (ledger.months || []).map((m) => (m.status === 'upcoming' ? { ...m, hasCollect: false } : m)),
   };
 
-  // Copy the office bKash/Nagad number (shown in the how-to-pay steps).
-  const copyPayNumber = async () => {
-    try {
-      await navigator.clipboard.writeText('01776997688');
-      setCopiedNum(true);
-      setTimeout(() => setCopiedNum(false), 2000);
-    } catch {
-      setCopiedNum(false);
-    }
+  // Pay flow (2026-12-09): the pay form lives on its own page
+  // (/student/pay, approved mockup design 2). The selection is saved
+  // to sessionStorage and the student is navigated there; the payment
+  // page re-validates it against a fresh ledger before submitting
+  // through the same endpoint as the old inline form.
+  const goToPayPage = (sel: Record<string, FeeComponentKey[]>) => {
+    const months = Object.keys(sel).filter((ym) => (sel[ym] || []).length > 0).sort();
+    if (months.length === 0) return;
+    savePaySelection({ months, components: sel });
+    setMsg('');
+    router.push('/student/pay');
   };
 
   const openPay = (month: string) => {
     // Pre-select the whole month's unpaid components (the month tick),
-    // then reveal the pay form (one section at a time) and scroll to it.
+    // then go straight to the payment page with that month selected.
     const m = monthOf(month);
-    if (m) setSelected((prev) => ({ ...prev, [month]: selectableComps(m) }));
-    setPayFormOpen(true);
-    setPayTrx('');
-    setPayErr('');
-    setMsg('');
-    setOpenSection('pay');
-    setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  };
-
-  const submitPay = async () => {
-    if (!selectedMonths.length || selectedTotal <= 0) return;
-    if (!payTrx.trim()) {
-      setPayErr(t('ট্রানজেকশন আইডি (TrxID) দিন।'));
-      return;
-    }
-    setPayBusy(true);
-    setPayErr('');
-    const components: Record<string, FeeComponentKey[]> = {};
-    selectedMonths.forEach((ym) => {
-      components[ym] = selected[ym] || [];
-    });
-    const r = await api.studentPay({
-      month: selectedMonths[0],
-      months: selectedMonths,
-      components,
-      amount: selectedTotal,
-      method: payMethod,
-      trxId: payTrx.trim(),
-    });
-    setPayBusy(false);
-    if (!r.ok) {
-      setPayErr(r.error);
-      return;
-    }
-    setMsg(t('পেমেন্ট জমা হয়েছে — অ্যাডমিন অনুমোদন করলে নির্বাচিত ফি পরিশোধিত দেখাবে।'));
-    setSelected({});
-    setPayFormOpen(false);
-    setPayTrx('');
-    load();
+    if (!m) return;
+    const next = { ...selected, [month]: selectableComps(m) };
+    setSelected(next);
+    goToPayPage(next);
   };
 
   const pickPhoto = (file: File | undefined) => {
@@ -1027,69 +998,13 @@ export default function StudentDashboardPage() {
                 <div className="student-combined-total">
                   {t('মোট')} ৳{toBn(selectedTotal)}
                 </div>
-                <button type="button" className="student-combined-btn" onClick={() => setPayFormOpen((v) => !v)}>
+                <button type="button" className="student-combined-btn" onClick={() => goToPayPage(selected)}>
                   {t('নির্বাচিত ফি পেমেন্ট করুন')}
                 </button>
               </div>
             )}
-            {selectedCount > 0 && payFormOpen && (
-              <>
-                <h3 className="student-due-h">{t('কিভাবে ফি দেবেন')}</h3>
-                <div className="student-howto">
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">১.</b>
-                    <span>{t('বিকাশ বা নগদ অ্যাপ খুলে Send Money-তে যান')}</span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">২.</b>
-                    <span>
-                      <a href="tel:01776997688">০১৭৭৬-৯৯৭৬৮৮</a>
-                      <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
-                        {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
-                      </button>
-                      <br />
-                      {t('নম্বরে টাকা পাঠান')}
-                    </span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">৩.</b>
-                    <span>{t('নিচে মাধ্যম ও ট্রানজেকশন আইডি দিন')}</span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">৪.</b>
-                    <span>{t('অ্যাডমিন যাচাই করে অনুমোদন করবেন')}</span>
-                  </div>
-                  <p className="student-howto-note">
-                    {t('একসাথে একাধিক মাসের ফি দেওয়া যাবে — বেছে নেওয়া ফিগুলোর মোট টাকা একবারে পাঠান।')}
-                  </p>
-                </div>
-                <div>
-                  <p>
-                    {t('নির্বাচিত:')} <b>{selectedMonths.map((ym) => monthLabelBn(ym)).join(', ')}</b> — {t('মোট')}{' '}
-                    <b>৳{toBn(selectedTotal)}</b>
-                  </p>
-                  <div>
-                    <label>{t('মাধ্যম')}</label>
-                    <div>
-                      <label style={{ marginRight: 16 }}>
-                        <input type="radio" checked={payMethod === 'বিকাশ'} onChange={() => setPayMethod('বিকাশ')} /> {t('বিকাশ')}
-                      </label>
-                      <label>
-                        <input type="radio" checked={payMethod === 'নগদ'} onChange={() => setPayMethod('নগদ')} /> {t('নগদ')}
-                      </label>
-                    </div>
-                  </div>
-                  <div>
-                    <label>{t('ট্রানজেকশন আইডি (TrxID)')}</label>
-                    <input value={payTrx} onChange={(e) => setPayTrx(e.target.value)} placeholder="TrxID" />
-                  </div>
-                  {payErr && <div className="err">{payErr}</div>}
-                  <button className="btn" disabled={payBusy} onClick={submitPay}>
-                    {payBusy ? t('জমা হচ্ছে…') : t('পেমেন্ট জমা দিন')}
-                  </button>
-                </div>
-              </>
-            )}
+            {/* The pay form now lives on its own page (/student/pay) —
+                the button above navigates there with this selection. */}
           </>
         )}
         {payable.length === 0 && ledger.totalDue === 0 && (
