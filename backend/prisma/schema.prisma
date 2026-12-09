@@ -96,6 +96,10 @@ model Student {
   chatReads       ChatRead[]
   chatPresences   ChatPresence[]
   pushSubscriptions PushSubscription[]
+  // Attendance (2026-12-09, Phase 1): one AttendanceRecord per student
+  // per day; at most one active RFID card per student.
+  attendanceRecords AttendanceRecord[]
+  rfidCards       RfidCard[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -141,8 +145,94 @@ model Teacher {
   photo         String          @default("")
   qualifications String         @default("") // শিক্ষাগত যোগ্যতা — shown on the public teachers section, edited from the teacher panel
   salaries      TeacherSalary[]
+  // Teacher login + attendance (2026-12-09, Phase 1): a teacher logs in
+  // with mobile + password (passwordHash, empty = cannot log in) and
+  // marks attendance only for their assigned classes (TeacherClass).
+  // This extends the existing HR Teacher — there is no second teacher table.
+  passwordHash String @default("")
+  active       Boolean @default(true)
+  classes      TeacherClass[]
+  sessions     TeacherSession[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+}
+
+// Classes a teacher is assigned to mark attendance for (2026-12-09,
+// Phase 1). className is the Student.className key ('Five' .. 'Ten').
+model TeacherClass {
+  id        Int      @id @default(autoincrement())
+  teacherId Int
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  className String
+  division  String   @default("আদর্শ কোচিং")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teacherId, className])
+  @@index([teacherId])
+}
+
+// Teacher login sessions — opaque random tokens, only the sha256 digest
+// is stored (same pattern as StudentSession, but a separate table +
+// cookie, qap_teacher_session, so the logins never mix).
+model TeacherSession {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  teacherId Int
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([teacherId])
+}
+
+// Attendance settings (2026-12-09, Phase 1): a single row (id=1),
+// BannerSettings pattern. startTime is when the school day starts;
+// a tap/mark after startTime + lateAfterMinutes counts as late.
+model AttendanceSetting {
+  id               Int      @id @default(1)
+  lateAfterMinutes Int      @default(15)
+  startTime        String   @default("07:00") // "HH:mm"
+  updatedAt        DateTime @updatedAt
+}
+
+// One attendance record per student per day (2026-12-09, Phase 1).
+// status is lowercase English in the DB/API ('present' | 'absent' |
+// 'late'); the UI renders the Bengali label. className is denormalised
+// (the class at marking time). Re-marking UPDATES the row — the
+// @@unique([studentId, date]) guarantees one row per student per day.
+// markedBy is the teacher id or admin user id (0 for RFID taps).
+model AttendanceRecord {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  className    String
+  date         String // "YYYY-MM-DD"
+  status       String // 'present' | 'absent' | 'late'
+  time         String   @default("") // "HH:mm" (Dhaka) when marked
+  markedBy     Int      @default(0)
+  markedByType String   @default("") // 'teacher' | 'admin' | 'rfid'
+  markedVia    String   @default("manual") // 'manual' | 'rfid'
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([studentId, date])
+  @@index([className, date])
+  @@index([date])
+}
+
+// RFID cards (2026-12-09, Phase 1): one card per student (a student
+// has at most one ACTIVE card). A tap at the machine calls the public
+// /api/public/attendance/rfid-tap endpoint with the card UID + the
+// server key; no machine exists yet — the endpoint is the contract.
+model RfidCard {
+  id        Int      @id @default(autoincrement())
+  cardUid   String   @unique
+  studentId Int      @unique
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model TeacherSalary {
