@@ -1,0 +1,391 @@
+/* Student fee-payment page (2026-12-09, approved mockup design 2 —
+   step-by-step wizard). Mint page, narrow centred column, light enough
+   for cheap phones: no images, no animations beyond the copy chip. */
+.wrap {
+  min-height: 100dvh;
+  background: #e3f6ef;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+.inner {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.back {
+  display: inline-block;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: #087868;
+  font-size: 17px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.title {
+  margin: 10px 0 2px;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: #0b3d5c;
+}
+
+.sub {
+  margin: 0;
+  font-size: 16px;
+  color: #64748b;
+}
+
+/* Selected-fee summary card. */
+.summary {
+  background: #fff;
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin-top: 18px;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.summaryHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.summaryHead b {
+  font-size: 18px;
+  color: #0b3d5c;
+}
+
+.summaryHead span {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.summaryRow b {
+  color: #0b3d5c;
+}
+
+.summaryRow .amt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summaryTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0b3d5c;
+}
+
+.summaryTotal .total {
+  font-size: 24px;
+  font-weight: 800;
+  color: #087868;
+  white-space: nowrap;
+}
+
+/* Three-step progress (মাধ্যম → পাঠান → জমা দিন). */
+.progress {
+  position: relative;
+  display: flex;
+  margin-top: 26px;
+}
+
+.progressLine {
+  position: absolute;
+  top: 22px;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+  background: #cbd5e1;
+}
+
+.progressStep {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  z-index: 1;
+}
+
+.progressDot {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #cbd5e1;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.progressStep.done .progressDot {
+  background: #087868;
+}
+
+.progressLabel {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.progressStep.done .progressLabel {
+  color: #087868;
+}
+
+/* Wizard card with the numbered timeline down its left edge. */
+.card {
+  position: relative;
+  background: #fff;
+  border-radius: 20px;
+  padding: 20px 18px;
+  margin-top: 22px;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.steps {
+  position: relative;
+}
+
+.steps::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 24px;
+  bottom: 24px;
+  width: 2px;
+  background: #bfe6cf;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 22px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+.stepDot {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #087868;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  z-index: 1;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepTitle {
+  margin: 4px 0 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #0b3d5c;
+}
+
+.hint {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+/* Method pills: বিকাশ pink, নগদ orange. */
+.methods {
+  display: flex;
+  gap: 12px;
+}
+
+.method {
+  flex: 1;
+  border-radius: 14px;
+  padding: 12px 10px 10px;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #fff;
+}
+
+.method small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.methodBkash {
+  border: 2px solid #e91e63;
+  color: #e91e63;
+}
+
+.methodBkash small {
+  color: #e91e63;
+}
+
+.methodBkash.on {
+  background: #e91e63;
+  color: #fff;
+}
+
+.methodBkash.on small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.methodNagad {
+  border: 2px solid #f58220;
+  color: #f58220;
+}
+
+.methodNagad small {
+  color: #f58220;
+}
+
+.methodNagad.on {
+  background: #f58220;
+  color: #fff;
+}
+
+.methodNagad.on small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Send-money number row. */
+.numRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f1f5f9;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.numRow a {
+  color: #0b3d5c;
+  font-size: 18px;
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: 0.5px;
+}
+
+.trxInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 16px;
+  font-family: inherit;
+  background: #fff;
+  color: #0f172a;
+}
+
+.trxInput:focus {
+  outline: none;
+  border-color: #087868;
+}
+
+.submitBtn {
+  display: block;
+  width: 100%;
+  background: #087868;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 15px 16px;
+  font-size: 20px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.submitBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.note {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: #64748b;
+}
+
+/* Success + empty states share the wizard card. */
+.stateCard {
+  background: #fff;
+  border-radius: 20px;
+  padding: 28px 20px;
+  margin-top: 22px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.stateIcon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e6f6ee;
+  color: #087868;
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.stateCard h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: #0b3d5c;
+}
+
+.stateCard p {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.stateCard .submitBtn {
+  font-size: 17px;
+  padding: 13px 16px;
+}
