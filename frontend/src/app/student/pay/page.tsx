@@ -196,10 +196,12 @@ export default function StudentPayPage() {
   return (
     <div className={styles.wrap}>
       <div className={styles.inner}>
-        <button type="button" className={styles.back} onClick={goBack}>
-          ‹ {t('ফি নির্বাচনে ফিরুন')}
-        </button>
-        <h1 className={styles.title}>{t('ফি পেমেন্ট')}</h1>
+        <div className={styles.headRow}>
+          <button type="button" className={styles.back} onClick={goBack}>
+            ‹ {t('ফি নির্বাচনে ফিরুন')}
+          </button>
+          <h1 className={styles.title}>{t('ফি পেমেন্ট')}</h1>
+        </div>
         <p className={styles.sub}>{t('Send Money-তে পাঠিয়ে ট্রানজেকশন আইডি দিন')}</p>
 
         <div className={styles.summary}>
