@@ -841,9 +841,17 @@ model ChatMessage {
   caption   String?
   audioDuration Int?
   createdAt DateTime @default(now())
+  // Swipe-to-reply (2026-12-09): optional reference to the message
+  // being replied to, same class room. Self-relation with
+  // onDelete: SetNull — if an admin deletes the quoted message, the
+  // reply stays and renders without a quote instead of breaking.
+  replyToId Int?
+  replyTo   ChatMessage?  @relation("ChatMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   ChatMessage[] @relation("ChatMessageReplies")
 
   @@index([classKey, createdAt])
   @@index([studentId])
+  @@index([replyToId])
 }
 
 // Long voice notes (up to 30 min, one bubble — 2026-12-07): a 20-30 min

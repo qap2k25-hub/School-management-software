@@ -301,14 +301,17 @@ export const api = {
   vapidKey: () => call<{ publicKey: string }>('/api/public/vapid-key'),
   chatMessages: (before?: number) =>
     call<ChatMessagesData>(before ? `/api/student/chat/messages?before=${before}` : '/api/student/chat/messages'),
-  chatSend: (text: string) =>
-    call<{ message: ChatMessage }>('/api/student/chat/messages', { method: 'POST', body: JSON.stringify({ text }) }),
-  // Chat media (mockup #5): send a photo or voice note. mediaUrl is a
-  // base64 data URL (client-compressed image / MediaRecorder audio).
-  chatSendMedia: (kind: 'IMAGE' | 'AUDIO', mediaUrl: string, caption?: string, audioDuration?: number) =>
+  chatSend: (text: string, replyToId?: number) =>
     call<{ message: ChatMessage }>('/api/student/chat/messages', {
       method: 'POST',
-      body: JSON.stringify({ kind, mediaUrl, caption, audioDuration }),
+      body: JSON.stringify({ text, replyToId }),
+    }),
+  // Chat media (mockup #5): send a photo or voice note. mediaUrl is a
+  // base64 data URL (client-compressed image / MediaRecorder audio).
+  chatSendMedia: (kind: 'IMAGE' | 'AUDIO', mediaUrl: string, caption?: string, audioDuration?: number, replyToId?: number) =>
+    call<{ message: ChatMessage }>('/api/student/chat/messages', {
+      method: 'POST',
+      body: JSON.stringify({ kind, mediaUrl, caption, audioDuration, replyToId }),
     }),
   // Long voice notes (up to 30 min, one bubble): chunked upload — one
   // ~1MB piece at a time (base64, no data: prefix), then finalize into
@@ -319,10 +322,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ uploadId, chunkIndex, data }),
     }),
-  chatVoiceFinish: (uploadId: string, durationSec: number, mimeType: string) =>
+  chatVoiceFinish: (uploadId: string, durationSec: number, mimeType: string, replyToId?: number) =>
     call<{ message: ChatMessage }>('/api/student/chat/voice-finish', {
       method: 'POST',
-      body: JSON.stringify({ uploadId, durationSec, mimeType }),
+      body: JSON.stringify({ uploadId, durationSec, mimeType, replyToId }),
     }),
   chatRead: (lastReadMessageId: number) =>
     call<{ ok: boolean }>('/api/student/chat/read', { method: 'POST', body: JSON.stringify({ lastReadMessageId }) }),
@@ -1321,6 +1324,15 @@ export interface ChatMessage {
   // Read receipt (WhatsApp-style redesign): how many classmates have
   // read up to this message. Own messages show blue ticks once readBy >= 1.
   readBy?: number;
+  // Swipe-to-reply (2026-12-09): the quoted message, or null for a
+  // plain message / a quote that was deleted.
+  replyTo?: {
+    id: number;
+    senderId: number;
+    senderName: string;
+    kind: 'TEXT' | 'IMAGE' | 'AUDIO';
+    preview: string;
+  } | null;
   // Client-side only: an optimistic message still being sent shows a
   // single gray tick until the server confirms it.
   status?: 'sending';
