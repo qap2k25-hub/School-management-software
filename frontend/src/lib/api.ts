@@ -283,6 +283,20 @@ export const api = {
   teacherChangePassword: (body: { currentPassword: string; newPassword: string }) =>
     call<{ ok: boolean }>('/api/teacher/change-password', { method: 'POST', body: JSON.stringify(body) }),
 
+  // ---- Result system (Phase 3, 2026-12-09) — teacher marks entry ----
+  // Teacher scope: only their assigned classes, any subject of an exam
+  // in an assigned class (no teacher-subject assignment). Contract:
+  // backend/API.md "Result system (Phase 1)". Locked exams (disabled /
+  // published) are returned too, so the UI can show the lock reason.
+  teacherExams: (className?: string) =>
+    call<{ exams: ResultExam[] }>(
+      className ? `/api/teacher/exams?className=${encodeURIComponent(className)}` : '/api/teacher/exams',
+    ),
+  teacherExamMarks: (examId: number) =>
+    call<ResultExamMarksData>(`/api/teacher/exams/${examId}/marks`),
+  teacherSaveExamMarks: (examId: number, body: { marks: { studentId: number; subject: string; marks: number }[] }) =>
+    call<ResultExamMarksData>(`/api/teacher/exams/${examId}/marks`, { method: 'POST', body: JSON.stringify(body) }),
+
   // ---- Attendance (admin) ----
   listAttendanceTeachers: () => call<AttendanceTeacher[]>('/api/attendance/teachers'),
   createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile: string; designation?: string; password: string; classes: string[] }) =>
@@ -314,6 +328,45 @@ export const api = {
   // ---- Attendance (student) ----
   studentAttendance: (month?: string) =>
     call<StudentAttendanceData>(month ? `/api/student/attendance?month=${encodeURIComponent(month)}` : '/api/student/attendance'),
+
+  // ---- Results (student, Phase 4, 2026-12-09, backend PR #40) ----
+  // Own published results only (server-enforced, session-derived).
+  // FULLY AUTO-DYNAMIC: the list, exam names, subjects and marks all
+  // come from GET /api/student/results at open time — any exam the
+  // admin creates/publishes appears automatically, no code change.
+  // Draft, future-scheduled and disabled exams are hidden by the backend.
+  studentResults: () => call<StudentResultsData>('/api/student/results'),
+  studentResult: (examId: number) =>
+    call<StudentResult>(`/api/student/results/${examId}`),
+
+  // ---- Result system: exams (admin, Phase 1 PR #40) ----
+  // Marks only — no GPA / grades / positions. Contract: backend/API.md,
+  // "Result system (Phase 1)". Admin may correct marks even after
+  // publishing; teachers are locked once published (their UI uses the
+  // /api/teacher/exams/* endpoints instead).
+  listExams: (filters?: { className?: string; type?: string; status?: string }) => {
+    const q = new URLSearchParams();
+    if (filters?.className) q.set('className', filters.className);
+    if (filters?.type) q.set('type', filters.type);
+    if (filters?.status) q.set('status', filters.status);
+    const qs = q.toString();
+    return call<Exam[]>(qs ? `/api/exams?${qs}` : '/api/exams');
+  },
+  createExam: (body: ExamInput) =>
+    call<Exam>('/api/exams', { method: 'POST', body: JSON.stringify(body) }),
+  updateExam: (id: number, body: Partial<ExamInput>) =>
+    call<Exam>(`/api/exams/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  toggleExam: (id: number) =>
+    call<Exam>(`/api/exams/${id}/toggle`, { method: 'POST', body: '{}' }),
+  getExamMarks: (id: number) => call<ExamMarksData>(`/api/exams/${id}/marks`),
+  saveExamMarks: (id: number, marks: ExamMarkInput[]) =>
+    call<ExamMarksData>(`/api/exams/${id}/marks`, { method: 'POST', body: JSON.stringify({ marks }) }),
+  publishExam: (id: number, publishAt?: string | null) =>
+    call<Exam>(`/api/exams/${id}/publish`, { method: 'POST', body: JSON.stringify({ publishAt: publishAt ?? null }) }),
+  publishExamNow: (id: number) =>
+    call<Exam>(`/api/exams/${id}/publish-now`, { method: 'POST', body: '{}' }),
+  scheduleExam: (id: number, publishAt: string) =>
+    call<Exam>(`/api/exams/${id}/schedule`, { method: 'PATCH', body: JSON.stringify({ publishAt }) }),
 
   // ---- Study sheets (admin) ----
   listSheets: () => call<StudySheetAdmin[]>('/api/sheets'),
@@ -579,6 +632,127 @@ export interface StudentAttendanceData {
   month: string;
   summary: { present: number; absent: number; late: number; total: number; percent: number };
   days: { date: string; status: AttendanceStatus; time: string; markedVia: string }[];
+}
+
+// ---- Result system (student view, Phase 4, 2026-12-09) ----
+// Marks only — no GPA / grades / positions. One entry per published
+// exam of the student's own class; `marks: null` = not yet entered.
+// `totalObtained` sums entered marks only, `totalFull` sums every
+// subject's fullMarks. Read live from GET /api/student/results.
+export interface StudentResultSubject {
+  subject: string;
+  fullMarks: number;
+  marks: number | null;
+}
+
+export interface StudentResult {
+  id: number;
+  type: ResultExamType;
+  name: string;
+  className: string;
+  label: string;
+  examDate: string;
+  status: string;
+  subjects: StudentResultSubject[];
+  totalObtained: number;
+  totalFull: number;
+}
+
+export interface StudentResultsData {
+  studentId: number;
+  className: string;
+  results: StudentResult[];
+}
+
+// ---- Result system (Phase 3, 2026-12-09) — exams + marks (no GPA/grades/positions) ----
+export type ResultExamType = 'weekly' | 'monthly' | 'model';
+export type ResultExamStatus = 'active' | 'disabled';
+export type ResultPublishStatus = 'draft' | 'scheduled' | 'published';
+
+export interface ResultExamSubject {
+  subject: string;
+  fullMarks: number;
+}
+
+export interface ResultExam {
+  id: number;
+  type: ResultExamType;
+  name: string;
+  className: string;
+  label: string;
+  examDate: string;
+  status: ResultExamStatus;
+  publishStatus: ResultPublishStatus;
+  publishAt: string | null;
+  subjects: ResultExamSubject[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ResultExamMarksStudent {
+  studentId: number;
+  name: string;
+  roll: string;
+  marks: Record<string, number | null>;
+}
+
+export interface ResultExamMarksData {
+  exam: ResultExam;
+  students: ResultExamMarksStudent[];
+}
+
+// ---- Result system: exams (2026-12-09, Phase 1 PR #40) ----
+// Marks only — no GPA / grades / positions anywhere. publishAt is an ISO
+// UTC datetime (or null); the UI formats it in Asia/Dhaka.
+export type ExamType = 'weekly' | 'monthly' | 'model';
+export type ExamStatus = 'active' | 'disabled';
+export type ExamPublishStatus = 'draft' | 'scheduled' | 'published';
+
+export interface ExamSubject {
+  subject: string;
+  fullMarks: number;
+}
+
+export interface Exam {
+  id: number;
+  type: ExamType;
+  name: string;
+  className: string;
+  label: string;
+  examDate: string;
+  status: ExamStatus;
+  publishStatus: ExamPublishStatus;
+  publishAt: string | null;
+  subjects: ExamSubject[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExamInput {
+  type: ExamType;
+  className: string;
+  name?: string;
+  label: string;
+  examDate?: string;
+  subjects: { name?: string; subject?: string; fullMarks: number }[];
+}
+
+export interface ExamMarkStudent {
+  studentId: number;
+  name: string;
+  roll: string;
+  marks: Record<string, number | null>;
+}
+
+export interface ExamMarksData {
+  exam: Exam;
+  students: ExamMarkStudent[];
+}
+
+export interface ExamMarkInput {
+  studentId: number;
+  subject: string;
+  marks: number;
 }
 
 export interface Subject {
