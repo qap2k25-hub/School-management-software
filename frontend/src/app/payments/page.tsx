@@ -8,7 +8,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
-import { money } from '@/lib/utils';
+import { money, monthLabelBn } from '@/lib/utils';
 
 function PaymentsPageInner() {
   const { bootstrap } = useBootstrap();
@@ -71,6 +71,34 @@ function PaymentsPageInner() {
     load();
   };
 
+  // One row per PAYMENT (2026-12-09, separate receipt per payment): lines
+  // sharing a receipt number are one payment — a later payment for the
+  // same months is a separate row with its own date and receipt link,
+  // never merged into the earlier payment. Filters above still apply at
+  // the line level; a payment shows when any of its lines matches.
+  type PaymentGroup = {
+    receiptNo: string; date: string; studentName: string; className: string;
+    months: string[]; heads: string[]; total: number; method: string; voided: boolean;
+  };
+  const headBn = (h: string) => (h === 'Tuition Fee' || h === 'বেতন' ? 'মাসিক ফি' : h);
+  const groupsByReceipt = new Map<string, PaymentGroup>();
+  shown.forEach((p) => {
+    let g = groupsByReceipt.get(p.receiptNo);
+    if (!g) {
+      g = { receiptNo: p.receiptNo, date: p.date || '', studentName: p.studentName, className: p.className, months: [], heads: [], total: 0, method: p.method, voided: true };
+      groupsByReceipt.set(p.receiptNo, g);
+    }
+    if (!g.months.includes(p.month)) g.months.push(p.month);
+    const hb = headBn(p.head);
+    if (!g.heads.includes(hb)) g.heads.push(hb);
+    g.total += p.amount;
+    if (p.status !== 'বাতিল' && !p.void) g.voided = false;
+    if (p.date && (!g.date || p.date < g.date)) g.date = p.date;
+  });
+  const groups = [...groupsByReceipt.values()]
+    .map((g) => ({ ...g, months: [...g.months].sort() }))
+    .sort((a, b) => b.date.localeCompare(a.date) || (parseInt(b.receiptNo) || 0) - (parseInt(a.receiptNo) || 0));
+
   return (
     <div>
       <h1 style={{ fontSize: 19 }}>
@@ -128,23 +156,23 @@ function PaymentsPageInner() {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((p) => (
-              <tr key={p.row}>
-                <td>{p.receiptNo}</td>
-                <td>{p.date}</td>
-                <td>{p.studentName}</td>
-                <td>{p.className}</td>
-                <td>{p.month}</td>
-                <td>{p.head}</td>
-                <td>{money(p.amount)}</td>
-                <td>{p.method}</td>
-                <td>{lang === 'en' ? (p.status === 'বাতিল' ? 'Void' : 'Active') : p.status || 'সক্রিয়'}</td>
+                {groups.map((g) => (
+              <tr key={g.receiptNo}>
+                <td>{g.receiptNo}</td>
+                <td>{g.date}</td>
+                <td>{g.studentName}</td>
+                <td>{g.className}</td>
+                <td>{g.months.map((m) => monthLabelBn(m)).join(', ')}</td>
+                <td>{g.heads.join(' + ')}</td>
+                <td>{money(g.total)}</td>
+                <td>{g.method}</td>
+                <td>{lang === 'en' ? (g.voided ? 'Void' : 'Active') : g.voided ? 'বাতিল' : 'সক্রিয়'}</td>
                 <td>
-                  <Link className="btn small secondary" href={`/receipt/${p.receiptNo}`}>
+                  <Link className="btn small secondary" href={`/receipt/${g.receiptNo}`}>
                     {t('রশিদ')}
                   </Link>{' '}
-                  {p.status !== 'বাতিল' && (
-                    <button className="btn small danger" onClick={() => voidPay(p.receiptNo)}>
+                  {!g.voided && (
+                    <button className="btn small danger" onClick={() => voidPay(g.receiptNo)}>
                       {t('বাতিল করুন')}
                     </button>
                   )}
@@ -153,7 +181,7 @@ function PaymentsPageInner() {
             ))}
           </tbody>
         </table>
-        {!shown.length && <EmptyState kind="payments">{t('কোনো আদায় পাওয়া যায়নি।')}</EmptyState>}
+        {!groups.length && <EmptyState kind="payments">{t('কোনো আদায় পাওয়া যায়নি।')}</EmptyState>}
         </>
       )}
       </div>
