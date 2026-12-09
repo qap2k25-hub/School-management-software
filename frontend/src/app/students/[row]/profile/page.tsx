@@ -30,7 +30,7 @@ import { EmptyState } from '@/components/graphics';
 export default function StudentProfilePage({ params }: { params: { row: string } }) {
   const row = params.row;
   const { bootstrap } = useBootstrap();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [d, setD] = useState<StudentDetailData | null>(null);
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [err, setErr] = useState('');
@@ -155,6 +155,35 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   // Months the admin can collect now (due/partly) — for the due row.
   const payable = (ledger.months || []).filter((m) => m.status === 'due' || m.status === 'partly');
   const payableTotal = payable.reduce((sum, m) => sum + m.due, 0);
+
+  // Payment history, one row per PAYMENT (2026-12-09, separate receipt
+  // per payment): lines sharing a receipt number are one payment — a
+  // later payment for the same months is a separate row with its own
+  // date and receipt link, never merged into the earlier payment.
+  // Same grouping as /payments. The old flat per-line table had a
+  // duplicate React key when one receipt had two lines in the same
+  // month (e.g. Oct exam + Oct sheet).
+  type PaymentGroup = {
+    receiptNo: string; date: string; months: string[]; heads: string[]; total: number; voided: boolean;
+  };
+  const headBn = (h: string) => (h === 'Tuition Fee' || h === 'বেতন' ? 'মাসিক ফি' : h);
+  const groupsByReceipt = new Map<string, PaymentGroup>();
+  (d.payments || []).forEach((p) => {
+    let g = groupsByReceipt.get(p.receiptNo);
+    if (!g) {
+      g = { receiptNo: p.receiptNo, date: p.date || '', months: [], heads: [], total: 0, voided: true };
+      groupsByReceipt.set(p.receiptNo, g);
+    }
+    if (!g.months.includes(p.month)) g.months.push(p.month);
+    const hb = headBn(p.head);
+    if (!g.heads.includes(hb)) g.heads.push(hb);
+    g.total += p.amount;
+    if (p.status !== 'বাতিল' && !p.void) g.voided = false;
+    if (p.date && (!g.date || p.date < g.date)) g.date = p.date;
+  });
+  const paymentGroups = [...groupsByReceipt.values()]
+    .map((g) => ({ ...g, months: [...g.months].sort() }))
+    .sort((a, b) => b.date.localeCompare(a.date) || (parseInt(b.receiptNo) || 0) - (parseInt(a.receiptNo) || 0));
 
   // "আমার তথ্য" — same 6-group / 28-row layout as the student dashboard.
   const infoVal = (v: string | number | null | undefined): string => {
@@ -441,11 +470,11 @@ export default function StudentProfilePage({ params }: { params: { row: string }
         </div>
       )}
 
-      {/* Payment history — same table as /students/[row]. */}
+      {/* Payment history — one row per payment (see grouping above). */}
       {openSection === 'history' && (
       <section className="panel" id="student-payment-history">
         <h2>{t('পেমেন্টের ইতিহাস')}</h2>
-        {(d.payments || []).length === 0 ? (
+        {paymentGroups.length === 0 ? (
           <p className="muted">{t('এখনো কোনো পেমেন্ট নেই।')}</p>
         ) : (
           <table>
@@ -456,16 +485,24 @@ export default function StudentProfilePage({ params }: { params: { row: string }
                 <th>{t('মাস')}</th>
                 <th>{t('খাত')}</th>
                 <th>{t('টাকা')}</th>
+                <th>{t('অবস্থা')}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {(d.payments || []).map((p) => (
-                <tr key={p.receiptNo + '-' + p.month}>
-                  <td>{p.receiptNo}</td>
-                  <td>{p.date}</td>
-                  <td>{p.month}</td>
-                  <td>{p.head}</td>
-                  <td>{money(p.amount)}</td>
+              {paymentGroups.map((g) => (
+                <tr key={g.receiptNo}>
+                  <td>{g.receiptNo}</td>
+                  <td>{g.date}</td>
+                  <td>{g.months.map((m) => monthLabelBn(m)).join(', ')}</td>
+                  <td>{g.heads.join(' + ')}</td>
+                  <td>{money(g.total)}</td>
+                  <td>{lang === 'en' ? (g.voided ? 'Void' : 'Active') : g.voided ? 'বাতিল' : 'সক্রিয়'}</td>
+                  <td>
+                    <Link className="btn small secondary" href={`/receipt/${g.receiptNo}`}>
+                      {t('রশিদ')}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
