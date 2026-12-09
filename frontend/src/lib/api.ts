@@ -264,6 +264,57 @@ export const api = {
   // Own class's sheets only (server-enforced); metadata, no file bytes.
   studentSheets: () => call<StudySheet[]>('/api/student/sheets'),
 
+  // ---- Attendance (2026-12-09, Phase 1 PR #37) ----
+  // Teacher login + marking, admin attendance management, student view.
+  // Contract: backend/API.md. The preview frontend proxies to the
+  // PRODUCTION backend, which lacks these endpoints until main deploys —
+  // the UI must show a plain error until then, not a crash.
+  teacherLogin: (body: { mobile: string; password: string }) =>
+    call<{ teacher: TeacherLoginOut }>('/api/public/teacher/login', { method: 'POST', body: JSON.stringify(body) }),
+  teacherLogout: () => call<{ ok: boolean }>('/api/public/teacher/logout', { method: 'POST', body: '{}' }),
+  teacherMe: () => call<{ teacher: TeacherLoginOut }>('/api/teacher/me'),
+  teacherClasses: () => call<{ classes: TeacherClassInfo[] }>('/api/teacher/classes'),
+  teacherClassStudents: (className: string, date?: string) =>
+    call<{ className: string; date: string; students: TeacherClassStudent[] }>(
+      `/api/teacher/class/${encodeURIComponent(className)}/students${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+    ),
+  teacherMarkAttendance: (body: { className: string; date: string; marks: { studentId: number; status: AttendanceStatus }[] }) =>
+    call<{ date: string; className: string; records: AttendanceRecordOut[] }>('/api/teacher/attendance', { method: 'POST', body: JSON.stringify(body) }),
+  teacherChangePassword: (body: { currentPassword: string; newPassword: string }) =>
+    call<{ ok: boolean }>('/api/teacher/change-password', { method: 'POST', body: JSON.stringify(body) }),
+
+  // ---- Attendance (admin) ----
+  listAttendanceTeachers: () => call<AttendanceTeacher[]>('/api/attendance/teachers'),
+  createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile: string; designation?: string; password: string; classes: string[] }) =>
+    call<{ teacher: AttendanceTeacher }>('/api/attendance/teachers', { method: 'POST', body: JSON.stringify(body) }),
+  updateAttendanceTeacher: (id: number, body: { name?: string; mobile?: string; designation?: string; active?: boolean; classes?: string[]; password?: string }) =>
+    call<{ teacher: AttendanceTeacher }>(`/api/attendance/teachers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  resetAttendanceTeacherPassword: (id: number) =>
+    call<{ ok: boolean }>(`/api/attendance/teachers/${id}/reset-password`, { method: 'POST', body: '{}' }),
+  getAttendanceSettings: () => call<AttendanceSettings>('/api/attendance/settings'),
+  saveAttendanceSettings: (body: AttendanceSettings) =>
+    call<AttendanceSettings>('/api/attendance/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  listRfidCards: () => call<RfidCardOut[]>('/api/attendance/cards'),
+  linkRfidCard: (body: { cardUid: string; studentId: number }) =>
+    call<RfidCardOut>('/api/attendance/cards', { method: 'POST', body: JSON.stringify(body) }),
+  unlinkRfidCard: (id: number) => call<{ deleted: boolean }>(`/api/attendance/cards/${id}`, { method: 'DELETE' }),
+  getRfidKey: () => call<{ key: string | null; hasKey: boolean }>('/api/attendance/rfid-key'),
+  regenerateRfidKey: () => call<{ key: string }>('/api/attendance/rfid-key/regenerate', { method: 'POST', body: '{}' }),
+  attendanceDay: (className: string, date: string) =>
+    call<{ date: string; className: string; records: AttendanceRecordOut[] }>(
+      `/api/attendance/records?className=${encodeURIComponent(className)}&date=${encodeURIComponent(date)}`,
+    ),
+  attendanceMonth: (className: string, month: string) =>
+    call<{ month: string; className: string; summary: AttendanceMonthSummary[] }>(
+      `/api/attendance/records?className=${encodeURIComponent(className)}&month=${encodeURIComponent(month)}`,
+    ),
+  adminMarkAttendance: (body: { className: string; date: string; marks: { studentId: number; status: AttendanceStatus }[] }) =>
+    call<{ date: string; className: string; records: AttendanceRecordOut[] }>('/api/attendance/records', { method: 'POST', body: JSON.stringify(body) }),
+
+  // ---- Attendance (student) ----
+  studentAttendance: (month?: string) =>
+    call<StudentAttendanceData>(month ? `/api/student/attendance?month=${encodeURIComponent(month)}` : '/api/student/attendance'),
+
   // ---- Study sheets (admin) ----
   listSheets: () => call<StudySheetAdmin[]>('/api/sheets'),
   createSheet: (body: StudySheetInput) =>
@@ -443,6 +494,91 @@ export interface Teacher {
   address: string;
   photo: string;
   qualifications: string;
+}
+
+// ---- Attendance (2026-12-09, Phase 1 PR #37) ----
+export type AttendanceStatus = 'present' | 'absent' | 'late';
+
+export interface TeacherLoginOut {
+  id: number;
+  name: string;
+  mobile: string;
+  employeeId: string;
+  designation: string;
+  classes: string[];
+}
+
+export interface TeacherClassInfo {
+  className: string;
+  studentCount: number;
+}
+
+export interface TeacherClassStudent {
+  id: number;
+  name: string;
+  roll: string;
+  photo: string;
+  status: AttendanceStatus | null;
+  time: string;
+  markedVia: string;
+}
+
+export interface AttendanceTeacher {
+  id: number;
+  name: string;
+  mobile: string;
+  employeeId: string;
+  designation: string;
+  active: boolean;
+  hasPassword: boolean;
+  classes: string[];
+}
+
+export interface AttendanceSettings {
+  lateAfterMinutes: number;
+  startTime: string;
+}
+
+export interface RfidCardOut {
+  id: number;
+  cardUid: string;
+  studentId: number;
+  studentName: string;
+  roll: string;
+  className: string;
+  active: boolean;
+}
+
+export interface AttendanceRecordOut {
+  id: number;
+  studentId: number;
+  studentName: string;
+  roll: string;
+  className: string;
+  date: string;
+  status: AttendanceStatus;
+  time: string;
+  markedBy: number;
+  markedByType: string;
+  markedVia: string;
+}
+
+export interface AttendanceMonthSummary {
+  studentId: number;
+  name: string;
+  roll: string;
+  className: string;
+  present: number;
+  absent: number;
+  late: number;
+  total: number;
+  percent: number;
+}
+
+export interface StudentAttendanceData {
+  month: string;
+  summary: { present: number; absent: number; late: number; total: number; percent: number };
+  days: { date: string; status: AttendanceStatus; time: string; markedVia: string }[];
 }
 
 export interface Subject {
