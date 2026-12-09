@@ -358,21 +358,42 @@ export default function StudentDashboardPage() {
       if (r.date && (!b.date || r.date < b.date)) b.date = r.date;
     });
   });
-  // Older backends send no per-month receipts — fall back to the old
-  // per-month tuition join (one block per paid month).
+  // Older backends send no per-month receipts — build the same per-payment
+  // blocks from the raw payment rows instead (grouped by receipt number,
+  // with the component split per month). The old per-month tuition join
+  // merged a later payment into its month and dropped exam/sheet amounts.
   if (blocksByReceipt.size === 0) {
-    (ledger.months || [])
-      .filter((m) => m.status === 'paid')
-      .forEach((m) => {
-        const pay = (data.payments || [])
-          .filter((p) => p.month === m.month && (p.head === 'Tuition Fee' || p.head === 'বেতন') && p.status !== 'বাতিল')
-          .sort((a, b) => b.row - a.row)[0];
-        if (!pay) return;
-        blocksByReceipt.set(pay.receiptNo, {
-          receiptNo: pay.receiptNo, date: pay.date || '', total: m.paid,
-          entries: [{ month: m.month, labelBn: m.labelBn, tuition: m.paid, exam: 0, sheet: 0, total: m.paid, full: true }],
-        });
+    (data.payments || [])
+      .filter((p) => p.status !== 'বাতিল' && !p.void)
+      .forEach((p) => {
+        const m = monthOf(p.month);
+        if (!m) return;
+        const c = p.head === 'Tuition Fee' || p.head === 'বেতন' ? 'tuition'
+          : p.head === 'পরীক্ষার ফি' ? 'exam'
+          : p.head === 'শীট ফি' ? 'sheet' : null;
+        if (!c) return;
+        let b = blocksByReceipt.get(p.receiptNo);
+        if (!b) {
+          b = { receiptNo: p.receiptNo, date: p.date || '', entries: [], total: 0 };
+          blocksByReceipt.set(p.receiptNo, b);
+        }
+        let e = b.entries.find((x) => x.month === p.month);
+        if (!e) {
+          e = { month: m.month, labelBn: m.labelBn, tuition: 0, exam: 0, sheet: 0, total: 0, full: false };
+          b.entries.push(e);
+        }
+        e[c] += p.amount;
+        e.total += p.amount;
+        b.total += p.amount;
+        if (p.date && (!b.date || p.date < b.date)) b.date = p.date;
       });
+    blocksByReceipt.forEach((b) => {
+      b.entries.forEach((e) => {
+        const m = monthOf(e.month);
+        const expected = m ? compExpected(m, 'tuition') + compExpected(m, 'exam') + compExpected(m, 'sheet') : 0;
+        e.full = expected > 0 && e.total >= expected;
+      });
+    });
   }
   const paidBlocks = [...blocksByReceipt.values()]
     .map((b) => ({ ...b, entries: [...b.entries].sort((x, y) => x.month.localeCompare(y.month)) }))
@@ -836,7 +857,7 @@ export default function StudentDashboardPage() {
           approved mockup v3). Collapsed by default (first 3 groups);
           "আরও দেখুন" expands to all 6 groups, "কম দেখুন" collapses. */}
       {openSection === 'info' && (
-      <section className="panel" id="student-my-info">
+      <section className="panel student-my-info-v8" id="student-my-info">
         <h2>{t('আমার তথ্য')}</h2>
         <p className="muted student-info-sub">{t('ভর্তির ফর্মে দেওয়া তথ্য')}</p>
         <div className={infoExpanded ? '' : 'student-info-collapsed'}>
@@ -1017,7 +1038,7 @@ export default function StudentDashboardPage() {
         )}
         {paidBlocks.length > 0 && (
           <>
-            <h3 className="student-due-h">{t('পরিশোধিত মাসগুলো')}</h3>
+            <h3 className="student-due-h">{t('পরিশোধিত পেমেন্ট')}</h3>
             <div className="student-paid-months">
               {paidBlocks.map((b) => {
                 const pill = blockPill(b);
@@ -1026,6 +1047,11 @@ export default function StudentDashboardPage() {
                     <div className="student-paid-block-head">
                       <div style={{ minWidth: 0 }}>
                         <b>{blockTitle(b)}</b>
+                        {b.date && (
+                          <span style={{ marginLeft: 8, color: '#64748b', fontWeight: 400, whiteSpace: 'nowrap' }}>
+                            • {fmtDateBn(b.date)}
+                          </span>
+                        )}
                         {pill && (
                           <span className="student-due-picked" style={{ marginLeft: 8 }}>
                             {pill}
@@ -1074,7 +1100,7 @@ export default function StudentDashboardPage() {
             </div>
             {hasMultiMonthBlock && (
               <p className="student-paid-note" style={{ background: '#eef8f4', borderColor: '#bfe6cf', color: '#1f2937' }}>
-                {t('৩ মাসের একটাই রশিদ — যেকোনো মাসের পাশে নয়, পুরো ব্লকের একটাই রশিদ বোতাম।')}
+                {t('এক পেমেন্টের একটাই রশিদ — যেকোনো মাসের পাশে নয়, পুরো ব্লকের একটাই রশিদ বোতাম।')}
               </p>
             )}
           </>

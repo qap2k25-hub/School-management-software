@@ -35,6 +35,11 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [err, setErr] = useState('');
 
+  // Admin password reset (2026-12-09): back to the guardian mobile.
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMsg, setResetMsg] = useState('');
+  const [resetErr, setResetErr] = useState('');
+
   // Fee collect (same flow as /students/[row]).
   const [collectMonth, setCollectMonth] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
@@ -93,6 +98,20 @@ export default function StudentProfilePage({ params }: { params: { row: string }
     if (!r.ok) setErr(r.error);
     else setD(r.data);
   }, [row]);
+
+  // Reset the student's password to the guardian mobile (the initial
+  // default). Confirm first — the reset logs the student out everywhere
+  // and the student must log in again with the guardian mobile.
+  const resetPassword = async () => {
+    if (!confirm(t('এই ছাত্রের পাসওয়ার্ড অভিভাবকের মোবাইল নম্বরে ফিরিয়ে দেওয়া হবে। ছাত্র এরপর সেই নম্বর দিয়ে লগইন করে সেটিং থেকে আবার পাসওয়ার্ড বদলাতে পারবে। নিশ্চিত?'))) return;
+    setResetBusy(true);
+    setResetMsg('');
+    setResetErr('');
+    const r = await api.post('/api/students/' + row + '/reset-password');
+    setResetBusy(false);
+    if (r.ok) setResetMsg(t('পাসওয়ার্ড অভিভাবকের মোবাইলে ফিরিয়ে দেওয়া হয়েছে।'));
+    else setResetErr(r.error);
+  };
   useEffect(() => {
     load();
     api.publicNotices().then((r) => {
@@ -631,6 +650,13 @@ export default function StudentProfilePage({ params }: { params: { row: string }
         <p className="muted">
           {t('ছাত্র /student/login পাতায় এই আইডি ও অভিভাবকের মোবাইল নম্বর দিয়ে লগইন করে।')}
         </p>
+        <div style={{ marginTop: 14 }}>
+          <button type="button" className="btn secondary" onClick={resetPassword} disabled={resetBusy}>
+            {resetBusy ? t('রিসেট হচ্ছে…') : t('পাসওয়ার্ড রিসেট')}
+          </button>
+          {resetMsg && <p style={{ color: '#087868', marginTop: 8 }}>{resetMsg}</p>}
+          {resetErr && <p className="err" style={{ marginTop: 8 }}>{resetErr}</p>}
+        </div>
       </section>)}
     </div>
   );
