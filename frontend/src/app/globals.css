@@ -1391,6 +1391,40 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-paid-month-amt > b { font-size: 17px; }
 .student-receipt-btn { display: inline-block; border: 1.5px solid #087868; color: #087868; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .student-paid-note { background: #fff8e1; border: 1px solid #ffe082; border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; font-size: 15px; line-height: 1.6; color: #5d4037; }
+/* ---- Student fee sections: no horizontal overflow (2026-12-09, user
+   screenshot) — on the phone the fee panel could be swiped sideways and
+   the left-side text was cut off. Measured in headless Chromium (Nikosh
+   + Kalpurush, 360px + 390px, real markup + the screenshot's data):
+   the red total-due box overflowed by 70-120px at BOTH widths (30px
+   nowrap total + nowrap meta forced side by side); the paid-block head
+   (title + date + pill + total, all nowrap) had only ~18px of slack at
+   360px, so any wider phone font tips it over — that is the section in
+   his screenshot; the profile-card months line overflowed by 4px at
+   360px. Fix: let every row wrap instead of forcing one line, so the
+   widest unbreakable piece — not the whole row — sets the width; and
+   clip (never scroll) the pay section, so a future long label can never
+   make the section swipeable again. The payment-history table keeps its
+   sideways scroll (a 6-column table needs it) and the routine sheet
+   keeps its own fit-to-width scaling — neither is touched. The fee
+   classes below are student-only (no admin usage); .student-ring-info /
+   .student-ring-btns are shared with the admin profile, so those two
+   rules are phone-only (max-width: 400px) and the admin profile on
+   desktop is untouched. ---- */
+.student-due-box { flex-wrap: wrap; }
+.student-due-meta { white-space: normal; }
+.student-paid-block-head { flex-wrap: wrap; row-gap: 4px; }
+.student-paid-block-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.student-paid-block-foot { flex-wrap: wrap; }
+.student-paid-block-row > span { min-width: 0; }
+.student-paid-month { flex-wrap: wrap; }
+.student-combined-head { flex-wrap: wrap; }
+.student-due-month-label > div { flex-wrap: wrap; }
+#student-pay .muted { overflow-wrap: anywhere; }
+#student-pay { overflow-x: clip; }
+@media (max-width: 400px) {
+  .student-ring-info p { white-space: normal; }
+  .student-ring-btns .btn { font-size: 14px; }
+}
 /* "আমার তথ্য" panel (2026-12-08, approved mockup v3): label–value rows in
    6 groups; collapsed by default (first 3 groups) with a fade + "আরও দেখুন". */
 .student-info-sub { margin: -8px 0 12px; font-size: 14px; }
