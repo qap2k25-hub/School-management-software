@@ -5,7 +5,13 @@
    with no vertical scroll — back link and title share one header row,
    tighter paddings/gaps and smaller type throughout. Nothing removed:
    back link, summary, method, number, TrxID, submit and the wizard
-   steps are all still here. */
+   steps are all still here.
+   Logos (2026-12-09): each method pill shows the real brand logo
+   beside its name — bKash (public/bkash-logo.svg, official Bangla
+   logo from Wikimedia Commons) and Nagad (inlined data URI in
+   lib/paymentLogos.ts, official header logo from nagad.com.bd). The
+   logo is 20 px tall, so the pill — and the page — stay the same
+   height; on the filled (selected) pill it renders white. */
 .wrap {
   min-height: 100dvh;
   display: flex;
@@ -268,6 +274,30 @@
   margin-top: 1px;
   font-size: 11px;
   font-weight: 600;
+}
+
+/* Logo + name share one row on each pill; "Send Money" sits below.
+   The logo is 20 px tall, so the pill keeps its old height. */
+.methodTop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.2;
+}
+
+.methodLogo {
+  flex: none;
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+/* On the filled (selected) pill the coloured logo would vanish into
+   the brand background, so it renders white there. */
+.methodBkash.on .methodLogo,
+.methodNagad.on .methodLogo {
+  filter: brightness(0) invert(1);
 }
 
 .methodBkash {
