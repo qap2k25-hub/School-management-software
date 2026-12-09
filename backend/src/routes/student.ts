@@ -24,7 +24,9 @@ import type { Request, Response, RequestHandler } from 'express';
 import type { StudentPayment } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, toBn } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, toBn, currentMonthStr } from '../lib/helpers';
+import { summarizeAttendance } from '../lib/attendance';
+import { buildStudentResult, studentVisibleExamWhere, isExamVisibleToStudents } from '../lib/results';
 import { hashPassword, verifyPassword, requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { buildLedger, nextReceiptNo, getActiveDiscounts } from '../services/qap';
@@ -276,6 +278,26 @@ studentRouter.get('/api/student/me', requireStudentAuth, asyncHandler(async (req
     return;
   }
   res.json(ok({ student: studentOut(full) }));
+}));
+
+// Own attendance for one month (default: current month). Resolves
+// the student from the session only — a student sees ONLY their own
+// records, never another student's.
+studentRouter.get('/api/student/attendance', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  const month = s(req.query.month) || currentMonthStr();
+  if (!/^\d{4}-\d{2}$/.test(month) || parseInt(month.slice(5, 7), 10) < 1 || parseInt(month.slice(5, 7), 10) > 12) {
+    throw new Error('সঠিক মাস দিন (YYYY-MM)।');
+  }
+  const rows = await prisma.attendanceRecord.findMany({
+    where: { studentId: st.id, date: { startsWith: month + '-' } },
+    orderBy: { date: 'asc' },
+  });
+  res.json(ok({
+    month,
+    summary: summarizeAttendance(rows),
+    days: rows.map((r) => ({ date: s(r.date), status: s(r.status), time: s(r.time), markedVia: s(r.markedVia) })),
+  }));
 }));
 
 // Profile + 12-month ledger + payment history + pending online payments —
@@ -617,4 +639,60 @@ studentRouter.post('/api/admin/student-payments/:id/reject', adminGuard, asyncHa
   if (cur.status !== 'PENDING') throw new Error('এই পেমেন্টটি ইতিমধ্যে নিষ্পত্তি হয়েছে।');
   const updated = await prisma.studentPayment.update({ where: { id }, data: { status: 'REJECTED' } });
   res.json(ok({ payment: studentPaymentOut(updated) }));
+}));
+
+// ---- Student: results (Phase 1, 2026-12-09) ----
+// FULLY AUTO-DYNAMIC: both endpoints read exams + subjects + marks
+// live from the database at open time. Any exam the admin creates
+// (weekly / monthly / model test) appears automatically — no code
+// change, no new deploy, no hardcoded exam list, names or subjects.
+// A student sees ONLY their own record (resolved from the session,
+// never from a client-supplied id) and ONLY published exams: draft
+// exams and future-scheduled exams are hidden entirely, and a disabled
+// exam is hidden too. No GPA / grades / positions — marks only.
+
+// Own results: the student's own class's published exams, newest
+// first, each with subject-wise { subject, fullMarks, marks|null }
+// and totals (obtained / full). Unentered subjects show marks null.
+studentRouter.get('/api/student/results', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  const now = new Date();
+  const exams = await prisma.exam.findMany({
+    where: studentVisibleExamWhere(st.className, now),
+    include: { subjects: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  const marks = exams.length
+    ? await prisma.examMark.findMany({
+        where: { studentId: st.id, examId: { in: exams.map((e) => e.id) } },
+      })
+    : [];
+  const byExam = new Map<number, { subject: string; marks: number }[]>();
+  marks.forEach((m) => {
+    const list = byExam.get(m.examId) || [];
+    list.push({ subject: s(m.subject), marks: m.marks });
+    byExam.set(m.examId, list);
+  });
+  res.json(ok({
+    studentId: st.id,
+    className: st.className,
+    results: exams.map((exam) => buildStudentResult(exam, byExam.get(exam.id) || [])),
+  }));
+}));
+
+// One exam's detail (the print view reads this): the student's own
+// record for that exam only. 404 for a missing exam, another class's
+// exam, a disabled exam, a draft exam, or a not-yet-published
+// scheduled exam — all indistinguishable, so nothing leaks.
+studentRouter.get('/api/student/results/:examId', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  const examId = parseInt(s(req.params.examId), 10);
+  if (Number.isNaN(examId)) throw new Error('সঠিক নম্বর দিন।');
+  const exam = await prisma.exam.findUnique({ where: { id: examId }, include: { subjects: true } });
+  if (!exam || exam.className !== st.className || !isExamVisibleToStudents(exam)) {
+    res.status(404).json({ ok: false, error: 'পরীক্ষা পাওয়া যায়নি।' });
+    return;
+  }
+  const marks = await prisma.examMark.findMany({ where: { examId, studentId: st.id } });
+  res.json(ok(buildStudentResult(exam, marks.map((m) => ({ subject: s(m.subject), marks: m.marks })))));
 }));

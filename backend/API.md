@@ -443,6 +443,251 @@ an expense via `photoUrl`/`dataUrl` on `POST /api/expenses`. The image is
 #### `DELETE /api/subjects/:id`
 - **Response `data`:** `{ "deleted": true }`
 
+### Attendance (Phase 1, 2026-12-09) — teacher login + manual marking + RFID
+
+One `AttendanceRecord` per student per day (`status` is lowercase
+English: `present` | `absent` | `late`; the UI renders the Bengali
+label). Re-marking a day UPDATES the row, never duplicates it. Teacher
+sessions use their own cookie (`qap_teacher_session`, 7 days) — the
+admin and student logins never mix.
+
+#### `POST /api/public/teacher/login` (public)
+- **Body:** `{ "mobile", "password" }`.
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, classes: ["Nine"] } }`.
+- **Errors:** unknown mobile, wrong password, inactive teacher, or a
+  teacher with no password all return the same 401
+  `ভুল মোবাইল নম্বর বা পাসওয়ার্ড।` (no enumeration).
+
+#### `POST /api/public/teacher/logout` (public)
+- **Response `data`:** `{ "ok": true }`.
+
+#### `GET /api/teacher/me` (teacher session)
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, classes } }`.
+
+#### `GET /api/teacher/classes` (teacher session)
+- **Response `data`:** `{ "classes": [{ "className": "Nine", "studentCount": 20 }] }` (active students only).
+
+#### `GET /api/teacher/class/:className/students?date=YYYY-MM-DD` (teacher session)
+- **Response `data`:** `{ "className", "date", "students": [{ "id", "name", "roll", "photo", "status": "present"|"absent"|"late"|null, "time", "markedVia" }] }`.
+  `date` defaults to today (Dhaka). 403 when the class is not assigned
+  to this teacher.
+
+#### `POST /api/teacher/attendance` (teacher session)
+- **Body:** `{ "className", "date": "YYYY-MM-DD", "marks": [{ "studentId", "status": "present"|"absent"|"late" }] }`.
+  Date must not be in the future; every student must be an active
+  student of that class; the class must be assigned to the teacher (else
+  403). One transaction; `time` is the current Dhaka `HH:mm`.
+- **Response `data`:** `{ "date", "className", "records": [{ id, studentId, studentName, roll, className, date, status, time, markedBy, markedByType, markedVia }] }`.
+
+#### `POST /api/teacher/change-password` (teacher session)
+- **Body:** `{ "currentPassword", "newPassword" }` (new min 6 chars).
+  Deletes all OTHER sessions of this teacher.
+- **Response `data`:** `{ "ok": true }`.
+- **Errors:** `বর্তমান পাসওয়ার্ড ভুল।`
+
+#### `GET /api/attendance/teachers` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** array of `{ id, name, mobile, employeeId, designation, active, hasPassword, classes: string[] }`.
+
+#### `POST /api/attendance/teachers` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "teacherId"? | "name", "mobile", "designation"?, "password" (min 6, required), "classes": ["Nine"] }`.
+  With `teacherId` it enables login on that existing teacher; without it
+  it creates a new teacher (employeeId `QAP-T-N`, same scheme as the HR
+  route). Duplicate mobile among login-enabled teachers is rejected.
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, active, hasPassword, classes } }`.
+
+#### `PUT /api/attendance/teachers/:row` (SUPER_ADMIN / ADMIN)
+- **Body:** any of `{ "name", "mobile", "designation", "active", "password" (min 6), "classes" }`. Never returns a password hash.
+- **Response `data`:** `{ "teacher": { … } }` (same shape as above).
+
+#### `POST /api/attendance/teachers/:row/reset-password` (SUPER_ADMIN / ADMIN)
+- Resets the password to the teacher's mobile number (same convention
+  as the student reset) and deletes ALL of that teacher's sessions.
+- **Response `data`:** `{ "ok": true }`.
+- **Errors:** `এই শিক্ষকের মোবাইল নম্বর নেই — পাসওয়ার্ড রিসেট করা যাবে না।`
+
+#### `GET /api/attendance/settings` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** `{ "lateAfterMinutes": 15, "startTime": "07:00" }` (defaults when no row exists yet).
+
+#### `PUT /api/attendance/settings` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "lateAfterMinutes": 0–120, "startTime": "HH:mm" }`. Creates the row (id=1) on first save.
+- **Response `data`:** `{ "lateAfterMinutes", "startTime" }`.
+
+#### `GET /api/attendance/cards` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** array of `{ id, cardUid, studentId, studentName, roll, className, active }`.
+
+#### `POST /api/attendance/cards` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "cardUid", "studentId" }`. Rejects an unknown/inactive
+  student, a duplicate UID (case-insensitive), or a student who already
+  has a different active card. The UID is stored as given (trimmed).
+- **Response `data`:** `{ id, cardUid, studentId, studentName, roll, className, active }`.
+
+#### `DELETE /api/attendance/cards/:row` (SUPER_ADMIN / ADMIN)
+- Unlinks the card (deletes the row; attendance records stay).
+- **Response `data`:** `{ "deleted": true }`.
+
+#### `GET /api/attendance/rfid-key` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** `{ "key": "<64-hex>"|null, "hasKey": true|false }`. The key is returned to the admin (to program into the RFID machine); it is never logged.
+
+#### `POST /api/attendance/rfid-key/regenerate` (SUPER_ADMIN / ADMIN)
+- Generates a fresh 32-byte hex key and stores it as Setting `rfidKey`.
+- **Response `data`:** `{ "key": "<64-hex>" }`.
+
+#### `GET /api/attendance/records?className=&date=&month=` (SUPER_ADMIN / ADMIN)
+- Day view `?date=YYYY-MM-DD` (optional `className` filter):
+  **Response `data`:** `{ "date", "className", "records": [{ id, studentId, studentName, roll, className, date, status, time, markedBy, markedByType, markedVia }] }`.
+- Month view `?month=YYYY-MM` (`className` REQUIRED):
+  **Response `data`:** `{ "month", "className", "summary": [{ studentId, name, roll, className, present, absent, late, total, percent }] }`
+  (`percent` = attended days — present + late — out of marked days).
+
+#### `POST /api/attendance/records` (SUPER_ADMIN / ADMIN)
+- Admin mark / correct — same upsert rules as the teacher endpoint
+  (`markedBy` = admin user id, `markedByType` = `admin`).
+- **Body:** `{ "className", "date": "YYYY-MM-DD", "marks": [{ "studentId", "status" }] }`.
+- **Response `data`:** `{ "date", "className", "records": […] }` (same record shape as above).
+
+#### `POST /api/public/attendance/rfid-tap` (public, key-authenticated)
+- **Body:** `{ "cardUid", "key", "time"?: "HH:mm" }`. The key must equal
+  Setting `rfidKey`. Unknown/unlinked/inactive card or a wrong/missing
+  key all return the same 400 `কার্ডটি যুক্ত নয় বা কী ভুল।`. On success
+  the student's record for today is upserted: `present`, or `late` when
+  the tap time is after `startTime + lateAfterMinutes` (defaults 07:00
+  + 15 min); `time` is the tap time or the current Dhaka `HH:mm`.
+- **Response `data`:** `{ "name": "<student name>" }`.
+
+#### `GET /api/student/attendance?month=YYYY-MM` (student session)
+- Own attendance only (resolved from the session, never from a
+  client-supplied id). `month` defaults to the current month.
+- **Response `data`:** `{ "month", "summary": { present, absent, late, total, percent }, "days": [{ "date", "status", "time", "markedVia" }] }`
+  sorted by date.
+
+### Result system (Phase 1, 2026-12-09) — exams + marks + publish
+
+Marks only — no GPA / grades / positions anywhere. The admin creates
+EVERY exam (no auto-generation, no schedule): `weekly` (সাপ্তাহিক
+পরীক্ষা), `monthly` (মাসিক পরীক্ষা), `model` (মডেল টেস্ট). Full marks
+are set per subject per exam — never hardcoded. A weekly exam can be
+disabled (`status` `disabled`): it rejects new marks and is hidden
+from the student view. Re-entering a mark CORRECTS it (upsert, never
+duplicate). There is no teacher-subject assignment — a teacher may
+enter marks for ANY subject of an exam in their assigned classes.
+
+Publish flow: marks stay draft until the admin confirms completeness
+and publishes. `publishStatus` is `draft` | `scheduled` | `published`
+(default `draft`); `publishAt` is a UTC datetime. Visibility is
+TIME-BASED, not a cron/job: a student sees an exam only when
+`status = active` AND (`publishStatus = published` OR
+(`publishStatus = scheduled` AND `publishAt <= now`)). Draft exams and
+future-scheduled exams are hidden from students entirely. Admin and
+teacher endpoints see all states. Once published (or a scheduled
+time has passed), TEACHERS can no longer enter or correct marks; the
+ADMIN may still correct a mark at any time (students read live from
+the DB, so the correction shows immediately).
+
+Every exam object: `{ id, type, name, className, label, examDate,
+status, publishStatus, publishAt: "<ISO UTC>"|null, subjects:
+[{ subject, fullMarks }], createdAt, updatedAt }`.
+
+#### `POST /api/exams` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "type": "weekly"|"monthly"|"model", "className": "Nine", "name"?: "সাপ্তাহিক পরীক্ষা" (defaults to the type's Bengali name), "label": "2026-12 সপ্তাহ ১", "examDate"?: "YYYY-MM-DD", "subjects": [{ "name"|"subject", "fullMarks": 100 }] }`.
+  At least one subject; every `fullMarks` must be > 0.
+- **Response `data`:** the created exam object (above). New exams
+  start `status: "active"`, `publishStatus: "draft"`, `publishAt: null`.
+
+#### `GET /api/exams?className=&type=&status=` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** array of exam objects, newest first.
+  Includes `publishStatus` + `publishAt` for the admin view.
+
+#### `PATCH /api/exams/:id` (SUPER_ADMIN / ADMIN)
+- **Body:** any of `{ "name", "label", "examDate", "subjects": [{ "name"|"subject", "fullMarks" }] }`.
+  Replacing `subjects` upserts the given set; a subject is deleted
+  only when it has NO marks yet — removing a subject that already has
+  marks is rejected with
+  `"…" বিষয়ের নম্বর ইতিমধ্যে দেওয়া হয়েছে — বিষয়টি সরানো যাবে না।`
+- **Response `data`:** the updated exam object.
+
+#### `POST /api/exams/:id/toggle` (SUPER_ADMIN / ADMIN)
+- Flips `status` `active` <-> `disabled`.
+- **Response `data`:** the updated exam object.
+
+#### `POST /api/exams/:id/publish` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "publishAt"?: "<ISO datetime>" | null }`. No `publishAt`
+  (or a past time) = publish immediately (`publishStatus: "published"`,
+  `publishAt: now`). A future `publishAt` = schedule it
+  (`publishStatus: "scheduled"`); the result becomes visible
+  automatically at that time. `publishAt` accepts an ISO datetime
+  WITH an offset (`2026-12-15T10:00:00+06:00`, `…Z`) or a
+  `YYYY-MM-DDTHH:mm` local string, interpreted as Asia/Dhaka (+06:00,
+  no DST). Before confirming, completeness is REQUIRED: every active
+  student of the class must have a mark for every subject — otherwise
+  400 `সব নম্বর এখনো দেওয়া হয়নি — N জন ছাত্রের M টি বিষয়ের নম্বর বাকি আছে। সব নম্বর দেওয়ার পর প্রকাশ করা যাবে।`
+  (teachers enter 0 for an absent student, so a missing row means
+  genuinely not entered). An already-published exam cannot be
+  re-scheduled to the future.
+- **Response `data`:** the updated exam object.
+
+#### `POST /api/exams/:id/publish-now` (SUPER_ADMIN / ADMIN)
+- Publish immediately (same as `POST /publish` with no `publishAt`).
+  Same completeness check.
+- **Response `data`:** the updated exam object.
+
+#### `PATCH /api/exams/:id/schedule` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "publishAt": "<ISO datetime>" }` (required, must be a
+  future time). Changes the scheduled time of a `scheduled` exam, or
+  schedules a `draft` exam. Rejected once published:
+  `ফলাফল ইতিমধ্যে প্রকাশ হয়েছে — প্রকাশের সময় আর বদলানো যাবে না।`
+- **Response `data`:** the updated exam object.
+
+#### `GET /api/exams/:id/marks` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** `{ "exam": { …exam object… }, "students": [{ "studentId", "name", "roll", "marks": { "<subject>": <number>|null } }] }`
+  — every active student of the class in roll order, `null` = not yet
+  entered.
+
+#### `POST /api/exams/:id/marks` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "marks": [{ "studentId", "subject", "marks" }] }` (a
+  bare array is also accepted). Re-entry CORRECTS the mark. Validates:
+  the student belongs to the exam's class, the subject is in the exam,
+  `0 <= marks <= fullMarks`. Rejected when the exam is disabled:
+  `এই পরীক্ষাটি বন্ধ আছে — নম্বর দেওয়া যাবে না।` The admin may
+  correct marks even after publishing. One transaction.
+- **Response `data`:** the same marks view as `GET …/marks`.
+
+#### `GET /api/teacher/exams?className=` (teacher session)
+- Exams for the teacher's classes (include `status` + `publishStatus`
+  so the UI can lock disabled / published ones). `?className=` filters
+  to one assigned class; 403 for a class that is not assigned.
+- **Response `data`:** `{ "exams": [ { …exam object… } ] }`, newest first.
+
+#### `GET /api/teacher/exams/:id/marks` (teacher session)
+- Marks for that exam (teacher's class only; 403 otherwise). Same
+  shape as the admin marks view.
+
+#### `POST /api/teacher/exams/:id/marks` (teacher session)
+- Same validation as the admin marks endpoint, plus the teacher-class
+  scope and the publish gate: once published (or a scheduled time has
+  passed) the teacher is rejected with
+  `এই পরীক্ষার ফলাফল প্রকাশ হয়ে গেছে — আর নম্বর দেওয়া বা বদলানো যাবে না।`
+- **Response `data`:** the same marks view as `GET …/marks`.
+
+#### `GET /api/student/results` (student session)
+- The student's OWN results only (resolved from the session, never
+  from a client-supplied id). FULLY AUTO-DYNAMIC: reads exams +
+  subjects + marks live from the database at open time — any exam the
+  admin creates appears automatically, with its subjects and marks,
+  with no code change and no new deploy. Only PUBLISHED exams of the
+  student's own class are listed (draft, future-scheduled and disabled
+  exams are hidden entirely).
+- **Response `data`:** `{ "studentId", "className", "results": [{ "id", "type", "name", "className", "label", "examDate", "status", "subjects": [{ "subject", "fullMarks", "marks": <number>|null }], "totalObtained", "totalFull" }] }`,
+  newest first. `marks: null` = not yet entered; `totalObtained`
+  sums entered marks only, `totalFull` sums every subject's fullMarks.
+
+#### `GET /api/student/results/:examId` (student session)
+- One exam's detail for the print view (same own-record + published
+  rules). 404 `পরীক্ষা পাওয়া যায়নি।` for a missing exam, another
+  class's exam, a disabled exam, a draft exam, or a not-yet-published
+  scheduled exam.
+- **Response `data`:** one result object (same shape as one entry of
+  `GET /api/student/results`).
+
 ### Health / root (extra, not part of the reference API)
 
 - `GET /` → `{ ok:true, data:{ message:"QAP School Management API.", mode:"postgres" } }`

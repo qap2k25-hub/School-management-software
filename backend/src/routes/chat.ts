@@ -158,7 +158,79 @@ type MessageWithSender = ChatMessage & {
   student: { name: string; uniqueId: string } | null;
 };
 
-const chatMessageOut = (m: MessageWithSender, meId: number, readBy = 0) => ({
+// Swipe-to-reply (2026-12-09): the quoted message summary attached to
+// a reply — sender + kind + short preview. TEXT shows the text
+// (truncated); IMAGE shows its caption or "📷 ছবি"; AUDIO shows
+// "🎙️ ভয়েস মেসেজ". A deleted/unknown quote resolves to null and the
+// client renders the reply without a quote.
+type QuoteSummary = {
+  id: number;
+  senderId: number;
+  senderName: string;
+  kind: string;
+  preview: string;
+};
+
+const quotePreview = (m: { kind: string | null; text: string | null; caption: string | null }): string => {
+  if (m.kind === 'IMAGE') {
+    const cap = s(m.caption);
+    return cap ? `📷 ${cap.length > 100 ? cap.slice(0, 100) + '…' : cap}` : '📷 ছবি';
+  }
+  if (m.kind === 'AUDIO') return '🎙️ ভয়েস মেসেজ';
+  const t = s(m.text);
+  return t.length > 120 ? t.slice(0, 120) + '…' : t;
+};
+
+const quoteOut = (
+  m: (ChatMessage & { student: { name: string } | null }) | null | undefined,
+): QuoteSummary | null => {
+  if (!m) return null;
+  return {
+    id: m.id,
+    senderId: m.studentId,
+    senderName: s(m.student?.name),
+    kind: s(m.kind) || 'TEXT',
+    preview: quotePreview(m),
+  };
+};
+
+// Resolve a reply target: the quoted message must exist in the same
+// class room. Returns the row (for the quote summary) or null when no
+// reply was requested; throws when the target is missing or in another
+// class — a reply to a deleted/unknown message is rejected, never saved
+// with a dangling reference.
+async function resolveReplyTo(classKey: string, replyToId: number) {
+  if (replyToId <= 0) return null;
+  const q = await prisma.chatMessage.findFirst({
+    where: { id: replyToId, classKey },
+    include: { student: { select: { name: true } } },
+  });
+  if (!q) throw new Error('যে মেসেজের উত্তর দিচ্ছেন সেটি পাওয়া যায়নি।');
+  return q;
+}
+
+// Batch-resolve the quotes for a page of messages: one query for all
+// distinct replyToIds in the same class room (a deleted quote —
+// onDelete: SetNull — simply has no row and resolves to null).
+async function quoteMapFor(
+  rows: ChatMessage[],
+  classKey: string,
+): Promise<Map<number, QuoteSummary>> {
+  const map = new Map<number, QuoteSummary>();
+  const ids = [...new Set(rows.map((m) => m.replyToId).filter((id): id is number => !!id && id > 0))];
+  if (!ids.length) return map;
+  const quoted = await prisma.chatMessage.findMany({
+    where: { id: { in: ids }, classKey },
+    include: { student: { select: { name: true } } },
+  });
+  for (const q of quoted) {
+    const summary = quoteOut(q);
+    if (summary) map.set(q.id, summary);
+  }
+  return map;
+}
+
+const chatMessageOut = (m: MessageWithSender, meId: number, readBy = 0, replyTo?: QuoteSummary | null) => ({
   id: m.id,
   classKey: s(m.classKey),
   senderId: m.studentId,
@@ -174,6 +246,9 @@ const chatMessageOut = (m: MessageWithSender, meId: number, readBy = 0) => ({
   caption: s(m.caption),
   audioDuration: num(m.audioDuration),
   createdAt: m.createdAt.toISOString(),
+  // Swipe-to-reply (2026-12-09): the quoted message, or null for a
+  // plain message / a quote that was deleted.
+  replyTo: replyTo ?? null,
   // Read receipt: how many classmates have read up to this message (the
   // sender themself never counts). The frontend shows blue ticks on the
   // sender's own messages once readBy >= 1.
@@ -223,12 +298,14 @@ chatRouter.get('/api/student/chat/messages', requireStudentAuth, asyncHandler(as
   void touchPresence(st.id, st.className);
   // readBy(m) = classmates (never the sender) whose last-read id has
   // reached this message. Classes are small (~20), so this is cheap.
+  // Swipe-to-reply: resolve the quotes for this page in one query.
+  const quotes = await quoteMapFor(rows, st.className);
   const messages = rows.reverse().map((m) => {
     let readBy = 0;
     for (const r of reads) {
       if (r.studentId !== m.studentId && r.lastReadMessageId >= m.id) readBy += 1;
     }
-    return chatMessageOut(m, st.id, readBy);
+    return chatMessageOut(m, st.id, readBy, m.replyToId ? quotes.get(m.replyToId) ?? null : null);
   });
   res.json(ok({
     classKey: st.className,
@@ -259,6 +336,11 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
   const mediaUrl = s(req.body?.mediaUrl);
   const caption = s(req.body?.caption).trim();
   const audioDuration = num(req.body?.audioDuration);
+  // Swipe-to-reply (2026-12-09): optional replyToId — validated
+  // BEFORE the throttle, like the payload checks above, so a rejected
+  // reply does not burn the sender's 2s window.
+  const replyToId = num(req.body?.replyToId);
+  const quoted = await resolveReplyTo(st.className, replyToId);
   if (kind === 'TEXT') {
     if (!text) throw new Error('মেসেজ লিখুন।');
     if (text.length > MAX_TEXT_LEN) throw new Error('মেসেজ ১০০০ অক্ষরের বেশি হতে পারবে না।');
@@ -292,6 +374,7 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
       mediaUrl: kind === 'TEXT' ? null : mediaUrl,
       caption: kind === 'IMAGE' && caption ? caption : null,
       audioDuration: kind === 'AUDIO' ? audioDuration : null,
+      replyToId: quoted ? quoted.id : null,
     },
     include: { student: { select: { name: true, uniqueId: true } } },
   });
@@ -314,7 +397,7 @@ chatRouter.post('/api/student/chat/messages', requireStudentAuth, asyncHandler(a
           ? text.slice(0, 120) + '…'
           : text;
   await pushToClassmates(st, snippet);
-  res.json(ok({ message: chatMessageOut(created, st.id) }));
+  res.json(ok({ message: chatMessageOut(created, st.id, 0, quoteOut(quoted)) }));
 }));
 
 // ---- Long voice notes (up to 30 min, one bubble) ----
@@ -401,6 +484,10 @@ chatRouter.post('/api/student/chat/voice-finish', requireStudentAuth, asyncHandl
     throw new Error('ভয়েস মেসেজ ২–৩০ মিনিটের মধ্যে হতে হবে।');
   }
   if (!AUDIO_MIME_TYPES.includes(mimeType)) throw new Error('ভয়েসের ধরন সঠিক নয়।');
+  // Swipe-to-reply (2026-12-09): a long voice note can also be a
+  // reply — same validation as the direct send path.
+  const replyToId = num(req.body?.replyToId);
+  const quoted = await resolveReplyTo(st.className, replyToId);
   const upload = await prisma.chatVoiceUpload.findUnique({ where: { id: uploadId } });
   if (!upload || upload.studentId !== String(st.id) || upload.classKey !== st.className) {
     throw new Error('আপলোড পাওয়া যায়নি — আবার রেকর্ড করুন।');
@@ -438,6 +525,7 @@ chatRouter.post('/api/student/chat/voice-finish', requireStudentAuth, asyncHandl
         mediaUrl: null, // set below, once the id is known
         caption: null,
         audioDuration: durationSec,
+        replyToId: quoted ? quoted.id : null,
       },
       include: { student: { select: { name: true, uniqueId: true } } },
     });
@@ -462,7 +550,7 @@ chatRouter.post('/api/student/chat/voice-finish', requireStudentAuth, asyncHandl
     /* presence is best-effort */
   });
   await pushToClassmates(st, '🎙️ ভয়েস মেসেজ');
-  res.json(ok({ message: chatMessageOut(created, st.id) }));
+  res.json(ok({ message: chatMessageOut(created, st.id, 0, quoteOut(quoted)) }));
 }));
 
 // Stream a long voice note's bytes. Accepts the student session (the
@@ -684,9 +772,10 @@ chatRouter.get('/api/admin/chats/:classKey/messages', adminGuard, asyncHandler(a
     orderBy: { id: 'desc' },
     take: MESSAGE_LIMIT,
   });
+  const quotes = await quoteMapFor(rows, classKey);
   res.json(ok({
     classKey,
-    messages: rows.reverse().map((m) => chatMessageOut(m, -1)),
+    messages: rows.reverse().map((m) => chatMessageOut(m, -1, 0, m.replyToId ? quotes.get(m.replyToId) ?? null : null)),
     hasMore: rows.length === MESSAGE_LIMIT,
   }));
 }));

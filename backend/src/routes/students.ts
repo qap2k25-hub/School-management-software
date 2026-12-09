@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, normalizeClass, DEFAULT_FEES } from '../lib/helpers';
+import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts } from '../services/qap';
 import { guardianPasswordHash } from './student';
@@ -140,6 +141,29 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
   }
   await prisma.student.update({ where: { id: row }, data: patch });
   res.json(ok({ row }));
+}));
+
+// Admin password reset (2026-12-09): a student who forgot their password
+// cannot change it from Settings — that needs the current password. The
+// admin resets it here: the password returns to the guardian mobile, the
+// initial default, so the student can log in with Student ID + guardian
+// mobile and set a new password from Settings. The student's live
+// sessions are dropped so the reset takes effect at once. Admin-only:
+// a student session must never reach this route (the global /api guard
+// already requires an admin session; the role check is the second lock).
+studentsRouter.post('/api/students/:row/reset-password', requireRole('SUPER_ADMIN', 'ADMIN'), asyncHandler(async (req, res) => {
+  const row = rowParam(req);
+  const st = await prisma.student.findUnique({ where: { id: row } });
+  if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
+  const hash = await guardianPasswordHash(s(st.mobile));
+  if (!hash) {
+    throw new Error('এই ছাত্রের অভিভাবকের মোবাইল নম্বর দেওয়া নেই — প্রথমে ছাত্র তালিকায় গিয়ে মোবাইল নম্বর সেট করুন।');
+  }
+  await prisma.$transaction([
+    prisma.student.update({ where: { id: row }, data: { passwordHash: hash } }),
+    prisma.studentSession.deleteMany({ where: { studentId: row } }),
+  ]);
+  res.json(ok({ ok: true }));
 }));
 
 studentsRouter.delete('/api/students/:row', asyncHandler(async (req, res) => {

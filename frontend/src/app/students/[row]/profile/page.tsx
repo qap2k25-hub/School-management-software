@@ -30,10 +30,15 @@ import { EmptyState } from '@/components/graphics';
 export default function StudentProfilePage({ params }: { params: { row: string } }) {
   const row = params.row;
   const { bootstrap } = useBootstrap();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [d, setD] = useState<StudentDetailData | null>(null);
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [err, setErr] = useState('');
+
+  // Admin password reset (2026-12-09): back to the guardian mobile.
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMsg, setResetMsg] = useState('');
+  const [resetErr, setResetErr] = useState('');
 
   // Fee collect (same flow as /students/[row]).
   const [collectMonth, setCollectMonth] = useState<string | null>(null);
@@ -93,6 +98,20 @@ export default function StudentProfilePage({ params }: { params: { row: string }
     if (!r.ok) setErr(r.error);
     else setD(r.data);
   }, [row]);
+
+  // Reset the student's password to the guardian mobile (the initial
+  // default). Confirm first — the reset logs the student out everywhere
+  // and the student must log in again with the guardian mobile.
+  const resetPassword = async () => {
+    if (!confirm(t('এই ছাত্রের পাসওয়ার্ড অভিভাবকের মোবাইল নম্বরে ফিরিয়ে দেওয়া হবে। ছাত্র এরপর সেই নম্বর দিয়ে লগইন করে সেটিং থেকে আবার পাসওয়ার্ড বদলাতে পারবে। নিশ্চিত?'))) return;
+    setResetBusy(true);
+    setResetMsg('');
+    setResetErr('');
+    const r = await api.post('/api/students/' + row + '/reset-password');
+    setResetBusy(false);
+    if (r.ok) setResetMsg(t('পাসওয়ার্ড অভিভাবকের মোবাইলে ফিরিয়ে দেওয়া হয়েছে।'));
+    else setResetErr(r.error);
+  };
   useEffect(() => {
     load();
     api.publicNotices().then((r) => {
@@ -136,6 +155,35 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   // Months the admin can collect now (due/partly) — for the due row.
   const payable = (ledger.months || []).filter((m) => m.status === 'due' || m.status === 'partly');
   const payableTotal = payable.reduce((sum, m) => sum + m.due, 0);
+
+  // Payment history, one row per PAYMENT (2026-12-09, separate receipt
+  // per payment): lines sharing a receipt number are one payment — a
+  // later payment for the same months is a separate row with its own
+  // date and receipt link, never merged into the earlier payment.
+  // Same grouping as /payments. The old flat per-line table had a
+  // duplicate React key when one receipt had two lines in the same
+  // month (e.g. Oct exam + Oct sheet).
+  type PaymentGroup = {
+    receiptNo: string; date: string; months: string[]; heads: string[]; total: number; voided: boolean;
+  };
+  const headBn = (h: string) => (h === 'Tuition Fee' || h === 'বেতন' ? 'মাসিক ফি' : h);
+  const groupsByReceipt = new Map<string, PaymentGroup>();
+  (d.payments || []).forEach((p) => {
+    let g = groupsByReceipt.get(p.receiptNo);
+    if (!g) {
+      g = { receiptNo: p.receiptNo, date: p.date || '', months: [], heads: [], total: 0, voided: true };
+      groupsByReceipt.set(p.receiptNo, g);
+    }
+    if (!g.months.includes(p.month)) g.months.push(p.month);
+    const hb = headBn(p.head);
+    if (!g.heads.includes(hb)) g.heads.push(hb);
+    g.total += p.amount;
+    if (p.status !== 'বাতিল' && !p.void) g.voided = false;
+    if (p.date && (!g.date || p.date < g.date)) g.date = p.date;
+  });
+  const paymentGroups = [...groupsByReceipt.values()]
+    .map((g) => ({ ...g, months: [...g.months].sort() }))
+    .sort((a, b) => b.date.localeCompare(a.date) || (parseInt(b.receiptNo) || 0) - (parseInt(a.receiptNo) || 0));
 
   // "আমার তথ্য" — same 6-group / 28-row layout as the student dashboard.
   const infoVal = (v: string | number | null | undefined): string => {
@@ -422,11 +470,11 @@ export default function StudentProfilePage({ params }: { params: { row: string }
         </div>
       )}
 
-      {/* Payment history — same table as /students/[row]. */}
+      {/* Payment history — one row per payment (see grouping above). */}
       {openSection === 'history' && (
       <section className="panel" id="student-payment-history">
         <h2>{t('পেমেন্টের ইতিহাস')}</h2>
-        {(d.payments || []).length === 0 ? (
+        {paymentGroups.length === 0 ? (
           <p className="muted">{t('এখনো কোনো পেমেন্ট নেই।')}</p>
         ) : (
           <table>
@@ -437,16 +485,24 @@ export default function StudentProfilePage({ params }: { params: { row: string }
                 <th>{t('মাস')}</th>
                 <th>{t('খাত')}</th>
                 <th>{t('টাকা')}</th>
+                <th>{t('অবস্থা')}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {(d.payments || []).map((p) => (
-                <tr key={p.receiptNo + '-' + p.month}>
-                  <td>{p.receiptNo}</td>
-                  <td>{p.date}</td>
-                  <td>{p.month}</td>
-                  <td>{p.head}</td>
-                  <td>{money(p.amount)}</td>
+              {paymentGroups.map((g) => (
+                <tr key={g.receiptNo}>
+                  <td>{g.receiptNo}</td>
+                  <td>{g.date}</td>
+                  <td>{g.months.map((m) => monthLabelBn(m)).join(', ')}</td>
+                  <td>{g.heads.join(' + ')}</td>
+                  <td>{money(g.total)}</td>
+                  <td>{lang === 'en' ? (g.voided ? 'Void' : 'Active') : g.voided ? 'বাতিল' : 'সক্রিয়'}</td>
+                  <td>
+                    <Link className="btn small secondary" href={`/receipt/${g.receiptNo}`}>
+                      {t('রশিদ')}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -631,6 +687,13 @@ export default function StudentProfilePage({ params }: { params: { row: string }
         <p className="muted">
           {t('ছাত্র /student/login পাতায় এই আইডি ও অভিভাবকের মোবাইল নম্বর দিয়ে লগইন করে।')}
         </p>
+        <div style={{ marginTop: 14 }}>
+          <button type="button" className="btn secondary" onClick={resetPassword} disabled={resetBusy}>
+            {resetBusy ? t('রিসেট হচ্ছে…') : t('পাসওয়ার্ড রিসেট')}
+          </button>
+          {resetMsg && <p style={{ color: '#087868', marginTop: 8 }}>{resetMsg}</p>}
+          {resetErr && <p className="err" style={{ marginTop: 8 }}>{resetErr}</p>}
+        </div>
       </section>)}
     </div>
   );

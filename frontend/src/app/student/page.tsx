@@ -3,52 +3,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
+import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudentResult, type StudentResultsData, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
+import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
 import Ledger from '@/components/Ledger';
 import PublicRoutine from '@/components/PublicRoutine';
 import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
 import { disablePush, enablePush, getPushState, type PushState } from '@/lib/push';
 
-// ---- Fee components (2026-12-08, component-level payment) ----
-// The three monthly fee components, in ledger order. A month is fully
-// paid only when ALL its components are paid; a component already paid
-// (or waiting in a pending request) can never be selected again.
-const COMP_ORDER: FeeComponentKey[] = ['tuition', 'exam', 'sheet'];
-const compLabel = (c: FeeComponentKey) =>
-  c === 'tuition' ? 'মাসিক ফি' : c === 'exam' ? 'পরীক্ষার ফি' : 'শীট ফি';
-// Remaining due of one component of one ledger month. Older backends send
-// no component breakdown — then tuition falls back to the month's due
-// and exam/sheet are 0 (not offered).
-const compRem = (m: LedgerMonth, c: FeeComponentKey): number => {
-  if (c === 'tuition' && m.tuition === undefined) {
-    return m.status === 'due' || m.status === 'partly' ? m.due : 0;
-  }
-  const exp = c === 'tuition' ? m.tuition || 0 : c === 'exam' ? m.exam || 0 : m.sheet || 0;
-  const paid = c === 'tuition' ? m.paidTuition || 0 : c === 'exam' ? m.paidExam || 0 : m.paidSheet || 0;
-  return Math.max(0, exp - paid);
-};
-const compExpected = (m: LedgerMonth, c: FeeComponentKey): number => {
-  if (c === 'tuition') return m.tuition === undefined ? compRem(m, 'tuition') : m.tuition || 0;
-  if (c === 'exam') return m.exam || 0;
-  return m.sheet || 0;
-};
-const compPct = (m: LedgerMonth, c: FeeComponentKey): number => (m.discountPct ? m.discountPct[c] || 0 : 0);
-// "YYYY-MM" + n months.
-const addMonth = (ym: string, n: number): string => {
-  const p = ym.split('-').map(Number);
-  const d = new Date(p[0] || 2000, (p[1] || 1) - 1 + n, 1);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-};
+// ---- Fee components ----
+// The helpers live in @/lib/feeComponents (shared with the separate
+// payment page /student/pay) so both derive amounts from the same rules.
 
 // Student dashboard — the logged-in student sees ONLY their own data:
 // profile, fee & dues (12-month ledger), payment history, their class's
 // routine, notices, online fee payment (bKash/Nagad send-money + TrxID,
 // approved by the admin), and their own photo/mobile/password.
-// ডাউনলোড ও রেজাল্ট are placeholders for now ("শীঘ্রই আসছে") — their
-// content will be added later; no fake data is shown.
+// ডাউনলোড is a placeholder for now ("শীঘ্রই আসছে") — its content
+// will be added later; no fake data is shown. রেজাল্ট is live
+// (Phase 4, 2026-12-09): own published results + report-card print.
 export default function StudentDashboardPage() {
   const router = useRouter();
   const { t } = useLang();
@@ -64,12 +39,8 @@ export default function StudentDashboardPage() {
   // selects the whole month's unpaid components; the chips inside select
   // parts. Only selected components are totalled and paid.
   const [selected, setSelected] = useState<Record<string, FeeComponentKey[]>>({});
-  const [payFormOpen, setPayFormOpen] = useState(false);
-  const [payMethod, setPayMethod] = useState('বিকাশ');
-  const [payTrx, setPayTrx] = useState('');
-  const [payBusy, setPayBusy] = useState(false);
-  const [payErr, setPayErr] = useState('');
-  const [copiedNum, setCopiedNum] = useState(false);
+  // The pay form itself lives on its own page (/student/pay, 2026-12-09)
+  // — this page keeps only the selection; the button below navigates there.
 
   // Profile edit (photo + guardian mobile).
   const [photo, setPhoto] = useState('');
@@ -86,9 +57,8 @@ export default function StudentDashboardPage() {
   // section closes it, tapping নোটিশ again closes it (profile-only).
   const [menuOpen, setMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>('notices');
-  // "আমার তথ্য" panel — collapsed by default (first 3 groups), "আরও দেখুন"
-  // expands to all 6 groups (2026-12-08, approved mockup v3).
-  const [infoExpanded, setInfoExpanded] = useState(false);
+  // "আমার তথ্য" panel — all 5 groups shown at once (2026-12-09, user:
+  // only the important fields; no "আরও দেখুন" collapse any more).
   // Notices "আরও দেখুন" — collapsed by default (latest 4 only).
   const [noticesExpanded, setNoticesExpanded] = useState(false);
   // Study sheets (2026-12-08): own class's sheets, loaded lazily on
@@ -99,6 +69,36 @@ export default function StudentDashboardPage() {
   const [sheets, setSheets] = useState<StudySheet[]>([]);
   const [sheetsLoaded, setSheetsLoaded] = useState(false);
   const [sheetsErr, setSheetsErr] = useState('');
+  // Attendance (Phase 4, 2026-12-09): own attendance, loaded lazily
+  // the first time the section opens; the month picker reloads. A
+  // failed load is retried on the next open (same pattern as sheets).
+  // Preview limit: the preview frontend proxies /api/* to the
+  // PRODUCTION backend, which has no attendance endpoint until main
+  // deploys — so on preview this shows the plain API error. Expected,
+  // not a bug.
+  const [attMonth, setAttMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [attData, setAttData] = useState<StudentAttendanceData | null>(null);
+  const [attLoading, setAttLoading] = useState(false);
+  const [attErr, setAttErr] = useState('');
+  const attLoadedMonthRef = useRef('');
+  // Results (Phase 4, 2026-12-09): own published results, loaded
+  // FRESH every time the section opens — fully auto-dynamic: the exam
+  // list, exam names, subjects and marks all come from
+  // GET /api/student/results at open time, so any exam the admin
+  // creates/publishes appears automatically with no code change and
+  // no deploy. A failed load is retried on the next open.
+  const [resultsData, setResultsData] = useState<StudentResultsData | null>(null);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsErr, setResultsErr] = useState('');
+  const [expandedResultId, setExpandedResultId] = useState<number | null>(null);
+  // Report-card print view: the one exam being printed/previewed.
+  const [printExam, setPrintExam] = useState<StudentResult | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState('');
+  const reportCardRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   // 2026-12-08 (user): only 4 items in the ☰ menu. ফি, রুটিন, শীট,
   // ক্লাস চ্যাট and পেমেন্টের ইতিহাস are hidden from the menu — their
@@ -111,6 +111,7 @@ export default function StudentDashboardPage() {
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
     { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
     { key: 'result', label: 'রেজাল্ট', id: 'student-result' },
+    { key: 'attendance', label: 'হাজিরা', id: 'student-attendance' },
     { key: 'settings', label: 'সেটিং', id: 'student-settings' },
   ];
   const revealSection = (key: string, id: string) => {
@@ -213,6 +214,40 @@ export default function StudentDashboardPage() {
     });
   }, [load]);
 
+  // Payment-page round trip (2026-12-09): coming back from /student/pay
+  // re-opens the pay section, and the selection saved before navigating
+  // is restored (components with nothing left to pay are dropped; the
+  // payment page itself does the full pending validation).
+  const payRestoredRef = useRef(false);
+  useEffect(() => {
+    if (!data || payRestoredRef.current) return;
+    payRestoredRef.current = true;
+    let reopen = false;
+    try {
+      if (sessionStorage.getItem(PAY_RETURN_KEY) === '1') {
+        sessionStorage.removeItem(PAY_RETURN_KEY);
+        reopen = true;
+      }
+    } catch {
+      // Storage unavailable — the dashboard simply opens as usual.
+    }
+    const saved = readPaySelection();
+    if (saved) {
+      const kept: Record<string, FeeComponentKey[]> = {};
+      saved.months.forEach((ym) => {
+        const m = (data.ledger.months || []).find((x) => x.month === ym);
+        if (!m) return;
+        const list = (saved.components[ym] || []).filter((c) => compRem(m, c) > 0);
+        if (list.length > 0) kept[ym] = list;
+      });
+      if (Object.keys(kept).length > 0) setSelected(kept);
+    }
+    if (reopen) {
+      setOpenSection('pay');
+      setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    }
+  }, [data]);
+
   // Class-chat unread count for the bell — refresh every 30s while the
   // tab is visible (the chat page itself clears the count on open).
   useEffect(() => {
@@ -248,6 +283,48 @@ export default function StudentDashboardPage() {
     };
   }, [openSection, sheetsLoaded]);
 
+  // Attendance — load on first open, and again whenever the picked
+  // month changes while the section is open. The ref records the last
+  // month that loaded OK, so reopening the same month does not refetch.
+  useEffect(() => {
+    if (openSection !== 'attendance' || attLoadedMonthRef.current === attMonth) return;
+    let alive = true;
+    setAttLoading(true);
+    setAttErr('');
+    api.studentAttendance(attMonth).then((r) => {
+      if (!alive) return;
+      setAttLoading(false);
+      if (r.ok) {
+        setAttData(r.data);
+        attLoadedMonthRef.current = attMonth;
+      } else {
+        setAttErr(r.error);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openSection, attMonth]);
+
+  // Results — load fresh on EVERY open of the section, so an exam the
+  // admin just published appears without reloading the whole page.
+  // Nothing about the exams is cached or hardcoded anywhere here.
+  useEffect(() => {
+    if (openSection !== 'result') return;
+    let alive = true;
+    setResultsLoading(true);
+    setResultsErr('');
+    api.studentResults().then((r) => {
+      if (!alive) return;
+      setResultsLoading(false);
+      if (r.ok) setResultsData(r.data);
+      else setResultsErr(r.error);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openSection]);
+
   // Logout (2026-12-08, user instruction with circled screenshot): a
   // লগআউট button at the top-right of the dashboard band. Clears the
   // student session (server deletes the session row + clears the
@@ -272,6 +349,58 @@ export default function StudentDashboardPage() {
 
   const student: Student = data.student;
   const ledger: LedgerData = data.ledger;
+  // Attendance labels (Phase 4): the API sends lowercase English
+  // status and markedVia — the UI renders Bengali.
+  const attStatusBn = (s: string) => (s === 'present' ? 'উপস্থিত' : s === 'late' ? 'দেরি' : s === 'absent' ? 'অনুপস্থিত' : s);
+  const attStatusColor = (s: string) => (s === 'present' ? '#087868' : s === 'late' ? '#8a6d00' : s === 'absent' ? '#b3261e' : '#44546a');
+  const attViaBn = (v: string) => (v === 'rfid' ? 'কার্ড' : v === 'manual' ? 'ম্যানুয়াল' : v);
+  // Result exam-type labels (Phase 4): the API sends lowercase
+  // English type — the UI renders Bengali. No exam names, subjects
+  // or marks are hardcoded anywhere; all of it comes from the API.
+  const resultTypeBn = (type: string) =>
+    type === 'weekly' ? 'সাপ্তাহিক পরীক্ষা' : type === 'monthly' ? 'মাসিক পরীক্ষা' : type === 'model' ? 'মডেল টেস্ট' : type;
+
+  // Report card — open the print view for one exam (its own data,
+  // already loaded from the list; no extra fetch needed). The card
+  // renders below in .print-area, so window.print() prints only it
+  // (same pattern as the receipt page).
+  const openReportCard = (exam: StudentResult) => {
+    setPrintExam(exam);
+    setPdfErr('');
+    setTimeout(() => document.getElementById('student-report-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+
+  // Report-card PDF download — same html2canvas + jsPDF pattern as
+  // the receipt page (dynamically imported, A4 portrait here instead
+  // of A5 landscape). The browser's own text rendering keeps Bengali
+  // conjuncts correct; no server PDF engine is needed.
+  const downloadReportPdf = async () => {
+    const el = reportCardRef.current?.querySelector('.result-report-card') as HTMLElement | null;
+    if (!el || !printExam) return;
+    setPdfBusy(true);
+    setPdfErr('');
+    try {
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH <= pageH) {
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, imgH);
+      } else {
+        const h = pageH;
+        const w = (canvas.width * h) / canvas.height;
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageW - w) / 2, 0, w, h);
+      }
+      pdf.save(`ReportCard-${printExam.id}.pdf`);
+    } catch {
+      setPdfErr(t('PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।'));
+    }
+    setPdfBusy(false);
+  };
   // (month, component) pairs already covered by a pending online payment
   // — those components can never be selected again until the request is
   // approved or rejected. A pending request without a stored selection
@@ -354,21 +483,42 @@ export default function StudentDashboardPage() {
       if (r.date && (!b.date || r.date < b.date)) b.date = r.date;
     });
   });
-  // Older backends send no per-month receipts — fall back to the old
-  // per-month tuition join (one block per paid month).
+  // Older backends send no per-month receipts — build the same per-payment
+  // blocks from the raw payment rows instead (grouped by receipt number,
+  // with the component split per month). The old per-month tuition join
+  // merged a later payment into its month and dropped exam/sheet amounts.
   if (blocksByReceipt.size === 0) {
-    (ledger.months || [])
-      .filter((m) => m.status === 'paid')
-      .forEach((m) => {
-        const pay = (data.payments || [])
-          .filter((p) => p.month === m.month && (p.head === 'Tuition Fee' || p.head === 'বেতন') && p.status !== 'বাতিল')
-          .sort((a, b) => b.row - a.row)[0];
-        if (!pay) return;
-        blocksByReceipt.set(pay.receiptNo, {
-          receiptNo: pay.receiptNo, date: pay.date || '', total: m.paid,
-          entries: [{ month: m.month, labelBn: m.labelBn, tuition: m.paid, exam: 0, sheet: 0, total: m.paid, full: true }],
-        });
+    (data.payments || [])
+      .filter((p) => p.status !== 'বাতিল' && !p.void)
+      .forEach((p) => {
+        const m = monthOf(p.month);
+        if (!m) return;
+        const c = p.head === 'Tuition Fee' || p.head === 'বেতন' ? 'tuition'
+          : p.head === 'পরীক্ষার ফি' ? 'exam'
+          : p.head === 'শীট ফি' ? 'sheet' : null;
+        if (!c) return;
+        let b = blocksByReceipt.get(p.receiptNo);
+        if (!b) {
+          b = { receiptNo: p.receiptNo, date: p.date || '', entries: [], total: 0 };
+          blocksByReceipt.set(p.receiptNo, b);
+        }
+        let e = b.entries.find((x) => x.month === p.month);
+        if (!e) {
+          e = { month: m.month, labelBn: m.labelBn, tuition: 0, exam: 0, sheet: 0, total: 0, full: false };
+          b.entries.push(e);
+        }
+        e[c] += p.amount;
+        e.total += p.amount;
+        b.total += p.amount;
+        if (p.date && (!b.date || p.date < b.date)) b.date = p.date;
       });
+    blocksByReceipt.forEach((b) => {
+      b.entries.forEach((e) => {
+        const m = monthOf(e.month);
+        const expected = m ? compExpected(m, 'tuition') + compExpected(m, 'exam') + compExpected(m, 'sheet') : 0;
+        e.full = expected > 0 && e.total >= expected;
+      });
+    });
   }
   const paidBlocks = [...blocksByReceipt.values()]
     .map((b) => ({ ...b, entries: [...b.entries].sort((x, y) => x.month.localeCompare(y.month)) }))
@@ -439,60 +589,27 @@ export default function StudentDashboardPage() {
     months: (ledger.months || []).map((m) => (m.status === 'upcoming' ? { ...m, hasCollect: false } : m)),
   };
 
-  // Copy the office bKash/Nagad number (shown in the how-to-pay steps).
-  const copyPayNumber = async () => {
-    try {
-      await navigator.clipboard.writeText('01776997688');
-      setCopiedNum(true);
-      setTimeout(() => setCopiedNum(false), 2000);
-    } catch {
-      setCopiedNum(false);
-    }
+  // Pay flow (2026-12-09): the pay form lives on its own page
+  // (/student/pay, approved mockup design 2). The selection is saved
+  // to sessionStorage and the student is navigated there; the payment
+  // page re-validates it against a fresh ledger before submitting
+  // through the same endpoint as the old inline form.
+  const goToPayPage = (sel: Record<string, FeeComponentKey[]>) => {
+    const months = Object.keys(sel).filter((ym) => (sel[ym] || []).length > 0).sort();
+    if (months.length === 0) return;
+    savePaySelection({ months, components: sel });
+    setMsg('');
+    router.push('/student/pay');
   };
 
   const openPay = (month: string) => {
     // Pre-select the whole month's unpaid components (the month tick),
-    // then reveal the pay form (one section at a time) and scroll to it.
+    // then go straight to the payment page with that month selected.
     const m = monthOf(month);
-    if (m) setSelected((prev) => ({ ...prev, [month]: selectableComps(m) }));
-    setPayFormOpen(true);
-    setPayTrx('');
-    setPayErr('');
-    setMsg('');
-    setOpenSection('pay');
-    setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-  };
-
-  const submitPay = async () => {
-    if (!selectedMonths.length || selectedTotal <= 0) return;
-    if (!payTrx.trim()) {
-      setPayErr(t('ট্রানজেকশন আইডি (TrxID) দিন।'));
-      return;
-    }
-    setPayBusy(true);
-    setPayErr('');
-    const components: Record<string, FeeComponentKey[]> = {};
-    selectedMonths.forEach((ym) => {
-      components[ym] = selected[ym] || [];
-    });
-    const r = await api.studentPay({
-      month: selectedMonths[0],
-      months: selectedMonths,
-      components,
-      amount: selectedTotal,
-      method: payMethod,
-      trxId: payTrx.trim(),
-    });
-    setPayBusy(false);
-    if (!r.ok) {
-      setPayErr(r.error);
-      return;
-    }
-    setMsg(t('পেমেন্ট জমা হয়েছে — অ্যাডমিন অনুমোদন করলে নির্বাচিত ফি পরিশোধিত দেখাবে।'));
-    setSelected({});
-    setPayFormOpen(false);
-    setPayTrx('');
-    load();
+    if (!m) return;
+    const next = { ...selected, [month]: selectableComps(m) };
+    setSelected(next);
+    goToPayPage(next);
   };
 
   const pickPhoto = (file: File | undefined) => {
@@ -588,8 +705,9 @@ export default function StudentDashboardPage() {
   const statusBn = (s: string) =>
     s === 'PENDING' ? t('অপেক্ষমাণ') : s === 'APPROVED' ? t('অনুমোদিত') : s === 'REJECTED' ? t('বাতিল') : s;
 
-  // "আমার তথ্য" — admission-form fields, read-only (2026-12-08, approved
-  // mockup v3). All fields come from studentOut(); empty values show '—'
+  // "আমার তথ্য" — important admission-form fields only, read-only
+  // (2026-12-09, user-approved keep-list: 5 groups, 16 rows).
+  // All fields come from studentOut(); empty values show '—'
   // (students admitted before the admission form have blanks).
   const infoVal = (v: string | number | null | undefined): string => {
     const s = v === null || v === undefined ? '' : String(v).trim();
@@ -600,9 +718,7 @@ export default function StudentDashboardPage() {
       title: t('শিক্ষার্থী'),
       rows: [
         { label: t('নাম'), value: infoVal(student.name) },
-        { label: t('নাম (English)'), value: infoVal(student.nameEn) },
         { label: t('জন্ম তারিখ'), value: student.dob ? fmtDateBn(student.dob) : '—' },
-        { label: t('জাতীয়তা'), value: infoVal(student.nationality) },
         { label: t('ধর্ম'), value: infoVal(student.religion) },
       ],
     },
@@ -619,26 +735,14 @@ export default function StudentDashboardPage() {
         { label: t('অভিভাবকের নাম'), value: infoVal(student.guardianName) },
         { label: t('সম্পর্ক'), value: infoVal(student.guardianRelation) },
         { label: t('মোবাইল (অভিভাবক)'), value: infoVal(student.mobile) },
-        { label: t('মোবাইল ২'), value: infoVal(student.mobile2) },
-        { label: t('মোবাইল ৩'), value: infoVal(student.mobile3) },
       ],
     },
     {
       title: t('স্থায়ী ঠিকানা'),
       rows: [
         { label: t('গ্রাম'), value: infoVal(student.permVillage) },
-        { label: t('ডাকঘর'), value: infoVal(student.permPostOffice) },
         { label: t('উপজেলা'), value: infoVal(student.permUpazila) },
         { label: t('জেলা'), value: infoVal(student.permDistrict) },
-      ],
-    },
-    {
-      title: t('বর্তমান ঠিকানা'),
-      rows: [
-        { label: t('গ্রাম'), value: infoVal(student.curVillage) },
-        { label: t('ডাকঘর'), value: infoVal(student.curPostOffice) },
-        { label: t('উপজেলা'), value: infoVal(student.curUpazila) },
-        { label: t('জেলা'), value: infoVal(student.curDistrict) },
       ],
     },
     {
@@ -646,17 +750,10 @@ export default function StudentDashboardPage() {
       rows: [
         { label: t('শ্রেণি'), value: infoVal(classBn(student.className)) },
         { label: t('বিভাগ'), value: divisionBn || infoVal(student.division) },
-        { label: t('প্রতিষ্ঠান'), value: infoVal(student.institution) },
-        { label: t('প্রোগ্রাম'), value: infoVal(student.program) },
-        { label: t('পূর্বের প্রতিষ্ঠান'), value: infoVal(student.prevInstitution) },
-        { label: t('পূর্বের শ্রেণি'), value: infoVal(student.prevClass) },
         { label: t('ভর্তির তারিখ'), value: student.admissionDate ? fmtDateBn(student.admissionDate) : '—' },
-        { label: t('মাসিক ফি'), value: `৳${toBn(student.monthlyFee)}` },
       ],
     },
   ];
-  // Collapsed by default: first 3 groups (12 rows); "আরও দেখুন" shows all 6.
-  const infoVisibleGroups = infoExpanded ? infoGroups : infoGroups.slice(0, 3);
 
   // Notices come oldest-first from the API (homepage board order) — the
   // dashboard shows the LATEST 4 first; "আরও দেখুন" reveals older ones.
@@ -861,15 +958,15 @@ export default function StudentDashboardPage() {
         </p>
       )}
 
-      {/* "আমার তথ্য" — admission-form info, read-only (2026-12-08,
-          approved mockup v3). Collapsed by default (first 3 groups);
-          "আরও দেখুন" expands to all 6 groups, "কম দেখুন" collapses. */}
+      {/* "আমার তথ্য" — important admission-form info only, read-only
+          (2026-12-09, user-approved keep-list). All 5 groups shown at
+          once; no collapse. Design 8 gradient group bars. */}
       {openSection === 'info' && (
-      <section className="panel" id="student-my-info">
+      <section className="panel student-my-info-v8" id="student-my-info">
         <h2>{t('আমার তথ্য')}</h2>
         <p className="muted student-info-sub">{t('ভর্তির ফর্মে দেওয়া তথ্য')}</p>
-        <div className={infoExpanded ? '' : 'student-info-collapsed'}>
-          {infoVisibleGroups.map((g) => (
+        <div>
+          {infoGroups.map((g) => (
             <div key={g.title} className="student-info-group">
               <h3>{g.title}</h3>
               {g.rows.map((r) => (
@@ -882,12 +979,6 @@ export default function StudentDashboardPage() {
           ))}
         </div>
       </section>)}
-      {openSection === 'info' && (
-        <button type="button" className="student-info-more" onClick={() => setInfoExpanded((v) => !v)}>
-          {infoExpanded ? t('কম দেখুন') : t('আরও দেখুন')}
-          <span aria-hidden="true">{infoExpanded ? '∧' : '∨'}</span>
-        </button>
-      )}
 
       {/* Photo & mobile edit — its own panel below the profile box.
           Hidden until opened from the ☰ menu (2026-12-08). */}
@@ -1027,69 +1118,13 @@ export default function StudentDashboardPage() {
                 <div className="student-combined-total">
                   {t('মোট')} ৳{toBn(selectedTotal)}
                 </div>
-                <button type="button" className="student-combined-btn" onClick={() => setPayFormOpen((v) => !v)}>
+                <button type="button" className="student-combined-btn" onClick={() => goToPayPage(selected)}>
                   {t('নির্বাচিত ফি পেমেন্ট করুন')}
                 </button>
               </div>
             )}
-            {selectedCount > 0 && payFormOpen && (
-              <>
-                <h3 className="student-due-h">{t('কিভাবে ফি দেবেন')}</h3>
-                <div className="student-howto">
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">১.</b>
-                    <span>{t('বিকাশ বা নগদ অ্যাপ খুলে Send Money-তে যান')}</span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">২.</b>
-                    <span>
-                      <a href="tel:01776997688">০১৭৭৬-৯৯৭৬৮৮</a>
-                      <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
-                        {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
-                      </button>
-                      <br />
-                      {t('নম্বরে টাকা পাঠান')}
-                    </span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">৩.</b>
-                    <span>{t('নিচে মাধ্যম ও ট্রানজেকশন আইডি দিন')}</span>
-                  </div>
-                  <div className="student-howto-step">
-                    <b className="student-howto-num">৪.</b>
-                    <span>{t('অ্যাডমিন যাচাই করে অনুমোদন করবেন')}</span>
-                  </div>
-                  <p className="student-howto-note">
-                    {t('একসাথে একাধিক মাসের ফি দেওয়া যাবে — বেছে নেওয়া ফিগুলোর মোট টাকা একবারে পাঠান।')}
-                  </p>
-                </div>
-                <div>
-                  <p>
-                    {t('নির্বাচিত:')} <b>{selectedMonths.map((ym) => monthLabelBn(ym)).join(', ')}</b> — {t('মোট')}{' '}
-                    <b>৳{toBn(selectedTotal)}</b>
-                  </p>
-                  <div>
-                    <label>{t('মাধ্যম')}</label>
-                    <div>
-                      <label style={{ marginRight: 16 }}>
-                        <input type="radio" checked={payMethod === 'বিকাশ'} onChange={() => setPayMethod('বিকাশ')} /> {t('বিকাশ')}
-                      </label>
-                      <label>
-                        <input type="radio" checked={payMethod === 'নগদ'} onChange={() => setPayMethod('নগদ')} /> {t('নগদ')}
-                      </label>
-                    </div>
-                  </div>
-                  <div>
-                    <label>{t('ট্রানজেকশন আইডি (TrxID)')}</label>
-                    <input value={payTrx} onChange={(e) => setPayTrx(e.target.value)} placeholder="TrxID" />
-                  </div>
-                  {payErr && <div className="err">{payErr}</div>}
-                  <button className="btn" disabled={payBusy} onClick={submitPay}>
-                    {payBusy ? t('জমা হচ্ছে…') : t('পেমেন্ট জমা দিন')}
-                  </button>
-                </div>
-              </>
-            )}
+            {/* The pay form now lives on its own page (/student/pay) —
+                the button above navigates there with this selection. */}
           </>
         )}
         {payable.length === 0 && ledger.totalDue === 0 && (
@@ -1102,7 +1137,7 @@ export default function StudentDashboardPage() {
         )}
         {paidBlocks.length > 0 && (
           <>
-            <h3 className="student-due-h">{t('পরিশোধিত মাসগুলো')}</h3>
+            <h3 className="student-due-h">{t('পরিশোধিত পেমেন্ট')}</h3>
             <div className="student-paid-months">
               {paidBlocks.map((b) => {
                 const pill = blockPill(b);
@@ -1111,6 +1146,11 @@ export default function StudentDashboardPage() {
                     <div className="student-paid-block-head">
                       <div style={{ minWidth: 0 }}>
                         <b>{blockTitle(b)}</b>
+                        {b.date && (
+                          <span style={{ marginLeft: 8, color: '#64748b', fontWeight: 400, whiteSpace: 'nowrap' }}>
+                            • {fmtDateBn(b.date)}
+                          </span>
+                        )}
                         {pill && (
                           <span className="student-due-picked" style={{ marginLeft: 8 }}>
                             {pill}
@@ -1159,7 +1199,7 @@ export default function StudentDashboardPage() {
             </div>
             {hasMultiMonthBlock && (
               <p className="student-paid-note" style={{ background: '#eef8f4', borderColor: '#bfe6cf', color: '#1f2937' }}>
-                {t('৩ মাসের একটাই রশিদ — যেকোনো মাসের পাশে নয়, পুরো ব্লকের একটাই রশিদ বোতাম।')}
+                {t('এক পেমেন্টের একটাই রশিদ — যেকোনো মাসের পাশে নয়, পুরো ব্লকের একটাই রশিদ বোতাম।')}
               </p>
             )}
           </>
@@ -1326,11 +1366,224 @@ export default function StudentDashboardPage() {
         </button>
       )}
 
-      {/* Result — placeholder (content later) */}
+      {/* Result — own published results (Phase 4, 2026-12-09):
+          fully auto-dynamic from GET /api/student/results — the exam
+          list, exam names, subjects and marks are never hardcoded.
+          Marks only, no GPA / grades / positions anywhere. Tapping an
+          exam expands its subject-wise marks; each exam has a প্রিন্ট
+          button that opens its report card below. */}
       {openSection === 'result' && (
       <section className="panel" id="student-result">
         <h2>{t('রেজাল্ট')}</h2>
-        <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
+        <p className="muted student-info-sub">{t('প্রকাশিত পরীক্ষার ফলাফল')}</p>
+        {resultsErr ? (
+          <p className="err">{resultsErr}</p>
+        ) : resultsLoading && !resultsData ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : resultsData ? (
+          resultsData.results.length === 0 ? (
+            <EmptyState kind="generic">{t('এখনো কোনো ফলাফল প্রকাশ হয়নি।')}</EmptyState>
+          ) : (
+            <div>
+              {resultsData.results.map((exam) => {
+                const expanded = expandedResultId === exam.id;
+                return (
+                  <div key={exam.id} style={{ border: '1px solid #d7dee8', borderRadius: 12, marginBottom: 10, overflow: 'hidden', minWidth: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedResultId(expanded ? null : exam.id)}
+                      aria-expanded={expanded}
+                      style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, padding: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', fontFamily: 'inherit', minWidth: 0 }}
+                    >
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontWeight: 800, fontSize: 15, overflowWrap: 'anywhere' }}>{exam.name || resultTypeBn(exam.type)}</span>
+                        <span className="muted" style={{ display: 'block', fontSize: 13, marginTop: 2, overflowWrap: 'anywhere' }}>
+                          {resultTypeBn(exam.type)}
+                          {exam.label ? ` • ${exam.label}` : ''}
+                          {exam.examDate ? ` • ${fmtDateBn(exam.examDate)}` : ''}
+                        </span>
+                      </span>
+                      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flexShrink: 0 }}>
+                        <b style={{ whiteSpace: 'nowrap' }}>{toBn(exam.totalObtained)} / {toBn(exam.totalFull)}</b>
+                        <span aria-hidden="true" style={{ fontSize: 13 }}>{expanded ? '∧' : '∨'}</span>
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div style={{ borderTop: '1px solid #d7dee8', padding: '10px 12px 12px', minWidth: 0 }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
+                          <thead>
+                            <tr>
+                              <th style={{ textAlign: 'left', padding: '6px 4px', borderBottom: '1px solid #d7dee8' }}>{t('বিষয়')}</th>
+                              <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #d7dee8', width: 74 }}>{t('প্রাপ্ত নম্বর')}</th>
+                              <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #d7dee8', width: 64 }}>{t('পূর্ণমান')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {exam.subjects.map((s) => (
+                              <tr key={s.subject}>
+                                <td style={{ padding: '6px 4px', borderBottom: '1px solid #eef1f5', overflowWrap: 'anywhere' }}>{s.subject}</td>
+                                <td style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #eef1f5', whiteSpace: 'nowrap' }}>{s.marks === null ? '—' : toBn(s.marks)}</td>
+                                <td style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #eef1f5', whiteSpace: 'nowrap' }}>{toBn(s.fullMarks)}</td>
+                              </tr>
+                            ))}
+                            <tr>
+                              <td style={{ padding: '8px 4px 2px', fontWeight: 800 }}>{t('মোট')}</td>
+                              <td style={{ textAlign: 'right', padding: '8px 4px 2px', fontWeight: 800, whiteSpace: 'nowrap' }}>{toBn(exam.totalObtained)}</td>
+                              <td style={{ textAlign: 'right', padding: '8px 4px 2px', fontWeight: 800, whiteSpace: 'nowrap' }}>{toBn(exam.totalFull)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                          <button type="button" className="btn small" onClick={() => openReportCard(exam)}>
+                            {t('প্রিন্ট')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : null}
+
+        {/* Report card — print view for one exam. BLACK-AND-WHITE
+            SAFE (standing print rule): black line art + gray fills
+            only, no information carried by color alone. The
+            .print-area class makes window.print() print only this
+            card (globals.css print rules, same as the receipt). */}
+        {printExam && (
+          <div id="student-report-card" style={{ marginTop: 16 }}>
+            <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <button type="button" className="btn small" onClick={() => window.print()}>
+                {t('প্রিন্ট')}
+              </button>
+              <button type="button" className="btn small secondary" onClick={downloadReportPdf} disabled={pdfBusy}>
+                {pdfBusy ? t('ডাউনলোড হচ্ছে…') : t('PDF ডাউনলোড')}
+              </button>
+              <button type="button" className="btn small secondary" onClick={() => setPrintExam(null)}>
+                {t('বন্ধ করুন')}
+              </button>
+            </div>
+            {pdfErr && <div className="err no-print">{pdfErr}</div>}
+            <div ref={reportCardRef}>
+              <div className="print-area result-report-card" style={{ background: '#fff', color: '#000', border: '1px solid #000', borderRadius: 8, padding: 16, maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}>
+                <div style={{ textAlign: 'center', borderBottom: '2px solid #000', paddingBottom: 10, marginBottom: 12 }}>
+                  <div style={{ fontSize: 20, fontWeight: 800 }}>অনুসন্ধানী শিক্ষালয় পাবনা</div>
+                  <div style={{ fontSize: 13, marginTop: 2 }}>শিবপুর বাজার, আটঘরিয়া, পাবনা</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8 }}>রিপোর্ট কার্ড</div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', fontSize: 14, marginBottom: 12 }}>
+                  <span><b>নাম:</b> {student.name}</span>
+                  <span><b>শ্রেণি:</b> {classBn(student.className)}</span>
+                  <span><b>রোল:</b> {toBn(student.roll)}</span>
+                  {student.uniqueId ? <span><b>আইডি:</b> {student.uniqueId}</span> : null}
+                </div>
+                <div style={{ fontSize: 14, marginBottom: 10, overflowWrap: 'anywhere' }}>
+                  <b>{printExam.name || resultTypeBn(printExam.type)}</b>
+                  {printExam.label ? ` — ${printExam.label}` : ''}
+                  {printExam.examDate ? ` (${fmtDateBn(printExam.examDate)})` : ''}
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ textAlign: 'left', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8' }}>বিষয়</th>
+                      <th style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8', width: 90 }}>প্রাপ্ত নম্বর</th>
+                      <th style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8', width: 80 }}>পূর্ণমান</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {printExam.subjects.map((s) => (
+                      <tr key={s.subject}>
+                        <td style={{ padding: '7px 8px', border: '1px solid #000', overflowWrap: 'anywhere' }}>{s.subject}</td>
+                        <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', whiteSpace: 'nowrap' }}>{s.marks === null ? '—' : toBn(s.marks)}</td>
+                        <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', whiteSpace: 'nowrap' }}>{toBn(s.fullMarks)}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td style={{ padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8' }}>মোট</td>
+                      <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8', whiteSpace: 'nowrap' }}>{toBn(printExam.totalObtained)}</td>
+                      <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8', whiteSpace: 'nowrap' }}>{toBn(printExam.totalFull)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', marginTop: 36, fontSize: 13 }}>
+                  <span>____________________<br />শিক্ষকের স্বাক্ষর</span>
+                  <span style={{ textAlign: 'right' }}>____________________<br />প্রধান শিক্ষকের স্বাক্ষর</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>)}
+
+      {/* Attendance — own attendance (Phase 4, 2026-12-09): month
+          picker + summary + day-by-day list. Summary boxes and day
+          rows wrap inside the phone width (flex-wrap, min-width: 0)
+          — no horizontal overflow at 360px. */}
+      {openSection === 'attendance' && (
+      <section className="panel" id="student-attendance">
+        <h2>{t('হাজিরা')}</h2>
+        <p className="muted student-info-sub">{t('নিজের মাসের হাজিরা')}</p>
+        <div>
+          <label>{t('মাস')}</label>
+          <input
+            type="month"
+            value={attMonth}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setAttMonth(e.target.value);
+              setAttData(null);
+            }}
+          />
+        </div>
+        {attErr ? (
+          <p className="err">{attErr}</p>
+        ) : attLoading && !attData ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : attData ? (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
+              {[
+                { label: 'উপস্থিত', value: toBn(attData.summary.present) },
+                { label: 'অনুপস্থিত', value: toBn(attData.summary.absent) },
+                { label: 'দেরি', value: toBn(attData.summary.late) },
+                { label: 'মোট দিন', value: toBn(attData.summary.total) },
+                { label: 'উপস্থিতির হার', value: toBn(attData.summary.percent) + '%' },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  style={{ flex: '1 1 30%', minWidth: 0, boxSizing: 'border-box', background: '#eef7f4', borderRadius: 12, padding: '10px 6px', textAlign: 'center', overflowWrap: 'anywhere' }}
+                >
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#0b3d5c' }}>{s.value}</div>
+                  <div className="muted" style={{ fontSize: 13 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+            {attData.days.length === 0 ? (
+              <p className="muted">{t('এই মাসে এখনো কোনো হাজিরা নেই।')}</p>
+            ) : (
+              <div>
+                {attData.days.map((d) => (
+                  <div key={d.date} className="student-info-row" style={{ flexWrap: 'wrap' }}>
+                    <span className="student-info-label">{fmtDateBn(d.date)}</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
+                      {d.time ? <span className="muted">{d.time}</span> : null}
+                      {d.markedVia ? (
+                        <span
+                          style={{ fontSize: 12, fontWeight: 700, color: '#087868', background: '#eef7f4', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}
+                        >
+                          {attViaBn(d.markedVia)}
+                        </span>
+                      ) : null}
+                      <b style={{ color: attStatusColor(d.status), whiteSpace: 'nowrap' }}>{attStatusBn(d.status)}</b>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : null}
       </section>)}
 
       {/* Change password */}

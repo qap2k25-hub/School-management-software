@@ -80,14 +80,17 @@ function ThemeToggle() {
 
 // Sidebar order (division switcher, 2026-12-04): the division switcher sits
 // above the menu; the menu itself is flat — Dashboard, the division-scoped
-// pages, then the shared items — except for two expandable groups: 'ফি সেটআপ'
-// (all fee pages, after ভর্তির আবেদন) and Homepage Customize (after Reports).
-type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' | 'fees' };
+// pages, then the shared items — except for three expandable groups: 'ফি সেটআপ'
+// (all fee pages, after ভর্তির আবেদন), 'অ্যাটেনডেন্স ম্যানেজমেন্ট' (right after
+// ফি সেটআপ) and Homepage Customize (after Reports).
+type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' | 'fees' | 'attendance' | 'exams' };
 const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
   { type: 'link', href: '/students' },
   { type: 'link', href: '/admissions' },
   { type: 'group', key: 'fees' },
+  { type: 'group', key: 'attendance' },
+  { type: 'group', key: 'exams' },
   { type: 'link', href: '/chats' },
   { type: 'link', href: '/sheets' },
   { type: 'link', href: '/expenses' },
@@ -113,6 +116,26 @@ const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'বকেয়া তালিকা', href: '/dues', icon: '/dues' },
   { label: 'পেমেন্টের ইতিহাস', href: '/payments', icon: '/payments' },
   { label: 'ছাত্র পেমেন্ট', href: '/student-payments', icon: '/students' },
+];
+// 'অ্যাটেনডেন্স ম্যানেজমেন্ট' group (2026-12-09, Phase 2): same in-place
+// expand behaviour as the ফি সেটআপ group, right after it. Both ADMIN and
+// SUPER_ADMIN see it (the backend enforces the role on the endpoints).
+const ATTENDANCE_GROUP_HREFS = ['/attendance/teachers', '/attendance/settings', '/attendance/cards', '/attendance/view'];
+const ATTENDANCE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+  { label: 'শিক্ষক', href: '/attendance/teachers', icon: '/students' },
+  { label: 'হাজিরার নিয়ম', href: '/attendance/settings', icon: '/settings' },
+  { label: 'কার্ড', href: '/attendance/cards', icon: '/collect' },
+  { label: 'হাজিরা দেখা', href: '/attendance/view', icon: '/routine' },
+];
+// 'পরীক্ষা ব্যবস্থাপনা' group (2026-12-09, Result system Phase 2): same
+// in-place expand behaviour as the অ্যাটেনডেন্স group, right after it.
+// Both ADMIN and SUPER_ADMIN see it (the backend enforces the role on
+// the endpoints). Marks only — no GPA / grades / positions.
+const EXAM_GROUP_HREFS = ['/exams', '/exams/weekly', '/exams/marks'];
+const EXAM_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+  { label: 'পরীক্ষার তালিকা', href: '/exams', icon: '/routine' },
+  { label: 'সাপ্তাহিক পরীক্ষা চালু/বন্ধ', href: '/exams/weekly', icon: '/students' },
+  { label: 'নম্বর দেওয়া ও প্রকাশ', href: '/exams/marks', icon: '/collect' },
 ];
 // Pages scoped to the selected division (their hrefs carry ?division=<key>);
 // the rest are shared and link plainly.
@@ -147,6 +170,13 @@ const NAV_LABELS: Record<string, string> = {
   '/messages': 'মেসেজ',
   '/subjects': 'বিষয় ও শ্রেণি',
   '/reports': 'রিপোর্ট',
+  '/attendance/teachers': 'শিক্ষক',
+  '/attendance/settings': 'হাজিরার নিয়ম',
+  '/attendance/cards': 'কার্ড',
+  '/attendance/view': 'হাজিরা দেখা',
+  '/exams': 'পরীক্ষার তালিকা',
+  '/exams/weekly': 'সাপ্তাহিক পরীক্ষা চালু/বন্ধ',
+  '/exams/marks': 'নম্বর দেওয়া ও প্রকাশ',
   '/users': 'ব্যবহারকারী',
   '/settings': 'সেটিংস',
 };
@@ -166,7 +196,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // only that group (header + sub-items) shows; clicking its header closes
   // it and restores all menus. The ফি সেটআপ group shares the openGroup
   // state but expands in place without hiding the other menus.
-  const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | null>(null);
+  const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
   // Current division (each division is treated as a "branch"): picked in the
   // switcher above the menu, default 'coaching'. Synced from ?division= on
   // navigation (direct load / refresh / back-button included); the switcher
@@ -220,6 +250,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (feeActive) setOpenGroup('fees');
   }, [feeActive]);
+
+  // Same auto-open for the অ্যাটেনডেন্স ম্যানেজমেন্ট group on its sub-pages.
+  const attendanceActive = ATTENDANCE_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (attendanceActive) setOpenGroup('attendance');
+  }, [attendanceActive]);
+
+  // Same auto-open for the পরীক্ষা ব্যবস্থাপনা group on its sub-pages.
+  const examsActive = EXAM_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (examsActive) setOpenGroup('exams');
+  }, [examsActive]);
 
   // Read the current division from ?division= (no useSearchParams in the
   // Shell, so no Suspense boundary is needed). Runs on navigation and on
@@ -415,12 +457,83 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
+            const renderAttendanceGroup = () => {
+              const isOpen = openGroup === 'attendance';
+              return (
+                <div className="nav-group" key="attendance">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${attendanceActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'attendance')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/students']}
+                    </span>
+                    {t('অ্যাটেনডেন্স ম্যানেজমেন্ট')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {ATTENDANCE_GROUP_SUBS.map((s) => (
+                        <Link key={s.href} href={s.href} className={isActive(s.href) ? 'active' : ''}>
+                          <span className="nav-ic" aria-hidden="true">
+                            {NavIcons[s.icon]}
+                          </span>
+                          {t(s.label)}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            };
+            const renderExamsGroup = () => {
+              const isOpen = openGroup === 'exams';
+              return (
+                <div className="nav-group" key="exams">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${examsActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'exams')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/routine']}
+                    </span>
+                    {t('পরীক্ষা ব্যবস্থাপনা')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {EXAM_GROUP_SUBS.map((s) => (
+                        <Link key={s.href} href={s.href} className={isActive(s.href) ? 'active' : ''}>
+                          <span className="nav-ic" aria-hidden="true">
+                            {NavIcons[s.icon]}
+                          </span>
+                          {t(s.label)}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            };
             // When the Homepage Customize group is open, only it shows;
             // otherwise all main menus show with the groups collapsed.
             // The ফি সেটআপ group expands in place and never hides menus.
             if (openGroup === 'homepage') return renderHomepageGroup();
             return NAV_ENTRIES.filter(visibleEntry).map((e) => {
-              if (e.type === 'group') return e.key === 'fees' ? renderFeeGroup() : renderHomepageGroup();
+              if (e.type === 'group')
+                return e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
                 ? `${e.href}?division=${currentDivision}`
                 : e.href;

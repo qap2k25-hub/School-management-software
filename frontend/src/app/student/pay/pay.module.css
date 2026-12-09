@@ -1,0 +1,441 @@
+/* Student fee-payment page (2026-12-09, approved mockup design 2 —
+   step-by-step wizard). Mint page, narrow centred column, light enough
+   for cheap phones: no images, no animations beyond the copy chip.
+   Compact revision (2026-12-09): the whole page fits one phone screen
+   with no vertical scroll — back link and title share one header row,
+   tighter paddings/gaps and smaller type throughout. Nothing removed:
+   back link, summary, method, number, TrxID, submit and the wizard
+   steps are all still here.
+   Logos (2026-12-09): each method pill shows the real brand logo
+   beside its name — bKash (public/bkash-logo.svg, official Bangla
+   logo from Wikimedia Commons) and Nagad (inlined data URI in
+   lib/paymentLogos.ts, official header logo from nagad.com.bd). The
+   logo is 20 px tall, so the pill — and the page — stay the same
+   height; on the filled (selected) pill it renders white. */
+.wrap {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #e3f6ef;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+}
+
+.inner {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Back link + title share one compact header row. */
+.headRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.back {
+  flex: none;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: #087868;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: #0b3d5c;
+}
+
+.sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+/* Selected-fee summary card. */
+.summary {
+  background: #fff;
+  border-radius: 14px;
+  padding: 8px 12px;
+  margin-top: 10px;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.summaryHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.summaryHead b {
+  font-size: 15px;
+  color: #0b3d5c;
+}
+
+.summaryHead span {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.summaryRow b {
+  color: #0b3d5c;
+}
+
+.summaryRow .amt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summaryTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0b3d5c;
+}
+
+.summaryTotal .total {
+  font-size: 19px;
+  font-weight: 800;
+  color: #087868;
+  white-space: nowrap;
+}
+
+/* Three-step progress (মাধ্যম → পাঠান → জমা দিন). */
+.progress {
+  position: relative;
+  display: flex;
+  margin-top: 10px;
+}
+
+.progressLine {
+  position: absolute;
+  top: 13px;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+  background: #cbd5e1;
+}
+
+.progressStep {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  z-index: 1;
+}
+
+.progressDot {
+  width: 26px;
+  height: 26px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #cbd5e1;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.progressStep.done .progressDot {
+  background: #087868;
+}
+
+.progressLabel {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.progressStep.done .progressLabel {
+  color: #087868;
+}
+
+/* Wizard card with the numbered timeline down its left edge. */
+.card {
+  position: relative;
+  background: #fff;
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.steps {
+  position: relative;
+}
+
+.steps::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  background: #bfe6cf;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+.step:last-child {
+  padding-bottom: 0;
+}
+
+.stepDot {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #087868;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  z-index: 1;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepTitle {
+  margin: 2px 0 5px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0b3d5c;
+}
+
+.hint {
+  margin: 0 0 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #475569;
+}
+
+/* Method pills: বিকাশ pink, নগদ orange. */
+.methods {
+  display: flex;
+  gap: 8px;
+}
+
+.method {
+  flex: 1;
+  border-radius: 12px;
+  padding: 6px 8px 5px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #fff;
+}
+
+.method small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Logo + name share one row on each pill; "Send Money" sits below.
+   The logo is 20 px tall, so the pill keeps its old height. */
+.methodTop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.2;
+}
+
+.methodLogo {
+  flex: none;
+  height: 20px;
+  width: auto;
+  display: block;
+}
+
+/* On the filled (selected) pill the coloured logo would vanish into
+   the brand background, so it renders white there. */
+.methodBkash.on .methodLogo,
+.methodNagad.on .methodLogo {
+  filter: brightness(0) invert(1);
+}
+
+.methodBkash {
+  border: 2px solid #e91e63;
+  color: #e91e63;
+}
+
+.methodBkash small {
+  color: #e91e63;
+}
+
+.methodBkash.on {
+  background: #e91e63;
+  color: #fff;
+}
+
+.methodBkash.on small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.methodNagad {
+  border: 2px solid #f58220;
+  color: #f58220;
+}
+
+.methodNagad small {
+  color: #f58220;
+}
+
+.methodNagad.on {
+  background: #f58220;
+  color: #fff;
+}
+
+.methodNagad.on small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Send-money number row. */
+.numRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.numRow a {
+  color: #0b3d5c;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: 0.5px;
+}
+
+.trxInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  background: #fff;
+  color: #0f172a;
+}
+
+.trxInput:focus {
+  outline: none;
+  border-color: #087868;
+}
+
+.submitBtn {
+  display: block;
+  width: 100%;
+  background: #087868;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 17px;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.submitBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.note {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Success + empty states share the wizard card. */
+.stateCard {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px 16px;
+  margin-top: 14px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
+}
+
+.stateIcon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e6f6ee;
+  color: #087868;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.stateCard h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: #0b3d5c;
+}
+
+.stateCard p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.stateCard .submitBtn {
+  font-size: 16px;
+  padding: 11px 16px;
+}
