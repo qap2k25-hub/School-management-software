@@ -17,6 +17,11 @@ import {
   isValidClassName, isValidDateString, isFutureDate, currentTimeDhaka,
   attendanceRecordOut, markAttendance, parseMarks,
 } from '../lib/attendance';
+import {
+  examOut, parseResultMarks, validateResultMarks, upsertResultMarks,
+  isEffectivelyPublished,
+} from '../lib/results';
+import { examMarksView } from './results';
 
 export const teacherRouter = Router();
 
@@ -271,4 +276,88 @@ teacherRouter.post('/api/teacher/change-password', requireTeacherAuth, asyncHand
     });
   });
   res.json(ok({ ok: true }));
+}));
+
+// ---- Teacher: result system (Phase 1, 2026-12-09) ----
+// A teacher sees and marks ONLY their assigned classes (TeacherClass).
+// There is no teacher-subject assignment — a teacher may enter marks
+// for ANY subject of an exam in their assigned classes. Marks stay
+// draft until the admin publishes; once an exam is published (or its
+// scheduled time has passed) the teacher can no longer enter or correct
+// marks — only the admin can. Disabled exams are listed (with their
+// status) so the UI can lock them; marks entry into a disabled exam
+// is rejected.
+
+// Exams for the teacher's classes (?className= filters to one assigned
+// class; 403 for a class that is not assigned). Includes disabled and
+// unpublished exams, with status + publishStatus so the UI can lock
+// them — the publish rule hides nothing from teachers.
+teacherRouter.get('/api/teacher/exams', requireTeacherAuth, asyncHandler(async (req, res) => {
+  const t = sessionTeacher(req);
+  const classes = await teacherClasses(t.id);
+  const className = s(req.query.className);
+  if (className) {
+    if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+    if (!classes.includes(className)) {
+      res.status(403).json({ ok: false, error: 'এই শ্রেণির অনুমতি নেই।' });
+      return;
+    }
+  }
+  const exams = await prisma.exam.findMany({
+    where: { className: { in: className ? [className] : classes } },
+    include: { subjects: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json(ok({ exams: exams.map(examOut) }));
+}));
+
+// One exam's marks (teacher's class only; 403 otherwise). Same shape
+// as the admin marks view.
+teacherRouter.get('/api/teacher/exams/:id/marks', requireTeacherAuth, asyncHandler(async (req, res) => {
+  const t = sessionTeacher(req);
+  const id = parseInt(s(req.params.id), 10);
+  if (Number.isNaN(id)) throw new Error('সঠিক নম্বর দিন।');
+  const exam = await prisma.exam.findUnique({ where: { id } });
+  if (!exam) throw new Error('পরীক্ষা পাওয়া যায়নি।');
+  const classes = await teacherClasses(t.id);
+  if (!classes.includes(exam.className)) {
+    res.status(403).json({ ok: false, error: 'এই শ্রেণির অনুমতি নেই।' });
+    return;
+  }
+  res.json(ok(await examMarksView(id)));
+}));
+
+// Enter / correct marks for one exam. Same validation as the admin
+// endpoint (student of the exam's class, subject in the exam,
+// 0 <= marks <= fullMarks, exam not disabled), plus the teacher-class
+// scope and the publish gate: once published, teachers can no longer
+// enter or correct marks.
+teacherRouter.post('/api/teacher/exams/:id/marks', requireTeacherAuth, asyncHandler(async (req, res) => {
+  const t = sessionTeacher(req);
+  const id = parseInt(s(req.params.id), 10);
+  if (Number.isNaN(id)) throw new Error('সঠিক নম্বর দিন।');
+  const exam = await prisma.exam.findUnique({ where: { id }, include: { subjects: true } });
+  if (!exam) throw new Error('পরীক্ষা পাওয়া যায়নি।');
+  const classes = await teacherClasses(t.id);
+  if (!classes.includes(exam.className)) {
+    res.status(403).json({ ok: false, error: 'এই শ্রেণির অনুমতি নেই।' });
+    return;
+  }
+  if (s(exam.status) !== 'active') {
+    throw new Error('এই পরীক্ষাটি বন্ধ আছে — নম্বর দেওয়া যাবে না।');
+  }
+  if (isEffectivelyPublished(exam)) {
+    throw new Error('এই পরীক্ষার ফলাফল প্রকাশ হয়ে গেছে — আর নম্বর দেওয়া বা বদলানো যাবে না।');
+  }
+  const marks = parseResultMarks(req.body?.marks ?? req.body);
+  await validateResultMarks(prisma, exam, marks);
+  await prisma.$transaction((tx) =>
+    upsertResultMarks(tx, {
+      examId: id,
+      marks,
+      enteredBy: t.id,
+      enteredByType: 'teacher',
+    }),
+  );
+  res.json(ok(await examMarksView(id)));
 }));
