@@ -102,17 +102,26 @@ function dayLabel(iso: string, todayKey: string, yesterdayKey: string): string {
 
 // Merge a poll response into the list: update readBy on messages we
 // already have (so blue ticks appear without a new message arriving),
-// then append genuinely new messages, oldest first.
+// sync the reply quote the same way, then append genuinely new
+// messages, oldest first.
 function mergeMessages(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const byId = new Map(incoming.map((m) => [m.id, m]));
   let changed = false;
   const next = prev.map((m) => {
     const inc = byId.get(m.id);
-    if (inc && inc.readBy !== undefined && inc.readBy !== m.readBy) {
+    if (!inc) return m;
+    let out = m;
+    if (inc.readBy !== undefined && inc.readBy !== m.readBy) {
+      out = { ...out, readBy: inc.readBy };
       changed = true;
-      return { ...m, readBy: inc.readBy };
     }
-    return m;
+    // The quote can only change if the quoted message was deleted
+    // (server then sends null) — sync it so a stale quote disappears.
+    if (JSON.stringify(inc.replyTo ?? null) !== JSON.stringify(m.replyTo ?? null)) {
+      out = { ...out, replyTo: inc.replyTo ?? null };
+      changed = true;
+    }
+    return out;
   });
   const known = new Set(prev.map((m) => m.id));
   const fresh = incoming.filter((m) => !known.has(m.id));
@@ -132,6 +141,33 @@ function formatVoiceTime(totalSeconds: number): string {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return toBn(`${m}:${r < 10 ? '0' : ''}${r}`);
+}
+
+// Swipe-to-reply (2026-12-09): the one-line preview of a message used
+// in the quote block and the reply bar — same wording as the server's
+// quote summary (text truncated, "📷 ছবি" for a photo, "🎙️ ভয়েস
+// মেসেজ" for voice), so an optimistic reply shows the same quote the
+// server will confirm.
+function replyPreview(m: ChatMessage): string {
+  if (m.kind === 'IMAGE') {
+    const cap = (m.caption || '').trim();
+    return cap ? `📷 ${cap.length > 100 ? cap.slice(0, 100) + '…' : cap}` : '📷 ছবি';
+  }
+  if (m.kind === 'AUDIO') return '🎙️ ভয়েস মেসেজ';
+  const t = m.text || '';
+  return t.length > 120 ? t.slice(0, 120) + '…' : t;
+}
+
+// The quote summary for a message being replied to, built client-side
+// for optimistic bubbles (the server sends the same shape).
+function replySummary(m: ChatMessage): NonNullable<ChatMessage['replyTo']> {
+  return {
+    id: m.id,
+    senderId: m.senderId,
+    senderName: m.senderName,
+    kind: m.kind,
+    preview: replyPreview(m),
+  };
 }
 
 // Fixed waveform bar heights (decorative — the progress bar below the
@@ -312,10 +348,28 @@ export default function StudentChatPage() {
   // Long-voice upload progress ({done, total} chunks) — shown as a bar
   // above the input bar while a >120s note uploads.
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  // Swipe-to-reply (2026-12-09): the message the next send replies to
+  // (null = plain message). Shown as a quote bar above the input until
+  // sent or cancelled.
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  // Swipe tracking (touch/pen only — a mouse drag selects text, never
+  // replies). The row's transform is set directly on the DOM node during
+  // the drag (no React re-render per move, so cheap phones stay smooth);
+  // vertical scrolling is never prevented — the browser owns it.
+  const swipeRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    el: HTMLDivElement | null;
+  } | null>(null);
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const maxIdRef = useRef(0);
   const markedRef = useRef(0);
+  // Mirror of the message list for callbacks that cannot close over
+  // current state (long-voice finalize reads the quoted message by id).
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
   // Jump to first unread (2026-12-09): one element ref per message id
   // (for the jump target + the visible-read scan), the first-unread id
   // for the divider, and the one-time jump target (-1 = bottom).
@@ -596,6 +650,57 @@ export default function StudentChatPage() {
     scheduleMarkVisible();
   };
 
+  // Swipe-to-reply (2026-12-09, WhatsApp-style): a predominantly
+  // horizontal finger swipe on a bubble starts a reply to that message.
+  // Thresholds: >60px horizontal AND clearly more horizontal than
+  // vertical — a normal vertical scroll (or a tap) never triggers it.
+  // The bubble follows the finger up to 56px (direct DOM style, no
+  // re-render per move, so cheap phones stay smooth); on release it
+  // either opens the reply bar or springs back. Touch/pen only — a
+  // mouse drag selects text and must never reply.
+  const onSwipeStart = useCallback((e: React.PointerEvent<HTMLDivElement>, m: ChatMessage) => {
+    if (e.pointerType === 'mouse') return;
+    const el = e.currentTarget;
+    el.style.transition = 'none';
+    swipeRef.current = { id: m.id, startX: e.clientX, startY: e.clientY, el };
+  }, []);
+
+  const onSwipeMove = useCallback((e: React.PointerEvent<HTMLDivElement>, m: ChatMessage) => {
+    const sw = swipeRef.current;
+    if (!sw || sw.id !== m.id || !sw.el) return;
+    const dx = e.clientX - sw.startX;
+    const dy = e.clientY - sw.startY;
+    // Vertical movement wins — let the list scroll, drop the slide.
+    if (Math.abs(dy) > Math.abs(dx)) {
+      sw.el.style.transform = '';
+      return;
+    }
+    const clamped = Math.max(-56, Math.min(56, dx));
+    sw.el.style.transform = `translateX(${clamped}px)`;
+  }, []);
+
+  const onSwipeEnd = useCallback((e: React.PointerEvent<HTMLDivElement>, m: ChatMessage) => {
+    const sw = swipeRef.current;
+    swipeRef.current = null;
+    if (!sw || sw.id !== m.id || !sw.el) return;
+    sw.el.style.transition = '';
+    sw.el.style.transform = '';
+    const dx = e.clientX - sw.startX;
+    const dy = e.clientY - sw.startY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      setReplyTo(m);
+    }
+  }, []);
+
+  const onSwipeCancel = useCallback(() => {
+    const sw = swipeRef.current;
+    swipeRef.current = null;
+    if (sw?.el) {
+      sw.el.style.transition = '';
+      sw.el.style.transform = '';
+    }
+  }, []);
+
   const loadOlder = async () => {
     if (!messages.length || loadingOlder) return;
     setLoadingOlder(true);
@@ -638,6 +743,7 @@ export default function StudentChatPage() {
     setSendErr('');
     // Optimistic message — shows immediately with a single gray tick
     // until the server confirms it (then ✓✓, then blue once read).
+    // A reply keeps its quote on the optimistic bubble too.
     const tempId = -Date.now();
     const temp: ChatMessage = {
       id: tempId,
@@ -650,13 +756,14 @@ export default function StudentChatPage() {
       kind: 'TEXT',
       createdAt: new Date().toISOString(),
       readBy: 0,
+      replyTo: replyTo ? replySummary(replyTo) : null,
       status: 'sending',
     };
     setMessages((prev) => [...prev, temp]);
     setText('');
     nearBottomRef.current = true;
     setTimeout(scrollToBottom, 0);
-    const r = await api.chatSend(value);
+    const r = await api.chatSend(value, replyTo?.id);
     setSending(false);
     if (!mountedRef.current) return;
     if (!r.ok) {
@@ -664,6 +771,9 @@ export default function StudentChatPage() {
       setSendErr(r.error);
       return;
     }
+    // Sent — the reply bar closes. (On failure it stays open so the
+    // user can retry the same reply.)
+    setReplyTo(null);
     setMessages((prev) => {
       const withoutTemp = prev.filter((m) => m.id !== tempId);
       if (withoutTemp.some((m) => m.id === r.data.message.id)) return withoutTemp;
@@ -685,6 +795,7 @@ export default function StudentChatPage() {
     mediaUrl: string,
     caption?: string,
     audioDuration?: number,
+    replyToId?: number,
   ) => {
     if (sending || !student) return;
     stopTyping();
@@ -705,12 +816,14 @@ export default function StudentChatPage() {
       audioDuration,
       createdAt: new Date().toISOString(),
       readBy: 0,
+      // A reply keeps its quote on the optimistic bubble too.
+      replyTo: replyToId && replyTo ? replySummary(replyTo) : null,
       status: 'sending',
     };
     setMessages((prev) => [...prev, temp]);
     nearBottomRef.current = true;
     setTimeout(scrollToBottom, 0);
-    const r = await api.chatSendMedia(kind, mediaUrl, caption, audioDuration);
+    const r = await api.chatSendMedia(kind, mediaUrl, caption, audioDuration, replyToId);
     setSending(false);
     if (!mountedRef.current) return;
     if (!r.ok) {
@@ -718,6 +831,8 @@ export default function StudentChatPage() {
       setSendErr(r.error);
       return;
     }
+    // Sent — the reply bar closes. (On failure it stays open.)
+    setReplyTo(null);
     setMessages((prev) => {
       const withoutTemp = prev.filter((m) => m.id !== tempId);
       if (withoutTemp.some((m) => m.id === r.data.message.id)) return withoutTemp;
@@ -738,7 +853,7 @@ export default function StudentChatPage() {
   // upload progress bar; one automatic retry per chunk; failure removes
   // the temporary bubble and shows a short error — never a crash.
   const sendLongVoice = useCallback(
-    async (blob: Blob, mimeType: string, secs: number) => {
+    async (blob: Blob, mimeType: string, secs: number, replyToId?: number) => {
       if (sending || !student) return;
       stopTyping();
       setSending(true);
@@ -764,6 +879,15 @@ export default function StudentChatPage() {
         audioDuration: secs,
         createdAt: new Date().toISOString(),
         readBy: 0,
+        // A reply keeps its quote on the optimistic bubble too. The
+        // quoted message is looked up from the list by id (this
+        // callback does not close over the reply state).
+        replyTo: replyToId
+          ? (() => {
+              const q = messagesRef.current.find((m) => m.id === replyToId);
+              return q ? replySummary(q) : null;
+            })()
+          : null,
         status: 'sending',
       };
       setMessages((prev) => [...prev, temp]);
@@ -790,7 +914,7 @@ export default function StudentChatPage() {
           }
           if (mountedRef.current) setUploading({ done: i + 1, total: totalChunks });
         }
-        const fin = await api.chatVoiceFinish(uploadId, secs, mimeType);
+        const fin = await api.chatVoiceFinish(uploadId, secs, mimeType, replyToId);
         URL.revokeObjectURL(localUrl);
         setUploading(null);
         setSending(false);
@@ -800,6 +924,8 @@ export default function StudentChatPage() {
           setSendErr(fin.error);
           return;
         }
+        // Sent — the reply bar closes. (On failure it stays open.)
+        setReplyTo(null);
         setMessages((prev) => {
           const withoutTemp = prev.filter((m) => m.id !== tempId);
           if (withoutTemp.some((m) => m.id === fin.data.message.id)) return withoutTemp;
@@ -840,7 +966,7 @@ export default function StudentChatPage() {
     if (!photoPreview || sending) return;
     const { dataUrl, caption } = photoPreview;
     setPhotoPreview(null);
-    void sendMedia('IMAGE', dataUrl, caption.trim() || undefined);
+    void sendMedia('IMAGE', dataUrl, caption.trim() || undefined, undefined, replyTo?.id);
   };
 
   // Voice recording: request the mic, record with MediaRecorder, stop
@@ -871,13 +997,13 @@ export default function StudentChatPage() {
         const blob = new Blob(rec.chunks, { type: mimeType });
         if (blob.size === 0) return;
         if (secs > DIRECT_VOICE_SECONDS) {
-          void sendLongVoice(blob, mimeType, secs);
+          void sendLongVoice(blob, mimeType, secs, replyTo?.id);
           return;
         }
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = String(reader.result || '');
-          if (dataUrl) void sendMedia('AUDIO', dataUrl, undefined, secs);
+          if (dataUrl) void sendMedia('AUDIO', dataUrl, undefined, secs, replyTo?.id);
         };
         reader.readAsDataURL(blob);
       };
@@ -887,7 +1013,7 @@ export default function StudentChatPage() {
         /* already stopped */
       }
     },
-    [sendMedia, sendLongVoice, showNote, t],
+    [sendMedia, sendLongVoice, showNote, t, replyTo],
   );
 
   const startRecording = async () => {
@@ -1045,11 +1171,28 @@ export default function StudentChatPage() {
           else msgElRef.current.delete(m.id);
         }}
         className={`${styles.msg}${m.mine ? ` ${styles.mine}` : ''}`}
+        onPointerDown={(e) => onSwipeStart(e, m)}
+        onPointerMove={(e) => onSwipeMove(e, m)}
+        onPointerUp={(e) => onSwipeEnd(e, m)}
+        onPointerCancel={onSwipeCancel}
       >
         <div className={`${styles.bubble}${m.kind === 'IMAGE' ? ` ${styles.bubblePhoto}` : ''}`}>
           {!m.mine && (
             <div className={styles.sender} style={{ color: senderColor(m.senderId) }}>
               {m.senderName}
+            </div>
+          )}
+          {m.replyTo && (
+            <div className={styles.quote}>
+              <div
+                className={styles.quoteName}
+                style={{
+                  color: m.replyTo.senderId === student?.row ? '#075e54' : senderColor(m.replyTo.senderId),
+                }}
+              >
+                {m.replyTo.senderId === student?.row ? t('আপনি') : m.replyTo.senderName}
+              </div>
+              <div className={styles.quoteText}>{m.replyTo.preview}</div>
             </div>
           )}
           {m.kind === 'IMAGE' && m.mediaUrl ? (
@@ -1209,6 +1352,32 @@ export default function StudentChatPage() {
               aria-label={t('পাঠান')}
             >
               ➤
+            </button>
+          </div>
+        )}
+
+        {/* Swipe-to-reply (2026-12-09): the quote bar above the input —
+            who said it + a short preview, with ✕ to cancel. It stays
+            while the user types, picks a photo, or records a voice note;
+            whatever is sent next carries this reply. */}
+        {replyTo && (
+          <div className={styles.replyBar}>
+            <div className={styles.replyBarBody}>
+              <div
+                className={styles.replyBarName}
+                style={{ color: replyTo.mine ? '#075e54' : senderColor(replyTo.senderId) }}
+              >
+                {replyTo.mine ? t('আপনি') : replyTo.senderName}
+              </div>
+              <div className={styles.replyBarText}>{replyPreview(replyTo)}</div>
+            </div>
+            <button
+              type="button"
+              className={styles.replyBarCancel}
+              onClick={() => setReplyTo(null)}
+              aria-label={t('উত্তর বাতিল')}
+            >
+              ✕
             </button>
           </div>
         )}
