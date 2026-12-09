@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
+import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudentResult, type StudentResultsData, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
@@ -21,8 +21,9 @@ import { disablePush, enablePush, getPushState, type PushState } from '@/lib/pus
 // profile, fee & dues (12-month ledger), payment history, their class's
 // routine, notices, online fee payment (bKash/Nagad send-money + TrxID,
 // approved by the admin), and their own photo/mobile/password.
-// ডাউনলোড ও রেজাল্ট are placeholders for now ("শীঘ্রই আসছে") — their
-// content will be added later; no fake data is shown.
+// ডাউনলোড is a placeholder for now ("শীঘ্রই আসছে") — its content
+// will be added later; no fake data is shown. রেজাল্ট is live
+// (Phase 4, 2026-12-09): own published results + report-card print.
 export default function StudentDashboardPage() {
   const router = useRouter();
   const { t } = useLang();
@@ -83,6 +84,21 @@ export default function StudentDashboardPage() {
   const [attLoading, setAttLoading] = useState(false);
   const [attErr, setAttErr] = useState('');
   const attLoadedMonthRef = useRef('');
+  // Results (Phase 4, 2026-12-09): own published results, loaded
+  // FRESH every time the section opens — fully auto-dynamic: the exam
+  // list, exam names, subjects and marks all come from
+  // GET /api/student/results at open time, so any exam the admin
+  // creates/publishes appears automatically with no code change and
+  // no deploy. A failed load is retried on the next open.
+  const [resultsData, setResultsData] = useState<StudentResultsData | null>(null);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsErr, setResultsErr] = useState('');
+  const [expandedResultId, setExpandedResultId] = useState<number | null>(null);
+  // Report-card print view: the one exam being printed/previewed.
+  const [printExam, setPrintExam] = useState<StudentResult | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState('');
+  const reportCardRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   // 2026-12-08 (user): only 4 items in the ☰ menu. ফি, রুটিন, শীট,
   // ক্লাস চ্যাট and পেমেন্টের ইতিহাস are hidden from the menu — their
@@ -290,6 +306,25 @@ export default function StudentDashboardPage() {
     };
   }, [openSection, attMonth]);
 
+  // Results — load fresh on EVERY open of the section, so an exam the
+  // admin just published appears without reloading the whole page.
+  // Nothing about the exams is cached or hardcoded anywhere here.
+  useEffect(() => {
+    if (openSection !== 'result') return;
+    let alive = true;
+    setResultsLoading(true);
+    setResultsErr('');
+    api.studentResults().then((r) => {
+      if (!alive) return;
+      setResultsLoading(false);
+      if (r.ok) setResultsData(r.data);
+      else setResultsErr(r.error);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openSection]);
+
   // Logout (2026-12-08, user instruction with circled screenshot): a
   // লগআউট button at the top-right of the dashboard band. Clears the
   // student session (server deletes the session row + clears the
@@ -319,6 +354,53 @@ export default function StudentDashboardPage() {
   const attStatusBn = (s: string) => (s === 'present' ? 'উপস্থিত' : s === 'late' ? 'দেরি' : s === 'absent' ? 'অনুপস্থিত' : s);
   const attStatusColor = (s: string) => (s === 'present' ? '#087868' : s === 'late' ? '#8a6d00' : s === 'absent' ? '#b3261e' : '#44546a');
   const attViaBn = (v: string) => (v === 'rfid' ? 'কার্ড' : v === 'manual' ? 'ম্যানুয়াল' : v);
+  // Result exam-type labels (Phase 4): the API sends lowercase
+  // English type — the UI renders Bengali. No exam names, subjects
+  // or marks are hardcoded anywhere; all of it comes from the API.
+  const resultTypeBn = (type: string) =>
+    type === 'weekly' ? 'সাপ্তাহিক পরীক্ষা' : type === 'monthly' ? 'মাসিক পরীক্ষা' : type === 'model' ? 'মডেল টেস্ট' : type;
+
+  // Report card — open the print view for one exam (its own data,
+  // already loaded from the list; no extra fetch needed). The card
+  // renders below in .print-area, so window.print() prints only it
+  // (same pattern as the receipt page).
+  const openReportCard = (exam: StudentResult) => {
+    setPrintExam(exam);
+    setPdfErr('');
+    setTimeout(() => document.getElementById('student-report-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+
+  // Report-card PDF download — same html2canvas + jsPDF pattern as
+  // the receipt page (dynamically imported, A4 portrait here instead
+  // of A5 landscape). The browser's own text rendering keeps Bengali
+  // conjuncts correct; no server PDF engine is needed.
+  const downloadReportPdf = async () => {
+    const el = reportCardRef.current?.querySelector('.result-report-card') as HTMLElement | null;
+    if (!el || !printExam) return;
+    setPdfBusy(true);
+    setPdfErr('');
+    try {
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+      const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+      if (imgH <= pageH) {
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, imgH);
+      } else {
+        const h = pageH;
+        const w = (canvas.width * h) / canvas.height;
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageW - w) / 2, 0, w, h);
+      }
+      pdf.save(`ReportCard-${printExam.id}.pdf`);
+    } catch {
+      setPdfErr(t('PDF ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।'));
+    }
+    setPdfBusy(false);
+  };
   // (month, component) pairs already covered by a pending online payment
   // — those components can never be selected again until the request is
   // approved or rejected. A pending request without a stored selection
@@ -1284,11 +1366,155 @@ export default function StudentDashboardPage() {
         </button>
       )}
 
-      {/* Result — placeholder (content later) */}
+      {/* Result — own published results (Phase 4, 2026-12-09):
+          fully auto-dynamic from GET /api/student/results — the exam
+          list, exam names, subjects and marks are never hardcoded.
+          Marks only, no GPA / grades / positions anywhere. Tapping an
+          exam expands its subject-wise marks; each exam has a প্রিন্ট
+          button that opens its report card below. */}
       {openSection === 'result' && (
       <section className="panel" id="student-result">
         <h2>{t('রেজাল্ট')}</h2>
-        <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
+        <p className="muted student-info-sub">{t('প্রকাশিত পরীক্ষার ফলাফল')}</p>
+        {resultsErr ? (
+          <p className="err">{resultsErr}</p>
+        ) : resultsLoading && !resultsData ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : resultsData ? (
+          resultsData.results.length === 0 ? (
+            <EmptyState kind="generic">{t('এখনো কোনো ফলাফল প্রকাশ হয়নি।')}</EmptyState>
+          ) : (
+            <div>
+              {resultsData.results.map((exam) => {
+                const expanded = expandedResultId === exam.id;
+                return (
+                  <div key={exam.id} style={{ border: '1px solid #d7dee8', borderRadius: 12, marginBottom: 10, overflow: 'hidden', minWidth: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedResultId(expanded ? null : exam.id)}
+                      aria-expanded={expanded}
+                      style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, padding: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', fontFamily: 'inherit', minWidth: 0 }}
+                    >
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontWeight: 800, fontSize: 15, overflowWrap: 'anywhere' }}>{exam.name || resultTypeBn(exam.type)}</span>
+                        <span className="muted" style={{ display: 'block', fontSize: 13, marginTop: 2, overflowWrap: 'anywhere' }}>
+                          {resultTypeBn(exam.type)}
+                          {exam.label ? ` • ${exam.label}` : ''}
+                          {exam.examDate ? ` • ${fmtDateBn(exam.examDate)}` : ''}
+                        </span>
+                      </span>
+                      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flexShrink: 0 }}>
+                        <b style={{ whiteSpace: 'nowrap' }}>{toBn(exam.totalObtained)} / {toBn(exam.totalFull)}</b>
+                        <span aria-hidden="true" style={{ fontSize: 13 }}>{expanded ? '∧' : '∨'}</span>
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div style={{ borderTop: '1px solid #d7dee8', padding: '10px 12px 12px', minWidth: 0 }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
+                          <thead>
+                            <tr>
+                              <th style={{ textAlign: 'left', padding: '6px 4px', borderBottom: '1px solid #d7dee8' }}>{t('বিষয়')}</th>
+                              <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #d7dee8', width: 74 }}>{t('প্রাপ্ত নম্বর')}</th>
+                              <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #d7dee8', width: 64 }}>{t('পূর্ণমান')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {exam.subjects.map((s) => (
+                              <tr key={s.subject}>
+                                <td style={{ padding: '6px 4px', borderBottom: '1px solid #eef1f5', overflowWrap: 'anywhere' }}>{s.subject}</td>
+                                <td style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #eef1f5', whiteSpace: 'nowrap' }}>{s.marks === null ? '—' : toBn(s.marks)}</td>
+                                <td style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid #eef1f5', whiteSpace: 'nowrap' }}>{toBn(s.fullMarks)}</td>
+                              </tr>
+                            ))}
+                            <tr>
+                              <td style={{ padding: '8px 4px 2px', fontWeight: 800 }}>{t('মোট')}</td>
+                              <td style={{ textAlign: 'right', padding: '8px 4px 2px', fontWeight: 800, whiteSpace: 'nowrap' }}>{toBn(exam.totalObtained)}</td>
+                              <td style={{ textAlign: 'right', padding: '8px 4px 2px', fontWeight: 800, whiteSpace: 'nowrap' }}>{toBn(exam.totalFull)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                          <button type="button" className="btn small" onClick={() => openReportCard(exam)}>
+                            {t('প্রিন্ট')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : null}
+
+        {/* Report card — print view for one exam. BLACK-AND-WHITE
+            SAFE (standing print rule): black line art + gray fills
+            only, no information carried by color alone. The
+            .print-area class makes window.print() print only this
+            card (globals.css print rules, same as the receipt). */}
+        {printExam && (
+          <div id="student-report-card" style={{ marginTop: 16 }}>
+            <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+              <button type="button" className="btn small" onClick={() => window.print()}>
+                {t('প্রিন্ট')}
+              </button>
+              <button type="button" className="btn small secondary" onClick={downloadReportPdf} disabled={pdfBusy}>
+                {pdfBusy ? t('ডাউনলোড হচ্ছে…') : t('PDF ডাউনলোড')}
+              </button>
+              <button type="button" className="btn small secondary" onClick={() => setPrintExam(null)}>
+                {t('বন্ধ করুন')}
+              </button>
+            </div>
+            {pdfErr && <div className="err no-print">{pdfErr}</div>}
+            <div ref={reportCardRef}>
+              <div className="print-area result-report-card" style={{ background: '#fff', color: '#000', border: '1px solid #000', borderRadius: 8, padding: 16, maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}>
+                <div style={{ textAlign: 'center', borderBottom: '2px solid #000', paddingBottom: 10, marginBottom: 12 }}>
+                  <div style={{ fontSize: 20, fontWeight: 800 }}>অনুসন্ধানী শিক্ষালয় পাবনা</div>
+                  <div style={{ fontSize: 13, marginTop: 2 }}>শিবপুর বাজার, আটঘরিয়া, পাবনা</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8 }}>রিপোর্ট কার্ড</div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', fontSize: 14, marginBottom: 12 }}>
+                  <span><b>নাম:</b> {student.name}</span>
+                  <span><b>শ্রেণি:</b> {classBn(student.className)}</span>
+                  <span><b>রোল:</b> {toBn(student.roll)}</span>
+                  {student.uniqueId ? <span><b>আইডি:</b> {student.uniqueId}</span> : null}
+                </div>
+                <div style={{ fontSize: 14, marginBottom: 10, overflowWrap: 'anywhere' }}>
+                  <b>{printExam.name || resultTypeBn(printExam.type)}</b>
+                  {printExam.label ? ` — ${printExam.label}` : ''}
+                  {printExam.examDate ? ` (${fmtDateBn(printExam.examDate)})` : ''}
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ textAlign: 'left', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8' }}>বিষয়</th>
+                      <th style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8', width: 90 }}>প্রাপ্ত নম্বর</th>
+                      <th style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', background: '#e8e8e8', width: 80 }}>পূর্ণমান</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {printExam.subjects.map((s) => (
+                      <tr key={s.subject}>
+                        <td style={{ padding: '7px 8px', border: '1px solid #000', overflowWrap: 'anywhere' }}>{s.subject}</td>
+                        <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', whiteSpace: 'nowrap' }}>{s.marks === null ? '—' : toBn(s.marks)}</td>
+                        <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', whiteSpace: 'nowrap' }}>{toBn(s.fullMarks)}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td style={{ padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8' }}>মোট</td>
+                      <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8', whiteSpace: 'nowrap' }}>{toBn(printExam.totalObtained)}</td>
+                      <td style={{ textAlign: 'right', padding: '7px 8px', border: '1px solid #000', fontWeight: 800, background: '#e8e8e8', whiteSpace: 'nowrap' }}>{toBn(printExam.totalFull)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', marginTop: 36, fontSize: 13 }}>
+                  <span>____________________<br />শিক্ষকের স্বাক্ষর</span>
+                  <span style={{ textAlign: 'right' }}>____________________<br />প্রধান শিক্ষকের স্বাক্ষর</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </section>)}
 
       {/* Attendance — own attendance (Phase 4, 2026-12-09): month

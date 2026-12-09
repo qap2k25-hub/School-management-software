@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, type AttendanceStatus, type TeacherClassInfo, type TeacherClassStudent, type TeacherLoginOut } from '@/lib/api';
+import { api, type AttendanceStatus, type ResultExam, type ResultExamMarksData, type TeacherClassInfo, type TeacherClassStudent, type TeacherLoginOut } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, toBn, todayStr } from '@/lib/utils';
 import styles from './teacher.module.css';
@@ -11,6 +11,26 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   present: 'উপস্থিত',
   absent: 'অনুপস্থিত',
   late: 'দেরি',
+};
+
+// Result system (Phase 3) — teacher marks entry. No GPA/grades/positions.
+const EXAM_TYPE_LABEL: Record<string, string> = {
+  weekly: 'সাপ্তাহিক পরীক্ষা',
+  monthly: 'মাসিক পরীক্ষা',
+  model: 'মডেল টেস্ট',
+};
+
+// A scheduled exam whose publish time has passed counts as published:
+// the teacher can no longer enter or correct marks for it.
+const examIsPublished = (e: ResultExam): boolean =>
+  e.publishStatus === 'published' ||
+  (e.publishStatus === 'scheduled' && !!e.publishAt && new Date(e.publishAt).getTime() <= Date.now());
+
+// Empty = the exam accepts marks; otherwise the Bengali lock reason.
+const examLockReason = (e: ResultExam): string => {
+  if (e.status === 'disabled') return 'এই পরীক্ষাটি বন্ধ আছে — নম্বর দেওয়া যাবে না।';
+  if (examIsPublished(e)) return 'ফলাফল প্রকাশ হয়ে গেছে — আর নম্বর দেওয়া বা বদলানো যাবে না।';
+  return '';
 };
 
 // Teacher dashboard — standalone, phone-first (no admin Shell; teachers
@@ -39,6 +59,22 @@ export default function TeacherDashboardPage() {
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState('');
   const [saveMsg, setSaveMsg] = useState('');
+
+  // Marks-entry view state ("নম্বর" tab, same page, per selected class).
+  const [view, setView] = useState<'attendance' | 'marks'>('attendance');
+  const [exams, setExams] = useState<ResultExam[]>([]);
+  const [examsLoading, setExamsLoading] = useState(false);
+  const [examsErr, setExamsErr] = useState('');
+  const [selectedExamId, setSelectedExamId] = useState<number | null>(null);
+  const [marksData, setMarksData] = useState<ResultExamMarksData | null>(null);
+  const [marksLoading, setMarksLoading] = useState(false);
+  const [marksErr, setMarksErr] = useState('');
+  // Entered marks, keyed "studentId:subject". '' = not entered yet
+  // (null on the server); '0' is a real mark (absent student).
+  const [markValues, setMarkValues] = useState<Record<string, string>>({});
+  const [marksSaving, setMarksSaving] = useState(false);
+  const [marksSaveErr, setMarksSaveErr] = useState('');
+  const [marksSaveMsg, setMarksSaveMsg] = useState('');
 
   // Change password state.
   const [currentPw, setCurrentPw] = useState('');
@@ -101,6 +137,124 @@ export default function TeacherDashboardPage() {
     [today, t],
   );
 
+  // ---- Marks entry (Result system, Phase 3) ----
+  const loadExams = useCallback(async (className: string) => {
+    setExamsLoading(true);
+    setExamsErr('');
+    setSelectedExamId(null);
+    setMarksData(null);
+    setMarkValues({});
+    setMarksSaveMsg('');
+    setMarksSaveErr('');
+    const r = await api.teacherExams(className);
+    setExamsLoading(false);
+    if (!r.ok) {
+      setExamsErr(r.error);
+      setExams([]);
+      return;
+    }
+    setExams(r.data.exams);
+  }, []);
+
+  const loadMarks = useCallback(async (examId: number) => {
+    setMarksLoading(true);
+    setMarksErr('');
+    setMarksSaveMsg('');
+    setMarksSaveErr('');
+    const r = await api.teacherExamMarks(examId);
+    setMarksLoading(false);
+    if (!r.ok) {
+      setMarksErr(r.error);
+      setMarksData(null);
+      setMarkValues({});
+      return;
+    }
+    setMarksData(r.data);
+    const seed: Record<string, string> = {};
+    for (const s of r.data.students) {
+      for (const [subject, m] of Object.entries(s.marks)) {
+        if (m !== null && m !== undefined) seed[`${s.studentId}:${subject}`] = String(m);
+      }
+    }
+    setMarkValues(seed);
+  }, []);
+
+  const selectExam = (examId: number) => {
+    setSelectedExamId(examId);
+    loadMarks(examId);
+  };
+
+  const setMarkValue = (studentId: number, subject: string, value: string) => {
+    // Digits only — the server validates 0 <= marks <= fullMarks on save.
+    if (value !== '' && !/^\d+$/.test(value)) return;
+    setMarkValues((prev) => ({ ...prev, [`${studentId}:${subject}`]: value }));
+    setMarksSaveMsg('');
+  };
+
+  const marksCounts = useMemo(() => {
+    if (!marksData) return { entered: 0, total: 0 };
+    let total = 0;
+    let entered = 0;
+    for (const s of marksData.students) {
+      for (const sub of marksData.exam.subjects) {
+        total += 1;
+        if (markValues[`${s.studentId}:${sub.subject}`] !== undefined && markValues[`${s.studentId}:${sub.subject}`] !== '') entered += 1;
+      }
+    }
+    return { entered, total };
+  }, [marksData, markValues]);
+
+  const saveMarks = async () => {
+    if (!marksData || !selectedExamId) return;
+    const exam = marksData.exam;
+    const fullBySubject = new Map(exam.subjects.map((s) => [s.subject, s.fullMarks]));
+    const payload: { studentId: number; subject: string; marks: number }[] = [];
+    for (const s of marksData.students) {
+      for (const sub of exam.subjects) {
+        const raw = markValues[`${s.studentId}:${sub.subject}`];
+        if (raw === undefined || raw === '') continue; // not entered yet
+        const n = Number(raw);
+        const full = fullBySubject.get(sub.subject) ?? 0;
+        if (!Number.isInteger(n) || n < 0 || n > full) {
+          setMarksSaveErr(
+            `${s.name} (রোল ${toBn(s.roll)}) — ${sub.subject}: ${toBn(n)} নম্বর দেওয়া যাবে না। পূর্ণমান ${toBn(full)}।`,
+          );
+          return;
+        }
+        payload.push({ studentId: s.studentId, subject: sub.subject, marks: n });
+      }
+    }
+    if (payload.length === 0) {
+      setMarksSaveErr(t('কমপক্ষে একজনের নম্বর দিন।'));
+      return;
+    }
+    setMarksSaving(true);
+    setMarksSaveErr('');
+    setMarksSaveMsg('');
+    const r = await api.teacherSaveExamMarks(selectedExamId, { marks: payload });
+    setMarksSaving(false);
+    if (!r.ok) {
+      // Backend Bengali error (over full marks, disabled, published, …).
+      setMarksSaveErr(r.error);
+      return;
+    }
+    setMarksData(r.data);
+    const seed: Record<string, string> = {};
+    for (const s of r.data.students) {
+      for (const [subject, m] of Object.entries(s.marks)) {
+        if (m !== null && m !== undefined) seed[`${s.studentId}:${subject}`] = String(m);
+      }
+    }
+    setMarkValues(seed);
+    setMarksSaveMsg(t('নম্বর সংরক্ষণ হয়েছে।') + ' ' + toBn(payload.length) + ' ' + t('টি নম্বর দেওয়া হয়েছে।'));
+  };
+
+  // Load the exams whenever the marks tab is opened for a class.
+  useEffect(() => {
+    if (view !== 'marks' || !selectedClass) return;
+    loadExams(selectedClass);
+  }, [view, selectedClass, loadExams]);
+
   // Load the class list whenever the selected class or the date changes.
   useEffect(() => {
     if (!selectedClass) return;
@@ -112,6 +266,14 @@ export default function TeacherDashboardPage() {
     setDate(today);
     setSaveMsg('');
     setSaveErr('');
+    setView('attendance');
+    setExams([]);
+    setExamsErr('');
+    setSelectedExamId(null);
+    setMarksData(null);
+    setMarkValues({});
+    setMarksSaveMsg('');
+    setMarksSaveErr('');
   };
 
   const setMark = (studentId: number, status: AttendanceStatus) => {
@@ -252,6 +414,27 @@ export default function TeacherDashboardPage() {
             <button type="button" className={styles.backBtn} onClick={() => setSelectedClass(null)}>
               {t('← আমার শ্রেণি')}
             </button>
+            <div className={styles.tabRow} role="tablist" aria-label={t('শ্রেণির কাজ')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === 'attendance'}
+                className={styles.tabBtn + (view === 'attendance' ? ' ' + styles.tabBtnActive : '')}
+                onClick={() => setView('attendance')}
+              >
+                {t('হাজিরা')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === 'marks'}
+                className={styles.tabBtn + (view === 'marks' ? ' ' + styles.tabBtnActive : '')}
+                onClick={() => setView('marks')}
+              >
+                {t('নম্বর')}
+              </button>
+            </div>
+            {view === 'attendance' ? (
             <div className={styles.panel}>
               <h2 className={styles.panelTitle}>
                 {selectedClassBn} — {t('হাজিরা')}
@@ -356,6 +539,126 @@ export default function TeacherDashboardPage() {
                 </>
               )}
             </div>
+            ) : (
+            <div className={styles.panel}>
+              <h2 className={styles.panelTitle}>
+                {selectedClassBn} — {t('নম্বর')}
+              </h2>
+              <p className={styles.muted}>
+                {t('পরীক্ষা নির্বাচন করুন, তারপর প্রত্যেক শিক্ষার্থীর প্রত্যেক বিষয়ের নম্বর দিন। অনুপস্থিত শিক্ষার্থীর নম্বর ০ দিন।')}
+              </p>
+
+              {examsErr && <div className={styles.err}>{examsErr}</div>}
+              {examsLoading ? (
+                <p className={styles.muted}>{t('লোড হচ্ছে…')}</p>
+              ) : exams.length === 0 ? (
+                !examsErr && <p className={styles.emptyMsg}>{t('এই শ্রেণির কোনো পরীক্ষা তৈরি হয়নি।')}</p>
+              ) : (
+                <div className={styles.examList}>
+                  {exams.map((e) => {
+                    const lock = examLockReason(e);
+                    const isSelected = selectedExamId === e.id;
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        className={styles.examCard + (isSelected ? ' ' + styles.examCardSelected : '')}
+                        aria-pressed={isSelected}
+                        onClick={() => selectExam(e.id)}
+                      >
+                        <span className={styles.examName}>{e.name || EXAM_TYPE_LABEL[e.type] || e.type}</span>
+                        <span className={styles.examMeta}>
+                          {EXAM_TYPE_LABEL[e.type] || e.type}
+                          {e.label ? ` • ${e.label}` : ''}
+                          {e.examDate ? ` • ${fmtDateBn(e.examDate)}` : ''}
+                        </span>
+                        <span className={styles.examBadges}>
+                          {e.status === 'disabled' ? (
+                            <span className={styles.badgeDisabled}>{t('বন্ধ')}</span>
+                          ) : examIsPublished(e) ? (
+                            <span className={styles.badgePublished}>{t('প্রকাশ হয়েছে')}</span>
+                          ) : e.publishStatus === 'scheduled' ? (
+                            <span className={styles.badgeScheduled}>{t('প্রকাশের সময় নির্ধারিত')}</span>
+                          ) : (
+                            <span className={styles.badgeDraft}>{t('খসড়া')}</span>
+                          )}
+                          {lock && <span className={styles.examLock}>{lock}</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {selectedExamId !== null && marksData && (
+                <>
+                  {examLockReason(marksData.exam) ? (
+                    <div className={styles.err}>{examLockReason(marksData.exam)}</div>
+                  ) : (
+                    <p className={styles.muted}>
+                      {t('ফলাফল প্রকাশের আগ পর্যন্ত নম্বর বদলানো যাবে।')}
+                    </p>
+                  )}
+                  {marksSaveErr && <div className={styles.err}>{marksSaveErr}</div>}
+                  {marksSaveMsg && <div className={styles.success}>{marksSaveMsg}</div>}
+                  {marksData.students.length === 0 ? (
+                    <p className={styles.emptyMsg}>{t('এই শ্রেণিতে কোনো শিক্ষার্থী নেই।')}</p>
+                  ) : (
+                    <>
+                      {marksData.students.map((s) => {
+                        const locked = examLockReason(marksData.exam) !== '';
+                        return (
+                          <div key={s.studentId} className={styles.studentRow}>
+                            <div className={styles.studentInfo}>
+                              <div className={styles.avatar} aria-hidden="true">
+                                {s.name.charAt(0)}
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div className={styles.studentName}>{s.name}</div>
+                                <div className={styles.studentMeta}>
+                                  <span>{t('রোল')} {toBn(s.roll)}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className={styles.marksGrid}>
+                              {marksData.exam.subjects.map((sub) => (
+                                <label key={sub.subject} className={styles.markField}>
+                                  <span className={styles.markLabel}>
+                                    {sub.subject} ({toBn(sub.fullMarks)})
+                                  </span>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    max={sub.fullMarks}
+                                    className={styles.markInput}
+                                    value={markValues[`${s.studentId}:${sub.subject}`] ?? ''}
+                                    disabled={locked || marksSaving}
+                                    aria-label={`${s.name} — ${sub.subject} (${toBn(sub.fullMarks)})`}
+                                    onChange={(e) => setMarkValue(s.studentId, sub.subject, e.target.value)}
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <p className={styles.summaryLine}>
+                        {t('নম্বর দেওয়া হয়েছে')} {toBn(marksCounts.entered)} / {toBn(marksCounts.total)}
+                      </p>
+                      {!examLockReason(marksData.exam) && (
+                        <button type="button" className={styles.saveBtn} disabled={marksSaving} onClick={saveMarks}>
+                          {marksSaving ? t('সংরক্ষণ হচ্ছে…') : t('নম্বর সংরক্ষণ করুন')}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {selectedExamId !== null && marksLoading && <p className={styles.muted}>{t('লোড হচ্ছে…')}</p>}
+              {selectedExamId !== null && marksErr && <div className={styles.err}>{marksErr}</div>}
+            </div>
+            )}
           </>
         ) : (
           <>

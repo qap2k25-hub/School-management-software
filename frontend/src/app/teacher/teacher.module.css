@@ -506,3 +506,167 @@
     font-size: 12.5px;
   }
 }
+
+/* ---- Marks entry (Result system, Phase 3) — "নম্বর" tab ---- */
+.tabRow {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tabBtn {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #d1d7db;
+  background: #fff;
+  color: #54656f;
+  border-radius: 10px;
+  padding: 11px 8px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.tabBtnActive {
+  background: #075e54;
+  border-color: #075e54;
+  color: #fff;
+}
+
+.examList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.examCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  background: #f8f9fa;
+  border: 1px solid #e3e6e8;
+  border-radius: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.examCardSelected {
+  background: #e6f4ea;
+  border-color: #00a884;
+}
+
+.examName {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111b21;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.examMeta {
+  font-size: 13px;
+  color: #667781;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.examBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.badgeDisabled,
+.badgePublished,
+.badgeScheduled,
+.badgeDraft {
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badgeDisabled {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+.badgePublished {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.badgeScheduled {
+  background: #fef7e0;
+  color: #a05a00;
+}
+
+.badgeDraft {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.examLock {
+  font-size: 12.5px;
+  color: #b3261e;
+  line-height: 1.4;
+}
+
+/* Marks grid: 2 columns on a 360px phone, more on wider screens.
+   Inputs are 16px so iOS does not zoom on focus. */
+.marksGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.markField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.markLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111b21;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.markInput {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d1d7db;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 16px;
+  font-family: inherit;
+  color: #111b21;
+  outline: none;
+  background: #fff;
+}
+
+.markInput:focus {
+  border-color: #00a884;
+  box-shadow: 0 0 0 2px rgba(0, 168, 132, 0.25);
+}
+
+.markInput:disabled {
+  background: #f0f2f5;
+  color: #667781;
+}
