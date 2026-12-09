@@ -1,50 +1,70 @@
 /* Student fee-payment page (2026-12-09, approved mockup design 2 —
    step-by-step wizard). Mint page, narrow centred column, light enough
-   for cheap phones: no images, no animations beyond the copy chip. */
+   for cheap phones: no images, no animations beyond the copy chip.
+   Compact revision (2026-12-09): the whole page fits one phone screen
+   with no vertical scroll — back link and title share one header row,
+   tighter paddings/gaps and smaller type throughout. Nothing removed:
+   back link, summary, method, number, TrxID, submit and the wizard
+   steps are all still here. */
 .wrap {
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: #e3f6ef;
-  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(8px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
 .inner {
+  width: 100%;
   max-width: 640px;
   margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Back link + title share one compact header row. */
+.headRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .back {
-  display: inline-block;
+  flex: none;
   background: none;
   border: 0;
   padding: 4px 0;
   color: #087868;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .title {
-  margin: 10px 0 2px;
-  font-size: 32px;
+  margin: 0;
+  font-size: 21px;
   line-height: 1.2;
   font-weight: 800;
   color: #0b3d5c;
 }
 
 .sub {
-  margin: 0;
-  font-size: 16px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
   color: #64748b;
 }
 
 /* Selected-fee summary card. */
 .summary {
   background: #fff;
-  border-radius: 18px;
-  padding: 16px 18px;
-  margin-top: 18px;
+  border-radius: 14px;
+  padding: 8px 12px;
+  margin-top: 10px;
   box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
 }
 
@@ -53,11 +73,11 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .summaryHead b {
-  font-size: 18px;
+  font-size: 15px;
   color: #0b3d5c;
 }
 
@@ -71,8 +91,8 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  margin-top: 10px;
-  font-size: 16px;
+  margin-top: 6px;
+  font-size: 14px;
   color: #0f172a;
 }
 
@@ -90,16 +110,16 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid #e2e8f0;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   color: #0b3d5c;
 }
 
 .summaryTotal .total {
-  font-size: 24px;
+  font-size: 19px;
   font-weight: 800;
   color: #087868;
   white-space: nowrap;
@@ -109,12 +129,12 @@
 .progress {
   position: relative;
   display: flex;
-  margin-top: 26px;
+  margin-top: 10px;
 }
 
 .progressLine {
   position: absolute;
-  top: 22px;
+  top: 13px;
   left: 16%;
   right: 16%;
   height: 2px;
@@ -129,8 +149,8 @@
 }
 
 .progressDot {
-  width: 44px;
-  height: 44px;
+  width: 26px;
+  height: 26px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -138,7 +158,7 @@
   border-radius: 50%;
   background: #cbd5e1;
   color: #fff;
-  font-size: 19px;
+  font-size: 13px;
   font-weight: 800;
 }
 
@@ -147,8 +167,8 @@
 }
 
 .progressLabel {
-  margin-top: 6px;
-  font-size: 15px;
+  margin-top: 3px;
+  font-size: 11px;
   font-weight: 700;
   color: #94a3b8;
 }
@@ -161,9 +181,9 @@
 .card {
   position: relative;
   background: #fff;
-  border-radius: 20px;
-  padding: 20px 18px;
-  margin-top: 22px;
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-top: 10px;
   box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
 }
 
@@ -174,9 +194,9 @@
 .steps::before {
   content: '';
   position: absolute;
-  left: 17px;
-  top: 24px;
-  bottom: 24px;
+  left: 11px;
+  top: 16px;
+  bottom: 16px;
   width: 2px;
   background: #bfe6cf;
 }
@@ -184,8 +204,8 @@
 .step {
   position: relative;
   display: flex;
-  gap: 14px;
-  padding-bottom: 22px;
+  gap: 10px;
+  padding-bottom: 8px;
 }
 
 .step:last-child {
@@ -194,15 +214,15 @@
 
 .stepDot {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background: #087868;
   color: #fff;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 800;
   z-index: 1;
 }
@@ -213,31 +233,31 @@
 }
 
 .stepTitle {
-  margin: 4px 0 10px;
-  font-size: 18px;
+  margin: 2px 0 5px;
+  font-size: 15px;
   font-weight: 800;
   color: #0b3d5c;
 }
 
 .hint {
-  margin: 0 0 10px;
-  font-size: 15px;
-  line-height: 1.5;
+  margin: 0 0 5px;
+  font-size: 13px;
+  line-height: 1.4;
   color: #475569;
 }
 
 /* Method pills: বিকাশ pink, নগদ orange. */
 .methods {
   display: flex;
-  gap: 12px;
+  gap: 8px;
 }
 
 .method {
   flex: 1;
-  border-radius: 14px;
-  padding: 12px 10px 10px;
+  border-radius: 12px;
+  padding: 6px 8px 5px;
   font-family: inherit;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 800;
   cursor: pointer;
   background: #fff;
@@ -245,8 +265,8 @@
 
 .method small {
   display: block;
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: 1px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -291,15 +311,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   background: #f1f5f9;
-  border-radius: 12px;
-  padding: 12px 14px;
+  border-radius: 10px;
+  padding: 6px 10px;
 }
 
 .numRow a {
   color: #0b3d5c;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 800;
   text-decoration: none;
   letter-spacing: 0.5px;
@@ -308,10 +328,10 @@
 .trxInput {
   width: 100%;
   box-sizing: border-box;
-  padding: 13px 14px;
+  padding: 8px 10px;
   border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  font-size: 16px;
+  border-radius: 10px;
+  font-size: 15px;
   font-family: inherit;
   background: #fff;
   color: #0f172a;
@@ -329,8 +349,8 @@
   color: #fff;
   border: 0;
   border-radius: 999px;
-  padding: 15px 16px;
-  font-size: 20px;
+  padding: 10px 16px;
+  font-size: 17px;
   font-weight: 800;
   font-family: inherit;
   cursor: pointer;
@@ -342,50 +362,50 @@
 }
 
 .note {
-  margin: 14px 0 0;
+  margin: 6px 0 0;
   text-align: center;
-  font-size: 14px;
+  font-size: 12px;
   color: #64748b;
 }
 
 /* Success + empty states share the wizard card. */
 .stateCard {
   background: #fff;
-  border-radius: 20px;
-  padding: 28px 20px;
-  margin-top: 22px;
+  border-radius: 16px;
+  padding: 20px 16px;
+  margin-top: 14px;
   text-align: center;
   box-shadow: 0 1px 4px rgba(11, 61, 92, 0.08);
 }
 
 .stateIcon {
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 14px;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
   background: #e6f6ee;
   color: #087868;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 800;
 }
 
 .stateCard h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
+  margin: 0 0 6px;
+  font-size: 18px;
   color: #0b3d5c;
 }
 
 .stateCard p {
-  margin: 0 0 18px;
-  font-size: 15px;
-  line-height: 1.6;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
   color: #475569;
 }
 
 .stateCard .submitBtn {
-  font-size: 17px;
-  padding: 13px 16px;
+  font-size: 16px;
+  padding: 11px 16px;
 }
