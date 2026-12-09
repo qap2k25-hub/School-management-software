@@ -443,6 +443,123 @@ an expense via `photoUrl`/`dataUrl` on `POST /api/expenses`. The image is
 #### `DELETE /api/subjects/:id`
 - **Response `data`:** `{ "deleted": true }`
 
+### Attendance (Phase 1, 2026-12-09) — teacher login + manual marking + RFID
+
+One `AttendanceRecord` per student per day (`status` is lowercase
+English: `present` | `absent` | `late`; the UI renders the Bengali
+label). Re-marking a day UPDATES the row, never duplicates it. Teacher
+sessions use their own cookie (`qap_teacher_session`, 7 days) — the
+admin and student logins never mix.
+
+#### `POST /api/public/teacher/login` (public)
+- **Body:** `{ "mobile", "password" }`.
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, classes: ["Nine"] } }`.
+- **Errors:** unknown mobile, wrong password, inactive teacher, or a
+  teacher with no password all return the same 401
+  `ভুল মোবাইল নম্বর বা পাসওয়ার্ড।` (no enumeration).
+
+#### `POST /api/public/teacher/logout` (public)
+- **Response `data`:** `{ "ok": true }`.
+
+#### `GET /api/teacher/me` (teacher session)
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, classes } }`.
+
+#### `GET /api/teacher/classes` (teacher session)
+- **Response `data`:** `{ "classes": [{ "className": "Nine", "studentCount": 20 }] }` (active students only).
+
+#### `GET /api/teacher/class/:className/students?date=YYYY-MM-DD` (teacher session)
+- **Response `data`:** `{ "className", "date", "students": [{ "id", "name", "roll", "photo", "status": "present"|"absent"|"late"|null, "time", "markedVia" }] }`.
+  `date` defaults to today (Dhaka). 403 when the class is not assigned
+  to this teacher.
+
+#### `POST /api/teacher/attendance` (teacher session)
+- **Body:** `{ "className", "date": "YYYY-MM-DD", "marks": [{ "studentId", "status": "present"|"absent"|"late" }] }`.
+  Date must not be in the future; every student must be an active
+  student of that class; the class must be assigned to the teacher (else
+  403). One transaction; `time` is the current Dhaka `HH:mm`.
+- **Response `data`:** `{ "date", "className", "records": [{ id, studentId, studentName, roll, className, date, status, time, markedBy, markedByType, markedVia }] }`.
+
+#### `POST /api/teacher/change-password` (teacher session)
+- **Body:** `{ "currentPassword", "newPassword" }` (new min 6 chars).
+  Deletes all OTHER sessions of this teacher.
+- **Response `data`:** `{ "ok": true }`.
+- **Errors:** `বর্তমান পাসওয়ার্ড ভুল।`
+
+#### `GET /api/attendance/teachers` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** array of `{ id, name, mobile, employeeId, designation, active, hasPassword, classes: string[] }`.
+
+#### `POST /api/attendance/teachers` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "teacherId"? | "name", "mobile", "designation"?, "password" (min 6, required), "classes": ["Nine"] }`.
+  With `teacherId` it enables login on that existing teacher; without it
+  it creates a new teacher (employeeId `QAP-T-N`, same scheme as the HR
+  route). Duplicate mobile among login-enabled teachers is rejected.
+- **Response `data`:** `{ "teacher": { id, name, mobile, employeeId, designation, active, hasPassword, classes } }`.
+
+#### `PUT /api/attendance/teachers/:row` (SUPER_ADMIN / ADMIN)
+- **Body:** any of `{ "name", "mobile", "designation", "active", "password" (min 6), "classes" }`. Never returns a password hash.
+- **Response `data`:** `{ "teacher": { … } }` (same shape as above).
+
+#### `POST /api/attendance/teachers/:row/reset-password` (SUPER_ADMIN / ADMIN)
+- Resets the password to the teacher's mobile number (same convention
+  as the student reset) and deletes ALL of that teacher's sessions.
+- **Response `data`:** `{ "ok": true }`.
+- **Errors:** `এই শিক্ষকের মোবাইল নম্বর নেই — পাসওয়ার্ড রিসেট করা যাবে না।`
+
+#### `GET /api/attendance/settings` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** `{ "lateAfterMinutes": 15, "startTime": "07:00" }` (defaults when no row exists yet).
+
+#### `PUT /api/attendance/settings` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "lateAfterMinutes": 0–120, "startTime": "HH:mm" }`. Creates the row (id=1) on first save.
+- **Response `data`:** `{ "lateAfterMinutes", "startTime" }`.
+
+#### `GET /api/attendance/cards` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** array of `{ id, cardUid, studentId, studentName, roll, className, active }`.
+
+#### `POST /api/attendance/cards` (SUPER_ADMIN / ADMIN)
+- **Body:** `{ "cardUid", "studentId" }`. Rejects an unknown/inactive
+  student, a duplicate UID (case-insensitive), or a student who already
+  has a different active card. The UID is stored as given (trimmed).
+- **Response `data`:** `{ id, cardUid, studentId, studentName, roll, className, active }`.
+
+#### `DELETE /api/attendance/cards/:row` (SUPER_ADMIN / ADMIN)
+- Unlinks the card (deletes the row; attendance records stay).
+- **Response `data`:** `{ "deleted": true }`.
+
+#### `GET /api/attendance/rfid-key` (SUPER_ADMIN / ADMIN)
+- **Response `data`:** `{ "key": "<64-hex>"|null, "hasKey": true|false }`. The key is returned to the admin (to program into the RFID machine); it is never logged.
+
+#### `POST /api/attendance/rfid-key/regenerate` (SUPER_ADMIN / ADMIN)
+- Generates a fresh 32-byte hex key and stores it as Setting `rfidKey`.
+- **Response `data`:** `{ "key": "<64-hex>" }`.
+
+#### `GET /api/attendance/records?className=&date=&month=` (SUPER_ADMIN / ADMIN)
+- Day view `?date=YYYY-MM-DD` (optional `className` filter):
+  **Response `data`:** `{ "date", "className", "records": [{ id, studentId, studentName, roll, className, date, status, time, markedBy, markedByType, markedVia }] }`.
+- Month view `?month=YYYY-MM` (`className` REQUIRED):
+  **Response `data`:** `{ "month", "className", "summary": [{ studentId, name, roll, className, present, absent, late, total, percent }] }`
+  (`percent` = attended days — present + late — out of marked days).
+
+#### `POST /api/attendance/records` (SUPER_ADMIN / ADMIN)
+- Admin mark / correct — same upsert rules as the teacher endpoint
+  (`markedBy` = admin user id, `markedByType` = `admin`).
+- **Body:** `{ "className", "date": "YYYY-MM-DD", "marks": [{ "studentId", "status" }] }`.
+- **Response `data`:** `{ "date", "className", "records": […] }` (same record shape as above).
+
+#### `POST /api/public/attendance/rfid-tap` (public, key-authenticated)
+- **Body:** `{ "cardUid", "key", "time"?: "HH:mm" }`. The key must equal
+  Setting `rfidKey`. Unknown/unlinked/inactive card or a wrong/missing
+  key all return the same 400 `কার্ডটি যুক্ত নয় বা কী ভুল।`. On success
+  the student's record for today is upserted: `present`, or `late` when
+  the tap time is after `startTime + lateAfterMinutes` (defaults 07:00
+  + 15 min); `time` is the tap time or the current Dhaka `HH:mm`.
+- **Response `data`:** `{ "name": "<student name>" }`.
+
+#### `GET /api/student/attendance?month=YYYY-MM` (student session)
+- Own attendance only (resolved from the session, never from a
+  client-supplied id). `month` defaults to the current month.
+- **Response `data`:** `{ "month", "summary": { present, absent, late, total, percent }, "days": [{ "date", "status", "time", "markedVia" }] }`
+  sorted by date.
+
 ### Health / root (extra, not part of the reference API)
 
 - `GET /` → `{ ok:true, data:{ message:"QAP School Management API.", mode:"postgres" } }`

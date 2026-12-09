@@ -24,7 +24,8 @@ import type { Request, Response, RequestHandler } from 'express';
 import type { StudentPayment } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, toBn } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, toBn, currentMonthStr } from '../lib/helpers';
+import { summarizeAttendance } from '../lib/attendance';
 import { hashPassword, verifyPassword, requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { buildLedger, nextReceiptNo, getActiveDiscounts } from '../services/qap';
@@ -276,6 +277,26 @@ studentRouter.get('/api/student/me', requireStudentAuth, asyncHandler(async (req
     return;
   }
   res.json(ok({ student: studentOut(full) }));
+}));
+
+// Own attendance for one month (default: current month). Resolves
+// the student from the session only — a student sees ONLY their own
+// records, never another student's.
+studentRouter.get('/api/student/attendance', requireStudentAuth, asyncHandler(async (req, res) => {
+  const st = sessionStudent(req);
+  const month = s(req.query.month) || currentMonthStr();
+  if (!/^\d{4}-\d{2}$/.test(month) || parseInt(month.slice(5, 7), 10) < 1 || parseInt(month.slice(5, 7), 10) > 12) {
+    throw new Error('সঠিক মাস দিন (YYYY-MM)।');
+  }
+  const rows = await prisma.attendanceRecord.findMany({
+    where: { studentId: st.id, date: { startsWith: month + '-' } },
+    orderBy: { date: 'asc' },
+  });
+  res.json(ok({
+    month,
+    summary: summarizeAttendance(rows),
+    days: rows.map((r) => ({ date: s(r.date), status: s(r.status), time: s(r.time), markedVia: s(r.markedVia) })),
+  }));
 }));
 
 // Profile + 12-month ledger + payment history + pending online payments —
