@@ -19,6 +19,7 @@ import {
   COMP_ORDER, compLabel, compRem, clearPaySelection, PAY_RETURN_KEY,
   readPaySelection, type PaySelection,
 } from '@/lib/feeComponents';
+import { NAGAD_LOGO_DATA_URI } from '@/lib/paymentLogos';
 import styles from './pay.module.css';
 
 const OFFICE_NUMBER = '01776997688';
@@ -252,7 +253,10 @@ export default function StudentPayPage() {
                     onClick={() => setPayMethod('বিকাশ')}
                     aria-pressed={payMethod === 'বিকাশ'}
                   >
-                    {t('বিকাশ')}
+                    <span className={styles.methodTop}>
+                      <img src="/bkash-logo.svg" alt="" className={styles.methodLogo} />
+                      {t('বিকাশ')}
+                    </span>
                     <small>Send Money</small>
                   </button>
                   <button
@@ -261,7 +265,10 @@ export default function StudentPayPage() {
                     onClick={() => setPayMethod('নগদ')}
                     aria-pressed={payMethod === 'নগদ'}
                   >
-                    {t('নগদ')}
+                    <span className={styles.methodTop}>
+                      <img src={NAGAD_LOGO_DATA_URI} alt="" className={styles.methodLogo} />
+                      {t('নগদ')}
+                    </span>
                     <small>Send Money</small>
                   </button>
                 </div>
