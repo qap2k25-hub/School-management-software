@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
+import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
@@ -68,6 +68,21 @@ export default function StudentDashboardPage() {
   const [sheets, setSheets] = useState<StudySheet[]>([]);
   const [sheetsLoaded, setSheetsLoaded] = useState(false);
   const [sheetsErr, setSheetsErr] = useState('');
+  // Attendance (Phase 4, 2026-12-09): own attendance, loaded lazily
+  // the first time the section opens; the month picker reloads. A
+  // failed load is retried on the next open (same pattern as sheets).
+  // Preview limit: the preview frontend proxies /api/* to the
+  // PRODUCTION backend, which has no attendance endpoint until main
+  // deploys — so on preview this shows the plain API error. Expected,
+  // not a bug.
+  const [attMonth, setAttMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [attData, setAttData] = useState<StudentAttendanceData | null>(null);
+  const [attLoading, setAttLoading] = useState(false);
+  const [attErr, setAttErr] = useState('');
+  const attLoadedMonthRef = useRef('');
   const menuRef = useRef<HTMLDivElement | null>(null);
   // 2026-12-08 (user): only 4 items in the ☰ menu. ফি, রুটিন, শীট,
   // ক্লাস চ্যাট and পেমেন্টের ইতিহাস are hidden from the menu — their
@@ -80,6 +95,7 @@ export default function StudentDashboardPage() {
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
     { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
     { key: 'result', label: 'রেজাল্ট', id: 'student-result' },
+    { key: 'attendance', label: 'হাজিরা', id: 'student-attendance' },
     { key: 'settings', label: 'সেটিং', id: 'student-settings' },
   ];
   const revealSection = (key: string, id: string) => {
@@ -251,6 +267,29 @@ export default function StudentDashboardPage() {
     };
   }, [openSection, sheetsLoaded]);
 
+  // Attendance — load on first open, and again whenever the picked
+  // month changes while the section is open. The ref records the last
+  // month that loaded OK, so reopening the same month does not refetch.
+  useEffect(() => {
+    if (openSection !== 'attendance' || attLoadedMonthRef.current === attMonth) return;
+    let alive = true;
+    setAttLoading(true);
+    setAttErr('');
+    api.studentAttendance(attMonth).then((r) => {
+      if (!alive) return;
+      setAttLoading(false);
+      if (r.ok) {
+        setAttData(r.data);
+        attLoadedMonthRef.current = attMonth;
+      } else {
+        setAttErr(r.error);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openSection, attMonth]);
+
   // Logout (2026-12-08, user instruction with circled screenshot): a
   // লগআউট button at the top-right of the dashboard band. Clears the
   // student session (server deletes the session row + clears the
@@ -275,6 +314,11 @@ export default function StudentDashboardPage() {
 
   const student: Student = data.student;
   const ledger: LedgerData = data.ledger;
+  // Attendance labels (Phase 4): the API sends lowercase English
+  // status and markedVia — the UI renders Bengali.
+  const attStatusBn = (s: string) => (s === 'present' ? 'উপস্থিত' : s === 'late' ? 'দেরি' : s === 'absent' ? 'অনুপস্থিত' : s);
+  const attStatusColor = (s: string) => (s === 'present' ? '#087868' : s === 'late' ? '#8a6d00' : s === 'absent' ? '#b3261e' : '#44546a');
+  const attViaBn = (v: string) => (v === 'rfid' ? 'কার্ড' : v === 'manual' ? 'ম্যানুয়াল' : v);
   // (month, component) pairs already covered by a pending online payment
   // — those components can never be selected again until the request is
   // approved or rejected. A pending request without a stored selection
@@ -1245,6 +1289,75 @@ export default function StudentDashboardPage() {
       <section className="panel" id="student-result">
         <h2>{t('রেজাল্ট')}</h2>
         <EmptyState kind="generic">{t('শীঘ্রই আসছে।')}</EmptyState>
+      </section>)}
+
+      {/* Attendance — own attendance (Phase 4, 2026-12-09): month
+          picker + summary + day-by-day list. Summary boxes and day
+          rows wrap inside the phone width (flex-wrap, min-width: 0)
+          — no horizontal overflow at 360px. */}
+      {openSection === 'attendance' && (
+      <section className="panel" id="student-attendance">
+        <h2>{t('হাজিরা')}</h2>
+        <p className="muted student-info-sub">{t('নিজের মাসের হাজিরা')}</p>
+        <div>
+          <label>{t('মাস')}</label>
+          <input
+            type="month"
+            value={attMonth}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setAttMonth(e.target.value);
+              setAttData(null);
+            }}
+          />
+        </div>
+        {attErr ? (
+          <p className="err">{attErr}</p>
+        ) : attLoading && !attData ? (
+          <p className="muted">{t('লোড হচ্ছে…')}</p>
+        ) : attData ? (
+          <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
+              {[
+                { label: 'উপস্থিত', value: toBn(attData.summary.present) },
+                { label: 'অনুপস্থিত', value: toBn(attData.summary.absent) },
+                { label: 'দেরি', value: toBn(attData.summary.late) },
+                { label: 'মোট দিন', value: toBn(attData.summary.total) },
+                { label: 'উপস্থিতির হার', value: toBn(attData.summary.percent) + '%' },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  style={{ flex: '1 1 30%', minWidth: 0, boxSizing: 'border-box', background: '#eef7f4', borderRadius: 12, padding: '10px 6px', textAlign: 'center', overflowWrap: 'anywhere' }}
+                >
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#0b3d5c' }}>{s.value}</div>
+                  <div className="muted" style={{ fontSize: 13 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+            {attData.days.length === 0 ? (
+              <p className="muted">{t('এই মাসে এখনো কোনো হাজিরা নেই।')}</p>
+            ) : (
+              <div>
+                {attData.days.map((d) => (
+                  <div key={d.date} className="student-info-row" style={{ flexWrap: 'wrap' }}>
+                    <span className="student-info-label">{fmtDateBn(d.date)}</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
+                      {d.time ? <span className="muted">{d.time}</span> : null}
+                      {d.markedVia ? (
+                        <span
+                          style={{ fontSize: 12, fontWeight: 700, color: '#087868', background: '#eef7f4', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}
+                        >
+                          {attViaBn(d.markedVia)}
+                        </span>
+                      ) : null}
+                      <b style={{ color: attStatusColor(d.status), whiteSpace: 'nowrap' }}>{attStatusBn(d.status)}</b>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : null}
       </section>)}
 
       {/* Change password */}
