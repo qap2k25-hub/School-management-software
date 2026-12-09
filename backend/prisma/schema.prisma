@@ -100,6 +100,8 @@ model Student {
   // per day; at most one active RFID card per student.
   attendanceRecords AttendanceRecord[]
   rfidCards       RfidCard[]
+  // Result system (2026-12-09, Phase 1): per-subject marks per exam.
+  examMarks       ExamMark[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -233,6 +235,70 @@ model RfidCard {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Result system (2026-12-09, Phase 1): exams + per-subject full marks
+// + per-student marks. Marks only — NO GPA / grades / positions.
+// The admin creates every exam (no auto-generation, no schedule);
+// a weekly exam can be disabled (status 'disabled'), which rejects
+// new marks and hides it from the student view. Re-entering a mark
+// UPDATES it — @@unique([examId, studentId, subject]) guarantees one
+// mark per student per subject per exam.
+model Exam {
+  id        Int           @id @default(autoincrement())
+  type      String        // 'weekly' | 'monthly' | 'model'
+  name      String        // e.g. "সাপ্তাহিক পরীক্ষা" / "মাসিক পরীক্ষা" / "মডেল টেস্ট"
+  className String        // Student.className key ('Five' .. 'Ten')
+  label     String        // week/month identifier, e.g. "2026-12 সপ্তাহ ১"
+  examDate  String        @default("") // "YYYY-MM-DD", optional
+  status    String        @default("active") // 'active' | 'disabled' — the weekly on/off switch
+  // Publish state (separate from status): marks stay draft until the
+  // admin confirms completeness and publishes. 'draft' = not yet
+  // published; 'scheduled' = auto-publishes at publishAt (time-based
+  // visibility — no cron/job); 'published' = live to students.
+  publishStatus String   @default("draft") // 'draft' | 'scheduled' | 'published'
+  publishAt     DateTime? // UTC; null until scheduled/published
+  subjects  ExamSubject[]
+  marks     ExamMark[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([className])
+  @@index([type])
+}
+
+// Full marks per subject, set by the admin per exam (never hardcoded).
+model ExamSubject {
+  id        Int      @id @default(autoincrement())
+  examId    Int
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subject   String
+  fullMarks Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([examId, subject])
+  @@index([examId])
+}
+
+// One mark per student per subject per exam. enteredBy is the teacher
+// id or admin user id; enteredByType 'teacher' | 'admin'.
+model ExamMark {
+  id            Int      @id @default(autoincrement())
+  examId        Int
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId     Int
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject       String
+  marks         Int
+  enteredBy     Int      @default(0)
+  enteredByType String   @default("") // 'teacher' | 'admin'
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([examId, studentId, subject])
+  @@index([examId])
+  @@index([studentId])
 }
 
 model TeacherSalary {
