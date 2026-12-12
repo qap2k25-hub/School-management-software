@@ -1,0 +1,374 @@
+// Owner panel (মালিকের প্যানেল, 2026-12-12) — Rakibul's SaaS control
+// room with its OWN login system (lib/ownerAuth.ts): a SUPER_ADMIN
+// session does NOT grant access here. Institution list,
+// division/feature switches, packages, monthly rent + payment
+// status, suspend/reactivate. Switches are STORED here in v1;
+// enforcing them inside each institution's site comes with the later
+// multi-tenant foundation.
+import { Router } from 'express';
+import { prisma } from '../lib/prisma';
+import { hashPassword, verifyPassword } from '../lib/auth';
+import {
+  requireOwner, getOwnerUser, createOwnerSession, setOwnerCookie,
+  clearOwnerCookie, deleteOwnerSession, deleteOtherOwnerSessions,
+  type OwnerUser,
+} from '../lib/ownerAuth';
+import { s, intNum } from '../lib/helpers';
+import { ok, asyncHandler, rowParam } from './common';
+
+export const ownerRouter = Router();
+const ownerOnly = requireOwner;
+
+// ---------- Owner auth (separate login system) ----------
+// First run: no OwnerAccount exists, /owner/login shows the setup
+// form and Rakibul sets his own username+password once. There is no
+// default/hardcoded password anywhere. Login lockout is DB-backed:
+// 5 failed attempts lock the account for 15 minutes; the error is
+// generic (no user enumeration).
+const MAX_FAILED = 5;
+const LOCK_MS = 15 * 60 * 1000;
+
+ownerRouter.get('/api/owner/auth/status', asyncHandler(async (req, res) => {
+  const count = await prisma.ownerAccount.count();
+  const owner = count > 0 ? await getOwnerUser(req) : null;
+  res.json(ok({ setupNeeded: count === 0, owner }));
+}));
+
+ownerRouter.post('/api/owner/auth/setup', asyncHandler(async (req, res) => {
+  const count = await prisma.ownerAccount.count();
+  if (count > 0) throw new Error('মালিক অ্যাকাউন্ট ইতিমধ্যে তৈরি করা হয়েছে। লগইন করুন।');
+  const body = (req.body || {}) as Record<string, unknown>;
+  const username = s(body.username).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (username.length < 3) throw new Error('ইউজারনেম কমপক্ষে ৩ অক্ষরের হতে হবে।');
+  if (password.length < 8) throw new Error('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+  const account = await prisma.ownerAccount.create({
+    data: { username, passwordHash: await hashPassword(password) },
+  });
+  const token = await createOwnerSession(account.id);
+  setOwnerCookie(res, token);
+  res.json(ok({ owner: { id: account.id, username: account.username } }));
+}));
+
+ownerRouter.post('/api/owner/auth/login', asyncHandler(async (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const username = s(body.username).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  const generic = 'ইউজারনেম বা পাসওয়ার্ড ভুল।';
+  const account = username
+    ? await prisma.ownerAccount.findUnique({ where: { username } })
+    : null;
+  if (!account) throw new Error(generic);
+  if (account.lockedUntil && account.lockedUntil.getTime() > Date.now()) {
+    throw new Error('অনেকবার ভুল চেষ্টা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।');
+  }
+  const valid = await verifyPassword(password, account.passwordHash);
+  if (!valid) {
+    const failed = account.failedCount + 1;
+    await prisma.ownerAccount.update({
+      where: { id: account.id },
+      data: failed >= MAX_FAILED
+        ? { failedCount: 0, lockedUntil: new Date(Date.now() + LOCK_MS) }
+        : { failedCount: failed },
+    });
+    throw new Error(generic);
+  }
+  await prisma.ownerAccount.update({
+    where: { id: account.id },
+    data: { failedCount: 0, lockedUntil: null },
+  });
+  const token = await createOwnerSession(account.id);
+  setOwnerCookie(res, token);
+  res.json(ok({ owner: { id: account.id, username: account.username } }));
+}));
+
+ownerRouter.post('/api/owner/auth/logout', asyncHandler(async (req, res) => {
+  await deleteOwnerSession(req);
+  clearOwnerCookie(res);
+  res.json(ok({ loggedOut: true }));
+}));
+
+ownerRouter.get('/api/owner/auth/me', ownerOnly, asyncHandler(async (req, res) => {
+  const owner = (req as unknown as { owner: OwnerUser }).owner;
+  res.json(ok({ owner }));
+}));
+
+ownerRouter.post('/api/owner/auth/change-password', ownerOnly, asyncHandler(async (req, res) => {
+  const owner = (req as unknown as { owner: OwnerUser }).owner;
+  const body = (req.body || {}) as Record<string, unknown>;
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (next.length < 8) throw new Error('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+  const account = await prisma.ownerAccount.findUnique({ where: { id: owner.id } });
+  if (!account) throw new Error('মালিক অ্যাকাউন্ট পাওয়া যায়নি।');
+  const valid = await verifyPassword(current, account.passwordHash);
+  if (!valid) throw new Error('বর্তমান পাসওয়ার্ড ভুল।');
+  await prisma.ownerAccount.update({
+    where: { id: account.id },
+    data: { passwordHash: await hashPassword(next), failedCount: 0, lockedUntil: null },
+  });
+  // Changing the password invalidates every other owner session.
+  await deleteOtherOwnerSessions(req, account.id);
+  res.json(ok({ changed: true }));
+}));
+
+export const DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
+export const FEATURE_KEYS = ['attendance', 'result', 'chat', 'sheet', 'onlineAdmission', 'sms'] as const;
+const CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
+const PACKAGES = ['basic', 'premium', 'custom'];
+
+type SwitchMap = Record<string, boolean>;
+
+function parseSwitches(raw: string, keys: readonly string[], defaults: SwitchMap): SwitchMap {
+  let parsed: Record<string, unknown> = {};
+  try {
+    parsed = JSON.parse(raw || '{}') as Record<string, unknown>;
+  } catch {
+    parsed = {};
+  }
+  const out: SwitchMap = {};
+  for (const k of keys) out[k] = typeof parsed[k] === 'boolean' ? (parsed[k] as boolean) : !!defaults[k];
+  return out;
+}
+
+const divisionDefaults: SwitchMap = { coaching: false, madrasa: true, quran: false, computer: false };
+const featureDefaults: SwitchMap = {
+  attendance: true, result: true, chat: false, sheet: true, onlineAdmission: true, sms: false,
+};
+
+// Current month in Asia/Dhaka as 'YYYY-MM'.
+export function dhakaMonth(d = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit',
+  }).formatToParts(d);
+  const y = parts.find((p) => p.type === 'year')?.value || '2026';
+  const m = parts.find((p) => p.type === 'month')?.value || '01';
+  return `${y}-${m}`;
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map((n) => parseInt(n, 10));
+  const total = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${String(nm).padStart(2, '0')}`;
+}
+
+function validMonth(v: unknown): string {
+  const m = s(v);
+  return /^\d{4}-\d{2}$/.test(m) ? m : dhakaMonth();
+}
+
+// First owner API call seeds QAP itself as the own institution
+// (all 4 divisions on, rent 0). No demo/customer rows are created —
+// Rakibul adds real institutions himself from the panel.
+async function ensureSeed(): Promise<void> {
+  const count = await prisma.institution.count();
+  if (count > 0) return;
+  await prisma.institution.create({
+    data: {
+      name: 'অনুসন্ধানী শিক্ষালয় পাবনা',
+      domain: 'questacademypabna.vercel.app',
+      coreDivision: 'madrasa',
+      divisions: JSON.stringify({ coaching: true, madrasa: true, quran: true, computer: true }),
+      features: JSON.stringify({
+        attendance: true, result: true, chat: true, sheet: true, onlineAdmission: true, sms: true,
+      }),
+      package: 'custom',
+      monthlyRent: 0,
+      isOwn: true,
+      status: 'active',
+    },
+  });
+}
+
+type InstitutionRow = {
+  id: number; name: string; domain: string; coreDivision: string;
+  divisions: string; features: string; package: string; monthlyRent: number;
+  isOwn: boolean; status: string; createdAt: Date; updatedAt: Date;
+};
+type PaymentRow = {
+  id: number; institutionId: number; month: string; amount: number;
+  paidAt: Date | null; note: string;
+};
+
+function institutionOut(inst: InstitutionRow, payment?: PaymentRow | null) {
+  return {
+    id: inst.id,
+    name: inst.name,
+    domain: inst.domain,
+    coreDivision: inst.coreDivision,
+    divisions: parseSwitches(inst.divisions, DIVISION_KEYS, divisionDefaults),
+    features: parseSwitches(inst.features, FEATURE_KEYS, featureDefaults),
+    package: inst.package,
+    monthlyRent: inst.monthlyRent,
+    isOwn: inst.isOwn,
+    status: inst.status,
+    createdAt: inst.createdAt,
+    // This month's payment state (null = no record yet = বাকি for rent>0).
+    payment: payment
+      ? { month: payment.month, amount: payment.amount, paid: !!payment.paidAt, paidAt: payment.paidAt, note: payment.note }
+      : null,
+  };
+}
+
+async function listWithPayments(month: string) {
+  const institutions = await prisma.institution.findMany({ orderBy: [{ isOwn: 'desc' }, { id: 'asc' }] });
+  const payments = await prisma.institutionPayment.findMany({ where: { month } });
+  const byInst = new Map<number, PaymentRow>();
+  for (const p of payments as PaymentRow[]) byInst.set(p.institutionId, p);
+  return (institutions as InstitutionRow[]).map((i) => institutionOut(i, byInst.get(i.id) || null));
+}
+
+ownerRouter.get('/api/owner/summary', ownerOnly, asyncHandler(async (_req, res) => {
+  await ensureSeed();
+  const month = dhakaMonth();
+  const list = await listWithPayments(month);
+  const customers = list.filter((i) => !i.isOwn);
+  const income = customers.reduce((sum, i) => sum + (i.payment?.paid ? i.payment.amount : 0), 0);
+  const dueList = customers.filter((i) => i.monthlyRent > 0 && !i.payment?.paid);
+  const dues = dueList.reduce((sum, i) => sum + i.monthlyRent, 0);
+
+  // Last 6 months of collected rent for the chart.
+  const months: string[] = [];
+  for (let d = 5; d >= 0; d--) months.push(shiftMonth(month, -d));
+  const past = await prisma.institutionPayment.findMany({ where: { month: { in: months } } });
+  const last6 = months.map((m) => ({
+    month: m,
+    income: (past as PaymentRow[])
+      .filter((p) => p.month === m && p.paidAt)
+      .reduce((sum, p) => sum + p.amount, 0),
+  }));
+
+  res.json(ok({
+    month,
+    totalInstitutions: list.length,
+    activeInstitutions: list.filter((i) => i.status === 'active').length,
+    suspendedInstitutions: list.filter((i) => i.status === 'suspended').length,
+    incomeThisMonth: income,
+    duesThisMonth: dues,
+    duesCount: dueList.length,
+    last6Months: last6,
+    paymentStatus: list,
+  }));
+}));
+
+ownerRouter.get('/api/owner/institutions', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  res.json(ok(await listWithPayments(validMonth(req.query.month))));
+}));
+
+ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const body = (req.body || {}) as Record<string, unknown>;
+  const name = s(body.name);
+  if (!name) throw new Error('প্রতিষ্ঠানের নাম দিন।');
+  const coreDivision = CORE_DIVISIONS.includes(s(body.coreDivision)) ? s(body.coreDivision) : 'madrasa';
+  const pkg = PACKAGES.includes(s(body.package)) ? s(body.package) : 'basic';
+  const created = await prisma.institution.create({
+    data: {
+      name,
+      domain: s(body.domain),
+      coreDivision,
+      divisions: JSON.stringify({ ...divisionDefaults }),
+      features: JSON.stringify({ ...featureDefaults }),
+      package: pkg,
+      monthlyRent: Math.max(0, intNum(body.monthlyRent)),
+      isOwn: false,
+      status: 'active',
+    },
+  });
+  res.json(ok(institutionOut(created as InstitutionRow, null)));
+}));
+
+ownerRouter.get('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  const month = validMonth(req.query.month);
+  const payment = await prisma.institutionPayment.findUnique({
+    where: { institutionId_month: { institutionId: id, month } },
+  });
+  res.json(ok(institutionOut(inst as InstitutionRow, (payment as PaymentRow | null) || null)));
+}));
+
+ownerRouter.patch('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  const body = (req.body || {}) as Record<string, unknown>;
+  const data: Record<string, unknown> = {};
+
+  if (body.name !== undefined) {
+    const name = s(body.name);
+    if (!name) throw new Error('প্রতিষ্ঠানের নাম দিন।');
+    data.name = name;
+  }
+  if (body.domain !== undefined) data.domain = s(body.domain);
+  if (body.coreDivision !== undefined && CORE_DIVISIONS.includes(s(body.coreDivision))) {
+    data.coreDivision = s(body.coreDivision);
+  }
+  if (body.package !== undefined && PACKAGES.includes(s(body.package))) data.package = s(body.package);
+  if (body.monthlyRent !== undefined) data.monthlyRent = Math.max(0, intNum(body.monthlyRent));
+  if (body.divisions !== undefined && body.divisions && typeof body.divisions === 'object') {
+    const current = parseSwitches(inst.divisions, DIVISION_KEYS, divisionDefaults);
+    const incoming = body.divisions as Record<string, unknown>;
+    for (const k of DIVISION_KEYS) if (typeof incoming[k] === 'boolean') current[k] = incoming[k] as boolean;
+    data.divisions = JSON.stringify(current);
+  }
+  if (body.features !== undefined && body.features && typeof body.features === 'object') {
+    const current = parseSwitches(inst.features, FEATURE_KEYS, featureDefaults);
+    const incoming = body.features as Record<string, unknown>;
+    for (const k of FEATURE_KEYS) if (typeof incoming[k] === 'boolean') current[k] = incoming[k] as boolean;
+    data.features = JSON.stringify(current);
+  }
+  if (body.status !== undefined) {
+    const status = s(body.status);
+    if (status !== 'active' && status !== 'suspended') throw new Error('সঠিক অবস্থা দিন।');
+    if (inst.isOwn && status === 'suspended') throw new Error('নিজের প্রতিষ্ঠান বন্ধ করা যাবে না।');
+    data.status = status;
+  }
+
+  const updated = await prisma.institution.update({ where: { id }, data });
+  const month = dhakaMonth();
+  const payment = await prisma.institutionPayment.findUnique({
+    where: { institutionId_month: { institutionId: id, month } },
+  });
+  res.json(ok(institutionOut(updated as InstitutionRow, (payment as PaymentRow | null) || null)));
+}));
+
+// Mark a month's rent paid / unpaid. Amount defaults to the
+// institution's monthly rent when marking paid.
+ownerRouter.post('/api/owner/institutions/:id/payment', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  const body = (req.body || {}) as Record<string, unknown>;
+  const month = validMonth(body.month);
+  const paid = body.paid === true;
+  const amount = body.amount !== undefined ? Math.max(0, intNum(body.amount)) : inst.monthlyRent;
+  const payment = await prisma.institutionPayment.upsert({
+    where: { institutionId_month: { institutionId: id, month } },
+    create: { institutionId: id, month, amount, paidAt: paid ? new Date() : null, note: s(body.note) },
+    update: { amount, paidAt: paid ? new Date() : null, note: s(body.note) },
+  });
+  res.json(ok(institutionOut(inst as InstitutionRow, payment as PaymentRow)));
+}));
+
+ownerRouter.get('/api/owner/payments', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const month = validMonth(req.query.month);
+  const list = await listWithPayments(month);
+  const customers = list.filter((i) => !i.isOwn);
+  res.json(ok({
+    month,
+    institutions: customers,
+    collected: customers.reduce((sum, i) => sum + (i.payment?.paid ? i.payment.amount : 0), 0),
+    dues: customers
+      .filter((i) => i.monthlyRent > 0 && !i.payment?.paid)
+      .reduce((sum, i) => sum + i.monthlyRent, 0),
+  }));
+}));

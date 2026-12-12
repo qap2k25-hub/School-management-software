@@ -17,11 +17,13 @@ import { BnLangProvider } from '@/lib/i18n';
 // The receipt print page (/receipt/[no]) is bare as well, so a logged-in
 // student can open their own receipt from the dashboard's download button
 // without hitting the admin Shell's /login redirect (the receipt API
-// enforces ownership server-side). Every other route is a management page
+// enforces ownership server-side). The owner panel (/owner, 2026-12-12)
+// is bare too — it has its own dark-premium shell and its own login
+// system, never the admin Shell. Every other route is a management page
 // and gets the Shell. Management pages themselves stay where they are.
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/') || pathname === '/class' || pathname.startsWith('/class/') || pathname === '/admission' || pathname.startsWith('/admission?') || pathname === '/student' || pathname.startsWith('/student/') || pathname === '/teacher' || pathname.startsWith('/teacher/') || pathname === '/receipt' || pathname.startsWith('/receipt/');
+  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/') || pathname === '/class' || pathname.startsWith('/class/') || pathname === '/admission' || pathname.startsWith('/admission?') || pathname === '/student' || pathname.startsWith('/student/') || pathname === '/teacher' || pathname.startsWith('/teacher/') || pathname === '/receipt' || pathname.startsWith('/receipt/') || pathname === '/owner' || pathname.startsWith('/owner/');
   // Public pages are always Bengali (user decision 2026-12-04): the
   // BnLangProvider shadows the admin's stored language for the bare subtree.
   if (bare) return <BnLangProvider>{children}</BnLangProvider>;

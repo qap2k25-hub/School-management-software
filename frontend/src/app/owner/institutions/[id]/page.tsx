@@ -1,0 +1,256 @@
+'use client';
+
+// প্রতিষ্ঠানের নিয়ন্ত্রণ — mockup owner-panel-special-03.
+// Switches are stored now; enforcement comes with the multi-tenant
+// foundation. Switches are owner-only by design.
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ownerApi, CORE_DIVISION_BN, PACKAGE_BN, DIVISION_BN, FEATURE_BN,
+  type OwnerInstitution, type DivisionKey, type FeatureKey,
+} from '@/lib/ownerApi';
+import { money, monthLabelBn, monthInput } from '@/lib/utils';
+import { OwnerHeader, Switch, OwnerError } from '@/components/owner/ui';
+
+export default function OwnerInstitutionPage({ params }: { params: { id: string } }) {
+  const id = parseInt(params.id, 10);
+  const [inst, setInst] = useState<OwnerInstitution | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [rent, setRent] = useState('');
+  const [domain, setDomain] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const r = await ownerApi.institution(id);
+    setLoading(false);
+    if (!r.ok) {
+      setError(r.error);
+      setInst(null);
+      return;
+    }
+    setError('');
+    setInst(r.data);
+    setRent(String(r.data.monthlyRent));
+    setDomain(r.data.domain);
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function patch(body: Record<string, unknown>, optimistic?: OwnerInstitution) {
+    if (optimistic) setInst(optimistic);
+    setBusy(true);
+    setNotice('');
+    const r = await ownerApi.updateInstitution(id, body);
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error);
+      load();
+      return;
+    }
+    setError('');
+    setInst(r.data);
+    setRent(String(r.data.monthlyRent));
+    setDomain(r.data.domain);
+  }
+
+  function toggleDivision(key: DivisionKey) {
+    if (!inst) return;
+    const next = { ...inst, divisions: { ...inst.divisions, [key]: !inst.divisions[key] } };
+    patch({ divisions: next.divisions }, next);
+  }
+
+  function toggleFeature(key: FeatureKey) {
+    if (!inst) return;
+    const next = { ...inst, features: { ...inst.features, [key]: !inst.features[key] } };
+    patch({ features: next.features }, next);
+  }
+
+  async function togglePayment() {
+    if (!inst) return;
+    setBusy(true);
+    setNotice('');
+    const r = await ownerApi.markPayment(id, monthInput(), !inst.payment?.paid);
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setError('');
+    setInst(r.data);
+    setNotice(r.data.payment?.paid ? 'এই মাসের পেমেন্ট পরিশোধিত হিসেবে চিহ্নিত হয়েছে।' : 'এই মাসের পেমেন্ট বাকি হিসেবে চিহ্নিত হয়েছে।');
+  }
+
+  async function toggleStatus() {
+    if (!inst) return;
+    const suspending = inst.status === 'active';
+    if (suspending && !window.confirm(`${inst.name} সাময়িক বন্ধ করবেন?`)) return;
+    await patch({ status: suspending ? 'suspended' : 'active' });
+    setNotice(suspending ? 'প্রতিষ্ঠানটি সাময়িক বন্ধ করা হয়েছে।' : 'প্রতিষ্ঠানটি আবার চালু করা হয়েছে।');
+  }
+
+  const coreLabel = inst ? (CORE_DIVISION_BN[inst.coreDivision] || 'মাদ্রাসা বিভাগ') : '';
+
+  return (
+    <>
+      <OwnerHeader
+        title={inst ? inst.name : 'প্রতিষ্ঠানের নিয়ন্ত্রণ'}
+        subtitle="প্রতিষ্ঠানের নিয়ন্ত্রণ"
+        backHref="/owner/institutions"
+      />
+
+      {loading ? <p className="own-loading">লোড হচ্ছে…</p> : null}
+      {!loading && error && !inst ? <OwnerError error={error} onRetry={load} /> : null}
+      {error && inst ? <div className="own-error" role="alert">{error}</div> : null}
+      {notice ? <div className="own-success" role="status">{notice}</div> : null}
+
+      {inst ? (
+        <>
+          <div className="own-card gold-edge own-mb">
+            <div className="own-strip">
+              <div>
+                <div className="own-strip-label">ভাড়া</div>
+                <div className="own-strip-value gold">{money(inst.monthlyRent)}/মাস</div>
+              </div>
+              <div>
+                <div className="own-strip-label">প্যাকেজ</div>
+                <div className="own-strip-value">{PACKAGE_BN[inst.package] || inst.package}</div>
+              </div>
+              <div>
+                <div className="own-strip-label">অবস্থা</div>
+                <div className="own-strip-value" style={{ color: inst.status === 'active' ? 'var(--own-green)' : 'var(--own-red)' }}>
+                  {inst.status === 'active' ? 'সক্রিয়' : 'বন্ধ'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h2 className="own-section-title">
+            বিভাগসমূহ <span className="hint">সুইচ শুধু মালিকের হাতে</span>
+          </h2>
+          <div className="own-card own-mb">
+            {(Object.keys(DIVISION_BN) as DivisionKey[]).map((key) => (
+              <div className="own-switch-row" key={key}>
+                <div className="own-switch-main">
+                  <div className="own-switch-name">{key === 'madrasa' ? coreLabel : DIVISION_BN[key]}</div>
+                  {key === 'madrasa' ? <div className="own-switch-sub">মূল বিভাগ</div> : null}
+                </div>
+                <Switch
+                  on={inst.divisions[key]}
+                  disabled={busy}
+                  label={key === 'madrasa' ? coreLabel : DIVISION_BN[key]}
+                  onToggle={() => toggleDivision(key)}
+                />
+              </div>
+            ))}
+          </div>
+
+          <h2 className="own-section-title">ফিচারসমূহ</h2>
+          <div className="own-card own-mb">
+            {(Object.keys(FEATURE_BN) as FeatureKey[]).map((key) => (
+              <div className="own-switch-row" key={key}>
+                <div className="own-switch-main">
+                  <div className="own-switch-name">{FEATURE_BN[key]}</div>
+                </div>
+                <Switch
+                  on={inst.features[key]}
+                  disabled={busy}
+                  label={FEATURE_BN[key]}
+                  onToggle={() => toggleFeature(key)}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="own-card own-mb">
+            <div className="own-row">
+              <div className="own-row-main"><div className="own-row-name">প্যাকেজ</div></div>
+              <select
+                className="own-select"
+                style={{ width: 'auto', minWidth: 150 }}
+                value={inst.package}
+                disabled={busy}
+                onChange={(e) => patch({ package: e.target.value })}
+                aria-label="প্যাকেজ"
+              >
+                <option value="basic">বেসিক</option>
+                <option value="premium">প্রিমিয়াম</option>
+                <option value="custom">কাস্টম</option>
+              </select>
+            </div>
+            <div className="own-row">
+              <div className="own-row-main">
+                <div className="own-row-name">মাসিক ভাড়া (৳)</div>
+                <div className="own-row-sub">বদলে সংরক্ষণ চাপুন</div>
+              </div>
+              <input
+                className="own-input"
+                style={{ width: 130 }}
+                inputMode="numeric"
+                value={rent}
+                onChange={(e) => setRent(e.target.value)}
+                aria-label="মাসিক ভাড়া"
+              />
+              <button
+                type="button" className="own-btn small" disabled={busy}
+                onClick={() => patch({ monthlyRent: Math.max(0, parseInt(rent.replace(/[^\d]/g, ''), 10) || 0) })}
+              >
+                সংরক্ষণ
+              </button>
+            </div>
+            <div className="own-row">
+              <div className="own-row-main">
+                <div className="own-row-name">ডোমেইন</div>
+                <div className="own-row-sub">প্রতিষ্ঠানের নিজের ডোমেইন</div>
+              </div>
+              <input
+                className="own-input"
+                style={{ width: 190, maxWidth: '100%' }}
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                placeholder="example.edu.bd"
+                autoCapitalize="none"
+                aria-label="ডোমেইন"
+              />
+              <button
+                type="button" className="own-btn small" disabled={busy}
+                onClick={() => patch({ domain: domain.trim() })}
+              >
+                সংরক্ষণ
+              </button>
+            </div>
+            {!inst.isOwn ? (
+              <div className="own-row">
+                <div className="own-row-main">
+                  <div className="own-row-name">এই মাসের পেমেন্ট</div>
+                  <div className="own-row-sub">{monthLabelBn(monthInput())} · {money(inst.monthlyRent)}</div>
+                </div>
+                {inst.payment?.paid
+                  ? <span className="own-pill paid">✓ পরিশোধিত</span>
+                  : <span className="own-pill due">বাকি</span>}
+                <button type="button" className="own-btn small ghost" disabled={busy} onClick={togglePayment}>
+                  {inst.payment?.paid ? 'বাকি করুন' : 'পরিশোধিত করুন'}
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          <p className="own-note">সুইচ শুধু মালিকের হাতে — প্রতিষ্ঠান নিজে বদলাতে পারবে না।</p>
+
+          {inst.isOwn ? (
+            <p className="own-note">এটি আপনার নিজের প্রতিষ্ঠান — এটি বন্ধ করা যাবে না।</p>
+          ) : inst.status === 'active' ? (
+            <button type="button" className="own-btn danger block" disabled={busy} onClick={toggleStatus}>
+              সাময়িক বন্ধ করুন
+            </button>
+          ) : (
+            <button type="button" className="own-btn block" disabled={busy} onClick={toggleStatus}>
+              আবার চালু করুন
+            </button>
+          )}
+        </>
+      ) : null}
+    </>
+  );
+}
