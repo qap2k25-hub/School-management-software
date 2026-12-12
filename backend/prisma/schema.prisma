@@ -1056,3 +1056,70 @@ model SheetChunk {
   @@unique([uploadId, chunkIndex])
   @@index([uploadId, chunkIndex])
 }
+
+// Owner panel (মালিকের প্যানেল, 2026-12-12, approved special design):
+// Rakibul's SaaS control room. One Institution row per customer
+// institution (plus QAP itself, isOwn=true, seeded on first owner API
+// call). divisions/features are JSON switch maps stored as text —
+// enforcement in each institution's site comes with the later
+// multi-tenant foundation; v1 only stores the switches.
+// InstitutionPayment: one row per institution per month (YYYY-MM);
+// paidAt null = বাকি (due), set = পরিশোধিত.
+model Institution {
+  id           Int      @id @default(autoincrement())
+  name         String
+  domain       String   @default("")
+  coreDivision String   @default("madrasa") // 'madrasa' | 'school' | 'kindergarten' — the core division's display name type
+  divisions    String   @default("{}") // JSON: {coaching,madrasa,quran,computer: boolean}
+  features     String   @default("{}") // JSON: {attendance,result,chat,sheet,onlineAdmission,sms: boolean}
+  package      String   @default("basic") // 'basic' | 'premium' | 'custom'
+  monthlyRent  Int      @default(0)
+  isOwn        Boolean  @default(false)
+  status       String   @default("active") // 'active' | 'suspended'
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  payments     InstitutionPayment[]
+}
+
+model InstitutionPayment {
+  id            Int         @id @default(autoincrement())
+  institutionId Int
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  month         String // 'YYYY-MM'
+  amount        Int         @default(0)
+  paidAt        DateTime?
+  note          String      @default("")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([institutionId, month])
+  @@index([month])
+}
+
+// Owner login (2026-12-12): the owner panel has its OWN login system,
+// separate from admin/student/teacher. First run: Rakibul creates the
+// owner account himself from /owner/login (no default password
+// anywhere). Sessions are opaque tokens; only the sha256 digest is
+// stored (same pattern as admin Session). failedCount/lockedUntil
+// give DB-backed login lockout.
+model OwnerAccount {
+  id           Int            @id @default(autoincrement())
+  username     String         @unique
+  passwordHash String
+  failedCount  Int            @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     OwnerSession[]
+}
+
+model OwnerSession {
+  id        Int          @id @default(autoincrement())
+  tokenHash String       @unique
+  ownerId   Int
+  owner     OwnerAccount @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+
+  @@index([ownerId])
+}
