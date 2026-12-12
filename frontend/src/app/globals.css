@@ -73,6 +73,13 @@ button { font-family: inherit; cursor: pointer; }
 .nav-group-btn .nav-chev.open { transform: rotate(180deg); }
 .nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
 .nav .nav-sub a { padding-left: 40px; font-size: 14px; }
+/* Bordered 'অ্যাডমিন' section at the bottom of the sidebar (approved
+   mockup, 2026-12-12): everything common to all divisions — Homepage
+   Customize, Users, Settings — inside one gold-bordered box that stays
+   identical whichever division is selected. */
+.nav-admin { margin-top: 18px; border: 1px solid rgba(251,191,36,.55); border-radius: 12px; padding: 10px 8px 8px; background: rgba(251,191,36,.04); display: flex; flex-direction: column; gap: 2px; }
+.nav-admin-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); padding: 0 8px 6px; display: flex; align-items: center; gap: 10px; }
+.nav-admin-label::after { content: ''; flex: 1; border-top: 1px solid rgba(251,191,36,.35); }
 /* Division switcher (2026-12-04): each division is treated as a "branch" —
    pick one and the flat menu below shows only that division's data. */
 .div-switcher { padding: 10px 4px 2px; }
