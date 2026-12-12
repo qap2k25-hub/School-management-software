@@ -207,7 +207,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // Expandable menu groups share one openGroup state (exactly one open at
   // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
   // hides ALL other menus — only the open group's header + sub-menus show
-  // (the division switcher above stays visible); tapping the open group's
+  // (the division switcher above stays visible when it is shown at all);
+  // tapping the open group's
   // header again closes it and restores every menu. A division group open
   // hides the bordered 'অ্যাডমিন' box too; the Homepage Customize group
   // open inside that box hides the division menus.
@@ -225,6 +226,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // without the endpoint yet).
   const { switches: divisionSwitches, loaded: divisionSwitchesLoaded } = useDivisionSwitches();
   const enabledDivisions = ADMIN_DIVISIONS.filter((d) => divisionSwitches[d.key]);
+  // Rakibul's rule (2026-12-12): with exactly one division ON there is
+  // nothing to switch, so the whole division label/box is hidden and the
+  // sidebar starts directly with the dashboard. While switches are still
+  // loading — or if the fetch failed and fail-open values are in use —
+  // keep the box visible to avoid flicker or locking the admin out.
+  const showDivisionSwitcher = !divisionSwitchesLoaded || enabledDivisions.length !== 1;
   // If the selected division is switched OFF, the effective division
   // falls back to madrasa (core) or the first ON division; the switcher
   // box and division-scoped links use the effective one immediately.
@@ -446,6 +453,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [switcherOpen]);
 
+  // If switches change to a single ON division while the list is open
+  // (e.g. flipped in the owner panel in another tab), close the list so
+  // it cannot reappear unexpectedly when a second division returns.
+  useEffect(() => {
+    if (!showDivisionSwitcher && switcherOpen) setSwitcherOpen(false);
+  }, [showDivisionSwitcher, switcherOpen]);
+
   useEffect(
     () => () => {
       if (divisionHoldFrameRef.current !== null) {
@@ -491,6 +505,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <b className="brand-short">QAP</b>
         </div>
+        {showDivisionSwitcher && (
         <div className="div-switcher" ref={divisionSwitcherRef}>
           <div className="div-switcher-label">{t('বিভাগ')}</div>
           <button
@@ -566,6 +581,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           )}
         </div>
+        )}
         <nav className="nav">
           {(() => {
             const renderHomepageGroup = () => {
