@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, type PublicClassDetail, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
@@ -9,6 +10,7 @@ import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisi
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicTeachers from '@/components/PublicTeachers';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 
 // Right chevron for the batch-card class pills.
 const icChevron = (
@@ -76,6 +78,16 @@ const feeRange = (fees: (string | undefined)[]): string => {
 // Shell) via AppFrame, with the same public header/footer as the homepage.
 export default function DivisionDetailPage({ params }: { params: { key: string } }) {
   const { t } = useLang();
+  const router = useRouter();
+  // Owner-panel division switches: an OFF division's public page
+  // redirects home once the switches have loaded. Fail-open — if the
+  // fetch never succeeds the page renders as before.
+  const { switches: divisionSwitches, loaded: divisionSwitchesLoaded } = useDivisionSwitches();
+  useEffect(() => {
+    if (!divisionSwitchesLoaded) return;
+    const k = params.key as DivisionKey;
+    if (DIVISION_DETAILS[k] && divisionSwitches[k] === false) router.replace('/');
+  }, [divisionSwitchesLoaded, divisionSwitches, params.key, router]);
   const [info, setInfo] = useState<PublicInfo | null>(null);
 
   useEffect(() => {
@@ -151,7 +163,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     );
   }
 
-  const others = DIVISION_ORDER.filter((k) => k !== d.key);
+  const others = DIVISION_ORDER.filter((k) => k !== d.key && divisionSwitches[k] !== false);
 
   // Steps to show: the admin's steps when the API returned any, otherwise
   // the hardcoded steps ("title — description", flowing text, no numbers).
@@ -410,7 +422,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           </p>
         </div>
 
-        <h2>{t('অন্যান্য বিভাগ')}</h2>
+        {others.length > 0 && <h2>{t('অন্যান্য বিভাগ')}</h2>}
         <div className="div-other-grid">
           {others.map((k) => {
             const o = DIVISION_DETAILS[k];

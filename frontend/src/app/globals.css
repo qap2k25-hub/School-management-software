@@ -774,6 +774,17 @@ html[data-theme='dark'] .routine-table td.cell .cell-plus { color: #7c8ba3; }
 .div-grid .div-block:nth-child(3) { animation-delay: .72s; }
 .div-grid .div-block:nth-child(4) { animation-delay: .84s; }
 .div-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 720px; margin: 22px auto 26px; position: relative; z-index: 1; }
+/* Owner-panel division switches: with fewer divisions ON, the remaining
+   cards centre at a readable width instead of squeezing into the 4-card
+   grid (one madrasa card must not render as a narrow quarter column). */
+.div-grid.div-grid-count-1 { grid-template-columns: minmax(0, 340px); justify-content: center; }
+.div-grid.div-grid-count-2 { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+.div-grid.div-grid-count-3 { grid-template-columns: repeat(3, minmax(0, 300px)); justify-content: center; }
+@media (max-width: 767px) {
+  .div-grid.div-grid-count-1 { grid-template-columns: minmax(0, 260px); }
+  .div-grid.div-grid-count-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .div-grid.div-grid-count-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* Desktop: the four division boxes in one row, spanning the screen width. */
 @media (min-width: 1024px) {
   .div-grid { grid-template-columns: repeat(4, 1fr); max-width: 1180px; gap: 20px; }

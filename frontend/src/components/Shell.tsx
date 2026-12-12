@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
 const THEME_KEY = 'qap-theme';
@@ -218,6 +219,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // / back-button included); selecting from the opened list sets it
   // immediately and then pushes the same page with the new ?division=.
   const [currentDivision, setCurrentDivision] = useState<DivisionKey>('coaching');
+  // Owner-panel division switches: only ON divisions appear in the
+  // switch list. Fail-open (all ON) until/unless the fetch succeeds, so
+  // the admin is never locked out (e.g. preview -> production backend
+  // without the endpoint yet).
+  const { switches: divisionSwitches, loaded: divisionSwitchesLoaded } = useDivisionSwitches();
+  const enabledDivisions = ADMIN_DIVISIONS.filter((d) => divisionSwitches[d.key]);
+  // If the selected division is switched OFF, the effective division
+  // falls back to madrasa (core) or the first ON division; the switcher
+  // box and division-scoped links use the effective one immediately.
+  const effectiveDivision: DivisionKey = divisionSwitches[currentDivision]
+    ? currentDivision
+    : fallbackDivision(divisionSwitches, ADMIN_DIVISIONS.map((d) => d.key)) ?? currentDivision;
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [divisionHoldProgress, setDivisionHoldProgress] = useState(0);
   const divisionSwitcherRef = useRef<HTMLDivElement | null>(null);
@@ -309,7 +322,24 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const currentDiv = ADMIN_DIVISIONS.find((d) => d.key === currentDivision) ?? ADMIN_DIVISIONS[0];
+  // Owner switched the selected division OFF: settle on the fallback
+  // division, and if the URL explicitly names the OFF division, rewrite
+  // it so the page data matches the switcher box.
+  useEffect(() => {
+    if (!divisionSwitchesLoaded || divisionSwitches[currentDivision]) return;
+    const fb = fallbackDivision(divisionSwitches, ADMIN_DIVISIONS.map((d) => d.key));
+    if (!fb) return;
+    setCurrentDivision(fb);
+    try {
+      const param = new URLSearchParams(window.location.search).get('division');
+      if (param === currentDivision) router.replace(`${pathname}?division=${fb}`);
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [divisionSwitchesLoaded, divisionSwitches, currentDivision, pathname]);
+
+  const currentDiv = ADMIN_DIVISIONS.find((d) => d.key === effectiveDivision) ?? ADMIN_DIVISIONS[0];
   const selectDivision = (key: DivisionKey) => {
     setCurrentDivision(key);
     setSwitcherOpen(false);
@@ -511,13 +541,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   ✕
                 </button>
               </div>
-              {ADMIN_DIVISIONS.map((d) => (
+              {enabledDivisions.map((d) => (
                 <button
                   key={d.key}
                   type="button"
                   role="option"
-                  aria-selected={d.key === currentDivision}
-                  className={`div-switcher-opt${d.key === currentDivision ? ' active' : ''}`}
+                  aria-selected={d.key === effectiveDivision}
+                  className={`div-switcher-opt${d.key === effectiveDivision ? ' active' : ''}`}
                   onClick={() => selectDivision(d.key)}
                 >
                   <span
@@ -526,7 +556,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     style={{ backgroundColor: d.colour }}
                   />
                   <span className="div-switcher-name">{t(d.label)}</span>
-                  {d.key === currentDivision && (
+                  {d.key === effectiveDivision && (
                     <span className="div-switcher-check" aria-hidden="true">
                       ✓
                     </span>
@@ -602,7 +632,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     <div className="nav-sub">
                       {subs.map((s) => {
                         const href = DIVISION_SCOPED_HREFS.includes(s.href)
-                          ? `${s.href}?division=${currentDivision}`
+                          ? `${s.href}?division=${effectiveDivision}`
                           : s.href;
                         return (
                           <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
@@ -692,7 +722,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               if (e.type === 'group')
                 return e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
-                ? `${e.href}?division=${currentDivision}`
+                ? `${e.href}?division=${effectiveDivision}`
                 : e.href;
               return (
                 <Link key={e.href} href={href} className={isActive(e.href) ? 'active' : ''}>
