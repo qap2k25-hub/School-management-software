@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import InstallApp from '@/components/InstallApp';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -311,6 +312,10 @@ export default function PublicHomePage() {
   // Student login state (2026-12-07): when a student is logged in, the
   // header shows "আমার ড্যাশবোর্ড" instead of "শিক্ষার্থী লগইন".
   const [studentLoggedIn, setStudentLoggedIn] = useState(false);
+  // Owner-panel division switches: only ON divisions show as cards /
+  // menu entries. Fail-open (all shown) until/unless the fetch succeeds.
+  const { switches: divisionSwitches } = useDivisionSwitches();
+  const visibleDivisions = DIVISIONS.filter((d) => divisionSwitches[d.key as keyof typeof divisionSwitches] !== false);
   useEffect(() => {
     let cancelled = false;
     api.studentMe().then((r) => {
@@ -597,9 +602,11 @@ export default function PublicHomePage() {
               </div>
               {hamGroup === null ? (
                 <div className="pub-ham-list">
-                  <button type="button" className="pub-ham-item" onClick={() => setHamGroup('classes')}>
-                    <span>{t('ক্লাস ৫-১০')}</span><span className="pub-ham-chev">›</span>
-                  </button>
+                  {divisionSwitches.coaching && (
+                    <button type="button" className="pub-ham-item" onClick={() => setHamGroup('classes')}>
+                      <span>{t('ক্লাস ৫-১০')}</span><span className="pub-ham-chev">›</span>
+                    </button>
+                  )}
                   <button type="button" className="pub-ham-item" onClick={() => setHamGroup('divisions')}>
                     <span>{t('বিভাগ')}</span><span className="pub-ham-chev">›</span>
                   </button>
@@ -627,7 +634,7 @@ export default function PublicHomePage() {
                 </div>
               ) : hamGroup === 'divisions' ? (
                 <div className="pub-ham-list">
-                  {DIVISIONS.map((d) => (
+                  {visibleDivisions.map((d) => (
                     <Link key={d.key} href={`/division/${d.key}`} onClick={() => { setHamOpen(false); setHamGroup(null); }}>
                       <span className={`pub-dd-ic ${d.cls}`} style={{ background: 'var(--glow)' }}>{d.icon}</span>
                       {d.name} {d.sub}
@@ -636,8 +643,12 @@ export default function PublicHomePage() {
                 </div>
               ) : (
                 <div className="pub-ham-list">
-                  <Link href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('রুটিন')}</Link>
-                  <Link href="/division/coaching#teachers" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('শিক্ষকবৃন্দ')}</Link>
+                  {divisionSwitches.coaching && (
+                    <>
+                      <Link href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('রুটিন')}</Link>
+                      <Link href="/division/coaching#teachers" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('শিক্ষকবৃন্দ')}</Link>
+                    </>
+                  )}
                   <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
                   <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
                 </div>
@@ -665,8 +676,8 @@ export default function PublicHomePage() {
         <p className="pub-hero-goal-text">
           {t('অনুসন্ধানী পাঠদানের মাধ্যমে শিক্ষার্থীদের দুর্বলতা কাটিয়ে সুপ্ত প্রতিভার বিকাশ ঘটানো এবং কাঙ্ক্ষিত সাফল্য ও নৈতিক উৎকর্ষ সাধনের মাধ্যমে তাদের যোগ্য নাগরিক হিসেবে গড়ে তোলা।')}
         </p>
-        <div className="div-grid" id="divisions">
-          {DIVISIONS.map((d) => (
+        <div className={`div-grid div-grid-count-${visibleDivisions.length}`} id="divisions">
+          {visibleDivisions.map((d) => (
             <Link key={d.key} href={`/division/${d.key}`} className={`div-block ${d.cls}`}>
               <img className="div-photo" src={d.img} alt={d.name} loading="lazy" />
               <span className="div-ic" aria-hidden="true">{d.icon}</span>

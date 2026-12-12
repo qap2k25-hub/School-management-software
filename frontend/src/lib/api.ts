@@ -61,6 +61,10 @@ export const api = {
     call<{ user: AuthUser }>(`/api/auth/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
   // ---- Public (no login needed) ----
+  // Owner-panel division switches for this institution (which divisions
+  // are ON). The admin sidebar and public site hide OFF divisions; on
+  // any failure callers fall back to all divisions visible.
+  publicDivisions: () => call<PublicDivisionSwitches>('/api/public/divisions'),
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
@@ -817,6 +821,16 @@ export interface PublicTeacherInfo {
   photo?: string;
   qualifications?: string;
   mobile?: string;
+}
+
+// Owner-panel division switches (GET /api/public/divisions): true = the
+// division is ON and visible in the admin sidebar + public site.
+export interface PublicDivisionSwitches {
+  coaching: boolean;
+  madrasa: boolean;
+  quran: boolean;
+  computer: boolean;
+  coreDivision: string;
 }
 
 export interface PublicInfo {

@@ -13,6 +13,36 @@ import { FORM_FEE, KEY_TO_CLASS, classNameForKey, isSscClass } from './admission
 
 export const publicRouter = Router();
 
+const PUBLIC_DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
+const PUBLIC_CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
+
+// Owner-panel division switches for THIS institution (the Institution row
+// with isOwn=true), exposed without auth so the admin sidebar and the
+// public site can hide divisions the owner switched off. Only the four
+// on/off flags and the core-division name type leave here — no other
+// institution data. Before the owner panel is first opened (no own row
+// yet) every division reports ON, so nothing is hidden by default. A
+// missing/malformed flag also counts as ON: only an explicit false in
+// the owner panel hides a division.
+publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
+  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+  let stored: Record<string, unknown> = {};
+  if (own) {
+    try {
+      const parsed = JSON.parse(own.divisions || '{}') as unknown;
+      if (parsed && typeof parsed === 'object') stored = parsed as Record<string, unknown>;
+    } catch {
+      stored = {};
+    }
+  }
+  const out: Record<string, boolean | string> = {};
+  for (const k of PUBLIC_DIVISION_KEYS) out[k] = stored[k] !== false;
+  out.coreDivision =
+    own && PUBLIC_CORE_DIVISIONS.includes(own.coreDivision) ? own.coreDivision : 'madrasa';
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(ok(out));
+}));
+
 publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
