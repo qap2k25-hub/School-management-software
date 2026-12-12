@@ -36,6 +36,7 @@ import { resultsRouter } from './routes/results';
 import { chatRouter } from './routes/chat';
 import { sheetsRouter } from './routes/sheets';
 import { feeDiscountsRouter } from './routes/feeDiscounts';
+import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
@@ -68,9 +69,11 @@ app.use(sheetsRouter);
 // enforces its own auth — an admin session opens any receipt, a student
 // session opens only that student's own receipts (see payments.ts).
 // /teacher/* is skipped for the same reason as /student/*: teacher routes
-// enforce their own session (qap_teacher_session).
+// enforce their own session (qap_teacher_session). /owner/* likewise:
+// the owner panel has its own login (qap_owner_session) and a
+// SUPER_ADMIN session must NOT grant access there.
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/student/') || req.path.startsWith('/teacher/') || req.path.startsWith('/receipt/')) return next();
+  if (req.path === '/health' || req.path.startsWith('/auth/') || req.path.startsWith('/public/') || req.path.startsWith('/student/') || req.path.startsWith('/teacher/') || req.path.startsWith('/receipt/') || req.path.startsWith('/owner/')) return next();
   return requireAuth(req, res, next);
 });
 
@@ -100,6 +103,7 @@ app.use(divisionFeaturesRouter);
 app.use(bannersRouter);
 app.use(bannerSettingsRouter);
 app.use(messagesRouter);
+app.use(ownerRouter);
 
 app.use(notFound);
 app.use(errorMiddleware);

@@ -73,18 +73,30 @@ button { font-family: inherit; cursor: pointer; }
 .nav-group-btn .nav-chev.open { transform: rotate(180deg); }
 .nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
 .nav .nav-sub a { padding-left: 40px; font-size: 14px; }
-/* Division switcher (2026-12-04): each division is treated as a "branch" —
-   pick one and the flat menu below shows only that division's data. */
+/* Bordered 'অ্যাডমিন' section at the bottom of the sidebar (approved
+   mockup, 2026-12-12): everything common to all divisions — Homepage
+   Customize, Users, Settings — inside one gold-bordered box that stays
+   identical whichever division is selected. */
+.nav-admin { margin-top: 18px; border: 1px solid rgba(251,191,36,.55); border-radius: 12px; padding: 10px 8px 8px; background: rgba(251,191,36,.04); display: flex; flex-direction: column; gap: 2px; }
+.nav-admin-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); padding: 0 8px 6px; display: flex; align-items: center; gap: 10px; }
+.nav-admin-label::after { content: ''; flex: 1; border-top: 1px solid rgba(251,191,36,.35); }
+/* Division switcher: each division is treated as a "branch". There is no
+   dropdown arrow (Rakibul, 2026-12-12): press and hold the current division
+   for five seconds and the gold progress fill counts across the box; only a
+   completed hold opens the switch list. A short tap does nothing. */
 .div-switcher { padding: 10px 4px 2px; }
 .div-switcher-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); padding: 0 8px 6px; }
-.div-switcher-btn { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 15px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; line-height: 1.3; }
+.div-switcher-btn { --division-hold-progress: 0%; position: relative; isolation: isolate; overflow: hidden; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18); color: #dbe4f0; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 15px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; line-height: 1.3; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .div-switcher-btn:hover { background: rgba(255,255,255,.1); }
-.div-switcher-btn.open { border-color: var(--amber); }
-.div-switcher-btn .nav-chev { margin-left: auto; display: inline-flex; transition: transform .2s ease; opacity: .8; flex-shrink: 0; }
-.div-switcher-btn .nav-chev.open { transform: rotate(180deg); }
+.div-switcher-btn.open, .div-switcher-btn.holding { border-color: var(--amber); }
+.div-switcher-hold-progress { position: absolute; left: 0; bottom: 0; z-index: 0; width: var(--division-hold-progress); height: 3px; background: var(--amber); pointer-events: none; }
+.div-switcher-btn .div-switcher-dot, .div-switcher-btn .div-switcher-name { position: relative; z-index: 1; }
 .div-switcher-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-.div-switcher-name { flex: 1; min-width: 0; }
+.div-switcher-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .div-switcher-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.div-switcher-opts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 2px 12px; color: #c6d2e4; font-size: 12px; font-weight: 700; }
+.div-switcher-close { width: 28px; height: 28px; flex-shrink: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; background: rgba(255,255,255,.06); color: #dbe4f0; cursor: pointer; font-family: inherit; line-height: 1; }
+.div-switcher-close:hover { background: rgba(255,255,255,.12); }
 .div-switcher-opt { background: none; border: 1px solid transparent; color: #dbe4f0; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 14px; display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font-family: inherit; line-height: 1.3; }
 .div-switcher-opt:hover { background: rgba(255,255,255,.08); }
 .div-switcher-opt.active { border-color: var(--amber); background: rgba(251,191,36,.08); }

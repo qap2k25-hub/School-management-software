@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
@@ -11,6 +11,7 @@ import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
 const THEME_KEY = 'qap-theme';
+const DIVISION_HOLD_MS = 5000;
 
 function readStoredTheme(): 'light' | 'dark' {
   try {
@@ -78,13 +79,15 @@ function ThemeToggle() {
   );
 }
 
-// Sidebar order (division switcher, 2026-12-04): the division switcher sits
-// above the menu; the menu itself is flat — Dashboard, the division-scoped
-// pages, then the shared items — except for three expandable groups: 'ফি সেটআপ'
-// (all fee pages, after ভর্তির আবেদন), 'অ্যাটেনডেন্স ম্যানেজমেন্ট' (right after
-// ফি সেটআপ) and Homepage Customize (after Reports).
+// Sidebar structure (approved mockup, 2026-12-12): division switcher at
+// the top, the selected division's menus in the middle (DIVISION_NAV_ENTRIES
+// below, with three expandable groups: 'ফি সেটআপ', 'অ্যাটেনডেন্স ম্যানেজমেন্ট'
+// and 'পরীক্ষা ব্যবস্থাপনা'), and at the bottom a separate bordered 'অ্যাডমিন'
+// section holding everything common to all divisions — the Homepage
+// Customize group, Users and Settings. The admin section is identical
+// whichever division is selected.
 type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' | 'fees' | 'attendance' | 'exams' };
-const NAV_ENTRIES: NavEntry[] = [
+const DIVISION_NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
   { type: 'link', href: '/students' },
   { type: 'link', href: '/admissions' },
@@ -99,16 +102,24 @@ const NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/messages' },
   { type: 'link', href: '/subjects' },
   { type: 'link', href: '/reports' },
+];
+// The bordered 'অ্যাডমিন' section at the bottom of the sidebar: shared by
+// every division, so it never changes when the division switcher changes.
+const ADMIN_NAV_ENTRIES: NavEntry[] = [
   { type: 'group', key: 'homepage' },
   { type: 'link', href: '/users' },
   { type: 'link', href: '/settings' },
 ];
 // 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
-// lives under one expandable menu. Unlike the Homepage Customize group it
-// does NOT hide the other menus when open — it expands in place. The group
+// lives under one expandable menu, with sub-menu focus like every group
+// (2026-12-12): opening it hides all other menus. The group
 // auto-opens on its own sub-pages. 'মাসিক ফি সেটআপ' links to the per-class
 // amounts table in Settings (there is no standalone fee-setup page).
-const FEE_GROUP_HREFS = ['/settings', '/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
+// Auto-open triggers for the ফি সেটআপ group. '/settings' is deliberately
+// absent: it is also the অ্যাডমিন section's সেটিংস page, so a direct load
+// there must not steal focus into the fee group (opening the group by
+// hand and tapping মাসিক ফি সেটআপ still keeps it open, as state persists).
+const FEE_GROUP_HREFS = ['/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
 const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'মাসিক ফি সেটআপ', href: '/settings', icon: '/settings' },
   { label: 'মাসিক ছাড়', href: '/fee-discounts', icon: '/fee-discounts' },
@@ -117,8 +128,8 @@ const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'পেমেন্টের ইতিহাস', href: '/payments', icon: '/payments' },
   { label: 'ছাত্র পেমেন্ট', href: '/student-payments', icon: '/students' },
 ];
-// 'অ্যাটেনডেন্স ম্যানেজমেন্ট' group (2026-12-09, Phase 2): same in-place
-// expand behaviour as the ফি সেটআপ group, right after it. Both ADMIN and
+// 'অ্যাটেনডেন্স ম্যানেজমেন্ট' group (2026-12-09, Phase 2): same sub-menu
+// focus behaviour as the ফি সেটআপ group, right after it. Both ADMIN and
 // SUPER_ADMIN see it (the backend enforces the role on the endpoints).
 const ATTENDANCE_GROUP_HREFS = ['/attendance/teachers', '/attendance/settings', '/attendance/cards', '/attendance/view'];
 const ATTENDANCE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
@@ -128,7 +139,7 @@ const ATTENDANCE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'হাজিরা দেখা', href: '/attendance/view', icon: '/routine' },
 ];
 // 'পরীক্ষা ব্যবস্থাপনা' group (2026-12-09, Result system Phase 2): same
-// in-place expand behaviour as the অ্যাটেনডেন্স group, right after it.
+// sub-menu focus behaviour as the অ্যাটেনডেন্স group, right after it.
 // Both ADMIN and SUPER_ADMIN see it (the backend enforces the role on
 // the endpoints). Marks only — no GPA / grades / positions.
 const EXAM_GROUP_HREFS = ['/exams', '/exams/weekly', '/exams/marks'];
@@ -190,19 +201,30 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { bootstrap } = useBootstrap();
   const { user, loading: authLoading, logout } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [navOpen, setNavOpen] = useState(false);
-  // The Homepage Customize group: when open, the other main menus hide and
-  // only that group (header + sub-items) shows; clicking its header closes
-  // it and restores all menus. The ফি সেটআপ group shares the openGroup
-  // state but expands in place without hiding the other menus.
+  // Expandable menu groups share one openGroup state (exactly one open at
+  // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
+  // hides ALL other menus — only the open group's header + sub-menus show
+  // (the division switcher above stays visible); tapping the open group's
+  // header again closes it and restores every menu. A division group open
+  // hides the bordered 'অ্যাডমিন' box too; the Homepage Customize group
+  // open inside that box hides the division menus.
   const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
-  // Current division (each division is treated as a "branch"): picked in the
-  // switcher above the menu, default 'coaching'. Synced from ?division= on
-  // navigation (direct load / refresh / back-button included); the switcher
-  // sets it immediately and then pushes the same page with the new ?division=.
+  // Current division (each division is treated as a "branch"): picked by
+  // long-pressing the current division above the menu for five seconds
+  // (Rakibul, 2026-12-12; a normal short tap does nothing), default
+  // 'coaching'. Synced from ?division= on navigation (direct load / refresh
+  // / back-button included); selecting from the opened list sets it
+  // immediately and then pushes the same page with the new ?division=.
   const [currentDivision, setCurrentDivision] = useState<DivisionKey>('coaching');
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [divisionHoldProgress, setDivisionHoldProgress] = useState(0);
+  const divisionSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const divisionHoldFrameRef = useRef<number | null>(null);
+  const divisionHoldStartRef = useRef<number | null>(null);
+  const divisionHoldPointerIdRef = useRef<number | null>(null);
+  const divisionHoldCompletedRef = useRef(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
 
@@ -294,6 +316,115 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     router.push(`${pathname}?division=${key}`);
   };
 
+  // Five-second press-and-hold on the current division opens the switch
+  // list. Pointer Events cover touch and mouse with one path; releasing,
+  // cancelling, or sliding off the box before five seconds resets the gold
+  // progress fill without opening anything.
+  const cancelDivisionHold = () => {
+    if (divisionHoldFrameRef.current !== null) {
+      cancelAnimationFrame(divisionHoldFrameRef.current);
+    }
+    divisionHoldFrameRef.current = null;
+    divisionHoldStartRef.current = null;
+    divisionHoldPointerIdRef.current = null;
+    divisionHoldCompletedRef.current = false;
+    setDivisionHoldProgress(0);
+  };
+
+  const startDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (switcherOpen || divisionHoldPointerIdRef.current !== null) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* Pointer capture is a safeguard; the hold still works without it. */
+    }
+
+    divisionHoldPointerIdRef.current = event.pointerId;
+    divisionHoldCompletedRef.current = false;
+    divisionHoldStartRef.current = performance.now();
+    setDivisionHoldProgress(0.01);
+
+    const tick = (now: number) => {
+      const startedAt = divisionHoldStartRef.current;
+      if (startedAt === null) return;
+      const progress = Math.min((now - startedAt) / DIVISION_HOLD_MS, 1);
+      if (progress >= 1) {
+        divisionHoldFrameRef.current = null;
+        divisionHoldStartRef.current = null;
+        divisionHoldCompletedRef.current = true;
+        setDivisionHoldProgress(0);
+        setSwitcherOpen(true);
+        return;
+      }
+      setDivisionHoldProgress(progress);
+      divisionHoldFrameRef.current = requestAnimationFrame(tick);
+    };
+    divisionHoldFrameRef.current = requestAnimationFrame(tick);
+  };
+
+  const endDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (divisionHoldPointerIdRef.current !== event.pointerId) return;
+    if (divisionHoldCompletedRef.current) {
+      divisionHoldPointerIdRef.current = null;
+      divisionHoldCompletedRef.current = false;
+      setDivisionHoldProgress(0);
+      return;
+    }
+    cancelDivisionHold();
+  };
+
+  const moveDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (
+      divisionHoldPointerIdRef.current !== event.pointerId ||
+      divisionHoldCompletedRef.current ||
+      divisionHoldStartRef.current === null
+    ) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom;
+    if (outside) cancelDivisionHold();
+  };
+
+  // Once opened, tapping anywhere outside the switcher (or pressing Escape)
+  // closes the list without switching. The × in the list does the same.
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        divisionSwitcherRef.current &&
+        !divisionSwitcherRef.current.contains(event.target as Node)
+      ) {
+        setSwitcherOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSwitcherOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [switcherOpen]);
+
+  useEffect(
+    () => () => {
+      if (divisionHoldFrameRef.current !== null) {
+        cancelAnimationFrame(divisionHoldFrameRef.current);
+      }
+    },
+    [],
+  );
+
   // Role gating: Users is Super Admin only; Settings is hidden from Admins
   // (the backend also returns 403 for them). While auth is still loading
   // the role is unknown, so Settings stays visible to avoid a flash.
@@ -330,32 +461,62 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <b className="brand-short">QAP</b>
         </div>
-        <div className="div-switcher">
+        <div className="div-switcher" ref={divisionSwitcherRef}>
           <div className="div-switcher-label">{t('বিভাগ')}</div>
           <button
             type="button"
-            className={`div-switcher-btn${switcherOpen ? ' open' : ''}`}
-            onClick={() => setSwitcherOpen((o) => !o)}
+            className={`div-switcher-btn${switcherOpen ? ' open' : ''}${divisionHoldProgress > 0 ? ' holding' : ''}`}
+            style={
+              {
+                '--division-hold-progress': `${divisionHoldProgress * 100}%`,
+              } as React.CSSProperties
+            }
+            onPointerDown={startDivisionHold}
+            onPointerUp={endDivisionHold}
+            onPointerCancel={endDivisionHold}
+            onPointerMove={moveDivisionHold}
+            onContextMenu={(event) => event.preventDefault()}
+            onDragStart={(event) => event.preventDefault()}
+            aria-haspopup="listbox"
             aria-expanded={switcherOpen}
+            aria-label={`${t(currentDiv.label)} — ${
+              lang === 'en'
+                ? 'press and hold for 5 seconds to switch division'
+                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
+            }`}
+            title={
+              lang === 'en'
+                ? 'Press and hold for 5 seconds to switch division'
+                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
+            }
           >
+            <span className="div-switcher-hold-progress" aria-hidden="true" />
             <span
               className="div-switcher-dot"
               aria-hidden="true"
               style={{ backgroundColor: currentDiv.colour }}
             />
             <span className="div-switcher-name">{t(currentDiv.label)}</span>
-            <span className={`nav-chev${switcherOpen ? ' open' : ''}`} aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </span>
           </button>
           {switcherOpen && (
-            <div className="div-switcher-opts">
+            <div className="div-switcher-opts" role="listbox" aria-label={t('বিভাগ')}>
+              <div className="div-switcher-opts-head">
+                <span>{lang === 'en' ? 'Choose division' : 'বিভাগ বেছে নিন'}</span>
+                <button
+                  type="button"
+                  className="div-switcher-close"
+                  onClick={() => setSwitcherOpen(false)}
+                  aria-label={t('বন্ধ করুন')}
+                >
+                  ✕
+                </button>
+              </div>
               {ADMIN_DIVISIONS.map((d) => (
                 <button
                   key={d.key}
                   type="button"
+                  role="option"
+                  aria-selected={d.key === currentDivision}
                   className={`div-switcher-opt${d.key === currentDivision ? ' active' : ''}`}
                   onClick={() => selectDivision(d.key)}
                 >
@@ -527,11 +688,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
-            // When the Homepage Customize group is open, only it shows;
-            // otherwise all main menus show with the groups collapsed.
-            // The ফি সেটআপ group expands in place and never hides menus.
-            if (openGroup === 'homepage') return renderHomepageGroup();
-            return NAV_ENTRIES.filter(visibleEntry).map((e) => {
+            const renderEntry = (e: NavEntry) => {
               if (e.type === 'group')
                 return e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
@@ -545,7 +702,34 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   {t(NAV_LABELS[e.href])}
                 </Link>
               );
-            });
+            };
+            // Sub-menu focus: with a group open, only that group (header +
+            // sub-menus) shows — every other menu hides, including the
+            // 'অ্যাডমিন' box when a division group is open, and the
+            // division menus when Homepage Customize is open. Tapping the
+            // open group's header closes it and restores all menus.
+            if (openGroup === 'fees') return renderFeeGroup();
+            if (openGroup === 'attendance') return renderAttendanceGroup();
+            if (openGroup === 'exams') return renderExamsGroup();
+            if (openGroup === 'homepage')
+              return (
+                <div className="nav-admin">
+                  <div className="nav-admin-label">{t('অ্যাডমিন')}</div>
+                  {renderHomepageGroup()}
+                </div>
+              );
+            // Division menus in the middle; the bordered 'অ্যাডমিন' section
+            // (common to all divisions) stays at the bottom, unchanged
+            // whichever division is selected.
+            return (
+              <>
+                {DIVISION_NAV_ENTRIES.filter(visibleEntry).map(renderEntry)}
+                <div className="nav-admin">
+                  <div className="nav-admin-label">{t('অ্যাডমিন')}</div>
+                  {ADMIN_NAV_ENTRIES.filter(visibleEntry).map(renderEntry)}
+                </div>
+              </>
+            );
           })()}
         </nav>
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
