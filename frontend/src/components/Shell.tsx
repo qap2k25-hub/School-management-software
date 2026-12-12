@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
@@ -11,6 +11,7 @@ import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
 const THEME_KEY = 'qap-theme';
+const DIVISION_HOLD_MS = 5000;
 
 function readStoredTheme(): 'light' | 'dark' {
   try {
@@ -200,7 +201,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { bootstrap } = useBootstrap();
   const { user, loading: authLoading, logout } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [navOpen, setNavOpen] = useState(false);
   // Expandable menu groups share one openGroup state (exactly one open at
   // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
@@ -210,12 +211,20 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // hides the bordered 'অ্যাডমিন' box too; the Homepage Customize group
   // open inside that box hides the division menus.
   const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
-  // Current division (each division is treated as a "branch"): picked in the
-  // switcher above the menu, default 'coaching'. Synced from ?division= on
-  // navigation (direct load / refresh / back-button included); the switcher
-  // sets it immediately and then pushes the same page with the new ?division=.
+  // Current division (each division is treated as a "branch"): picked by
+  // long-pressing the current division above the menu for five seconds
+  // (Rakibul, 2026-12-12; a normal short tap does nothing), default
+  // 'coaching'. Synced from ?division= on navigation (direct load / refresh
+  // / back-button included); selecting from the opened list sets it
+  // immediately and then pushes the same page with the new ?division=.
   const [currentDivision, setCurrentDivision] = useState<DivisionKey>('coaching');
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [divisionHoldProgress, setDivisionHoldProgress] = useState(0);
+  const divisionSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const divisionHoldFrameRef = useRef<number | null>(null);
+  const divisionHoldStartRef = useRef<number | null>(null);
+  const divisionHoldPointerIdRef = useRef<number | null>(null);
+  const divisionHoldCompletedRef = useRef(false);
   const today = new Date();
   const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
 
@@ -307,6 +316,115 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     router.push(`${pathname}?division=${key}`);
   };
 
+  // Five-second press-and-hold on the current division opens the switch
+  // list. Pointer Events cover touch and mouse with one path; releasing,
+  // cancelling, or sliding off the box before five seconds resets the gold
+  // progress fill without opening anything.
+  const cancelDivisionHold = () => {
+    if (divisionHoldFrameRef.current !== null) {
+      cancelAnimationFrame(divisionHoldFrameRef.current);
+    }
+    divisionHoldFrameRef.current = null;
+    divisionHoldStartRef.current = null;
+    divisionHoldPointerIdRef.current = null;
+    divisionHoldCompletedRef.current = false;
+    setDivisionHoldProgress(0);
+  };
+
+  const startDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (switcherOpen || divisionHoldPointerIdRef.current !== null) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* Pointer capture is a safeguard; the hold still works without it. */
+    }
+
+    divisionHoldPointerIdRef.current = event.pointerId;
+    divisionHoldCompletedRef.current = false;
+    divisionHoldStartRef.current = performance.now();
+    setDivisionHoldProgress(0.01);
+
+    const tick = (now: number) => {
+      const startedAt = divisionHoldStartRef.current;
+      if (startedAt === null) return;
+      const progress = Math.min((now - startedAt) / DIVISION_HOLD_MS, 1);
+      if (progress >= 1) {
+        divisionHoldFrameRef.current = null;
+        divisionHoldStartRef.current = null;
+        divisionHoldCompletedRef.current = true;
+        setDivisionHoldProgress(0);
+        setSwitcherOpen(true);
+        return;
+      }
+      setDivisionHoldProgress(progress);
+      divisionHoldFrameRef.current = requestAnimationFrame(tick);
+    };
+    divisionHoldFrameRef.current = requestAnimationFrame(tick);
+  };
+
+  const endDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (divisionHoldPointerIdRef.current !== event.pointerId) return;
+    if (divisionHoldCompletedRef.current) {
+      divisionHoldPointerIdRef.current = null;
+      divisionHoldCompletedRef.current = false;
+      setDivisionHoldProgress(0);
+      return;
+    }
+    cancelDivisionHold();
+  };
+
+  const moveDivisionHold = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (
+      divisionHoldPointerIdRef.current !== event.pointerId ||
+      divisionHoldCompletedRef.current ||
+      divisionHoldStartRef.current === null
+    ) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom;
+    if (outside) cancelDivisionHold();
+  };
+
+  // Once opened, tapping anywhere outside the switcher (or pressing Escape)
+  // closes the list without switching. The × in the list does the same.
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        divisionSwitcherRef.current &&
+        !divisionSwitcherRef.current.contains(event.target as Node)
+      ) {
+        setSwitcherOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSwitcherOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [switcherOpen]);
+
+  useEffect(
+    () => () => {
+      if (divisionHoldFrameRef.current !== null) {
+        cancelAnimationFrame(divisionHoldFrameRef.current);
+      }
+    },
+    [],
+  );
+
   // Role gating: Users is Super Admin only; Settings is hidden from Admins
   // (the backend also returns 403 for them). While auth is still loading
   // the role is unknown, so Settings stays visible to avoid a flash.
@@ -343,32 +461,62 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <b className="brand-short">QAP</b>
         </div>
-        <div className="div-switcher">
+        <div className="div-switcher" ref={divisionSwitcherRef}>
           <div className="div-switcher-label">{t('বিভাগ')}</div>
           <button
             type="button"
-            className={`div-switcher-btn${switcherOpen ? ' open' : ''}`}
-            onClick={() => setSwitcherOpen((o) => !o)}
+            className={`div-switcher-btn${switcherOpen ? ' open' : ''}${divisionHoldProgress > 0 ? ' holding' : ''}`}
+            style={
+              {
+                '--division-hold-progress': `${divisionHoldProgress * 100}%`,
+              } as React.CSSProperties
+            }
+            onPointerDown={startDivisionHold}
+            onPointerUp={endDivisionHold}
+            onPointerCancel={endDivisionHold}
+            onPointerMove={moveDivisionHold}
+            onContextMenu={(event) => event.preventDefault()}
+            onDragStart={(event) => event.preventDefault()}
+            aria-haspopup="listbox"
             aria-expanded={switcherOpen}
+            aria-label={`${t(currentDiv.label)} — ${
+              lang === 'en'
+                ? 'press and hold for 5 seconds to switch division'
+                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
+            }`}
+            title={
+              lang === 'en'
+                ? 'Press and hold for 5 seconds to switch division'
+                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
+            }
           >
+            <span className="div-switcher-hold-progress" aria-hidden="true" />
             <span
               className="div-switcher-dot"
               aria-hidden="true"
               style={{ backgroundColor: currentDiv.colour }}
             />
             <span className="div-switcher-name">{t(currentDiv.label)}</span>
-            <span className={`nav-chev${switcherOpen ? ' open' : ''}`} aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </span>
           </button>
           {switcherOpen && (
-            <div className="div-switcher-opts">
+            <div className="div-switcher-opts" role="listbox" aria-label={t('বিভাগ')}>
+              <div className="div-switcher-opts-head">
+                <span>{lang === 'en' ? 'Choose division' : 'বিভাগ বেছে নিন'}</span>
+                <button
+                  type="button"
+                  className="div-switcher-close"
+                  onClick={() => setSwitcherOpen(false)}
+                  aria-label={t('বন্ধ করুন')}
+                >
+                  ✕
+                </button>
+              </div>
               {ADMIN_DIVISIONS.map((d) => (
                 <button
                   key={d.key}
                   type="button"
+                  role="option"
+                  aria-selected={d.key === currentDivision}
                   className={`div-switcher-opt${d.key === currentDivision ? ' active' : ''}`}
                   onClick={() => selectDivision(d.key)}
                 >
