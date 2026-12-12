@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
 import { toBn } from '@/lib/utils';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 
 // Shared public chrome for public detail pages (division pages).
 // The homepage (/) keeps its own full header (search, nav dropdowns, auth)
@@ -46,6 +47,10 @@ export function PublicFooter({
   address: string;
 }) {
   const { t } = useLang();
+  // Owner-panel division switches: the class/routine footer links point
+  // at the coaching division page, so they hide when coaching is OFF.
+  // Fail-open (shown) until/unless the switch fetch succeeds.
+  const { switches: divisionSwitches } = useDivisionSwitches();
   const year = toBn(new Date().getFullYear());
   return (
     <footer className="pub-footer">
@@ -76,6 +81,7 @@ export function PublicFooter({
           </div>
         </div>
         <div className="pub-footer-cols">
+          {divisionSwitches.coaching && (
           <div>
             <b>{t('শ্রেণিসমূহ')}</b>
             <a href="/division/coaching">{t('পঞ্চম শ্রেণি')}</a>
@@ -85,10 +91,11 @@ export function PublicFooter({
             <a href="/division/coaching">{t('নবম শ্রেণি')}</a>
             <a href="/division/coaching">{t('দশম শ্রেণি')}</a>
           </div>
+          )}
           <div>
             <b>{t('দ্রুত লিংক')}</b>
             <a href="/#notices">{t('নোটিশ')}</a>
-            <a href="/division/coaching">{t('রুটিন')}</a>
+            {divisionSwitches.coaching && <a href="/division/coaching">{t('রুটিন')}</a>}
             <a href="/#contact">{t('যোগাযোগ')}</a>
             <Link href="/login">{t('লগইন')}</Link>
           </div>
