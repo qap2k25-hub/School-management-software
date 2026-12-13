@@ -39,6 +39,7 @@ function teacherLoginOut(t: Teacher & { classes: { className: string }[] }) {
     id: t.id,
     name: t.name,
     mobile: t.mobile,
+    email: t.email,
     employeeId: t.employeeId ?? '',
     designation: t.designation,
     active: t.active,
@@ -65,16 +66,15 @@ async function parseClasses(raw: unknown): Promise<string[]> {
   return sortClassNames(picked, rows);
 }
 
-// A mobile already used by ANOTHER login-enabled teacher blocks the
-// save — two teacher logins must never share one mobile number.
-async function assertMobileFree(normalized: string, excludeId?: number): Promise<void> {
-  if (!normalized) return;
-  const enabled = await prisma.teacher.findMany({
-    where: { passwordHash: { not: '' } },
-    select: { id: true, mobile: true },
-  });
-  const clash = enabled.find((t) => t.id !== excludeId && normalizeMobile(t.mobile) === normalized);
-  if (clash) throw new Error('এই মোবাইল নম্বরে ইতিমধ্যে একজন শিক্ষকের লগইন আছে।');
+// Teacher login id is the email (2026-12-13, instead of mobile). An
+// email already used by ANOTHER teacher blocks the save — two teacher
+// logins must never share one email (case-insensitive).
+async function assertEmailFree(email: string, excludeId?: number): Promise<void> {
+  const norm = email.trim().toLowerCase();
+  if (!norm) return;
+  const teachers = await prisma.teacher.findMany({ select: { id: true, email: true } });
+  const clash = teachers.find((t) => t.id !== excludeId && s(t.email).trim().toLowerCase() === norm);
+  if (clash) throw new Error('এই ইমেইলে ইতিমধ্যে একজন শিক্ষকের লগইন আছে।');
 }
 
 // Next QAP-T-N employee id — same scheme as the HR teacher route
@@ -114,8 +114,8 @@ attendanceRouter.get('/api/attendance/teachers', adminGuard, asyncHandler(async 
 
 // Enable login on an existing teacher (teacherId) or create a new
 // teacher with a login. Either way the teacher gets a password (min 6)
-// and the given classes. Duplicate mobile among login-enabled teachers
-// is rejected.
+// and the given classes. Login id is the email; duplicate email among
+// teachers is rejected, and an email is required to enable a login.
 attendanceRouter.post('/api/attendance/teachers', adminGuard, asyncHandler(async (req, res) => {
   const d = req.body || {};
   const password = s(d.password);
@@ -126,11 +126,13 @@ attendanceRouter.post('/api/attendance/teachers', adminGuard, asyncHandler(async
   if (teacherId) {
     const cur = await prisma.teacher.findUnique({ where: { id: teacherId } });
     if (!cur) throw new Error('শিক্ষক পাওয়া যায়নি।');
-    await assertMobileFree(normalizeMobile(cur.mobile), cur.id);
+    const email = s(d.email).trim() || s(cur.email).trim();
+    if (!email) throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
+    await assertEmailFree(email, cur.id);
     teacher = await prisma.$transaction(async (tx) => {
       const updated = await tx.teacher.update({
         where: { id: cur.id },
-        data: { passwordHash: await hashPassword(password), active: true },
+        data: { email, passwordHash: await hashPassword(password), active: true },
       });
       await replaceClasses(tx, cur.id, classes);
       return updated;
@@ -138,16 +140,16 @@ attendanceRouter.post('/api/attendance/teachers', adminGuard, asyncHandler(async
   } else {
     const name = s(d.name);
     const mobile = s(d.mobile);
+    const email = s(d.email).trim();
     if (!name) throw new Error('শিক্ষকের নাম দিন।');
-    if (!mobile) throw new Error('শিক্ষকের মোবাইল নম্বর দিন।');
-    if (normalizeMobile(mobile).length < 11) throw new Error('সঠিক মোবাইল নম্বর দিন (১১ ডিজিট)।');
-    await assertMobileFree(normalizeMobile(mobile));
+    if (!email) throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
+    await assertEmailFree(email);
     const empId = await nextEmployeeId();
     teacher = await prisma.$transaction(async (tx) => {
       const created = await tx.teacher.create({
         data: {
           name, mobile, monthlySalary: 0, employeeId: empId,
-          email: '', designation: s(d.designation), department: '',
+          email, designation: s(d.designation), department: '',
           joiningDate: todayDhaka(), gender: '', bloodGroup: '',
           address: '', photo: '', qualifications: '',
           passwordHash: await hashPassword(password), active: true,
@@ -166,7 +168,7 @@ attendanceRouter.put('/api/attendance/teachers/:row', adminGuard, asyncHandler(a
   const d = req.body || {};
   const cur = await prisma.teacher.findUnique({ where: { id: row } });
   if (!cur) throw new Error('শিক্ষক পাওয়া যায়নি।');
-  const patch: { name?: string; mobile?: string; designation?: string; active?: boolean; passwordHash?: string } = {};
+  const patch: { name?: string; mobile?: string; email?: string; designation?: string; active?: boolean; passwordHash?: string } = {};
   if (d.name !== undefined) {
     if (!s(d.name)) throw new Error('শিক্ষকের নাম দিন।');
     patch.name = s(d.name);
@@ -175,8 +177,13 @@ attendanceRouter.put('/api/attendance/teachers/:row', adminGuard, asyncHandler(a
     const mobile = s(d.mobile);
     if (!mobile) throw new Error('শিক্ষকের মোবাইল নম্বর দিন।');
     if (normalizeMobile(mobile).length < 11) throw new Error('সঠিক মোবাইল নম্বর দিন (১১ ডিজিট)।');
-    await assertMobileFree(normalizeMobile(mobile), cur.id);
     patch.mobile = mobile;
+  }
+  if (d.email !== undefined) {
+    const email = s(d.email).trim();
+    if (!email && s(cur.passwordHash)) throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
+    await assertEmailFree(email, cur.id);
+    patch.email = email;
   }
   if (d.designation !== undefined) patch.designation = s(d.designation);
   if (typeof d.active === 'boolean') patch.active = d.active;

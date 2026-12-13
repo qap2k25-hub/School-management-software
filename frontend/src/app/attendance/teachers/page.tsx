@@ -8,8 +8,8 @@ import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 // Attendance teacher logins (2026-12-09, Phase 2): which teachers can log
 // in to mark attendance, and which classes each one marks. An existing HR
 // teacher can be enabled for login, or a new login-only teacher created.
-// Passwords are never displayed; reset returns the password to the
-// teacher's mobile number.
+// Login id is the teacher's email (2026-12-13). Passwords are never
+// displayed; reset returns the password to the teacher's mobile number.
 export default function AttendanceTeachersPage() {
   const { t } = useLang();
   const fmt = useFmt();
@@ -27,6 +27,7 @@ export default function AttendanceTeachersPage() {
   const [teacherId, setTeacherId] = useState<number | ''>('');
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
+  const [email, setEmail] = useState('');
   const [designation, setDesignation] = useState('');
   const [password, setPassword] = useState('');
   const [classes, setClasses] = useState<string[]>([]);
@@ -58,6 +59,7 @@ export default function AttendanceTeachersPage() {
     setTeacherId('');
     setName('');
     setMobile('');
+    setEmail('');
     setDesignation('');
     setPassword('');
     setClasses([]);
@@ -70,6 +72,7 @@ export default function AttendanceTeachersPage() {
     const hr = hrTeachers.find((x) => x.row === row);
     setName(hr?.name ?? '');
     setMobile(hr?.mobile ?? '');
+    setEmail(hr?.email ?? '');
     setDesignation(hr?.designation ?? '');
   };
 
@@ -81,6 +84,7 @@ export default function AttendanceTeachersPage() {
     setTeacherId('');
     setName(at.name);
     setMobile(at.mobile);
+    setEmail(at.email ?? '');
     setDesignation(at.designation);
     setPassword('');
     setClasses([...at.classes]);
@@ -96,8 +100,8 @@ export default function AttendanceTeachersPage() {
         setErr(t('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'));
         return;
       }
-      if (!mobile.trim()) {
-        setErr(t('মোবাইল নম্বর দিন।'));
+      if (!email.trim()) {
+        setErr(t('লগইনের জন্য শিক্ষকের ইমেইল দিন।'));
         return;
       }
       if (mode === 'existing' && !teacherId) {
@@ -115,8 +119,8 @@ export default function AttendanceTeachersPage() {
       setBusy(true);
       const r = await api.createAttendanceTeacher(
         mode === 'existing'
-          ? { teacherId: Number(teacherId), mobile: mobile.trim(), password, classes }
-          : { name: name.trim(), mobile: mobile.trim(), designation: designation.trim(), password, classes },
+          ? { teacherId: Number(teacherId), email: email.trim(), password, classes }
+          : { name: name.trim(), mobile: mobile.trim(), email: email.trim(), designation: designation.trim(), password, classes },
       );
       setBusy(false);
       if (!r.ok) {
@@ -133,8 +137,8 @@ export default function AttendanceTeachersPage() {
       setErr(t('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'));
       return;
     }
-    if (!name.trim() || !mobile.trim()) {
-      setErr(t('নাম ও মোবাইল নম্বর দিন।'));
+    if (!name.trim() || !email.trim()) {
+      setErr(t('নাম ও ইমেইল দিন।'));
       return;
     }
     if (classes.length === 0) {
@@ -145,6 +149,7 @@ export default function AttendanceTeachersPage() {
     const r = await api.updateAttendanceTeacher(editingId, {
       name: name.trim(),
       mobile: mobile.trim(),
+      email: email.trim(),
       designation: designation.trim(),
       active: editActive,
       classes,
@@ -170,9 +175,9 @@ export default function AttendanceTeachersPage() {
       return;
     }
     setMsg(
-      t('পাসওয়ার্ড রিসেট হয়েছে — {name} এখন তার মোবাইল নম্বর ({mobile}) দিয়ে লগইন করতে পারবেন।', {
+      t('পাসওয়ার্ড রিসেট হয়েছে — {name} এখন তার ইমেইল ({email}) ও মোবাইল নম্বর পাসওয়ার্ড হিসেবে দিয়ে লগইন করতে পারবেন।', {
         name: at.name,
-        mobile: at.mobile,
+        email: at.email,
       }),
     );
     load();
@@ -244,6 +249,16 @@ export default function AttendanceTeachersPage() {
               style={{ maxWidth: '100%' }}
             />
           </div>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <label>{t('ইমেইল (লগইন আইডি)')}</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="teacher@example.com"
+              style={{ maxWidth: '100%' }}
+            />
+          </div>
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
             <label>{t('পদবি')}</label>
             <input
@@ -307,7 +322,7 @@ export default function AttendanceTeachersPage() {
             <thead>
               <tr>
                 <th>{t('নাম')}</th>
-                <th>{t('মোবাইল')}</th>
+                <th>{t('ইমেইল')}</th>
                 <th>{t('আইডি')}</th>
                 <th>{t('পদবি')}</th>
                 <th>{t('শ্রেণি')}</th>
@@ -320,7 +335,7 @@ export default function AttendanceTeachersPage() {
               {list.map((at) => (
                 <tr key={at.id}>
                   <td>{at.name}</td>
-                  <td>{at.mobile}</td>
+                  <td>{at.email || '—'}</td>
                   <td>{at.employeeId || '—'}</td>
                   <td>{at.designation || '—'}</td>
                   <td>{at.classes.map((c) => fmt.classLabel(c, labelBn(c))).join(', ') || '—'}</td>

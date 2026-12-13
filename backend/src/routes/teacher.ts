@@ -1,5 +1,6 @@
 // Teacher login + attendance marking (2026-12-09, Phase 1).
-// Teachers log in with their mobile + password (Teacher.passwordHash,
+// Teachers log in with their email + password (2026-12-13: email
+// instead of mobile, Rakibul's instruction) (Teacher.passwordHash,
 // empty = cannot log in) and mark attendance ONLY for their assigned
 // classes (TeacherClass). Sessions are opaque random tokens in their
 // own table + HttpOnly cookie (qap_teacher_session) — the admin
@@ -13,7 +14,6 @@ import { asyncHandler, ok } from './common';
 import { s, todayDhaka } from '../lib/helpers';
 import { isKnownClassName, getClassesByDivision, sortClassNames } from '../lib/classes';
 import { hashPassword, verifyPassword } from '../lib/auth';
-import { normalizeMobile } from './student';
 import {
   isValidDateString, isFutureDate, currentTimeDhaka,
   attendanceRecordOut, markAttendance, parseMarks,
@@ -125,21 +125,21 @@ function teacherOut(t: TeacherSessionInfo, classes: string[]) {
 
 // ---- Public: login / logout ----
 
-// No user-enumeration detail — an unknown mobile, a wrong password, an
+// No user-enumeration detail — an unknown email, a wrong password, an
 // inactive teacher and a teacher with no password all return the same
 // 401 with the same message.
 teacherRouter.post('/api/public/teacher/login', asyncHandler(async (req, res) => {
   const d = req.body || {};
-  const mobile = normalizeMobile(d.mobile);
+  const email = s(d.email).trim().toLowerCase();
   const password = s(d.password);
-  // Mobile is stored as entered, so the match is by normalised mobile.
+  // Email match is case-insensitive; mobile is NOT a login id.
   const teachers = await prisma.teacher.findMany();
-  const teacher = mobile ? teachers.find((t) => normalizeMobile(t.mobile) === mobile) : undefined;
+  const teacher = email ? teachers.find((t) => s(t.email).trim().toLowerCase() === email) : undefined;
   const okPw = teacher && s(teacher.passwordHash)
     ? await verifyPassword(password, teacher.passwordHash)
     : false;
   if (!teacher || !okPw || !teacher.active) {
-    res.status(401).json({ ok: false, error: 'ভুল মোবাইল নম্বর বা পাসওয়ার্ড।' });
+    res.status(401).json({ ok: false, error: 'ভুল ইমেইল বা পাসওয়ার্ড।' });
     return;
   }
   const token = await createTeacherSession(teacher.id);
