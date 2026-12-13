@@ -17,6 +17,7 @@ interface DistrictUpazilaFieldsProps {
   upazilaLabel: string;
   districtPlaceholder?: string;
   upazilaPlaceholder?: string;
+  disabled?: boolean; // same-address checkbox: present address mirrors permanent
 }
 
 export function DistrictUpazilaFields({
@@ -28,6 +29,7 @@ export function DistrictUpazilaFields({
   upazilaLabel,
   districtPlaceholder = '— জেলা নির্বাচন করুন —',
   upazilaPlaceholder = '— উপজেলা / থানা নির্বাচন করুন —',
+  disabled = false,
 }: DistrictUpazilaFieldsProps) {
   const { t } = useLang();
   const upazilas = upazilasOf(district);
@@ -39,7 +41,7 @@ export function DistrictUpazilaFields({
     <>
       <div>
         <label>{districtLabel}</label>
-        <select value={district} onChange={(e) => onDistrict(e.target.value)}>
+        <select value={district} disabled={disabled} onChange={(e) => onDistrict(e.target.value)}>
           <option value="">{t(districtPlaceholder)}</option>
           {districtOptions.map((d) => (
             <option key={d} value={d}>
@@ -53,7 +55,7 @@ export function DistrictUpazilaFields({
         <select
           value={upazila}
           onChange={(e) => onUpazila(e.target.value)}
-          disabled={!district}
+          disabled={disabled || !district}
         >
           <option value="">{district ? t(upazilaPlaceholder) : t('আগে জেলা নির্বাচন করুন')}</option>
           {upazilaOptions.map((u) => (
