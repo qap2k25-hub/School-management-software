@@ -193,6 +193,9 @@ function StudentsPageInner() {
   const [statusF, setStatusF] = useState('সক্রিয়');
   const [sessionF, setSessionF] = useState('');
   const [form, setForm] = useState<StudentForm | null>(null);
+  // বর্তমান ঠিকানা স্থায়ী ঠিকানার মতোই (Rakibul, 2026-12-13): when
+  // ticked, present address mirrors permanent and its fields disable.
+  const [sameAddress, setSameAddress] = useState(false);
   const [editRow, setEditRow] = useState<number | null>(null);
   const [fileName, setFileName] = useState('');
   const [msg, setMsg] = useState('');
@@ -458,6 +461,7 @@ function StudentsPageInner() {
     const program = division ? division.program : empty.program;
     const fee = feeFor(firstClass, program);
     feeTouchedRef.current = false;
+    setSameAddress(false);
     admSeq.current++;
     setAdmHeads([]);
     setAdmCharge(null);
@@ -510,6 +514,13 @@ function StudentsPageInner() {
     );
   const editStudent = (s: Student) => {
     feeTouchedRef.current = true; // the student's own fee — never auto-overwritten
+    // Same-address checkbox starts ticked when the stored present
+    // address equals the permanent one (all four, non-empty).
+    setSameAddress(
+      !!s.permVillage && !!s.permPostOffice && !!s.permDistrict && !!s.permUpazila &&
+        s.curVillage === s.permVillage && s.curPostOffice === s.permPostOffice &&
+        s.curDistrict === s.permDistrict && s.curUpazila === s.permUpazila,
+    );
     setForm({
       ...empty, ...s,
       shift: s.shift || '', section: s.section || '', sessionYear: s.sessionYear || '',
@@ -940,40 +951,81 @@ function StudentsPageInner() {
             </div>
           </div>
           )}
+          {/* Address grouped under plain headings (Rakibul, 2026-12-13):
+              heading once, fields গ্রাম/ডাকঘর/জেলা/উপজেলা — no repeated
+              "স্থায়ী ঠিকানা —" prefix, no colourful box; native form style. */}
+          <h3 style={{ margin: '14px 0 4px' }}>{t('স্থায়ী ঠিকানা')}</h3>
           <div className="row">
             <div>
-              <label>{t('স্থায়ী ঠিকানা — গ্রাম')}</label>
-              <input value={form.permVillage} onChange={(e) => setForm({ ...form, permVillage: e.target.value })} />
+              <label>{t('গ্রাম')}</label>
+              <input
+                value={form.permVillage}
+                onChange={(e) =>
+                  setForm({ ...form, permVillage: e.target.value, ...(sameAddress ? { curVillage: e.target.value } : {}) })
+                }
+              />
             </div>
             <div>
-              <label>{t('স্থায়ী ঠিকানা — ডাকঘর')}</label>
-              <input value={form.permPostOffice} onChange={(e) => setForm({ ...form, permPostOffice: e.target.value })} />
+              <label>{t('ডাকঘর')}</label>
+              <input
+                value={form.permPostOffice}
+                onChange={(e) =>
+                  setForm({ ...form, permPostOffice: e.target.value, ...(sameAddress ? { curPostOffice: e.target.value } : {}) })
+                }
+              />
             </div>
             <DistrictUpazilaFields
               district={form.permDistrict}
               upazila={form.permUpazila}
-              onDistrict={(d) => setForm((f) => (f ? { ...f, permDistrict: d, permUpazila: '' } : f))}
-              onUpazila={(u) => setForm((f) => (f ? { ...f, permUpazila: u } : f))}
-              districtLabel={t('স্থায়ী ঠিকানা — জেলা')}
-              upazilaLabel={t('স্থায়ী ঠিকানা — উপজেলা / থানা')}
+              onDistrict={(d) =>
+                setForm((f) => (f ? { ...f, permDistrict: d, permUpazila: '', ...(sameAddress ? { curDistrict: d, curUpazila: '' } : {}) } : f))
+              }
+              onUpazila={(u) =>
+                setForm((f) => (f ? { ...f, permUpazila: u, ...(sameAddress ? { curUpazila: u } : {}) } : f))
+              }
+              districtLabel={t('জেলা')}
+              upazilaLabel={t('উপজেলা / থানা')}
             />
           </div>
+          <h3 style={{ margin: '14px 0 4px' }}>{t('বর্তমান ঠিকানা')}</h3>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', margin: '2px 0 6px' }}>
+            <input
+              type="checkbox"
+              checked={sameAddress}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setSameAddress(on);
+                if (on) {
+                  setForm({
+                    ...form,
+                    curVillage: form.permVillage,
+                    curPostOffice: form.permPostOffice,
+                    curDistrict: form.permDistrict,
+                    curUpazila: form.permUpazila,
+                  });
+                }
+              }}
+              style={{ width: 20, height: 20, flex: 'none' }}
+            />
+            {t('বর্তমান ঠিকানা স্থায়ী ঠিকানার মতোই')}
+          </label>
           <div className="row">
             <div>
-              <label>{t('বর্তমান ঠিকানা — গ্রাম')}</label>
-              <input value={form.curVillage} onChange={(e) => setForm({ ...form, curVillage: e.target.value })} />
+              <label>{t('গ্রাম')}</label>
+              <input value={form.curVillage} disabled={sameAddress} onChange={(e) => setForm({ ...form, curVillage: e.target.value })} />
             </div>
             <div>
-              <label>{t('বর্তমান ঠিকানা — ডাকঘর')}</label>
-              <input value={form.curPostOffice} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
+              <label>{t('ডাকঘর')}</label>
+              <input value={form.curPostOffice} disabled={sameAddress} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
             </div>
             <DistrictUpazilaFields
               district={form.curDistrict}
               upazila={form.curUpazila}
               onDistrict={(d) => setForm((f) => (f ? { ...f, curDistrict: d, curUpazila: '' } : f))}
               onUpazila={(u) => setForm((f) => (f ? { ...f, curUpazila: u } : f))}
-              districtLabel={t('বর্তমান ঠিকানা — জেলা')}
-              upazilaLabel={t('বর্তমান ঠিকানা — উপজেলা / থানা')}
+              districtLabel={t('জেলা')}
+              upazilaLabel={t('উপজেলা / থানা')}
+              disabled={sameAddress}
             />
           </div>
           <div className="row">
