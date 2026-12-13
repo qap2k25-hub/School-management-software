@@ -86,6 +86,7 @@ const EN: Record<string, string> = {
   'অবস্থা': 'Status',
   'সক্রিয়': 'Active',
   'নিষ্ক্রিয়': 'Inactive',
+  'বন্ধ বিভাগ': 'Inactive division',
   'হ্যাঁ': 'Yes',
   'না': 'No',
   // Dashboard

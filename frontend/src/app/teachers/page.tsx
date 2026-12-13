@@ -6,6 +6,7 @@ import { api, type SalaryRecord, type Teacher } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, adminDivisionByKey } from '@/lib/divisions';
+import { DivisionCheckboxes } from '@/components/DivisionCheckboxes';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
@@ -179,25 +180,10 @@ function TeachersPageInner() {
             </div>
             <div>
               <label>{t('বিভাগ')}</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', paddingTop: 8 }}>
-                {ADMIN_DIVISIONS.map((d) => (
-                  <label key={d.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400 }}>
-                    <input
-                      type="checkbox"
-                      checked={form.divisions.includes(d.key)}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          divisions: e.target.checked
-                            ? [...form.divisions, d.key]
-                            : form.divisions.filter((k) => k !== d.key),
-                        })
-                      }
-                    />
-                    {t(d.label)}
-                  </label>
-                ))}
-              </div>
+              <DivisionCheckboxes
+                value={form.divisions}
+                onChange={(divisions) => setForm({ ...form, divisions })}
+              />
             </div>
           </div>
           <div className="row">

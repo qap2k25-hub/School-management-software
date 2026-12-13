@@ -9,7 +9,8 @@ import { useSearchParams } from 'next/navigation';
 import { api, type Staff } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang, useFmt } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, adminDivisionByKey } from '@/lib/divisions';
+import { adminDivisionByKey } from '@/lib/divisions';
+import { DivisionCheckboxes } from '@/components/DivisionCheckboxes';
 import { todayStr } from '@/lib/utils';
 
 interface StaffForm {
@@ -153,25 +154,10 @@ function StaffPageInner() {
           <div className="row">
             <div>
               <label>{t('বিভাগ')}</label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', paddingTop: 8 }}>
-                {ADMIN_DIVISIONS.map((d) => (
-                  <label key={d.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400 }}>
-                    <input
-                      type="checkbox"
-                      checked={form.divisions.includes(d.key)}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          divisions: e.target.checked
-                            ? [...form.divisions, d.key]
-                            : form.divisions.filter((k) => k !== d.key),
-                        })
-                      }
-                    />
-                    {t(d.label)}
-                  </label>
-                ))}
-              </div>
+              <DivisionCheckboxes
+                value={form.divisions}
+                onChange={(divisions) => setForm({ ...form, divisions })}
+              />
             </div>
             <div>
               <label>{t('অবস্থা')}</label>
