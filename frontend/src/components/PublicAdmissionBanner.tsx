@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type BannerSettings, type PublicBanner } from '@/lib/api';
+import { api, type BannerSettings, type GeneratedBannerAdmin, type PublicBanner } from '@/lib/api';
+import GeneratedBanner from '@/components/GeneratedBanner';
 import { useLang } from '@/lib/i18n';
 import { telHref } from '@/lib/utils';
 
@@ -27,6 +28,10 @@ export default function PublicAdmissionBanner() {
   // Uploaded banner from the admin panel (null = none active → the built-in
   // HTML admission banner below is shown instead).
   const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(null);
+  // Generated banner from the banner generator (ব্যানার জেনারেটর). When one
+  // is active (and not past its end date — the API already filters that),
+  // it takes precedence over the uploaded image and the HTML banner.
+  const [generatedBanner, setGeneratedBanner] = useState<GeneratedBannerAdmin | null>(null);
   // HTML admission banner text settings from the admin panel (null =
   // not loaded yet / fetch failed → the HTML banner stays hidden until
   // the DB values land; no hardcoded banner text).
@@ -34,6 +39,10 @@ export default function PublicAdmissionBanner() {
 
   useEffect(() => {
     let cancelled = false;
+    api.publicGeneratedBanner().then((r) => {
+      if (cancelled) return;
+      if (r.ok && r.data) setGeneratedBanner(r.data);
+    });
     api.publicActiveBanner().then((r) => {
       if (cancelled) return;
       if (r.ok && r.data) setActiveBanner(r.data);
@@ -74,7 +83,13 @@ export default function PublicAdmissionBanner() {
           visit. When the admin has uploaded an active banner image from the
           banners panel (/banners), that image is shown here instead. */}
       {bannerOpen && (
-        activeBanner ? (
+        generatedBanner ? (
+          <GeneratedBanner
+            data={generatedBanner}
+            onClose={() => setBannerOpen(false)}
+            closeLabel={t('বন্ধ করুন')}
+          />
+        ) : activeBanner ? (
           <div className="ad-banner ad-banner-img" role="region" aria-label={activeBanner.title || t('ব্যানার')}>
             <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
             {activeBanner.linkUrl ? (

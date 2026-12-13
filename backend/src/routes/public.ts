@@ -12,6 +12,7 @@ import { siteSettingsFromMap } from '../lib/siteSettings';
 import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
+import { generatedBannerOut } from './generatedBanners';
 
 export const publicRouter = Router();
 
@@ -306,6 +307,17 @@ publicRouter.get('/api/public/banners/active', asyncHandler(async (_req, res) =>
   res.json(ok({
     id: b.id, imageUrl: s(b.imageUrl), linkUrl: s(b.linkUrl), title: s(b.title),
   }));
+}));
+
+// Public active generated banner (ব্যানার জেনারেটর). Returns the single
+// active generated banner, or null when none is active or its end date has
+// passed — the site then falls back to the uploaded/HTML banner.
+publicRouter.get('/api/public/generated-banner/active', asyncHandler(async (_req, res) => {
+  const b = await prisma.generatedBanner.findFirst({
+    where: { active: true, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] },
+    orderBy: [{ id: 'desc' }],
+  });
+  res.json(ok(b ? generatedBannerOut(b) : null));
 }));
 
 // Single notice for the print/PDF page — only when it is active AND

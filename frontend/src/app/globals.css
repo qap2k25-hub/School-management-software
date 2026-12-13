@@ -1926,3 +1926,91 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .skel-banner { width: 100%; aspect-ratio: 21 / 9; border-radius: 16px; }
 .skel-card { min-height: 150px; }
 .skel-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; margin: 14px 0; }
+
+/* ===== Generated banner (ব্যানার জেনারেটর, 2026-12-13) =====
+   Six approved ribbon designs (media/banner-designs-content.html).
+   Desktop ~106px tall, mobile 74px with smaller text; every line stays
+   visible on mobile; Bengali matra never clips (title lh 1.38, eyebrow
+   lh 1.7). Text/content comes from the DB — only design lives here. */
+.gen-banner-wrap { position: relative; }
+.gen-banner { position: relative; overflow: hidden; height: 106px; display: flex; align-items: center; gap: 18px; padding: 12px 22px; color: #fff; text-decoration: none; font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.gen-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.20) 45%, rgba(255,255,255,.04) 55%, transparent 70%); pointer-events: none; }
+.gen-close { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+.gen-close:hover { background: rgba(0,0,0,.55); }
+.gen-logo { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.5); box-shadow: inset 0 2px 5px rgba(255,255,255,.5); }
+.gen-text { min-width: 0; }
+.gen-eyebrow { font-size: 11px; letter-spacing: 2.2px; font-weight: 700; line-height: 1.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gen-title { font-family: 'Baloo Da 2', 'Hind Siliguri', sans-serif; font-weight: 800; font-size: clamp(20px, 3.2vw, 31px); line-height: 1.38; padding-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gen-items { display: flex; gap: 16px; margin-top: 6px; font-size: 13px; font-weight: 600; line-height: 1.6; white-space: nowrap; overflow: hidden; }
+.gen-items span { white-space: nowrap; }
+.gen-items b { font-size: 15px; font-weight: 400; }
+.gen-chips { display: flex; gap: 7px; margin-top: 6px; white-space: nowrap; overflow: hidden; }
+.gen-chip { border: 1.5px solid; border-radius: 999px; padding: 1px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; line-height: 1.6; }
+.gen-note { margin-left: auto; text-align: center; font-family: 'Baloo Da 2', 'Hind Siliguri', sans-serif; font-size: 15px; line-height: 1.35; transform: rotate(-4deg); flex: none; }
+.gen-phone { flex: none; border-radius: 999px; padding: 6px 18px; font-weight: 700; font-size: 14.5px; white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.6); }
+.gen-gfx { flex: none; width: 140px; height: 106px; position: relative; margin-left: auto; }
+.gen-note + .gen-phone + .gen-gfx, .gen-note + .gen-gfx, .gen-phone + .gen-gfx { margin-left: 0; }
+.gen-blob { position: absolute; inset: -30px -32px -30px -8px; border-radius: 48% 52% 56% 44% / 62% 42% 58% 38%; }
+.gen-ring { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 92px; height: 92px; border: 2px dashed rgba(255,255,255,.55); border-radius: 50%; }
+.gen-ring2 { width: 66px; height: 66px; right: 19px; border-style: solid; border-color: rgba(255,255,255,.35); }
+.gen-sp { position: absolute; color: rgba(255,255,255,.9); font-size: 15px; text-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.gen-icon { position: absolute; inset: 0; display: grid; place-items: center; font-size: 50px; filter: drop-shadow(0 7px 12px rgba(0,0,0,.45)); }
+.gen-b1 { background: linear-gradient(100deg,#070d07,#12240f 60%,#1a3312); }
+.gen-b1 .gen-eyebrow { color: #a3e635; } .gen-b1 .gen-it { color: #a3e635; font-style: italic; }
+.gen-b1 .gen-chip { border-color: rgba(163,230,53,.47); color: #d9f99d; }
+.gen-b1 .gen-blob { background: linear-gradient(135deg,#bef264,#65a30d); }
+.gen-b1 .gen-phone { background: #a3e635; color: #0a1a0c; }
+.gen-b2 { background: linear-gradient(100deg,#0c0a04,#2a1f05 65%,#3d2c07); }
+.gen-b2 .gen-eyebrow { color: #facc15; }
+.gen-b2 .gen-it { background: linear-gradient(90deg,#f59e0b,#fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic; }
+.gen-b2 .gen-chip { border-color: rgba(250,204,21,.47); color: #fef08a; }
+.gen-b2 .gen-blob { background: linear-gradient(135deg,#fde68a,#b45309); }
+.gen-b2 .gen-phone { background: linear-gradient(90deg,#f59e0b,#facc15); color: #2a1c02; }
+.gen-b3 { background: linear-gradient(100deg,#0d0218,#2e1065 65%,#4c1d95); }
+.gen-b3 .gen-eyebrow { color: #c084fc; } .gen-b3 .gen-it { color: #c084fc; font-style: italic; }
+.gen-b3 .gen-chip { border-color: rgba(168,85,247,.47); color: #e9d5ff; }
+.gen-b3 .gen-blob { background: linear-gradient(135deg,#c084fc,#7c3aed); }
+.gen-b3 .gen-phone { background: #a855f7; color: #fff; }
+.gen-b4 { background: linear-gradient(100deg,#7f1d1d,#dc2626 70%); }
+.gen-b4 .gen-eyebrow { color: #fecaca; } .gen-b4 .gen-acc { color: #fde68a; }
+.gen-b4 .gen-chip { border-color: rgba(255,255,255,.47); color: #fff; }
+.gen-b4 .gen-blob { background: linear-gradient(135deg,#fef3c7,#f59e0b); }
+.gen-b4 .gen-phone { background: #fff; color: #b91c1c; }
+.gen-b5 { background: linear-gradient(100deg,#fff,#f4fbf0); color: #0f172a; }
+.gen-b5 .gen-logo { background: #dcfce7; border-color: #16a34a; }
+.gen-b5 .gen-eyebrow { color: #65a30d; }
+.gen-b5 .gen-hl { background: #a3e635; padding: 0 10px; border-radius: 8px; }
+.gen-b5 .gen-chip { border-color: #16a34a; color: #15803d; }
+.gen-b5 .gen-blob { background: linear-gradient(135deg,#bef264,#84cc16); }
+.gen-b5 .gen-phone { background: #16a34a; color: #fff; }
+.gen-b6 { background: linear-gradient(100deg,#04182e,#123a5e 75%); }
+.gen-b6 .gen-eyebrow { color: #facc15; } .gen-b6 .gen-it { color: #facc15; font-style: italic; }
+.gen-b6 .gen-chip { border-color: rgba(250,204,21,.47); color: #fef08a; }
+.gen-b6 .gen-blob { background: radial-gradient(circle at 50% 45%,#fef9c3,#facc15 62%,#ca8a04); border-radius: 50%; }
+.gen-b6 .gen-phone { background: #facc15; color: #422006; }
+@media (max-width: 900px) { .gen-phone, .gen-note { display: none; } }
+@media (max-width: 640px) {
+  .gen-banner { height: 74px; min-height: 74px; padding: 8px 12px; gap: 8px; }
+  .gen-logo { display: none; }
+  .gen-eyebrow { font-size: 8.5px; letter-spacing: 1.1px; line-height: 1.7; max-width: 66vw; }
+  .gen-title { font-size: 15px; line-height: 1.35; max-width: 66vw; }
+  .gen-items, .gen-chips { gap: 9px; font-size: 9.5px; margin-top: 2px; max-width: 66vw; line-height: 1.6; }
+  .gen-items b { font-size: 11px; }
+  .gen-chip { font-size: 9.5px; padding: 0 8px; }
+  .gen-gfx { width: 58px; height: 74px; }
+  .gen-blob { inset: -18px -30px -18px -2px; }
+  .gen-ring { width: 56px; height: 56px; right: 2px; }
+  .gen-ring2 { width: 40px; height: 40px; right: 10px; }
+  .gen-sp { font-size: 10px; }
+  .gen-icon { font-size: 30px; }
+  .gen-close { top: 4px; right: 4px; width: 22px; height: 22px; font-size: 12px; }
+}
+/* Admin generator: template picker + saved list */
+.gen-pick { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px; }
+.gen-pick-item { border: 3px solid transparent; border-radius: 14px; padding: 0; background: none; cursor: pointer; text-align: left; overflow: hidden; }
+.gen-pick-item.selected { border-color: var(--green, #16a34a); box-shadow: 0 0 0 2px rgba(22,163,74,.35); }
+.gen-pick-item .gen-banner { border-radius: 11px; pointer-events: none; }
+.gen-saved .gen-banner { border-radius: 12px; }
+.gen-icon-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.gen-icon-pick button { font-size: 20px; line-height: 1.4; padding: 4px 8px; border-radius: 8px; border: 1.5px solid #c9d4e2; background: #fff; cursor: pointer; }
+.gen-icon-pick button.selected { border-color: var(--green, #16a34a); background: #e6f7ec; }

@@ -677,6 +677,33 @@ model Banner {
   updatedAt DateTime @updatedAt
 }
 
+// Generated banners (ব্যানার জেনারেটর, 2026-12-13): the admin picks one of
+// six ready designs in /banner-generator, fills the text fields, and
+// publishes — the active generated banner shows at the top of the public
+// site and clicking it opens linkUrl. Only one generated banner is active
+// at a time; endsAt (optional) auto-hides it after that moment, falling
+// back to the uploaded/HTML banner. All banner content lives here in the
+// DB — nothing hardcoded. items is a JSON text array of {icon, text}
+// (same convention as Teacher.divisions).
+model GeneratedBanner {
+  id          Int       @id @default(autoincrement())
+  template    String    @default("b1") // b1..b6 design key
+  eyebrow     String    @default("") // small top line
+  titleMain   String    @default("") // title, plain part
+  titleAccent String    @default("") // title, coloured/highlighted part
+  titleSuffix String    @default("") // title, plain part after the accent
+  items       String    @default("[]") // JSON [{icon, text}] x3
+  logoIcon    String    @default("") // emoji in the left circle
+  icon        String    @default("") // big emoji on the right blob
+  note        String    @default("") // handwritten-style note (newline = line break)
+  buttonText  String    @default("") // phone/button pill text
+  linkUrl     String    @default("") // banner click goes here
+  active      Boolean   @default(false)
+  endsAt      DateTime? // optional auto-hide moment
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
 // HTML admission banner text settings (the red strip below the header).
 // The admin edits these from the banner-settings panel (/banner-settings);
 // the homepage loads them from /api/public/banner-settings. A single row

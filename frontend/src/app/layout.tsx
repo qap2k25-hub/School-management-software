@@ -130,6 +130,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             a Google Font — the stylesheet returns 400 and the request only
             blocked first paint. Noto Serif Bengali (below) still loads. */}
         <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet" />
+        {/* Banner generator designs: Baloo Da 2 (stylish bold Bengali title)
+            + Hind Siliguri (banner body text). */}
+        <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
         {/* iOS launch (splash) images — shown instantly when the installed
             app opens, instead of a white/black screen while the page loads.
             Generated from the QAP logo on the navy theme background

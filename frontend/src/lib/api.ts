@@ -58,6 +58,10 @@ const ERROR_EN: Record<string, string> = {
   'এই ট্রানজেকশন আইডিটি ইতিমধ্যে ব্যবহার করা হয়েছে। অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি দিন।': 'This Transaction ID has already been used. Please enter the correct Transaction ID.',
   'ছবিটি সঠিক নয়।': 'The photo is not valid.',
   'ব্যানার পাওয়া যায়নি।': 'Banner not found.',
+  'ডিজাইনটি সঠিক নয়।': 'The design is not valid.',
+  'বড় শিরোনাম লিখুন।': 'Please write the main title.',
+  'লিংকটি সঠিক নয় — https:// দিয়ে শুরু করুন অথবা ওয়েবসাইটের পেজের ঠিকানা দিন (যেমন /admission)।': 'The link is not valid — start with https:// or give a page address of this website (e.g. /admission).',
+  'শেষ তারিখটি সঠিক নয়।': 'The end date is not valid.',
   'ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।': 'The photo is larger than 1 MB — upload a smaller photo.',
   'বৈশিষ্ট্যের লেখা দিন।': 'Please enter the feature text.',
   'বৈশিষ্ট্য পাওয়া যায়নি।': 'Feature not found.',
@@ -189,6 +193,8 @@ export const api = {
         : '/api/public/class-details',
     ),
   publicActiveBanner: () => call<PublicBanner | null>('/api/public/banners/active'),
+  publicGeneratedBanner: () =>
+    call<GeneratedBannerAdmin | null>('/api/public/generated-banner/active'),
   publicBannerSettings: () => call<BannerSettings>('/api/public/banner-settings'),
   publicNotice: (id: number) => call<PublicNotice>(`/api/public/notices/${id}`),
   publicRoutine: () => call<RoutineData>('/api/public/routine'),
@@ -331,6 +337,20 @@ export const api = {
   activateBanner: (id: number) =>
     call<{ row: number }>(`/api/banners/${id}/activate`, { method: 'POST', body: '{}' }),
   deleteBanner: (id: number) => call<{ deleted: boolean }>(`/api/banners/${id}`, { method: 'DELETE' }),
+
+  // ---- Generated banners / ব্যানার জেনারেটর (admin) ----
+  // Ready-design ribbon banners filled in from /banner-generator. The
+  // active one shows at the top of the public site (before the uploaded
+  // and HTML banners); clicking it opens linkUrl.
+  listGeneratedBanners: () => call<GeneratedBannerAdmin[]>('/api/generated-banners'),
+  createGeneratedBanner: (body: GeneratedBannerInput) =>
+    call<GeneratedBannerAdmin>('/api/generated-banners', { method: 'POST', body: JSON.stringify(body) }),
+  updateGeneratedBanner: (id: number, body: GeneratedBannerInput) =>
+    call<GeneratedBannerAdmin>(`/api/generated-banners/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  activateGeneratedBanner: (id: number) =>
+    call<GeneratedBannerAdmin>(`/api/generated-banners/${id}/activate`, { method: 'POST', body: '{}' }),
+  deleteGeneratedBanner: (id: number) =>
+    call<{ deleted: boolean }>(`/api/generated-banners/${id}`, { method: 'DELETE' }),
 
   // ---- Banner text settings (admin) ----
   // The HTML admission banner's text (lines, badge, button labels, phone)
@@ -1496,6 +1516,38 @@ export interface BannerInput {
   title: string;
   active: boolean;
   sortOrder?: number;
+}
+
+// Generated banner (ব্যানার জেনারেটর) — one DB row per saved banner.
+export interface GeneratedBannerItem {
+  icon: string;
+  text: string;
+}
+
+export interface GeneratedBannerData {
+  template: string; // b1..b6
+  eyebrow: string;
+  titleMain: string;
+  titleAccent: string;
+  titleSuffix: string;
+  items: GeneratedBannerItem[];
+  logoIcon: string;
+  icon: string;
+  note: string;
+  buttonText: string;
+  linkUrl: string;
+}
+
+export interface GeneratedBannerAdmin extends GeneratedBannerData {
+  row: number;
+  id: number;
+  active: boolean;
+  endsAt: string | null;
+}
+
+export interface GeneratedBannerInput extends GeneratedBannerData {
+  active: boolean;
+  endsAt: string | null;
 }
 
 // HTML admission banner text settings — the single row (id=1) edited from
