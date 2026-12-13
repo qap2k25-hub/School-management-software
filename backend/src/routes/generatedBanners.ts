@@ -13,6 +13,18 @@ import { requireRole } from '../lib/auth';
 export const generatedBannersRouter = Router();
 
 const TEMPLATES = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'];
+const TEXTURES = [
+  'none', 'mesh', 'aurora', 'wave', 'sunset', 'dots', 'stripes', 'rings',
+  'geometric', 'glass', 'orb', 'band', 'islamic',
+];
+
+// Text colour override: empty = template colour, else a #rrggbb hex.
+function cleanColor(raw: unknown): string {
+  const v = s(raw as string).trim();
+  if (!v) return '';
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase();
+  throw new Error('রঙটি সঠিক নয়।');
+}
 
 export interface GeneratedBannerItem {
   icon: string;
@@ -36,6 +48,8 @@ export const generatedBannerOut = (b: {
   id: number; template: string; eyebrow: string; titleMain: string;
   titleAccent: string; titleSuffix: string; items: string; logoIcon: string;
   icon: string; note: string; buttonText: string; linkUrl: string;
+  texture: string; eyebrowColor: string; titleColor: string;
+  accentColor: string; itemsColor: string;
   active: boolean; endsAt: Date | null;
 }) => ({
   row: b.id,
@@ -51,6 +65,11 @@ export const generatedBannerOut = (b: {
   note: s(b.note),
   buttonText: s(b.buttonText),
   linkUrl: s(b.linkUrl),
+  texture: TEXTURES.includes(s(b.texture)) ? s(b.texture) : 'none',
+  eyebrowColor: s(b.eyebrowColor),
+  titleColor: s(b.titleColor),
+  accentColor: s(b.accentColor),
+  itemsColor: s(b.itemsColor),
   active: b.active,
   endsAt: b.endsAt ? b.endsAt.toISOString() : null,
 });
@@ -82,6 +101,8 @@ function cleanEndsAt(raw: unknown): Date | null {
 function bannerData(d: Record<string, unknown>) {
   const template = s(d.template as string) || 'b1';
   if (!TEMPLATES.includes(template)) throw new Error('ডিজাইনটি সঠিক নয়।');
+  const texture = s(d.texture as string) || 'none';
+  if (!TEXTURES.includes(texture)) throw new Error('টেক্সচারটি সঠিক নয়।');
   if (!s(d.titleMain as string).trim() && !s(d.titleAccent as string).trim()) {
     throw new Error('বড় শিরোনাম লিখুন।');
   }
@@ -97,6 +118,11 @@ function bannerData(d: Record<string, unknown>) {
     note: s(d.note as string),
     buttonText: s(d.buttonText as string),
     linkUrl: cleanLink(d.linkUrl),
+    texture,
+    eyebrowColor: cleanColor(d.eyebrowColor),
+    titleColor: cleanColor(d.titleColor),
+    accentColor: cleanColor(d.accentColor),
+    itemsColor: cleanColor(d.itemsColor),
     endsAt: cleanEndsAt(d.endsAt),
   };
 }

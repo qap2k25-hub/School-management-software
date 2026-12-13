@@ -1934,11 +1934,13 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
    lh 1.7). Text/content comes from the DB — only design lives here. */
 .gen-banner-wrap { position: relative; }
 .gen-banner { position: relative; overflow: hidden; height: 106px; display: flex; align-items: center; gap: 18px; padding: 12px 164px 12px 22px; color: #fff; text-decoration: none; font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
-.gen-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.20) 45%, rgba(255,255,255,.04) 55%, transparent 70%); pointer-events: none; }
+.gen-banner::after { content: ""; position: absolute; inset: 0; z-index: 3; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.20) 45%, rgba(255,255,255,.04) 55%, transparent 70%); pointer-events: none; }
 .gen-close { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; }
 .gen-close:hover { background: rgba(0,0,0,.55); }
 .gen-logo { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.5); box-shadow: inset 0 2px 5px rgba(255,255,255,.5); }
-.gen-text { flex: 1 1 auto; min-width: 0; }
+.gen-text { flex: 1 1 auto; min-width: 0; position: relative; z-index: 2; }
+.gen-logo, .gen-note, .gen-phone { position: relative; z-index: 2; }
+.gen-gfx { z-index: 2; }
 .gen-eyebrow { font-size: 11px; letter-spacing: 2.2px; font-weight: 700; line-height: 1.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gen-title { font-family: 'Baloo Da 2', 'Hind Siliguri', sans-serif; font-weight: 800; font-size: clamp(20px, 3.2vw, 31px); line-height: 1.38; padding-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gen-items { display: flex; gap: 16px; margin-top: 6px; font-size: 13px; font-weight: 600; line-height: 1.6; white-space: nowrap; overflow: hidden; }
@@ -1957,35 +1959,35 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .gen-ring2 { width: 66px; height: 66px; right: 19px; border-style: solid; border-color: rgba(255,255,255,.35); }
 .gen-sp { position: absolute; color: rgba(255,255,255,.9); font-size: 15px; text-shadow: 0 2px 6px rgba(0,0,0,.3); }
 .gen-icon { position: absolute; inset: 0; display: grid; place-items: center; font-size: 50px; filter: drop-shadow(0 7px 12px rgba(0,0,0,.45)); }
-.gen-b1 { background: linear-gradient(100deg,#070d07,#12240f 60%,#1a3312); }
+.gen-b1 { --gen-a:#a3e635; --gen-b:#2dd4bf; --gen-c:#facc15; background: linear-gradient(100deg,#070d07,#12240f 60%,#1a3312); }
 .gen-b1 .gen-eyebrow { color: #a3e635; } .gen-b1 .gen-it { color: #a3e635; font-style: italic; }
 .gen-b1 .gen-chip { border-color: rgba(163,230,53,.47); color: #d9f99d; }
 .gen-b1 .gen-blob { background: linear-gradient(135deg,#bef264,#65a30d); }
 .gen-b1 .gen-phone { background: #a3e635; color: #0a1a0c; }
-.gen-b2 { background: linear-gradient(100deg,#0c0a04,#2a1f05 65%,#3d2c07); }
+.gen-b2 { --gen-a:#facc15; --gen-b:#f59e0b; --gen-c:#fde68a; background: linear-gradient(100deg,#0c0a04,#2a1f05 65%,#3d2c07); }
 .gen-b2 .gen-eyebrow { color: #facc15; }
 .gen-b2 .gen-it { background: linear-gradient(90deg,#f59e0b,#fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic; }
 .gen-b2 .gen-chip { border-color: rgba(250,204,21,.47); color: #fef08a; }
 .gen-b2 .gen-blob { background: linear-gradient(135deg,#fde68a,#b45309); }
 .gen-b2 .gen-phone { background: linear-gradient(90deg,#f59e0b,#facc15); color: #2a1c02; }
-.gen-b3 { background: linear-gradient(100deg,#0d0218,#2e1065 65%,#4c1d95); }
+.gen-b3 { --gen-a:#c084fc; --gen-b:#a855f7; --gen-c:#f472b6; background: linear-gradient(100deg,#0d0218,#2e1065 65%,#4c1d95); }
 .gen-b3 .gen-eyebrow { color: #c084fc; } .gen-b3 .gen-it { color: #c084fc; font-style: italic; }
 .gen-b3 .gen-chip { border-color: rgba(168,85,247,.47); color: #e9d5ff; }
 .gen-b3 .gen-blob { background: linear-gradient(135deg,#c084fc,#7c3aed); }
 .gen-b3 .gen-phone { background: #a855f7; color: #fff; }
-.gen-b4 { background: linear-gradient(100deg,#7f1d1d,#dc2626 70%); }
+.gen-b4 { --gen-a:#fde68a; --gen-b:#fb923c; --gen-c:#fecaca; background: linear-gradient(100deg,#7f1d1d,#dc2626 70%); }
 .gen-b4 .gen-eyebrow { color: #fecaca; } .gen-b4 .gen-acc { color: #fde68a; }
 .gen-b4 .gen-chip { border-color: rgba(255,255,255,.47); color: #fff; }
 .gen-b4 .gen-blob { background: linear-gradient(135deg,#fef3c7,#f59e0b); }
 .gen-b4 .gen-phone { background: #fff; color: #b91c1c; }
-.gen-b5 { background: linear-gradient(100deg,#fff,#f4fbf0); color: #0f172a; }
+.gen-b5 { --gen-a:#65a30d; --gen-b:#16a34a; --gen-c:#a3e635; background: linear-gradient(100deg,#fff,#f4fbf0); color: #0f172a; }
 .gen-b5 .gen-logo { background: #dcfce7; border-color: #16a34a; }
 .gen-b5 .gen-eyebrow { color: #65a30d; }
 .gen-b5 .gen-hl { background: #a3e635; padding: 0 10px; border-radius: 8px; }
 .gen-b5 .gen-chip { border-color: #16a34a; color: #15803d; }
 .gen-b5 .gen-blob { background: linear-gradient(135deg,#bef264,#84cc16); }
 .gen-b5 .gen-phone { background: #16a34a; color: #fff; }
-.gen-b6 { background: linear-gradient(100deg,#04182e,#123a5e 75%); }
+.gen-b6 { --gen-a:#facc15; --gen-b:#38bdf8; --gen-c:#fef08a; background: linear-gradient(100deg,#04182e,#123a5e 75%); }
 .gen-b6 .gen-eyebrow { color: #facc15; } .gen-b6 .gen-it { color: #facc15; font-style: italic; }
 .gen-b6 .gen-chip { border-color: rgba(250,204,21,.47); color: #fef08a; }
 .gen-b6 .gen-blob { background: radial-gradient(circle at 50% 45%,#fef9c3,#facc15 62%,#ca8a04); border-radius: 50%; }
@@ -2016,3 +2018,31 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .gen-icon-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .gen-icon-pick button { font-size: 20px; line-height: 1.4; padding: 4px 8px; border-radius: 8px; border: 1.5px solid #c9d4e2; background: #fff; cursor: pointer; }
 .gen-icon-pick button.selected { border-color: var(--green, #16a34a); background: #e6f7ec; }
+
+/* Gradient textures (banner middle background, behind text; colours adapt
+   to the template accent vars --gen-a/--gen-b/--gen-c). Approved demos:
+   media/banner-textures-gradient.html. Masked/faded toward the left so
+   they never cover the writing. */
+.gen-tex { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.gen-tex-mesh { background: radial-gradient(circle at 52% 15%, color-mix(in srgb, var(--gen-a) 75%, transparent), transparent 36%), radial-gradient(circle at 68% 90%, color-mix(in srgb, var(--gen-b) 65%, transparent), transparent 38%), radial-gradient(circle at 84% 20%, color-mix(in srgb, var(--gen-c) 55%, transparent), transparent 30%), radial-gradient(circle at 44% 85%, color-mix(in srgb, var(--gen-a) 45%, transparent), transparent 30%); filter: blur(3px); }
+.gen-tex-aurora { background: linear-gradient(100deg, transparent 34%, color-mix(in srgb, var(--gen-a) 65%, transparent) 48%, color-mix(in srgb, var(--gen-b) 55%, transparent) 57%, color-mix(in srgb, var(--gen-c) 45%, transparent) 66%, transparent 80%); filter: blur(7px); }
+.gen-tex-wave { background: radial-gradient(ellipse 46% 130% at 66% 118%, color-mix(in srgb, var(--gen-a) 70%, transparent), color-mix(in srgb, var(--gen-b) 35%, transparent) 55%, transparent 72%); }
+.gen-tex-sunset { background: linear-gradient(90deg, transparent 36%, color-mix(in srgb, var(--gen-b) 55%, transparent) 58%, color-mix(in srgb, var(--gen-a) 50%, transparent) 74%, color-mix(in srgb, var(--gen-c) 45%, transparent) 90%); filter: blur(2px); }
+.gen-tex-dots { background-image: radial-gradient(color-mix(in srgb, var(--gen-a) 95%, transparent) 2px, transparent 2.6px); background-size: 16px 14px; -webkit-mask-image: linear-gradient(90deg, transparent 30%, rgba(0,0,0,.35) 55%, #000 88%); mask-image: linear-gradient(90deg, transparent 30%, rgba(0,0,0,.35) 55%, #000 88%); }
+.gen-tex-stripes { background-image: repeating-linear-gradient(115deg, color-mix(in srgb, var(--gen-a) 55%, transparent) 0 9px, color-mix(in srgb, var(--gen-b) 35%, transparent) 9px 18px, transparent 18px 34px); -webkit-mask-image: linear-gradient(90deg, transparent 34%, #000 78%); mask-image: linear-gradient(90deg, transparent 34%, #000 78%); }
+.gen-tex-rings { background-image: repeating-radial-gradient(circle at 72% 50%, color-mix(in srgb, var(--gen-a) 65%, transparent) 0 3px, transparent 3px 18px); -webkit-mask-image: linear-gradient(90deg, transparent 36%, #000 72%); mask-image: linear-gradient(90deg, transparent 36%, #000 72%); }
+.gen-tex-geometric { background-image: repeating-conic-gradient(from 45deg, color-mix(in srgb, var(--gen-a) 50%, transparent) 0 25%, color-mix(in srgb, var(--gen-b) 30%, transparent) 0 50%); background-size: 36px 36px; -webkit-mask-image: linear-gradient(90deg, transparent 34%, rgba(0,0,0,.4) 58%, #000 90%); mask-image: linear-gradient(90deg, transparent 34%, rgba(0,0,0,.4) 58%, #000 90%); }
+.gen-tex-glass { background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.34) 52%, color-mix(in srgb, var(--gen-a) 40%, transparent) 60%, transparent 74%); filter: blur(1px); }
+.gen-tex-orb { background: radial-gradient(circle at 60% 50%, color-mix(in srgb, var(--gen-a) 85%, transparent) 0 12px, color-mix(in srgb, var(--gen-a) 50%, transparent) 26px, transparent 58px), radial-gradient(circle at 78% 24%, color-mix(in srgb, var(--gen-c) 60%, transparent) 0 7px, transparent 30px); }
+.gen-tex-band { background: linear-gradient(90deg, transparent 38%, color-mix(in srgb, var(--gen-a) 28%, transparent) 55%, color-mix(in srgb, var(--gen-a) 60%, transparent) 78%, color-mix(in srgb, var(--gen-b) 75%, transparent)); }
+.gen-tex-islamic { background-image: radial-gradient(circle at 50% 50%, transparent 9px, color-mix(in srgb, var(--gen-a) 75%, transparent) 10px, transparent 11px), radial-gradient(circle at 0 0, transparent 9px, color-mix(in srgb, var(--gen-a) 60%, transparent) 10px, transparent 11px), radial-gradient(circle at 100% 100%, transparent 9px, color-mix(in srgb, var(--gen-b) 55%, transparent) 10px, transparent 11px); background-size: 38px 38px; -webkit-mask-image: linear-gradient(90deg, transparent 30%, rgba(0,0,0,.45) 56%, #000 90%); mask-image: linear-gradient(90deg, transparent 30%, rgba(0,0,0,.45) 56%, #000 90%); }
+/* Admin generator: texture picker tiles + text colour swatches */
+.gen-tex-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; margin: 6px 0 4px; }
+.gen-tex-item { border: 3px solid transparent; border-radius: 12px; padding: 0; background: none; cursor: pointer; text-align: left; overflow: hidden; min-width: 0; }
+.gen-tex-item.selected { border-color: var(--green, #16a34a); box-shadow: 0 0 0 2px rgba(22,163,74,.35); }
+.gen-tex-tile { position: relative; display: block; height: 52px; overflow: hidden; border-radius: 9px; }
+.gen-tex-name { display: block; font-size: 13px; font-weight: 600; padding: 4px 2px 0; line-height: 1.5; }
+.gen-color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.gen-swatch { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid #c9d4e2; cursor: pointer; padding: 0; }
+.gen-swatch.selected { border-color: var(--green, #16a34a); box-shadow: 0 0 0 2px rgba(22,163,74,.45); }
+.gen-color-input { flex: none; width: 46px; height: 34px; padding: 2px; border-radius: 8px; border: 1.5px solid #c9d4e2; background: #fff; cursor: pointer; }

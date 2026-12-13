@@ -1536,6 +1536,11 @@ export interface GeneratedBannerData {
   note: string;
   buttonText: string;
   linkUrl: string;
+  texture: string; // none|mesh|aurora|wave|sunset|dots|stripes|rings|geometric|glass|orb|band|islamic
+  eyebrowColor: string; // "" = template colour, else #rrggbb
+  titleColor: string;
+  accentColor: string;
+  itemsColor: string;
 }
 
 export interface GeneratedBannerAdmin extends GeneratedBannerData {

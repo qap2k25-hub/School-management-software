@@ -698,6 +698,11 @@ model GeneratedBanner {
   note        String    @default("") // handwritten-style note (newline = line break)
   buttonText  String    @default("") // phone/button pill text
   linkUrl     String    @default("") // banner click goes here
+  texture     String    @default("none") // gradient texture key (none|mesh|aurora|...)
+  eyebrowColor String   @default("") // "" = template colour, else #rrggbb
+  titleColor  String    @default("") // title main/suffix colour override
+  accentColor String    @default("") // title coloured-part colour override
+  itemsColor  String    @default("") // bottom info / chips colour override
   active      Boolean   @default(false)
   endsAt      DateTime? // optional auto-hide moment
   createdAt   DateTime  @default(now())

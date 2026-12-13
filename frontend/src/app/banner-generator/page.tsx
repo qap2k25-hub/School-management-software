@@ -27,6 +27,11 @@ const ITEM_ICONS = ['📚', '🕌', '💻', '⏰', '📍', '🏅', '📋', '📖
 const SAMPLES: Record<string, GeneratedBannerData> = {
   b1: {
     template: 'b1',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'ভর্তি চলছে · ২০২৬ সেশন · সীমিত আসন',
     titleMain: 'আধুনিক মাদ্রাসায়',
     titleAccent: 'ভর্তি চলছে!',
@@ -44,6 +49,11 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
   },
   b2: {
     template: 'b2',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'বার্ষিক অনুষ্ঠান · ২৫ ডিসেম্বর ২০২৬',
     titleMain: 'বার্ষিক ক্রীড়া',
     titleAccent: 'প্রতিযোগিতা',
@@ -61,6 +71,11 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
   },
   b3: {
     template: 'b3',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'ফলাফল প্রকাশিত · বার্ষিক পরীক্ষা ২০২৬',
     titleMain: 'পরীক্ষার',
     titleAccent: 'ফলাফল',
@@ -78,6 +93,11 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
   },
   b4: {
     template: 'b4',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'জরুরি নোটিশ · সকল অভিভাবক',
     titleMain: 'আগামীকাল',
     titleAccent: 'অভিভাবক সভা',
@@ -95,6 +115,11 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
   },
   b5: {
     template: 'b5',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'শিক্ষা → চরিত্র → সাফল্য',
     titleMain: 'শিক্ষার আলোয়',
     titleAccent: 'উজ্জ্বল ভবিষ্যৎ',
@@ -112,6 +137,11 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
   },
   b6: {
     template: 'b6',
+    texture: 'none',
+    eyebrowColor: '',
+    titleColor: '',
+    accentColor: '',
+    itemsColor: '',
     eyebrow: 'নূরানী কোরআন শিক্ষা · নতুন ব্যাচ',
     titleMain: 'কোরআন শিক্ষার',
     titleAccent: 'নতুন ব্যাচ',
@@ -136,6 +166,40 @@ const TEMPLATE_NAMES: Record<string, string> = {
   b4: 'ডিজাইন ৪ — লাল',
   b5: 'ডিজাইন ৫ — সাদা + সবুজ',
   b6: 'ডিজাইন ৬ — নেভি + হলুদ সূর্য',
+};
+
+// Gradient textures for the banner middle background ('' colours adapt to
+// the design). Names are Bengali keys translated in i18n.
+const TEXTURES: { key: string; name: string }[] = [
+  { key: 'none', name: 'টেক্সচার নেই' },
+  { key: 'mesh', name: 'মেশ আলো' },
+  { key: 'aurora', name: 'অরোরা ঢেউ' },
+  { key: 'wave', name: 'নিচ থেকে ঢেউ' },
+  { key: 'sunset', name: 'সূর্যাস্ত রঙ' },
+  { key: 'dots', name: 'ডট ফেড' },
+  { key: 'stripes', name: 'তির্যক দাগ' },
+  { key: 'rings', name: 'রিং ঢেউ' },
+  { key: 'geometric', name: 'জ্যামিতিক' },
+  { key: 'glass', name: 'কাচের ঝলক' },
+  { key: 'orb', name: 'আলোর গোলা' },
+  { key: 'band', name: 'রঙের ব্যান্ড' },
+  { key: 'islamic', name: 'ইসলামিক নকশা' },
+];
+
+const COLOR_PRESETS = [
+  '#ffffff', '#0f172a', '#a3e635', '#16a34a', '#facc15', '#f59e0b',
+  '#fb923c', '#dc2626', '#f472b6', '#c084fc', '#38bdf8', '#2563eb',
+];
+
+// Each design's own text colours — shown in the colour picker as the
+// current colour until the admin picks another ('' in the form = these).
+const TEMPLATE_COLORS: Record<string, Record<string, string>> = {
+  b1: { eyebrowColor: '#a3e635', titleColor: '#ffffff', accentColor: '#a3e635', itemsColor: '#ffffff' },
+  b2: { eyebrowColor: '#facc15', titleColor: '#ffffff', accentColor: '#f59e0b', itemsColor: '#ffffff' },
+  b3: { eyebrowColor: '#c084fc', titleColor: '#ffffff', accentColor: '#c084fc', itemsColor: '#e9d5ff' },
+  b4: { eyebrowColor: '#fecaca', titleColor: '#ffffff', accentColor: '#fde68a', itemsColor: '#ffffff' },
+  b5: { eyebrowColor: '#65a30d', titleColor: '#0f172a', accentColor: '#0f172a', itemsColor: '#15803d' },
+  b6: { eyebrowColor: '#facc15', titleColor: '#ffffff', accentColor: '#facc15', itemsColor: '#ffffff' },
 };
 
 const clone = (d: GeneratedBannerData): GeneratedBannerData => ({
@@ -182,6 +246,45 @@ export default function BannerGeneratorPage() {
       ...f,
       items: f.items.map((it, j) => (j === i ? { ...it, ...patch } : it)),
     }));
+
+  const colorRow = (field: 'eyebrowColor' | 'titleColor' | 'accentColor' | 'itemsColor', label: string) => {
+    const current = form[field];
+    const templateColor = (TEMPLATE_COLORS[form.template] || TEMPLATE_COLORS.b1)[field];
+    return (
+      <div key={field}>
+        <label>{t(label)}</label>
+        <div className="gen-color-row">
+          {COLOR_PRESETS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`gen-swatch${current === c ? ' selected' : ''}`}
+              style={{ background: c }}
+              onClick={() => set({ [field]: c } as Partial<GeneratedBannerData>)}
+              aria-label={c}
+              aria-pressed={current === c}
+            />
+          ))}
+          <input
+            type="color"
+            className="gen-color-input"
+            value={current || templateColor}
+            onChange={(e) => set({ [field]: e.target.value } as Partial<GeneratedBannerData>)}
+            aria-label={t('নিজের পছন্দের রঙ')}
+          />
+          {current && (
+            <button
+              type="button"
+              className="btn small secondary"
+              onClick={() => set({ [field]: '' } as Partial<GeneratedBannerData>)}
+            >
+              {t('ডিজাইনের রঙে ফিরুন')}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const payload = (active: boolean): GeneratedBannerInput => ({
     ...form,
@@ -401,6 +504,43 @@ export default function BannerGeneratorPage() {
               </button>
             ))}
           </div>
+        </div>
+        <div>
+          <label>{t('মাঝখানের টেক্সচার (গ্রেডিয়েন্ট)')}</label>
+          <div className="gen-tex-pick">
+            {TEXTURES.map((tx) => (
+              <button
+                key={tx.key}
+                type="button"
+                className={`gen-tex-item${form.texture === tx.key ? ' selected' : ''}`}
+                onClick={() => set({ texture: tx.key })}
+                aria-pressed={form.texture === tx.key}
+              >
+                <span className={`gen-tex-tile gen-${form.template}`}>
+                  {tx.key !== 'none' && <span className={`gen-tex gen-tex-${tx.key}`} />}
+                </span>
+                <span className="gen-tex-name">{t(tx.name)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label>{t('লেখার রঙ')}</label>
+          {colorRow('eyebrowColor', 'উপরের ছোট লেখার রঙ')}
+          {colorRow('titleColor', 'বড় শিরোনামের রঙ')}
+          {colorRow('accentColor', 'শিরোনামের রঙিন অংশের রঙ')}
+          {colorRow('itemsColor', 'নিচের তথ্যের রঙ')}
+          {(form.eyebrowColor || form.titleColor || form.accentColor || form.itemsColor) && (
+            <button
+              type="button"
+              className="btn small secondary"
+              onClick={() =>
+                set({ eyebrowColor: '', titleColor: '', accentColor: '', itemsColor: '' })
+              }
+            >
+              {t('সব রঙ ডিজাইনের রঙে ফিরুন')}
+            </button>
+          )}
         </div>
         <div className="row">
           <div>
