@@ -14,9 +14,9 @@ import { fmtDateBn, money, toBn } from '@/lib/utils';
 // (see backend routes/admissions.ts) — the admin never re-types the
 // student. The created student's Unique ID and receipt number are shown
 // right here, with links to the student and the receipt.
-function streamLabel(a: AdmissionAdmin): string {
-  if (a.section) return `${a.institution} — ${a.section}`;
-  return a.stream || a.institution || '';
+function streamLabel(a: AdmissionAdmin, fmt: ReturnType<typeof useFmt>): string {
+  if (a.section) return `${fmt.institution(a.institution)} — ${fmt.section(a.section)}`;
+  return a.stream ? fmt.institution(a.stream) : fmt.institution(a.institution);
 }
 
 export default function AdmissionsPage() {
@@ -234,11 +234,11 @@ export default function AdmissionsPage() {
                   <span className="muted">{when(a)}</span>
                 </div>
                 <div className="muted" style={{ fontSize: 14 }}>
-                  {classNameOf(a.classKey)}
-                  {streamLabel(a) ? ` • ${streamLabel(a)}` : ''} • {a.mobile1}
+                  {t(classNameOf(a.classKey))}
+                  {streamLabel(a, fmt) ? ` • ${streamLabel(a, fmt)}` : ''} • {a.mobile1}
                 </div>
                 <p style={{ margin: '6px 0' }}>
-                  {a.paymentMethod}
+                  {fmt.method(a.paymentMethod)}
                   {a.trxId ? ` • TrxID: ${a.trxId}` : ''} • {t('মোট')} {fmt.money(a.amount)}
                   {prorationLabel(a) ? ` • ${prorationLabel(a)}` : ''}
                 </p>
@@ -306,7 +306,7 @@ export default function AdmissionsPage() {
                       <span className="muted">{t('পেমেন্ট')}: </span>
                       {t('ভর্তি ফি')} {fmt.money(d.formFee)} + {t('এই মাসের বেতন')} {fmt.money(d.monthlyFee)} = <b>{fmt.money(d.amount)}</b>
                       {' • '}
-                      {d.paymentMethod}
+                      {fmt.method(d.paymentMethod)}
                       {d.trxId ? ` • TrxID: ${d.trxId}` : ''}
                     </p>
                     {prorationLabel(d) && (
