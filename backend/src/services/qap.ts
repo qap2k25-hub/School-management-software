@@ -20,7 +20,7 @@ import {
   s, num, intNum, pad2, pad4, toBn, todayDhaka, nowDhaka, currentMonthStr,
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
-  isCoachingProgram, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
+  isCoachingProgram, normalizeDivisionKey, studentInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
   transliterateBn, amountInWords, GLOBAL_PERIOD_TIMES, DEFAULT_FEES, MONTHS_BN, CLASS_ORDER,
 } from '../lib/helpers';
 import type { PaymentLike, StudentLike } from '../lib/serializers';
@@ -513,12 +513,35 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
 
 // ---- Dashboard / reports ----
 
-export async function getDashboard(prisma: PrismaClient, month?: string) {
+// Per-division dashboard (2026-12-13): when a valid division key is
+// given, every student-linked number (student counts, expected /
+// collected / dues, paid & due counts, pending list, 12-month chart,
+// class performance, recent payments) counts ONLY that division's
+// students (Student.program; empty program = legacy coaching).
+// Payments link to a division through their student — by studentId
+// when present, else by the name+roll key the ledger already uses.
+// Teachers, expenses and teacher salary have no division field in the
+// schema, so totalTeachers / totalExpenses / teacherSalaryForMonth /
+// net stay institution-wide. Missing/invalid division = the old
+// combined behaviour (fail-open, page never breaks).
+export async function getDashboard(prisma: PrismaClient, month?: string, division?: string) {
   const m = s(month) || currentMonthStr();
-  const students = await prisma.student.findMany();
+  const divisionKey = normalizeDivisionKey(division);
+  const allStudents = await prisma.student.findMany();
+  const students = divisionKey
+    ? allStudents.filter((st) => studentInDivision(st.program, divisionKey))
+    : allStudents;
   const active = students.filter((st) => st.status !== 'নিষ্ক্রিয়');
   const teachers = await prisma.teacher.findMany();
-  const payments = (await prisma.payment.findMany()).filter((p) => p.status !== 'বাতিল' && !p.void);
+  const allPayments = (await prisma.payment.findMany()).filter((p) => p.status !== 'বাতিল' && !p.void);
+  let payments = allPayments;
+  if (divisionKey) {
+    const divIds = new Set(students.map((st) => st.id));
+    const divKeys = new Set(students.map((st) => st.name + '|' + st.roll));
+    payments = allPayments.filter((p) =>
+      (p.studentId !== null && p.studentId !== undefined && divIds.has(p.studentId)) ||
+      divKeys.has(p.studentName + '|' + p.roll));
+  }
   const feeSetupRows = await prisma.feeSetup.findMany();
   const fees = feeSetupMap(feeSetupRows);
   let expected = 0, collected = 0, paidCount = 0, dueCount = 0, totalDueAmount = 0;
@@ -570,6 +593,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string) {
     return { className: cls, students: clsStudents.length, collected: collCls };
   });
   return {
+    division: divisionKey,
     activeStudents: active.length, totalStudents: students.length, totalTeachers: teachers.length,
     expected, collected, dueCount, paidCount, totalDueAmount, totalExpenses,
     teacherSalaryForMonth: teacherSalary, net, recentPayments, feeByMonth,
