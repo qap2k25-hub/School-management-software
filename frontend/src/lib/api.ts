@@ -40,7 +40,8 @@ export const api = {
   del: <T>(path: string) => call<T>(path, { method: 'DELETE' }),
 
   bootstrap: () => call<Bootstrap>('/api/bootstrap'),
-  dashboard: (month: string) => call<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}`),
+  dashboard: (month: string, division?: string) =>
+    call<DashboardData>(`/api/dashboard?month=${encodeURIComponent(month)}${division ? `&division=${encodeURIComponent(division)}` : ''}`),
   dues: (month: string) => call<PendingFee[]>(`/api/dues?month=${encodeURIComponent(month)}`),
   reports: (month: string) => call<ReportData>(`/api/reports?month=${encodeURIComponent(month)}`),
 
@@ -1518,6 +1519,7 @@ export interface PendingFee {
 }
 
 export interface DashboardData {
+  division?: string | null;
   activeStudents: number;
   totalStudents: number;
   totalTeachers: number;

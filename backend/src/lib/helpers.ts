@@ -25,6 +25,24 @@ export function isCoachingProgram(program: unknown): boolean {
   const p = s(program);
   return p === '' || p === COACHING_PROGRAM;
 }
+// Division key (?division= in the admin URL) → the exact stored
+// Student.program value for that division (mirrors ADMIN_DIVISIONS in
+// frontend/src/lib/divisions.ts). Used by the per-division dashboard.
+export const DIVISION_PROGRAMS: Record<string, string> = {
+  coaching: 'Adarsha Coaching',
+  madrasa: 'Modern Madrasa',
+  quran: 'Quran Training',
+  computer: 'Computer Training',
+};
+export function normalizeDivisionKey(v: unknown): string | null {
+  const k = s(v);
+  return Object.prototype.hasOwnProperty.call(DIVISION_PROGRAMS, k) ? k : null;
+}
+export function studentInDivision(program: unknown, divisionKey: string): boolean {
+  // Legacy empty-program students are coaching students (see above).
+  if (divisionKey === 'coaching') return isCoachingProgram(program);
+  return s(program) === DIVISION_PROGRAMS[divisionKey];
+}
 export function isExamHead(head: unknown): boolean {
   return s(head) === EXAM_HEAD;
 }

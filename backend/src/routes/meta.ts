@@ -106,11 +106,11 @@ metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async 
 }));
 
 metaRouter.get('/api/dashboard', asyncHandler(async (req, res) => {
-  res.json(ok(await getDashboard(prisma, s(req.query.month))));
+  res.json(ok(await getDashboard(prisma, s(req.query.month), s(req.query.division))));
 }));
 
 metaRouter.get('/api/dues', asyncHandler(async (req, res) => {
-  const dash = await getDashboard(prisma, s(req.query.month));
+  const dash = await getDashboard(prisma, s(req.query.month), s(req.query.division));
   res.json(ok(dash.pendingFees));
 }));
 
