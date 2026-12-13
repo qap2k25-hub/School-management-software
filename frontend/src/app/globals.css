@@ -1353,6 +1353,46 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-list-id { white-space: nowrap; }
 .student-list-name { color: #0b3d5c; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .student-list-name:hover { text-decoration: underline; }
+/* Admin student list filters + শিফট/সেকশন/গ্রুপ/অবস্থা/সেশন
+   (2026-12-13, approved mockup): desktop two-row filter card + table;
+   phones get search full-width, filters 2 per row, and one card per
+   student instead of the 10-column table. */
+.student-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.student-list-head h1 { margin: 0; }
+.student-filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 4px 14px; align-items: end; }
+.student-filters > div { min-width: 0; }
+.student-filters label { margin-top: 6px; }
+.student-filters-total { text-align: right; color: #5b6b82; font-size: 14px; padding-bottom: 10px; white-space: nowrap; }
+.student-new-btn-mobile { display: none; }
+.student-status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.student-status-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.student-status-badge.active { background: #dcf3e3; color: #14713a; }
+.student-status-badge.inactive { background: #fde3e3; color: #b32626; }
+.student-shift-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+.student-shift-dot.morning { background: #f59e0b; }
+.student-shift-dot.afternoon { background: #5b5bd6; }
+.student-cards { display: none; }
+@media (max-width: 767px) {
+  .student-filters { grid-template-columns: 1fr 1fr; }
+  .student-filters-search { grid-column: 1 / -1; }
+  .student-filters-total { grid-column: 1 / -1; text-align: right; padding-bottom: 2px; }
+  .student-new-btn-head { display: none; }
+  .student-new-btn-mobile { display: inline-block; margin-top: 12px; }
+  .student-table-wrap { display: none; }
+  .student-cards { display: grid; gap: 12px; }
+  .student-card { background: #fff; border: 1px solid #d7dee8; border-radius: 14px; padding: 14px; }
+  .student-card-top { display: flex; align-items: center; gap: 12px; }
+  .student-card-photo { flex: none; width: 52px; height: 52px; }
+  .student-card-photo img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; display: block; }
+  .student-card-initial { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; color: #fff; font-size: 23px; font-weight: 800; }
+  .student-card-name { flex: 1; min-width: 0; }
+  .student-card-name a { color: #0b3d5c; font-weight: 700; text-decoration: none; font-size: 17px; overflow-wrap: anywhere; }
+  .student-card-id { color: #5b6b82; font-size: 14px; margin-top: 2px; }
+  .student-card-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .student-chip { display: inline-flex; align-items: center; border: 1px solid #c9d4e2; background: #f4f8fc; color: #1e3a5f; border-radius: 999px; padding: 5px 12px; font-size: 14px; white-space: nowrap; }
+  .student-card-meta { margin-top: 12px; color: #33465f; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+  .student-card-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+}
 /* ---- Student fee-details view (2026-12-08, approved mockup): total-due
    box, due-months list and how-to-pay steps inside the pay section. ---- */
 .student-due-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fdeeee; border: 1px solid #f3c1c1; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }

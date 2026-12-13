@@ -151,7 +151,9 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   const ringMonthsLeft = billableMonths.length - paidMonths.length;
   const ringCirc = 2 * Math.PI * 43;
   const divisionBn =
-    student.division === 'Science' ? t('বিজ্ঞান') : student.division === 'Arts' ? t('মানবিক') : '';
+    student.division === 'Science' ? t('বিজ্ঞান')
+    : student.division === 'Arts' ? t('মানবিক')
+    : student.division === 'Commerce' ? t('ব্যবসায় শিক্ষা') : '';
   // Months the admin can collect now (due/partly) — for the due row.
   const payable = (ledger.months || []).filter((m) => m.status === 'due' || m.status === 'partly');
   const payableTotal = payable.reduce((sum, m) => sum + m.due, 0);
@@ -240,7 +242,11 @@ export default function StudentProfilePage({ params }: { params: { row: string }
       title: t('ভর্তির তথ্য'),
       rows: [
         { label: t('শ্রেণি'), value: infoVal(classBn(student.className)) },
-        { label: t('বিভাগ'), value: divisionBn || infoVal(student.division) },
+        { label: t('সেকশন'), value: infoVal(student.section) },
+        { label: t('শিফট'), value: student.shift ? t(student.shift) : '—' },
+        { label: t('গ্রুপ'), value: divisionBn || infoVal(student.division) },
+        { label: t('সেশন'), value: student.sessionYear ? toBn(student.sessionYear) : '—' },
+        { label: t('অবস্থা'), value: infoVal(student.status) },
         { label: t('প্রতিষ্ঠান'), value: infoVal(student.institution) },
         { label: t('প্রোগ্রাম'), value: infoVal(student.program) },
         { label: t('পূর্বের প্রতিষ্ঠান'), value: infoVal(student.prevInstitution) },

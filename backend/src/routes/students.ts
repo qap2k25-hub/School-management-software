@@ -13,9 +13,19 @@ export const studentsRouter = Router();
 studentsRouter.get('/api/students', asyncHandler(async (req, res) => {
   let list = await prisma.student.findMany({ orderBy: { id: 'asc' } });
   const q = s(req.query.q).toLowerCase();
-  if (q) list = list.filter((st) => (st.name + ' ' + st.roll + ' ' + st.className + ' ' + (st.mobile || '')).toLowerCase().includes(q));
+  if (q) list = list.filter((st) => (st.name + ' ' + st.roll + ' ' + st.className + ' ' + (st.mobile || '') + ' ' + (st.uniqueId || '')).toLowerCase().includes(q));
   if (req.query.className) list = list.filter((st) => st.className === normalizeClass(req.query.className));
   if (req.query.status) list = list.filter((st) => st.status === req.query.status);
+  // Student-list filters (2026-12-13, approved mockup): সেকশন/শিফট/সেশন
+  // are their own columns; গ্রুপ filters the existing division column
+  // ('Science' | 'Arts' | 'Commerce'). Missing/invalid params filter
+  // nothing extra (fail-open, same as className/status above). Legacy
+  // students with '' in the new columns simply don't match a chosen
+  // value — they still appear under "সব …".
+  if (req.query.section) list = list.filter((st) => s(st.section) === s(req.query.section));
+  if (req.query.shift) list = list.filter((st) => s(st.shift) === s(req.query.shift));
+  if (req.query.group) list = list.filter((st) => s(st.division) === s(req.query.group));
+  if (req.query.sessionYear) list = list.filter((st) => s(st.sessionYear) === s(req.query.sessionYear));
   res.json(ok(list.map(studentOut)));
 }));
 
@@ -54,6 +64,7 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       name: s(d.name), className, roll: s(d.roll), mobile: s(d.mobile), monthlyFee,
       admissionDate: s(d.admissionDate) || todayDhaka(), status: s(d.status) || 'সক্রিয়',
       division: s(d.division), program: s(d.program), course: s(d.course),
+      shift: s(d.shift), section: s(d.section), sessionYear: s(d.sessionYear),
       uniqueId, institution: s(d.institution), dob: s(d.dob),
       // Admission-form fields (manual add uses the same fields as the
       // online form; see the Student model).
@@ -100,6 +111,7 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
   const patch: Record<string, string | number | boolean | null> = {};
   ['name', 'roll', 'mobile', 'admissionDate', 'status', 'division', 'program', 'course', 'institution', 'dob',
+   'shift', 'section', 'sessionYear',
    // Admission-form fields (same list as POST).
    'nameEn', 'nameAr', 'fatherName', 'fatherNameEn', 'fatherNameAr',
    'motherName', 'motherNameEn', 'motherNameAr',

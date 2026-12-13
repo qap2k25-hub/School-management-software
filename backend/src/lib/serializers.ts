@@ -9,6 +9,9 @@ export function studentOut(st: Student) {
     row: st.id, name: st.name, className: st.className, roll: st.roll,
     mobile: st.mobile, monthlyFee: st.monthlyFee, admissionDate: st.admissionDate,
     status: st.status, division: st.division, program: st.program, course: st.course,
+    // Student-list fields (2026-12-13): shift/section/sessionYear;
+    // group = division, অবস্থা = status (see Student model).
+    shift: s(st.shift), section: s(st.section), sessionYear: s(st.sessionYear),
     uniqueId: st.uniqueId, institution: st.institution, dob: st.dob,
     // Admission-form fields (see Student model) — the manual add/edit form
     // and the student detail page use these.

@@ -26,7 +26,10 @@ interface StudentForm {
   sheetFeeOverride: number | '';
   sheetFeeWaived: boolean;
   status: string;
-  division: string;
+  division: string; // গ্রুপ: Science | Arts | Commerce | ''
+  shift: string; // শিফট: সকাল | বিকেল | ''
+  section: string; // সেকশন: ক | খ | গ | ঘ | ''
+  sessionYear: string; // সেশন: '2026' | ''
   program: string;
   course: string;
   institution: string;
@@ -76,6 +79,9 @@ const empty: StudentForm = {
   sheetFeeWaived: false,
   status: 'সক্রিয়',
   division: '', // 5–8 has no division; the admin picks Science/Arts for 9–10
+  shift: '',
+  section: '',
+  sessionYear: String(new Date().getFullYear()),
   program: 'Adarsha Coaching',
   course: '',
   institution: 'Madrasa',
@@ -139,6 +145,23 @@ const avatarColor = (s: Student) => {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 };
 
+// Student-list fields (2026-12-13, approved mockup): শিফট/সেকশন/গ্রুপ/
+// অবস্থা/সেশন. Group is stored in the existing `division` column
+// (Science/Arts, now also Commerce); অবস্থা is `status`.
+const SECTION_OPTIONS = ['ক', 'খ', 'গ', 'ঘ'];
+const SHIFT_OPTIONS = ['সকাল', 'বিকেল'];
+const GROUP_OPTIONS: { value: string; label: string }[] = [
+  { value: 'Science', label: 'বিজ্ঞান' },
+  { value: 'Arts', label: 'মানবিক' },
+  { value: 'Commerce', label: 'ব্যবসায় শিক্ষা' },
+];
+const groupLabel = (division: string) =>
+  GROUP_OPTIONS.find((g) => g.value === division)?.label || '';
+const sessionOptions = () => {
+  const y = new Date().getFullYear();
+  return [y - 2, y - 1, y, y + 1, y + 2].map(String);
+};
+
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
@@ -149,6 +172,15 @@ function StudentsPageInner() {
   const [list, setList] = useState<Student[]>([]);
   const [q, setQ] = useState('');
   const [cls, setCls] = useState('');
+  const [sectionF, setSectionF] = useState('');
+  const [shiftF, setShiftF] = useState('');
+  const [groupF, setGroupF] = useState('');
+  // Mockup default: অবস্থা = সক্রিয় (inactive students stay one tap
+  // away under সব অবস্থা/নিষ্ক্রিয়). সেশন defaults to সব সেশন instead of
+  // the mockup's ২০২৬ so existing students (session not set yet)
+  // don't vanish from the list.
+  const [statusF, setStatusF] = useState('সক্রিয়');
+  const [sessionF, setSessionF] = useState('');
   const [form, setForm] = useState<StudentForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
   const [fileName, setFileName] = useState('');
@@ -172,20 +204,32 @@ function StudentsPageInner() {
   };
 
   const load = async () => {
-    const r = await api.get<Student[]>(
-      '/api/students?q=' + encodeURIComponent(q) + '&className=' + encodeURIComponent(cls),
-    );
+    const params = new URLSearchParams({
+      q, className: cls, section: sectionF, shift: shiftF,
+      group: groupF, status: statusF, sessionYear: sessionF,
+    });
+    const r = await api.get<Student[]>('/api/students?' + params.toString());
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cls]);
+  }, [q, cls, sectionF, shiftF, groupF, statusF, sessionF]);
 
   const feeFor = (c: string) => (bootstrap?.feeSetup || {})[c] ?? 500;
 
-  const shown = division ? list.filter((s) => s.program === division.program) : list;
+  // Division scope + the new list filters. The server filters too;
+  // filtering again here keeps the page correct on a preview whose
+  // /api still proxies to the older production backend.
+  const shown = list.filter((s) =>
+    (!division || s.program === division.program) &&
+    (!sectionF || (s.section || '') === sectionF) &&
+    (!shiftF || (s.shift || '') === shiftF) &&
+    (!groupF || s.division === groupF) &&
+    (!statusF || s.status === statusF) &&
+    (!sessionF || (s.sessionYear || '') === sessionF),
+  );
 
   const save = async () => {
     if (!form) return;
@@ -221,47 +265,121 @@ function StudentsPageInner() {
     load();
   };
 
+  const openNewForm = () => {
+    const fee = feeFor('Five');
+    setForm({
+      ...empty,
+      monthlyFee: fee,
+      admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
+      program: division ? division.program : empty.program,
+    });
+    setEditRow(null);
+  };
+  const statusBadge = (s: Student) => (
+    <span className={'student-status-badge ' + (s.status === 'নিষ্ক্রিয়' ? 'inactive' : 'active')}>
+      {t(s.status === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়')}
+    </span>
+  );
+  const shiftCell = (s: Student) =>
+    s.shift ? (
+      <>
+        <span className={'student-shift-dot ' + (s.shift === 'বিকেল' ? 'afternoon' : 'morning')} />
+        {t(s.shift)}
+      </>
+    ) : (
+      '—'
+    );
+  const editStudent = (s: Student) => {
+    setForm({
+      ...empty, ...s,
+      shift: s.shift || '', section: s.section || '', sessionYear: s.sessionYear || '',
+      monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '',
+      examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '',
+    });
+    setEditRow(s.row);
+  };
+
   return (
     <div>
-      <h1 style={{ fontSize: 19 }}>
-        {t('ছাত্রছাত্রী')}
-        {division ? ` — ${t(division.label)}` : ''}
-      </h1>
+      <div className="student-list-head">
+        <h1 style={{ fontSize: 19 }}>
+          {t('ছাত্রছাত্রী')}
+          {division ? ` — ${t(division.label)}` : ''}
+        </h1>
+        <button className="btn student-new-btn-head" onClick={openNewForm}>
+          {t('＋ নতুন ছাত্র')}
+        </button>
+      </div>
       {err && <div className="err">{err}</div>}
       {msg && <div className="okmsg">{msg}</div>}
-      <div className="row">
-        <div>
-          <label>{t('খুঁজুন (নাম/রোল)')}</label>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('নাম বা রোল')} />
+      <div className="panel">
+        <div className="student-filters">
+          <div className="student-filters-search">
+            <label>{t('খুঁজুন (নাম/রোল/ID)')}</label>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('নাম, রোল বা ID লিখুন')} />
+          </div>
+          <div>
+            <label>{t('শ্রেণি')}</label>
+            <select value={cls} onChange={(e) => setCls(e.target.value)}>
+              <option value="">{t('সব শ্রেণি')}</option>
+              {CLASS_ORDER.map((c) => (
+                <option key={c} value={c}>
+                  {c} ({classBn(c)})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label>{t('সেকশন')}</label>
+            <select value={sectionF} onChange={(e) => setSectionF(e.target.value)}>
+              <option value="">{t('সব সেকশন')}</option>
+              {SECTION_OPTIONS.map((v) => (
+                <option key={v} value={v}>{v}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label>{t('শিফট')}</label>
+            <select value={shiftF} onChange={(e) => setShiftF(e.target.value)}>
+              <option value="">{t('সব শিফট')}</option>
+              {SHIFT_OPTIONS.map((v) => (
+                <option key={v} value={v}>{t(v)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label>{t('গ্রুপ')}</label>
+            <select value={groupF} onChange={(e) => setGroupF(e.target.value)}>
+              <option value="">{t('সব গ্রুপ')}</option>
+              {GROUP_OPTIONS.map((g) => (
+                <option key={g.value} value={g.value}>{t(g.label)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label>{t('অবস্থা')}</label>
+            <select value={statusF} onChange={(e) => setStatusF(e.target.value)}>
+              <option value="">{t('সব অবস্থা')}</option>
+              <option value="সক্রিয়">{t('সক্রিয়')}</option>
+              <option value="নিষ্ক্রিয়">{t('নিষ্ক্রিয়')}</option>
+            </select>
+          </div>
+          <div>
+            <label>{t('সেশন')}</label>
+            <select value={sessionF} onChange={(e) => setSessionF(e.target.value)}>
+              <option value="">{t('সব সেশন')}</option>
+              {sessionOptions().map((y) => (
+                <option key={y} value={y}>{toBn(y)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="student-filters-total">
+            {t('মোট {n} জন ছাত্র', { n: toBn(shown.length) })}
+          </div>
         </div>
-        <div>
-          <label>{t('শ্রেণি')}</label>
-          <select value={cls} onChange={(e) => setCls(e.target.value)}>
-            <option value="">{t('সব শ্রেণি')}</option>
-            {CLASS_ORDER.map((c) => (
-              <option key={c} value={c}>
-                {c} ({classBn(c)})
-              </option>
-            ))}
-          </select>
-        </div>
-        <div style={{ flex: '0 0 auto' }}>
-          <button
-            className="btn"
-            onClick={() => {
-              const fee = feeFor('Five');
-              setForm({
-                ...empty,
-                monthlyFee: fee,
-                admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
-                program: division ? division.program : empty.program,
-              });
-              setEditRow(null);
-            }}
-          >
-            {t('＋ নতুন ছাত্র')}
-          </button>
-        </div>
+        <button className="btn student-new-btn-mobile" onClick={openNewForm}>
+          {t('＋ নতুন ছাত্র')}
+        </button>
       </div>
       {form && (
         <div className="panel">
@@ -298,6 +416,44 @@ function StudentsPageInner() {
             <div>
               <label>{t('রোল')}</label>
               <input value={form.roll} onChange={(e) => setForm({ ...form, roll: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('সেকশন')}</label>
+              <select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })}>
+                <option value="">{t('— (সেট করা নেই)')}</option>
+                {SECTION_OPTIONS.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>{t('শিফট')}</label>
+              <select value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })}>
+                <option value="">{t('— (সেট করা নেই)')}</option>
+                {SHIFT_OPTIONS.map((v) => (
+                  <option key={v} value={v}>{t(v)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>{t('গ্রুপ')}</label>
+              <select value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })}>
+                <option value="">{t('— (পঞ্চম–অষ্টম শ্রেণিতে বিভাগ নেই)')}</option>
+                {GROUP_OPTIONS.map((g) => (
+                  <option key={g.value} value={g.value}>{t(g.label)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label>{t('সেশন')}</label>
+              <select value={form.sessionYear} onChange={(e) => setForm({ ...form, sessionYear: e.target.value })}>
+                <option value="">{t('— (সেট করা নেই)')}</option>
+                {sessionOptions().map((y) => (
+                  <option key={y} value={y}>{toBn(y)}</option>
+                ))}
+              </select>
             </div>
           </div>
           <div className="row">
@@ -462,14 +618,6 @@ function StudentsPageInner() {
           </div>
           <div className="row">
             <div>
-              <label>{t('বিভাগ')}</label>
-              <select value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })}>
-                <option value="">{t('— (পঞ্চম–অষ্টম শ্রেণিতে বিভাগ নেই)')}</option>
-                <option>Science</option>
-                <option>Arts</option>
-              </select>
-            </div>
-            <div>
               <label>{t('প্রতিষ্ঠানের ধরন')}</label>
               <select value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })}>
                 <option value="Madrasa">Madrasa</option>
@@ -618,17 +766,20 @@ function StudentsPageInner() {
           </div>
         </div>
       )}
-      <div className="panel">
+      <div className="panel student-table-wrap">
         <table>
           <thead>
             <tr>
               <th>ID</th>
               <th>{t('নাম')}</th>
               <th>{t('শ্রেণি')}</th>
+              <th>{t('সেকশন')}</th>
+              <th>{t('শিফট')}</th>
               <th>{t('রোল')}</th>
+              <th>{t('গ্রুপ')}</th>
               <th>{t('মোবাইল')}</th>
               <th>{t('মাসিক ফি')}</th>
-              <th>{t('ভর্তি')}</th>
+              <th>{t('অবস্থা')}</th>
               <th></th>
             </tr>
           </thead>
@@ -652,24 +803,19 @@ function StudentsPageInner() {
                     {s.name} <span aria-hidden="true">›</span>
                   </Link>
                 </td>
-                <td>
-                  {s.className} ({classBn(s.className)})
-                </td>
-                <td>{toBn(s.roll)}</td>
-                <td>{s.mobile}</td>
+                <td>{classBn(s.className)}</td>
+                <td>{s.section || '—'}</td>
+                <td>{shiftCell(s)}</td>
+                <td>{toBn(s.roll) || '—'}</td>
+                <td>{groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</td>
+                <td>{s.mobile || '—'}</td>
                 <td>৳{toBn(s.monthlyFee)}</td>
-                <td>{s.admissionDate}</td>
+                <td>{statusBadge(s)}</td>
                 <td>
                   <Link className="btn small" href={`/students/${s.row}`}>
                     {t('বিস্তারিত')}
                   </Link>{' '}
-                  <button
-                    className="btn small secondary"
-                    onClick={() => {
-                      setForm({ ...empty, ...s, monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '', examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '' });
-                      setEditRow(s.row);
-                    }}
-                  >
+                  <button className="btn small secondary" onClick={() => editStudent(s)}>
                     {t('সম্পাদনা')}
                   </button>{' '}
                   <button className="btn small danger" onClick={() => del(s.row)}>
@@ -681,6 +827,63 @@ function StudentsPageInner() {
           </tbody>
         </table>
         {!shown.length && <EmptyState kind="students">{t('কোনো ছাত্র পাওয়া যায়নি।')}</EmptyState>}
+      </div>
+      {/* Phones: one card per student (approved mobile mockup). */}
+      <div className="student-cards">
+        {shown.map((s) => (
+          <div className="student-card" key={s.row}>
+            <div className="student-card-top">
+              <span className="student-card-photo">
+                {s.photo ? (
+                  <img src={s.photo} alt="" />
+                ) : (
+                  <span className="student-card-initial" style={{ background: avatarColor(s) }}>
+                    {s.name ? s.name.charAt(0) : '?'}
+                  </span>
+                )}
+              </span>
+              <div className="student-card-name">
+                <Link href={`/students/${s.row}/profile`}>{s.name}</Link>
+                <div className="student-card-id">{s.uniqueId}</div>
+              </div>
+              {statusBadge(s)}
+            </div>
+            <div className="student-card-chips">
+              <span className="student-chip">{classBn(s.className)} {t('শ্রেণি')}</span>
+              {s.section && <span className="student-chip">{t('সেকশন')} {s.section}</span>}
+              {s.shift && (
+                <span className="student-chip">
+                  <span className={'student-shift-dot ' + (s.shift === 'বিকেল' ? 'afternoon' : 'morning')} />
+                  {t(s.shift === 'বিকেল' ? 'বিকেল শিফট' : 'সকাল শিফট')}
+                </span>
+              )}
+              {s.roll && <span className="student-chip">{t('রোল')} {toBn(s.roll)}</span>}
+            </div>
+            <div className="student-card-meta">
+              <span>{t('গ্রুপ')}: {groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</span>
+              <span aria-hidden="true">|</span>
+              <span>{t('মোবাইল')}: {s.mobile || '—'}</span>
+              <span aria-hidden="true">|</span>
+              <span>{t('ফি')}: ৳{toBn(s.monthlyFee)}</span>
+            </div>
+            <div className="student-card-actions">
+              <Link className="btn small" href={`/students/${s.row}`}>
+                {t('বিস্তারিত')}
+              </Link>
+              <button className="btn small secondary" onClick={() => editStudent(s)}>
+                {t('সম্পাদনা')}
+              </button>
+              <button className="btn small danger" onClick={() => del(s.row)}>
+                {t('মুছুন')}
+              </button>
+            </div>
+          </div>
+        ))}
+        {!shown.length && (
+          <div className="panel">
+            <EmptyState kind="students">{t('কোনো ছাত্র পাওয়া যায়নি।')}</EmptyState>
+          </div>
+        )}
       </div>
     </div>
   );

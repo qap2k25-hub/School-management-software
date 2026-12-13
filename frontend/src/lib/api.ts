@@ -492,9 +492,15 @@ export interface Student {
   monthlyFee: number;
   admissionDate: string;
   status: string;
-  division: string;
+  division: string; // গ্রুপ: 'Science' | 'Arts' | 'Commerce' | ''
   program: string;
   course: string;
+  // Student-list fields (2026-12-13): শিফট/সেকশন/সেশন; '' = not set.
+  // Optional so older API responses (preview → production backend
+  // before the migration deploys) still type-check at runtime.
+  shift?: string;
+  section?: string;
+  sessionYear?: string;
   uniqueId: string;
   institution: string;
   dob: string;
