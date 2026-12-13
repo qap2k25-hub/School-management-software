@@ -207,8 +207,10 @@ export default function StudentProfilePage({ params }: { params: { row: string }
     {
       title: t('পিতা-মাতা'),
       rows: [
-        { label: t('পিতার নাম'), value: infoVal(student.fatherName) },
-        { label: t('মাতার নাম'), value: infoVal(student.motherName) },
+        { label: t('পিতার নাম (বাংলায়)'), value: infoVal(student.fatherName) },
+        { label: t('পিতার নাম (ইংরেজিতে)'), value: infoVal(student.fatherNameEn) },
+        { label: t('মাতার নাম (বাংলায়)'), value: infoVal(student.motherName) },
+        { label: t('মাতার নাম (ইংরেজিতে)'), value: infoVal(student.motherNameEn) },
       ],
     },
     {

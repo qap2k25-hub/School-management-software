@@ -268,10 +268,10 @@ export default function AdmissionsPage() {
                 {isOpen && d && (
                   <div style={{ marginTop: 14, borderTop: '1px solid #d7dee8', paddingTop: 12 }}>
                     {d.photo && <img src={d.photo} alt="" style={{ width: 120, height: 150, objectFit: 'cover', border: '1px solid #d7dee8', borderRadius: 8, marginBottom: 8 }} />}
+                    {field(t('নাম (বাংলা)'), d.studentNameBn)}
                     {field(t('নাম (ইংরেজি)'), d.studentNameEn)}
-                    {field(t('নাম (আরবি)'), d.studentNameAr)}
-                    {field(t('পিতার নাম'), [d.fatherNameBn, d.fatherNameEn, d.fatherNameAr].filter(Boolean).join(' / '))}
-                    {field(t('মাতার নাম'), [d.motherNameBn, d.motherNameEn, d.motherNameAr].filter(Boolean).join(' / '))}
+                    {field(t('পিতার নাম'), [d.fatherNameBn, d.fatherNameEn].filter(Boolean).join(' / '))}
+                    {field(t('মাতার নাম'), [d.motherNameBn, d.motherNameEn].filter(Boolean).join(' / '))}
                     {field(t('অভিভাবক'), d.guardianName + (d.guardianRelation ? ` (${d.guardianRelation})` : ''))}
                     {field(t('স্থায়ী ঠিকানা'), [d.permVillage, d.permPostOffice, d.permUpazila, d.permDistrict].filter(Boolean).join(', '))}
                     {field(t('বর্তমান ঠিকানা'), [d.curVillage, d.curPostOffice, d.curUpazila, d.curDistrict].filter(Boolean).join(', '))}
