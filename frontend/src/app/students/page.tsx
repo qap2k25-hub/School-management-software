@@ -376,16 +376,29 @@ function StudentsPageInner() {
     if (!form) return;
     setErr('');
     setMsg('');
+    // Fee Exceptions (exam/sheet overrides) are coaching-only
+    // (Rakibul, 2026-12-13: not needed for madrasa). When the section
+    // is hidden the override fields are OMITTED from the payload, so
+    // saving never wipes a stored override (backend patches only
+    // fields that are present; create defaults them to null/false).
+    const showFeeExceptions = divisionKeyForProgram(form.program) === 'coaching';
+    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, ...formRest } = form;
     const body = {
-      ...form,
+      ...formRest,
+      ...(showFeeExceptions
+        ? {
+            examFeeOverride: examFeeOverride === '' ? null : Number(examFeeOverride),
+            examFeeWaived,
+            sheetFeeOverride: sheetFeeOverride === '' ? null : Number(sheetFeeOverride),
+            sheetFeeWaived,
+          }
+        : {}),
       // Division context for the backend auto-set of program /
       // institution on create (the form no longer asks for them).
       divisionKey: division?.key || '',
       monthlyFee: Number(form.monthlyFee),
       roll: String(form.roll),
       admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
-      examFeeOverride: form.examFeeOverride === '' ? null : Number(form.examFeeOverride),
-      sheetFeeOverride: form.sheetFeeOverride === '' ? null : Number(form.sheetFeeOverride),
       // New student: snapshot the (possibly discounted) admission
       // heads; the backend stores a charge only when the sum is > 0.
       ...(editRow
@@ -865,8 +878,9 @@ function StudentsPageInner() {
           </div>
           {/* Per-student fee overrides (2026-12-08, mockup v3): the class
               setup stays the default; a student may pay a different exam /
-              sheet fee, or be waived. Only coaching-division students pay
-              exam/sheet fees, so this applies to them. */}
+              sheet fee, or be waived. Coaching division ONLY — hidden for
+              madrasa/quran/computer (Rakibul, 2026-12-13). */}
+          {divisionKeyForProgram(form.program) === 'coaching' && (
           <div className="panel" style={{ marginTop: 4 }}>
             <h3 style={{ margin: '0 0 4px' }}>{t('ফি ব্যতিক্রম (ছাত্রভিত্তিক)')}</h3>
             <p className="muted" style={{ margin: '0 0 10px' }}>
@@ -925,6 +939,7 @@ function StudentsPageInner() {
               </div>
             </div>
           </div>
+          )}
           <div className="row">
             <div>
               <label>{t('স্থায়ী ঠিকানা — গ্রাম')}</label>
