@@ -4,8 +4,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
-import { staffOut } from '../lib/serializers';
+import { s, num, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
+import { staffOut, salaryPaymentOut, staffAttendanceOut } from '../lib/serializers';
 
 export const staffRouter = Router();
 
@@ -57,4 +57,78 @@ staffRouter.delete('/api/staff/:row', asyncHandler(async (req, res) => {
   const row = rowParam(req);
   await prisma.staff.delete({ where: { id: row } });
   res.json(ok({ deleted: true }));
+}));
+
+// ---- Salary (Faculty & Staff step 2, 2026-12-13) ----
+// Staff payments; teacher payments keep using TeacherSalary via
+// POST /api/teachers/:row/salary + GET /api/teacher-salaries.
+staffRouter.post('/api/staff/:row/salary', asyncHandler(async (req, res) => {
+  const row = rowParam(req);
+  const d = req.body || {};
+  if (num(d.amount) <= 0) throw new Error('টাকার পরিমাণ সঠিক নয়।');
+  const staff = await prisma.staff.findUnique({ where: { id: row } });
+  if (!staff) throw new Error('কর্মচারী পাওয়া যায়নি।');
+  const created = await prisma.salaryPayment.create({
+    data: {
+      personType: 'staff', staffId: staff.id, personName: staff.name,
+      month: s(d.month) || currentMonthStr(), amount: num(d.amount),
+      paidAt: s(d.date) || todayDhaka(), method: s(d.method) || 'নগদ', note: s(d.note),
+    },
+  });
+  res.json(ok({ row: created.id }));
+}));
+
+staffRouter.get('/api/staff-salaries', asyncHandler(async (req, res) => {
+  const month = s(req.query?.month);
+  let rows = await prisma.salaryPayment.findMany({ orderBy: { id: 'desc' } });
+  if (month) rows = rows.filter((r) => r.month === month);
+  res.json(ok(rows.map(salaryPaymentOut)));
+}));
+
+// ---- Attendance (Faculty & Staff step 2, 2026-12-13) ----
+// Staff: manual daily marking. Teachers have no own attendance
+// records — the summary counts distinct days each teacher marked
+// class attendance (AttendanceRecord markedByType='teacher').
+staffRouter.get('/api/staff-attendance', asyncHandler(async (req, res) => {
+  const month = s(req.query?.month);
+  const date = s(req.query?.date);
+  let rows = await prisma.staffAttendance.findMany({ orderBy: { date: 'asc' } });
+  if (date) rows = rows.filter((r) => r.date === date);
+  else if (month) rows = rows.filter((r) => r.date.startsWith(month));
+  res.json(ok(rows.map(staffAttendanceOut)));
+}));
+
+staffRouter.post('/api/staff-attendance', asyncHandler(async (req, res) => {
+  const d = req.body || {};
+  const date = s(d.date) || todayDhaka();
+  const marks: { staffId?: unknown; status?: unknown }[] = Array.isArray(d.marks) ? d.marks : [];
+  let saved = 0;
+  for (const m of marks) {
+    const staffId = num(m.staffId);
+    const status = s(m.status);
+    if (!staffId || !['present', 'absent', 'late'].includes(status)) continue;
+    const staff = await prisma.staff.findUnique({ where: { id: staffId } });
+    if (!staff) continue;
+    await prisma.staffAttendance.upsert({
+      where: { staffId_date: { staffId, date } },
+      create: { staffId, date, status },
+      update: { status },
+    });
+    saved += 1;
+  }
+  res.json(ok({ saved, date }));
+}));
+
+staffRouter.get('/api/teacher-attendance-summary', asyncHandler(async (req, res) => {
+  const month = s(req.query?.month) || currentMonthStr();
+  const records = await prisma.attendanceRecord.findMany({
+    where: { markedByType: 'teacher', date: { startsWith: month } },
+    select: { markedBy: true, date: true },
+  });
+  const daysByTeacher = new Map<number, Set<string>>();
+  for (const r of records) {
+    if (!daysByTeacher.has(r.markedBy)) daysByTeacher.set(r.markedBy, new Set());
+    daysByTeacher.get(r.markedBy)!.add(r.date);
+  }
+  res.json(ok([...daysByTeacher.entries()].map(([teacherRow, days]) => ({ teacherRow, days: days.size }))));
 }));

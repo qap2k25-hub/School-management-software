@@ -391,8 +391,45 @@ model Staff {
   monthlySalary Int      @default(0)
   divisions     String   @default("[\"madrasa\"]")
   status        String   @default("সক্রিয়")
+  attendance    StaffAttendance[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+// Staff salary payments (2026-12-13): teacher payments keep using
+// TeacherSalary; staff payments land here so the Salary page can show
+// paid/due per person per month for both. personName is a snapshot so
+// history survives renames/deletes (staffId SetNull on delete).
+model SalaryPayment {
+  id         Int      @id @default(autoincrement())
+  personType String   @default("staff") // 'staff' (teachers use TeacherSalary)
+  staffId    Int?
+  personName String   @default("")
+  month      String   @default("") // "YYYY-MM"
+  amount     Int      @default(0)
+  paidAt     String   @default("") // "YYYY-MM-DD"
+  method     String   @default("নগদ")
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([month])
+  @@index([staffId])
+}
+
+// Staff daily attendance (2026-12-13): manual marking by admin, one
+// row per staff member per day; re-marking updates the row.
+model StaffAttendance {
+  id        Int      @id @default(autoincrement())
+  staffId   Int
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date      String // "YYYY-MM-DD"
+  status    String // 'present' | 'absent' | 'late'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([staffId, date])
+  @@index([date])
 }
 
 model Expense {

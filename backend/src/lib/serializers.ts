@@ -1,7 +1,7 @@
 // Serializers — Prisma rows → the exact JSON shapes the reference
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
-import type { Student, Payment, Teacher, TeacherSalary, Staff, Expense, FeeSetup, Subject } from '@prisma/client';
+import type { Student, Payment, Teacher, TeacherSalary, Staff, SalaryPayment, StaffAttendance, Expense, FeeSetup, Subject } from '@prisma/client';
 import { s, parseTeacherDivisions, parseWaivedMonths } from './helpers';
 
 export function studentOut(st: Student) {
@@ -69,6 +69,18 @@ export function staffOut(st: Staff) {
     mobile: st.mobile, joiningDate: st.joiningDate, monthlySalary: st.monthlySalary,
     divisions: parseTeacherDivisions(st.divisions), status: st.status,
   };
+}
+
+export function salaryPaymentOut(r: SalaryPayment) {
+  return {
+    row: r.id, personType: r.personType, staffRow: r.staffId ?? null,
+    personName: r.personName, month: r.month, amount: r.amount,
+    paidAt: r.paidAt, method: r.method, note: r.note,
+  };
+}
+
+export function staffAttendanceOut(r: StaffAttendance) {
+  return { row: r.id, staffRow: r.staffId, date: r.date, status: r.status };
 }
 
 export function teacherSalaryOut(r: TeacherSalary) {

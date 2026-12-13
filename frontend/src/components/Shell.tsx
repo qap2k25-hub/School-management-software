@@ -194,19 +194,21 @@ const EXAM_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
 ];
 // 'শিক্ষক ও কর্মচারী' (Faculty & Staff) group (Rakibul, 2026-12-13), in
 // the old standalone Teachers menu's place: Teachers (moved inside,
-// not duplicated) and Staff. Salary + Attendance sub-menus join in
-// the next step. Same sub-menu focus behaviour as every group.
-const FACULTY_GROUP_HREFS = ['/teachers', '/staff'];
+// not duplicated), Staff, Salary and Attendance. Same sub-menu focus
+// behaviour as every group.
+const FACULTY_GROUP_HREFS = ['/teachers', '/staff', '/salary', '/faculty-attendance'];
 const FACULTY_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'শিক্ষক', href: '/teachers', icon: '/teachers' },
   { label: 'কর্মচারী', href: '/staff', icon: '/students' },
+  { label: 'বেতন', href: '/salary', icon: '/payments' },
+  { label: 'হাজিরা', href: '/faculty-attendance', icon: '/routine' },
 ];
 // Pages scoped to the selected division (their hrefs carry ?division=<key>);
 // the rest are shared and link plainly.
 // Class-list pages joined 2026-12-13: their class picker reads the
 // selected division's DB class list, so they need ?division= too.
 const DIVISION_SCOPED_HREFS = [
-  '/students', '/collect', '/dues', '/payments', '/teachers', '/staff', '/dashboard',
+  '/students', '/collect', '/dues', '/payments', '/teachers', '/staff', '/salary', '/faculty-attendance', '/dashboard',
   '/subjects', '/routine', '/sheets', '/fee-discounts', '/admission-fee-setup', '/admission-report',
   '/attendance/teachers', '/attendance/cards', '/attendance/view',
   '/exams', '/exams/weekly', '/exams/marks',
@@ -231,6 +233,8 @@ const NAV_LABELS: Record<string, string> = {
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
   '/staff': 'কর্মচারী',
+  '/salary': 'বেতন',
+  '/faculty-attendance': 'হাজিরা',
   '/routine': 'রুটিন',
   '/notices': 'নোটিশ বোর্ড',
   '/events': 'ইভেন্টসমূহ',
