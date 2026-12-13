@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudentResult, type StudentResultsData, type StudySheet } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
 import Ledger from '@/components/Ledger';
@@ -25,6 +26,7 @@ import { disablePush, enablePush, getPushState, type PushState } from '@/lib/pus
 // will be added later; no fake data is shown. রেজাল্ট is live
 // (Phase 4, 2026-12-09): own published results + report-card print.
 export default function StudentDashboardPage() {
+  const info = usePublicInfo();
   const router = useRouter();
   const { t } = useLang();
   const [data, setData] = useState<StudentLedgerData | null>(null);
@@ -1469,8 +1471,8 @@ export default function StudentDashboardPage() {
             <div ref={reportCardRef}>
               <div className="print-area result-report-card" style={{ background: '#fff', color: '#000', border: '1px solid #000', borderRadius: 8, padding: 16, maxWidth: 720, margin: '0 auto', boxSizing: 'border-box' }}>
                 <div style={{ textAlign: 'center', borderBottom: '2px solid #000', paddingBottom: 10, marginBottom: 12 }}>
-                  <div style={{ fontSize: 20, fontWeight: 800 }}>অনুসন্ধানী শিক্ষালয় পাবনা</div>
-                  <div style={{ fontSize: 13, marginTop: 2 }}>শিবপুর বাজার, আটঘরিয়া, পাবনা</div>
+                  <div style={{ fontSize: 20, fontWeight: 800 }}>{info?.instituteName || '—'}</div>
+                  <div style={{ fontSize: 13, marginTop: 2 }}>{info?.address || '—'}</div>
                   <div style={{ fontSize: 15, fontWeight: 800, marginTop: 8 }}>রিপোর্ট কার্ড</div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px', fontSize: 14, marginBottom: 12 }}>

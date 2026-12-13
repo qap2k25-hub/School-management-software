@@ -14,6 +14,7 @@ import {
   type OwnerUser,
 } from '../lib/ownerAuth';
 import { s, intNum } from '../lib/helpers';
+import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
 
 export const ownerRouter = Router();
@@ -165,9 +166,11 @@ function validMonth(v: unknown): string {
 async function ensureSeed(): Promise<void> {
   const count = await prisma.institution.count();
   if (count > 0) return;
+  // Own institution's name comes from Settings (DB), not code.
+  const nameRow = await prisma.setting.findUnique({ where: { key: SETTING_KEYS.instituteName } });
   await prisma.institution.create({
     data: {
-      name: 'অনুসন্ধানী শিক্ষালয় পাবনা',
+      name: nameRow ? s(nameRow.value) : '',
       domain: 'questacademypabna.vercel.app',
       coreDivision: 'madrasa',
       divisions: JSON.stringify({ coaching: true, madrasa: true, quran: true, computer: true }),

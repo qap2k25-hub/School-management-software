@@ -7,7 +7,7 @@
 // no teacher-subject assignment in the system.
 import type { Exam, ExamSubject, ExamMark, Prisma } from '@prisma/client';
 import { s } from './helpers';
-import { isValidClassName, isValidDateString } from './attendance';
+import { isValidDateString } from './attendance';
 
 export const EXAM_TYPES = ['weekly', 'monthly', 'model'] as const;
 export type ExamType = (typeof EXAM_TYPES)[number];
@@ -274,4 +274,4 @@ export function sortByRoll<T extends { roll: string; name: string }>(list: T[]):
   return [...list].sort((a, b) => rollNum(a.roll) - rollNum(b.roll) || s(a.name).localeCompare(s(b.name)));
 }
 
-export { isValidClassName, isValidDateString };
+export { isValidDateString };

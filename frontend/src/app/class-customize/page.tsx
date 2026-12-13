@@ -12,20 +12,14 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import {
-  CLASS_DETAILS,
-  CLASS_KEYS,
-  CLASS_LABELS,
-  DEFAULT_PAYMENT_INFO,
-  type ClassKey,
-} from '@/lib/classes';
 
 // Per-class customization — every class's public detail page
 // (/class/[key]), item by item, from the admin panel (the same pattern
 // as /division-customize: class pills on top, the class's own fields,
 // then its lists with reorder / add / delete / active). Pick a class
-// above, then edit below. With no rows for a class the public page shows
-// the hardcoded defaults from lib/classes.ts.
+// above, then edit below. The DB is the only source (2026-12-13): the
+// form prefills from the class's DB row only, and a section with no
+// rows is hidden on the public page.
 //
 // Adding a class: the "+ নতুন শ্রেণি" form creates a new class (any
 // lowercase key, e.g. 'four') with the default sections seeded, so its
@@ -35,10 +29,10 @@ import {
 type SectionKind = 'accordion' | 'exclusive' | 'syllabus' | 'faq';
 
 const SECTION_LABELS: Record<SectionKind, { title: string; f1: string; f2: string; add: string; empty: string }> = {
-  accordion: { title: 'কী কী থাকছে', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'আইটেম যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো অ্যাকর্ডিয়ন আইটেম যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
-  exclusive: { title: 'কোর্স এক্সক্লুসিভ ফিচার', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'ফিচার যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো এক্সক্লুসিভ ফিচার যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
-  syllabus: { title: 'কোর্স সিলেবাস', f1: 'বিষয়', f2: 'টপিক / বিবরণ', add: 'বিষয় যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো সিলেবাসের বিষয় যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
-  faq: { title: 'সচরাচর জিজ্ঞাসা', f1: 'প্রশ্ন', f2: 'উত্তর', add: 'প্রশ্ন যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো প্রশ্নোত্তর যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।' },
+  accordion: { title: 'কী কী থাকছে', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'আইটেম যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো অ্যাকর্ডিয়ন আইটেম যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।' },
+  exclusive: { title: 'কোর্স এক্সক্লুসিভ ফিচার', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'ফিচার যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো এক্সক্লুসিভ ফিচার যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।' },
+  syllabus: { title: 'কোর্স সিলেবাস', f1: 'বিষয়', f2: 'টপিক / বিবরণ', add: 'বিষয় যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো সিলেবাসের বিষয় যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।' },
+  faq: { title: 'সচরাচর জিজ্ঞাসা', f1: 'প্রশ্ন', f2: 'উত্তর', add: 'প্রশ্ন যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো প্রশ্নোত্তর যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।' },
 };
 
 const sectionApi = (kind: SectionKind) => {
@@ -54,19 +48,20 @@ const sectionApi = (kind: SectionKind) => {
   }
 };
 
-const emptyDetail = (key: string): ClassDetailInput => {
-  const d = CLASS_DETAILS[key as ClassKey];
-  return {
-    key,
-    name: d?.name ?? '',
-    subjects: d?.subjects ?? '',
-    description: d?.description ?? '',
-    fee: d?.fee ?? 0,
-    group: d?.group ?? 'ক্লাস ৫-৮',
-    paymentInfo: d?.paymentInfo ?? DEFAULT_PAYMENT_INFO,
-    active: true,
-  };
-};
+// Blank form — prefill comes from the DB row only (load() below); a
+// class with no row starts empty. A blank paymentInfo on a NEW class
+// takes the template text server-side (Setting JSON, see
+// backend routes/classDetails.ts).
+const emptyDetail = (key: string): ClassDetailInput => ({
+  key,
+  name: '',
+  subjects: '',
+  description: '',
+  fee: 0,
+  group: '',
+  paymentInfo: '',
+  active: true,
+});
 
 const emptySections = (): Record<SectionKind, ClassSectionAdmin[]> => ({
   accordion: [],
@@ -104,7 +99,7 @@ export default function ClassCustomizePage() {
   const [showAddClass, setShowAddClass] = useState(false);
   const [newClass, setNewClass] = useState<ClassDetailInput>({
     key: '', name: '', subjects: '', description: '', fee: 0,
-    group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+    group: '', paymentInfo: '', active: true,
   });
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -168,8 +163,16 @@ export default function ClassCustomizePage() {
   };
 
   useEffect(() => {
-    loadClasses();
-    load(classKey);
+    (async () => {
+      const list = await loadClasses();
+      const first = list.find((c) => c.key === classKey) || list[0];
+      if (first && first.key !== classKey) {
+        setClassKey(first.key);
+        load(first.key);
+      } else {
+        load(classKey);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -238,7 +241,7 @@ export default function ClassCustomizePage() {
       name: newClass.name.trim(),
       subjects: newClass.subjects.trim(),
       description: newClass.description.trim(),
-      group: newClass.group.trim() || 'ক্লাস ৫-৮',
+      group: newClass.group.trim(),
       paymentInfo: newClass.paymentInfo.trim(),
       fee: Number(newClass.fee) || 0,
     });
@@ -250,7 +253,7 @@ export default function ClassCustomizePage() {
     setShowAddClass(false);
     setNewClass({
       key: '', name: '', subjects: '', description: '', fee: 0,
-      group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+      group: '', paymentInfo: '', active: true,
     });
     await loadClasses();
     pickClass(key);
@@ -409,10 +412,9 @@ export default function ClassCustomizePage() {
 
   const fieldStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' };
 
+  // Class pills come from the DB list only.
   const pillClasses: { key: string; name: string }[] =
-    classes.length > 0
-      ? classes.map((c) => ({ key: c.key, name: c.name }))
-      : CLASS_KEYS.map((k) => ({ key: k, name: CLASS_LABELS[k] }));
+    classes.map((c) => ({ key: c.key, name: c.name }));
   const classLabel = pillClasses.find((c) => c.key === classKey)?.name || detail.name || classKey;
 
   const renderSectionEditor = (kind: SectionKind) => {
@@ -488,7 +490,7 @@ export default function ClassCustomizePage() {
     <div>
       <h1 style={{ fontSize: 19 }}>{t('ক্লাস কাস্টমাইজ')}</h1>
       <p className="muted">
-        {t('যে শ্রেণিতে ঢুকবেন, সেই শ্রেণির পেজের সবকিছু এখান থেকে বদলানো যায় — নাম, বিষয়, বিবরণ, মাসিক বেতন, ব্যাচ, পেমেন্টের তথ্য আর নিচের তালিকাগুলো। কোনো শ্রেণিতে কিছু না থাকলে সাইটে আগের লেখাগুলোই দেখাবে। নতুন শ্রেণি (যেমন চতুর্থ শ্রেণি) এখান থেকেই যোগ করা যায় — কোডিং বা ডিপ্লয় লাগে না।')}
+        {t('যে শ্রেণিতে ঢুকবেন, সেই শ্রেণির পেজের সবকিছু এখান থেকে বদলানো যায় — নাম, বিষয়, বিবরণ, মাসিক বেতন, ব্যাচ, পেমেন্টের তথ্য আর নিচের তালিকাগুলো। কোনো অংশে কিছু না থাকলে সাইটে সেই অংশটি দেখাবে না। নতুন শ্রেণি (যেমন চতুর্থ শ্রেণি) এখান থেকেই যোগ করা যায় — কোডিং বা ডিপ্লয় লাগে না।')}
       </p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
@@ -561,6 +563,7 @@ export default function ClassCustomizePage() {
           <input
             value={newClass.group}
             onChange={(e) => setNewClass((v) => ({ ...v, group: e.target.value }))}
+            placeholder={t('ব্যাচের নাম লিখুন')}
             style={fieldStyle}
           />
           <div style={{ marginTop: 12 }}>
@@ -593,7 +596,7 @@ export default function ClassCustomizePage() {
         />
         <div style={{ height: 10 }} />
         <label>{t('ব্যাচ (কোচিং পেজের কার্ড — যেমন: ক্লাস ৫-৮ বা এসএসসি)')}</label>
-        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} style={fieldStyle} />
+        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} placeholder={t('ব্যাচের নাম লিখুন')} style={fieldStyle} />
         <div style={{ height: 10 }} />
         <label>{t('যেভাবে পেমেন্ট করবেন (পেজের নিচের লেখা)')}</label>
         <textarea value={detail.paymentInfo} onChange={(e) => setDetail((v) => ({ ...v, paymentInfo: e.target.value }))} rows={2} style={fieldStyle} />
@@ -607,14 +610,14 @@ export default function ClassCustomizePage() {
           {detailSaved && (
             <button type="button" className="btn danger" onClick={deleteClass}>{t('শ্রেণি মুছুন')}</button>
           )}
-          {!detailSaved ? <span className="muted" style={{ marginLeft: 10, fontSize: 13 }}>{t('এখনো সংরক্ষিত হয়নি — সাইটে আগের লেখাগুলো দেখাচ্ছে।')}</span> : null}
+          {!detailSaved ? <span className="muted" style={{ marginLeft: 10, fontSize: 13 }}>{t('এখনো সংরক্ষিত হয়নি — সংরক্ষণ না করা পর্যন্ত সাইটে এই শ্রেণির পেজ দেখাবে না।')}</span> : null}
         </div>
       </div>
 
       {/* ---- এই ক্লাসে যা থাকছে ---- */}
       <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t('এই ক্লাসে যা থাকছে')}</h2>
       {features.length === 0 ? (
-        <EmptyState kind="generic">{t('এই শ্রেণিতে এখনো কোনো বৈশিষ্ট্য যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।')}</EmptyState>
+        <EmptyState kind="generic">{t('এই শ্রেণিতে এখনো কোনো বৈশিষ্ট্য যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।')}</EmptyState>
       ) : (
         <div className="notice-list">
           {features.map((x, i) => (

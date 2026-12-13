@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type Exam, type ExamType } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, fmtDateBn, toBn, todayStr } from '@/lib/utils';
+import { fmtDateBn, toBn, todayStr } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { EXAM_TYPES, examStatusBn, examTitle, examTypeBn, fmtPublishAtBn, publishStatusBn } from '@/lib/exams';
 
 // Admin exam list + create (Result system Phase 2, 2026-12-09).
@@ -17,6 +18,8 @@ const emptySubjectRow = (): SubjectRow => ({ name: '', fullMarks: '100' });
 
 export default function ExamsPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -260,9 +263,9 @@ export default function ExamsPage() {
               <div style={{ flex: '1 1 160px' }}>
                 <label>{t('শ্রেণি')}</label>
                 <select value={cClass} onChange={(e) => setCClass(e.target.value)}>
-                  {CLASS_ORDER.map((c) => (
+                  {classNames.map((c) => (
                     <option key={c} value={c}>
-                      {classBn(c)} ({c})
+                      {labelBn(c)} ({c})
                     </option>
                   ))}
                 </select>
@@ -297,7 +300,7 @@ export default function ExamsPage() {
           <label>{t('শ্রেণি')}</label>
           <div>
             {chip(fClass === '', () => setFClass(''), t('সব শ্রেণি'))}
-            {CLASS_ORDER.map((c) => chip(fClass === c, () => setFClass(c), classBn(c)))}
+            {classNames.map((c) => chip(fClass === c, () => setFClass(c), labelBn(c)))}
           </div>
         </div>
         <div style={{ marginBottom: 10 }}>

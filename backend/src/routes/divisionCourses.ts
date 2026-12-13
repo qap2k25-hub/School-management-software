@@ -1,10 +1,8 @@
 // Division courses (admin) — কোর্স ও শ্রেণি, one course per row per
 // division (name, detail, fee). List / create / update / delete /
 // reorder. The public division page reads the active ones from
-// /api/public/division-content?division= and falls back to the hardcoded
-// courses in divisions.ts when a division has no rows. Coaching's batch
-// cards read their class fees from these rows too, so coaching class fees
-// are editable here. SUPER_ADMIN or ADMIN only (the global /api guard
+// /api/public/division-content?division= (the DB is the only source;
+// no rows = the section is hidden). SUPER_ADMIN or ADMIN only (the global /api guard
 // already requires login).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';

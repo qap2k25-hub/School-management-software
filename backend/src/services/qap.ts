@@ -20,9 +20,11 @@ import {
   s, num, intNum, pad2, pad4, toBn, todayDhaka, nowDhaka, currentMonthStr,
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
-  isCoachingProgram, normalizeDivisionKey, studentInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
-  transliterateBn, amountInWords, GLOBAL_PERIOD_TIMES, DEFAULT_FEES, MONTHS_BN, CLASS_ORDER,
+  isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
+  transliterateBn, amountInWords, MONTHS_BN, divisionKeyForProgram,
 } from '../lib/helpers';
+import { siteSettingsFromMap, type ProrationConfig, type SiteSettings } from '../lib/siteSettings';
+import { sortClassNames, classRowOut } from '../lib/classes';
 import type { PaymentLike, StudentLike } from '../lib/serializers';
 
 export async function getSettingsMap(prisma: PrismaClient): Promise<Record<string, string>> {
@@ -32,10 +34,16 @@ export async function getSettingsMap(prisma: PrismaClient): Promise<Record<strin
   return map;
 }
 
+// Typed institution settings from the Setting table (name/contact/
+// slogan/social/form fee/proration) — see lib/siteSettings.ts.
+export async function getSiteSettings(prisma: PrismaClient): Promise<SiteSettings> {
+  return siteSettingsFromMap(await getSettingsMap(prisma));
+}
+
 // Active monthly discounts (2026-12-08) — the rows buildLedger needs.
 export async function getActiveDiscounts(prisma: PrismaClient): Promise<DiscountLike[]> {
   const rows = await prisma.monthlyDiscount.findMany({ where: { active: true } });
-  return rows.map((r) => ({ month: r.month, className: r.className, feeType: r.feeType, percent: r.percent, active: r.active }));
+  return rows.map((r) => ({ division: r.division, month: r.month, className: r.className, feeType: r.feeType, percent: r.percent, active: r.active }));
 }
 
 export async function getRoutineMeta(prisma: PrismaClient): Promise<Record<string, string>> {
@@ -45,31 +53,45 @@ export async function getRoutineMeta(prisma: PrismaClient): Promise<Record<strin
   return map;
 }
 
-export function feeSetupMap(feeSetupRows: { className: string; monthlyFee: number }[]): Record<string, number> {
+export type FeeSetupRowLike = {
+  className: string; monthlyFee: number; examFee?: number; sheetFee?: number; division?: string;
+};
+
+// Monthly tuition fee per class for ONE division (default coaching —
+// the legacy callers). Fees live in the FeeSetup table; a row's amount
+// is used exactly as stored (৳0 means the admin has not set it yet —
+// it must NOT fall back to another division's fee: madrasa Five is
+// ৳0 until set, never coaching Five's ৳500).
+export function feeSetupMap(
+  feeSetupRows: FeeSetupRowLike[],
+  division: string = 'coaching',
+): Record<string, number> {
   const map: Record<string, number> = {};
-  Object.keys(DEFAULT_FEES).forEach((c) => { map[c] = DEFAULT_FEES[c]; });
   (feeSetupRows || []).forEach((r) => {
+    if ((s(r.division) || 'coaching') !== division) return;
     const cls = normalizeClass(r.className);
-    if (cls) map[cls] = num(r.monthlyFee) || DEFAULT_FEES[cls] || 0;
+    if (cls) map[cls] = num(r.monthlyFee);
   });
   return map;
 }
 
 export type FeeSetupFull = { className: string; monthlyFee: number; examFee: number; sheetFee: number };
 
-// Full per-class fee setup: monthly tuition + monthly exam fee + monthly
-// sheet fee. Exam/sheet default to ৳0 — the feature is dormant until the
-// admin sets amounts (see the 2026-12-08 exam+sheet fee feature).
+// Full per-class fee setup keyed by `${division}|${className}`:
+// monthly tuition + monthly exam fee + monthly sheet fee. Exam/sheet
+// default to ৳0 — the feature is dormant until the admin sets amounts
+// (see the 2026-12-08 exam+sheet fee feature). Division is part of
+// the key since 2026-12-13: Five exists in coaching AND madrasa with
+// possibly different fees.
 export function feeSetupFullMap(
-  feeSetupRows: { className: string; monthlyFee: number; examFee?: number; sheetFee?: number }[],
+  feeSetupRows: FeeSetupRowLike[],
 ): Record<string, { monthlyFee: number; examFee: number; sheetFee: number }> {
   const map: Record<string, { monthlyFee: number; examFee: number; sheetFee: number }> = {};
-  Object.keys(DEFAULT_FEES).forEach((c) => { map[c] = { monthlyFee: DEFAULT_FEES[c], examFee: 0, sheetFee: 0 }; });
   (feeSetupRows || []).forEach((r) => {
     const cls = normalizeClass(r.className);
     if (cls) {
-      map[cls] = {
-        monthlyFee: num(r.monthlyFee) || DEFAULT_FEES[cls] || 0,
+      map[(s(r.division) || 'coaching') + '|' + cls] = {
+        monthlyFee: num(r.monthlyFee),
         examFee: Math.max(0, Math.round(num(r.examFee))),
         sheetFee: Math.max(0, Math.round(num(r.sheetFee))),
       };
@@ -78,18 +100,32 @@ export function feeSetupFullMap(
   return map;
 }
 
-export type DiscountLike = { month: string; className: string; feeType: string; percent: number; active?: boolean };
+// The fee setup for one student's class in their own division.
+export function classFeesFor(
+  feeSetupRows: FeeSetupRowLike[],
+  division: string,
+  className: string,
+): { monthlyFee: number; examFee: number; sheetFee: number } {
+  const fees = feeSetupFullMap(feeSetupRows);
+  return fees[division + '|' + normalizeClass(className)] || { monthlyFee: 0, examFee: 0, sheetFee: 0 };
+}
+
+export type DiscountLike = { division?: string; month: string; className: string; feeType: string; percent: number; active?: boolean };
 
 // Discount percent for one fee component of one month + class: an
 // exact-class active row wins over an 'ALL' row; feeType 'all' covers
 // every component. 0 when no discount applies.
 export function discountPercentFor(
   discounts: DiscountLike[], month: string, className: string, feeType: 'tuition' | 'exam' | 'sheet',
+  division: string = 'coaching',
 ): number {
   let pct = 0;
   let foundExact = false;
   (discounts || []).forEach((d) => {
     if (d.active === false) return;
+    // Per-division since 2026-12-13: a madrasa discount never touches
+    // a coaching student of the same class name (and vice versa).
+    if ((s(d.division) || 'coaching') !== division) return;
     if (s(d.month) !== month) return;
     if (d.feeType !== feeType && d.feeType !== 'all') return;
     const p = Math.max(0, Math.min(100, Math.round(num(d.percent))));
@@ -124,9 +160,10 @@ export function resolveMonthFees(
   const tuitionBase = month === admissionMonth && student.admissionMonthFee != null
     ? (student.admissionMonthFee as number)
     : monthlyFee;
-  const pctT = discountPercentFor(discounts, month, student.className, 'tuition');
-  const pctE = discountPercentFor(discounts, month, student.className, 'exam');
-  const pctS = discountPercentFor(discounts, month, student.className, 'sheet');
+  const divKey = divisionKeyForProgram(student.program);
+  const pctT = discountPercentFor(discounts, month, student.className, 'tuition', divKey);
+  const pctE = discountPercentFor(discounts, month, student.className, 'exam', divKey);
+  const pctS = discountPercentFor(discounts, month, student.className, 'sheet', divKey);
   const tuition = Math.max(0, Math.round(tuitionBase * (1 - pctT / 100)));
   let exam = 0;
   let sheet = 0;
@@ -162,15 +199,24 @@ export function paidComponentsByMonth(payments: PaymentLike[], studentName: stri
 }
 
 // ---- Pro-rated admission-month fee (user rule, 2026-12-07) ----
-// Admitted 1st–10th of the month → full monthly fee. 11th–20th → 30%
-// less (pay 70%); full fee from the next month onward. 21st or later →
-// no fixed rule: the office decides the amount at confirmation (rule
-// 'office', fee 0 until the admin sets it). The ৳100 form fee is always
-// added on top of this. `day` is the day of the admission/submission date.
+// The thresholds/percent are admin settings (Setting table, seeded
+// 11 / 21 / 70 — the original rule): admitted before `reducedFromDay`
+// → full monthly fee; from `reducedFromDay` → `percent`% of it (full
+// fee from the next month onward); from `officeFromDay` → no fixed
+// rule, the office decides the amount at confirmation (rule 'office',
+// fee 0 until the admin sets it). The admission form fee (also a
+// setting) is added on top by the caller. `day` is the day of the
+// admission/submission date. A 0 threshold disables that band.
 export type ProrationRule = 'full' | 'reduced' | 'office';
-export function proratedAdmissionFee(monthlyFee: number, day: number): { fee: number; rule: ProrationRule } {
-  if (day >= 21) return { fee: 0, rule: 'office' };
-  if (day >= 11) return { fee: Math.round(monthlyFee * 0.7), rule: 'reduced' };
+export function proratedAdmissionFee(
+  monthlyFee: number,
+  day: number,
+  cfg: ProrationConfig,
+): { fee: number; rule: ProrationRule } {
+  if (cfg.officeFromDay > 0 && day >= cfg.officeFromDay) return { fee: 0, rule: 'office' };
+  if (cfg.reducedFromDay > 0 && day >= cfg.reducedFromDay) {
+    return { fee: Math.round(monthlyFee * (cfg.percent / 100)), rule: 'reduced' };
+  }
   return { fee: monthlyFee, rule: 'full' };
 }
 
@@ -240,14 +286,16 @@ export type Ledger = {
 export function buildLedger(
   student: StudentLike,
   payments: PaymentLike[],
-  feeSetupRows: { className: string; monthlyFee: number; examFee?: number; sheetFee?: number }[],
+  feeSetupRows: FeeSetupRowLike[],
   discounts: DiscountLike[] = [],
 ): Ledger {
   const year = currentYearStr();
   const curMonth = currentMonthStr();
   const admissionMonth = s(student.admissionDate) ? String(student.admissionDate).substring(0, 7) : year + '-01';
-  const fees = feeSetupFullMap(feeSetupRows);
-  const classFees = fees[student.className] || { monthlyFee: DEFAULT_FEES[student.className] || 0, examFee: 0, sheetFee: 0 };
+  // Division-aware since 2026-12-13: the student's own division
+  // (from Student.program; empty = legacy coaching) decides which
+  // FeeSetup row prices their class.
+  const classFees = classFeesFor(feeSetupRows, divisionKeyForProgram(student.program), student.className);
   const monthlyFee = student.monthlyFee || classFees.monthlyFee || 0;
   const isCoaching = isCoachingProgram(student.program);
   const paidMap = paidComponentsByMonth(payments, student.name, student.roll);
@@ -299,23 +347,35 @@ export function buildLedger(
 
 export type ReceiptLine = { month: string; head: string; amount: number };
 
+// Division display names for the receipt dept line — the structural
+// division registry (mirrors ADMIN_DIVISIONS in
+// frontend/src/lib/divisions.ts); the student's own program decides
+// which line prints. Empty/legacy program = coaching.
+const DIVISION_LABELS_BN: Record<string, string> = {
+  coaching: 'আদর্শ কোচিং বিভাগ',
+  madrasa: 'আধুনিক মাদ্রাসা বিভাগ',
+  quran: 'নূরানী কোরআন শিক্ষা',
+  computer: 'কম্পিউটার ট্রেনিং',
+};
+
 export function buildReceiptObject(
   receiptNo: string | number, dateStr: string, student: StudentLike,
   lines: ReceiptLine[], method: string, note: string, ledger: Ledger,
+  settings: SiteSettings,
 ) {
   const total = lines.reduce((a, l) => a + num(l.amount), 0);
   return {
     receiptNo: String(receiptNo),
     date: dateStr,
-    instituteNameBn: 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    instituteDeptBn: 'আদর্শ কোচিং বিভাগ',
-    addressBn: 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: '০১৭৭৬-৯৯৭৬৮৮',
-    sessionBn: 'শিক্ষাবর্ষ: ২০২৬',
-    instituteNameEn: 'Quest Academy Pabna',
-    addressEn: 'Shibpur, Atgharia, Pabna',
-    email: 'qap2k25@gmail.com',
-    sessionEn: 'Academic Session: 2026',
+    instituteNameBn: settings.instituteName,
+    instituteDeptBn: DIVISION_LABELS_BN[divisionKeyForProgram(student.program)] || '',
+    addressBn: settings.address,
+    phone: settings.phone,
+    sessionBn: settings.session ? 'শিক্ষাবর্ষ: ' + toBn(settings.session) : '',
+    instituteNameEn: settings.instituteNameEn,
+    addressEn: settings.addressEn,
+    email: settings.email,
+    sessionEn: settings.session ? 'Academic Session: ' + settings.session : '',
     studentNameEn: transliterateBn(student.name),
     studentNameBn: student.name,
     uniqueId: student.uniqueId || '',
@@ -377,12 +437,31 @@ export type RoutineCellLike = {
   start: string; end: string; subject: string; teacher: string;
 };
 
+// Global routine period times live in RoutineMeta key 'periodTimes'
+// (JSON array, seeded by migration, edited via the routine save) —
+// no times in code. Malformed/missing JSON reads as no times.
+export function parsePeriodTimes(meta: Record<string, string>): { period: number; start: string; end: string }[] {
+  try {
+    const parsed = JSON.parse(meta['periodTimes'] || '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((t) => {
+        const o = (t || {}) as Record<string, unknown>;
+        return { period: parseInt(String(o.period), 10), start: s(o.start), end: s(o.end) };
+      })
+      .filter((t) => !Number.isNaN(t.period) && t.period > 0)
+      .sort((a, b) => a.period - b.period);
+  } catch {
+    return [];
+  }
+}
+
 export function buildRoutineData(
   routineRows: RoutineCellLike[],
   meta: Record<string, string>,
 ) {
   const periodTimes: Record<number, { period: number; start: string; end: string }> = {};
-  GLOBAL_PERIOD_TIMES.forEach((t) => { periodTimes[t.period] = { period: t.period, start: t.start, end: t.end }; });
+  parsePeriodTimes(meta).forEach((t) => { periodTimes[t.period] = t; });
   (routineRows || []).forEach((r) => {
     if (r.start) periodTimes[r.period] = { period: r.period, start: r.start, end: r.end || '' };
   });
@@ -394,8 +473,9 @@ export function buildRoutineData(
   return {
     savedCells,
     periodTimes: ptList,
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    // Seeded in RoutineMeta by migration; 0/'' when unset (no code value).
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
   };
 }
 
@@ -456,9 +536,12 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
     });
   }
 
+  // Stored global period times (RoutineMeta) — the fallback for a cell
+  // whose period time was not part of this diff.
+  const storedTimes = parsePeriodTimes(await getRoutineMeta(prisma));
   function timeFor(period: number): { start: string; end: string } {
     for (const pt of periodTimes) if (parseInt(String(pt.period), 10) === parseInt(String(period), 10)) return { start: s(pt.start), end: s(pt.end) };
-    for (const t of GLOBAL_PERIOD_TIMES) if (t.period === parseInt(String(period), 10)) return t;
+    for (const t of storedTimes) if (t.period === parseInt(String(period), 10)) return t;
     return { start: '', end: '' };
   }
 
@@ -484,11 +567,24 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
       create: vals,
     });
   }
-  // (4) Period times apply to ALL classes for that period number.
+  // (4) Period times apply to ALL classes for that period number, and
+  // are stored back into RoutineMeta (merged over the stored set) so
+  // they survive with no routine cells at all.
   for (const pt of periodTimes) {
     await prisma.routineCell.updateMany({
       where: { period: parseInt(String(pt.period), 10) },
       data: { start: s(pt.start), end: s(pt.end) },
+    });
+  }
+  if (periodTimes.length) {
+    const merged = new Map(storedTimes.map((t) => [t.period, t]));
+    periodTimes.forEach((pt) => {
+      const period = parseInt(String(pt.period), 10);
+      if (!Number.isNaN(period) && period > 0) merged.set(period, { period, start: s(pt.start), end: s(pt.end) });
+    });
+    const value = JSON.stringify(Array.from(merged.values()).sort((a, b) => a.period - b.period));
+    await prisma.routineMeta.upsert({
+      where: { key: 'periodTimes' }, update: { value }, create: { key: 'periodTimes', value },
     });
   }
   // (5) Range settings.
@@ -520,10 +616,12 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
 // students (Student.program; empty program = legacy coaching).
 // Payments link to a division through their student — by studentId
 // when present, else by the name+roll key the ledger already uses.
-// Teachers, expenses and teacher salary have no division field in the
-// schema, so totalTeachers / totalExpenses / teacherSalaryForMonth /
-// net stay institution-wide. Missing/invalid division = the old
-// combined behaviour (fail-open, page never breaks).
+// totalTeachers counts teachers whose division set includes the
+// division (a teacher in two divisions counts in both; legacy rows
+// are coaching only). Expenses and teacher salary still have no
+// division field, so totalExpenses / teacherSalaryForMonth / net stay
+// institution-wide. Missing/invalid division = the old combined
+// behaviour (fail-open, page never breaks).
 export async function getDashboard(prisma: PrismaClient, month?: string, division?: string) {
   const m = s(month) || currentMonthStr();
   const divisionKey = normalizeDivisionKey(division);
@@ -532,7 +630,10 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     ? allStudents.filter((st) => studentInDivision(st.program, divisionKey))
     : allStudents;
   const active = students.filter((st) => st.status !== 'নিষ্ক্রিয়');
-  const teachers = await prisma.teacher.findMany();
+  const allTeachers = await prisma.teacher.findMany();
+  const teachers = divisionKey
+    ? allTeachers.filter((t) => teacherInDivision(t.divisions, divisionKey, t.department))
+    : allTeachers;
   const allPayments = (await prisma.payment.findMany()).filter((p) => p.status !== 'বাতিল' && !p.void);
   let payments = allPayments;
   if (divisionKey) {
@@ -543,7 +644,14 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
       divKeys.has(p.studentName + '|' + p.roll));
   }
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const fees = feeSetupMap(feeSetupRows);
+  // Per-division fee maps, built lazily: each student is priced by
+  // their own division's FeeSetup row for their class.
+  const feesByDivision = new Map<string, Record<string, number>>();
+  const feeForStudent = (st: { program: string; className: string; monthlyFee: number }) => {
+    const div = divisionKeyForProgram(st.program);
+    if (!feesByDivision.has(div)) feesByDivision.set(div, feeSetupMap(feeSetupRows, div));
+    return st.monthlyFee || (feesByDivision.get(div) as Record<string, number>)[st.className] || 0;
+  };
   let expected = 0, collected = 0, paidCount = 0, dueCount = 0, totalDueAmount = 0;
   const discounts = await prisma.monthlyDiscount.findMany({ where: { active: true } });
   const paidStudentsThisMonth: Record<string, boolean> = {};
@@ -552,7 +660,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   });
   const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; paidThrough: string }[] = [];
   for (const st of active) {
-    const fee = st.monthlyFee || fees[st.className] || DEFAULT_FEES[st.className] || 0;
+    const fee = feeForStudent(st);
     const ledger = buildLedger(st, payments, feeSetupRows, discounts);
     expected += fee;
     totalDueAmount += ledger.totalDue;
@@ -580,14 +688,26 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     for (const st of active) {
       const adm = s(st.admissionDate) ? String(st.admissionDate).substring(0, 7) : year + '-01';
       if (ym >= adm && ym <= currentMonthStr()) {
-        const fee = st.monthlyFee || fees[st.className] || 0;
+        const fee = feeForStudent(st);
         const paidM = (paidByMonth(payments, st.name, st.roll)[ym] || 0);
         pend += Math.max(0, fee - paidM);
       }
     }
     feeByMonth.push({ month: ym, labelBn: MONTHS_BN[mm - 1], collected: coll, pending: pend });
   }
-  const classPerformance = CLASS_ORDER.map((cls) => {
+  // Class rows come from the DB class list (2026-12-13): the selected
+  // division's classes, or every division's classes (unique names)
+  // for the combined dashboard. A class with students but no list row
+  // (legacy) is still shown so nobody disappears from the report.
+  const classRows = (await prisma.classList.findMany({
+    where: { active: true, ...(divisionKey ? { division: divisionKey } : {}) },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  })).map(classRowOut);
+  const classNames = sortClassNames(
+    Array.from(new Set([...classRows.map((c) => c.name), ...active.map((st) => st.className)])),
+    classRows,
+  );
+  const classPerformance = classNames.map((cls) => {
     const clsStudents = active.filter((st) => st.className === cls);
     const collCls = payments.filter((p) => p.className === cls && p.month === m && isTuitionHead(p.head)).reduce((a, p) => a + p.amount, 0);
     return { className: cls, students: clsStudents.length, collected: collCls };

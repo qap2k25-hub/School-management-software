@@ -24,6 +24,14 @@ model Student {
   division      String    @default("")
   program       String    @default("")
   course        String    @default("")
+  // Student-list fields (2026-12-13, approved mockup): shift 'সকাল' |
+  // 'বিকেল', section 'ক' | 'খ' | 'গ' | 'ঘ', sessionYear '2026' style.
+  // Group reuses `division` ('Science' | 'Arts' | 'Commerce') and
+  // অবস্থা reuses `status` ('সক্রিয়' | 'নিষ্ক্রিয়'). Empty = not set yet
+  // (all students from before this feature).
+  shift         String    @default("")
+  section       String    @default("")
+  sessionYear   String    @default("")
   uniqueId      String    @unique @default("")
   institution   String    @default("")
   dob           String    @default("")
@@ -140,6 +148,12 @@ model Teacher {
   email         String          @default("")
   designation   String          @default("")
   department    String          @default("")
+  // Divisions this teacher belongs to (2026-12-13): JSON array of
+  // division keys (["coaching","madrasa"]) stored as text, same
+  // convention as Institution.divisions. A teacher may belong to
+  // several divisions at once and then counts/appears in each.
+  // Legacy rows default to coaching only.
+  divisions     String          @default("[\"coaching\"]")
   joiningDate   String          @default("")
   gender        String          @default("")
   bloodGroup    String          @default("")
@@ -193,8 +207,8 @@ model TeacherSession {
 // a tap/mark after startTime + lateAfterMinutes counts as late.
 model AttendanceSetting {
   id               Int      @id @default(1)
-  lateAfterMinutes Int      @default(15)
-  startTime        String   @default("07:00") // "HH:mm"
+  lateAfterMinutes Int      @default(0) // seeded row id=1 holds the live value
+  startTime        String   @default("") // "HH:mm"; seeded row id=1 holds the live value
   updatedAt        DateTime @updatedAt
 }
 
@@ -357,7 +371,11 @@ model FeeCategory {
 
 model FeeSetup {
   id           Int      @id @default(autoincrement())
-  className    String   @unique
+  // Division key (coaching | madrasa | quran | computer), 2026-12-13:
+  // the same className (e.g. Five) exists in several divisions with
+  // possibly different fees, so uniqueness is per division.
+  division     String   @default("coaching")
+  className    String
   monthlyFee   Int      @default(0)
   admissionFee Int      @default(0)
   otherFee     Int      @default(0)
@@ -369,6 +387,9 @@ model FeeSetup {
   note         String   @default("")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@unique([division, className])
+  @@index([division])
 }
 
 // Monthly special discount (2026-12-08, exam+sheet fee feature): e.g.
@@ -379,6 +400,9 @@ model FeeSetup {
 // /fee-discounts; inactive rows are kept for history, not applied.
 model MonthlyDiscount {
   id        Int      @id @default(autoincrement())
+  // Division key (2026-12-13): a discount for madrasa Five must not
+  // touch coaching Five. Existing rows are coaching.
+  division  String   @default("coaching")
   month     String // "YYYY-MM"
   className String // 'Five' .. 'Ten' | 'ALL'
   feeType   String // 'tuition' | 'exam' | 'sheet' | 'all'
@@ -387,12 +411,15 @@ model MonthlyDiscount {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([month, className, feeType])
+  @@unique([division, month, className, feeType])
   @@index([month])
 }
 
 model Subject {
   id        Int      @id @default(autoincrement())
+  // Division key (2026-12-13): madrasa Five subjects may differ from
+  // coaching Five subjects. Existing rows are coaching.
+  division  String   @default("coaching")
   name      String
   code      String   @default("")
   className String   @default("")
@@ -401,14 +428,28 @@ model Subject {
   updatedAt DateTime @updatedAt
 
   @@index([className])
+  @@index([division, className])
 }
 
+// Division-wise class list (2026-12-13): the class list lives in the
+// DB, editable from admin Settings — never hardcoded. One row per
+// (division, name): coaching Five–Ten, madrasa Play–Ten, quran/computer
+// start empty (admin adds). labelBn is the Bengali label shown in the
+// UI (e.g. পঞ্চম); sortOrder orders the division's list; active=false
+// hides a class without deleting it.
 model ClassList {
   id        Int      @id @default(autoincrement())
-  name      String   @unique
+  division  String   @default("coaching")
+  name      String
+  labelBn   String   @default("")
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
   note      String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([division, name])
+  @@index([division, sortOrder])
 }
 
 model Setting {
@@ -438,7 +479,7 @@ model RoutineCell {
 
 model RoutineMeta {
   id        Int      @id @default(autoincrement())
-  key       String   @unique // "rangeDays" | "rangeStart"
+  key       String   @unique // "rangeDays" | "rangeStart" | "periodTimes" (JSON)
   value     String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -532,16 +573,18 @@ model Banner {
 // (id=1). No row is seeded — with no row the API returns the built-in
 // defaults below, so the banner keeps working before the admin ever saves.
 model BannerSettings {
+  // Single row id=1, seeded by migration with the live banner text —
+  // column defaults stay blank (no institution values in code/schema).
   id         Int      @id @default(1)
-  isActive   Boolean  @default(true) // show/hide the whole HTML banner
-  line1      String   @default("আদর্শ কোচিং বিভাগে")
-  badge      String   @default("ভর্তি চলছে!")
-  line3      String   @default("পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত")
-  greenLabel String   @default("ভর্তি হতে")
-  greenText  String   @default("ভর্তি হতে যোগাযোগ করুন")
-  redLabel   String   @default("কল করুন")
-  phone      String   @default("০১৭৭৬-৯৯৭৬৮৮") // display text (Bengali digits OK)
-  showPhoto  Boolean  @default(true) // desktop photo on/off (mobile photo is already off via CSS)
+  isActive   Boolean  @default(false) // show/hide the whole HTML banner
+  line1      String   @default("")
+  badge      String   @default("")
+  line3      String   @default("")
+  greenLabel String   @default("")
+  greenText  String   @default("")
+  redLabel   String   @default("")
+  phone      String   @default("") // display text (Bengali digits OK)
+  showPhoto  Boolean  @default(false) // desktop photo on/off (mobile photo is already off via CSS)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
@@ -572,11 +615,10 @@ model Director {
 // division page (coaching, madrasa, quran, computer). The steps are the
 // 10 Minute School checklist card (white card, green circled checkmarks);
 // the admin edits the text and adds new steps from /admission-steps. The
-// text is one flowing line per step ("title — description"). Seeded from
-// the hardcoded steps in frontend/src/lib/divisions.ts (STD_STEPS for
-// madrasa/quran/coaching, its own 4 for computer). The public division
-// page loads the active ones from /api/public/admission-steps?division=;
-// with no rows for a division it falls back to the hardcoded steps.
+// text is one flowing line per step ("title — description"). The public
+// division page loads the active ones from
+// /api/public/admission-steps?division=; with no rows for a division
+// the section is hidden (the DB is the only source).
 model AdmissionStep {
   id        Int      @id @default(autoincrement())
   division  String   // 'coaching' | 'madrasa' | 'quran' | 'computer'
@@ -589,12 +631,12 @@ model AdmissionStep {
 
 // Per-division public-page content (admin-customizable from
 // /division-customize, one row / list per division). The public division
-// page reads these from /api/public/division-content?division= and falls
-// back to the hardcoded values in frontend/src/lib/divisions.ts when a
-// division has no rows. Seeded from divisions.ts. The admission steps
-// live in their own model (AdmissionStep) and are NOT duplicated here.
-// DivisionInfo.img is either a /divisions/*.webp path or a base64 data URL
-// (uploaded photo, ≤1MB, same approach as Banner/Event images).
+// page reads these from /api/public/division-content?division= (the DB
+// is the only source; a section with no rows is hidden). The admission
+// steps live in their own model (AdmissionStep) and are NOT duplicated
+// here. DivisionInfo.img / bannerImg are either a /divisions/* path or a
+// base64 data URL (uploaded photo, ≤1MB, same approach as Banner/Event
+// images).
 model DivisionInfo {
   id        Int      @id @default(autoincrement())
   division  String   @unique // 'coaching' | 'madrasa' | 'quran' | 'computer'
@@ -604,7 +646,8 @@ model DivisionInfo {
   about     String   @default("")
   dates     String   @default("") // ভর্তির তারিখ
   schedule  String   @default("") // ক্লাসের সময়
-  img       String   @default("")
+  img       String   @default("") // card photo (homepage + অন্যান্য বিভাগ)
+  bannerImg String   @default("") // division-page banner photo; '' = use img; both '' = no banner
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -651,9 +694,8 @@ model DivisionFeature {
 // The admin edits each class's name, subjects, description and monthly
 // fee from /class-customize, and its "এই ক্লাসে যা থাকছে" features from
 // the same page (ClassFeature rows). The public class page reads them
-// from /api/public/class-details?class= and falls back to the hardcoded
-// defaults in frontend/src/lib/classes.ts when a class has no rows.
-// Seeded by the migration with all 6 classes and 5 features each.
+// from /api/public/class-details?class= (the DB is the only source; a
+// class with no row has no page).
 model ClassDetail {
   id          Int      @id @default(autoincrement())
   key         String   @unique // 'five' | 'six' | ... — any lowercase key; the admin can add new classes (e.g. 'four') from /class-customize, no code needed
@@ -745,9 +787,10 @@ model ClassFaq {
 // board, above the testimonials). Two rows of photos scroll forever in
 // opposite directions, like Ten Minute School's gallery wall. The admin
 // adds / changes / reorders the photos from the events panel (/events).
-// The image is a base64 data URL (uploaded, ≤1MB). The public homepage
-// loads the active ones from /api/public/events; with no active events it
-// falls back to the site's own images as placeholders. No rows are seeded.
+// The image is a base64 data URL (uploaded, ≤1MB) or a site image path.
+// The public homepage loads the active ones from /api/public/events;
+// with no active events the section is hidden (the DB is the only
+// source).
 // Tapping a photo opens a popup with the title, date and description —
 // the description is the admin's free text from the /events form.
 model Event {
@@ -820,7 +863,7 @@ model Admission {
   photo            String   @default("") // base64 data URL (passport photo, ≤1MB)
   paymentMethod    String   @default("") // 'বিকাশ' | 'নগদ' | 'অফিসে নগদ'
   trxId            String   @default("")
-  formFee          Int      @default(100)
+  formFee          Int      @default(0) // charged amount stored at submission (Setting ভর্তি ফরম ফি)
   monthlyFee       Int      @default(0) // the ADMISSION MONTH's fee after pro-rating (see proration), not the class's full monthly fee
   proration        String   @default("full") // 'full' (admitted 1st–10th) | 'reduced' (11th–20th, 70%) | 'office' (21st+, admin decides at approval)
   amount           Int      @default(0) // formFee + monthlyFee

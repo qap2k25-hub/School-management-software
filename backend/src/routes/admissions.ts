@@ -18,14 +18,16 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, nowDhaka, currentMonthStr, DEFAULT_FEES, TUITION_HEAD } from '../lib/helpers';
+import { s, num, todayDhaka, nowDhaka, currentMonthStr, TUITION_HEAD } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { nextReceiptNo, nextUniqueId } from '../services/qap';
 import { guardianPasswordHash } from './student';
 
 export const admissionsRouter = Router();
 
-export const FORM_FEE = 100;
+// The admission form fee is the 'ভর্তি ফরম ফি' Setting (seeded ৳100,
+// 0 = free), read at submission time in public.ts and stored on the
+// Admission row — approval charges exactly the stored amount.
 
 // Class key ('five' .. 'ten', or an admin-added key) → the Student
 // className ('Five' .. 'Ten'). Unknown keys are capitalised as-is.
@@ -47,9 +49,16 @@ export function isSscClass(key: string, group: string): boolean {
 }
 
 export async function monthlyFeeForKey(key: string): Promise<number> {
+  // Canonical source: the coaching FeeSetup row (DB, admin-editable in
+  // Settings → ফি সেটআপ; seeded 500/600/700/800/1000/1000). Only when
+  // no FeeSetup row exists for the class does the class-detail fee
+  // apply — never a hardcoded amount.
+  const row = await prisma.feeSetup.findFirst({
+    where: { division: 'coaching', className: classNameForKey(key) },
+  });
+  if (row) return num(row.monthlyFee);
   const detail = await prisma.classDetail.findUnique({ where: { key: s(key).toLowerCase() } });
-  if (detail) return num(detail.fee);
-  return DEFAULT_FEES[classNameForKey(key)] || 0;
+  return detail ? num(detail.fee) : 0;
 }
 
 // Admission method (Bengali label from the form) → the Payment method
@@ -143,7 +152,8 @@ admissionsRouter.patch('/api/admissions/:id', guard, asyncHandler(async (req, re
   } else {
     admissionMonthFee = num(cur.monthlyFee);
   }
-  const formFee = num(cur.formFee) || FORM_FEE;
+  // Exactly the amount charged at submission — 0 (free form) stays 0.
+  const formFee = Math.max(0, Math.round(num(cur.formFee)));
   const amount = formFee + admissionMonthFee;
   const month = currentMonthStr(); // the month being joined — the current running month
   const method = methodForPayment(cur.paymentMethod);
@@ -226,12 +236,14 @@ admissionsRouter.patch('/api/admissions/:id', guard, asyncHandler(async (req, re
         },
       });
     }
-    await tx.payment.create({
-      data: {
-        receiptNo, date: dateStr, studentId: student.id, studentName: student.name, roll: '',
-        className, month, amount: formFee, method, note, head: 'ভর্তি ফি', status: '',
-      },
-    });
+    if (formFee > 0) {
+      await tx.payment.create({
+        data: {
+          receiptNo, date: dateStr, studentId: student.id, studentName: student.name, roll: '',
+          className, month, amount: formFee, method, note, head: 'ভর্তি ফি', status: '',
+        },
+      });
+    }
     const updated = await tx.admission.update({
       where: { id },
       data: { status: 'approved', studentId: student.id, receiptNo, monthlyFee: admissionMonthFee, amount },

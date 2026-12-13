@@ -14,7 +14,8 @@ import { asyncHandler, ok, rowParam } from './common';
 import { s } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import type { SessionUser } from '../lib/auth';
-import { isValidClassName, isValidDateString } from '../lib/attendance';
+import { isValidDateString } from '../lib/attendance';
+import { isKnownClassName } from '../lib/classes';
 import {
   EXAM_TYPE_NAMES, isValidExamType, parseExamSubjects, parseResultMarks,
   validateResultMarks, upsertResultMarks, examOut, sortByRoll,
@@ -63,7 +64,7 @@ resultsRouter.post('/api/exams', adminGuard, asyncHandler(async (req, res) => {
   const type = s(d.type);
   if (!isValidExamType(type)) throw new Error('পরীক্ষার ধরন সঠিক নয় (weekly / monthly / model)।');
   const className = s(d.className);
-  if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+  if (!(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
   const label = s(d.label);
   if (!label) throw new Error('পরীক্ষার লেবেল দিন (যেমন "2026-12 সপ্তাহ ১")।');
   const name = s(d.name) || EXAM_TYPE_NAMES[type];
@@ -89,7 +90,7 @@ resultsRouter.get('/api/exams', adminGuard, asyncHandler(async (req, res) => {
   const className = s(q.className);
   const type = s(q.type);
   const status = s(q.status);
-  if (className && !isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+  if (className && !(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
   if (type && !isValidExamType(type)) throw new Error('পরীক্ষার ধরন সঠিক নয় (weekly / monthly / model)।');
   if (status && status !== 'active' && status !== 'disabled') throw new Error('অবস্থা সঠিক নয় (active / disabled)।');
   const exams = await prisma.exam.findMany({

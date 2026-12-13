@@ -4,16 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type PublicClassDetail, type PublicInfo, type PublicTestimonial } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import {
-  CLASS_DETAILS,
-  CLASS_KEYS,
-  STD_ACCORDION,
-  STD_EXCLUSIVE,
-  STD_FAQ,
-  subjectsToSyllabus,
-  type ClassKey,
-} from '@/lib/classes';
-import { money } from '@/lib/utils';
+import { money, telHref } from '@/lib/utils';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicRoutine from '@/components/PublicRoutine';
@@ -29,9 +20,10 @@ import PublicTeachers from '@/components/PublicTeachers';
 // class at the bottom → sticky bottom bar with the fee + "ভর্তি হোন".
 // (The "এই ক্লাসে যা থাকছে" checklist and the "যেভাবে পেমেন্ট করবেন"
 // section were removed from every class page at the user's request,
-// 2026-12-08.) Content comes from the admin
-// (/class-customize) via the public API; with no rows for a class the
-// hardcoded defaults from lib/classes.ts are shown instead. The page
+// 2026-12-08.) Content comes only from the database (the admin edits it
+// from /class-customize; the public API serves it) — no code fallback
+// (2026-12-13): while it loads a skeleton shows, a section with no rows
+// is hidden, and a class key with no DB row is "not found". The page
 // works for ANY class key the API returns — a class added later from the
 // admin (e.g. 'four') gets its page with no code change. "ভর্তি হোন"
 // opens the online admission form (/admission?class=<key>); the call
@@ -68,38 +60,6 @@ const avatarFemale = (
   </svg>
 );
 
-// Demo testimonials — the fallback when the public API returns none
-// (same rows as the homepage).
-const DEMO_TESTIMONIALS: PublicTestimonial[] = [
-  {
-    id: -1,
-    name: 'তুসার',
-    classLabel: 'নবম শ্রেণি',
-    comment:
-      'QAP-এ ভর্তি হওয়ার পর পড়াশোনায় অনেক আত্মবিশ্বাস বেড়েছে। শিক্ষকরা প্রতিটা বিষয় খুব যত্ন নিয়ে পড়ান, আর নিয়মিত মডেল টেস্টের কারণে পরীক্ষার ভয়টাই চলে গেছে। এখন কঠিন বিষয়গুলোও সহজ মনে হয়।',
-    avatarKind: 'male',
-    gradient: 'maroon',
-  },
-  {
-    id: -2,
-    name: 'ফাতিমা',
-    classLabel: 'অষ্টম শ্রেণি',
-    comment:
-      'নূরানী কোরআন ক্লাসে আমি খুব উপকৃত হয়েছি। ধাপে ধাপে সহজভাবে শেখানো হয়েছে, তাজবিদ এখন অনেক সহজ লাগছে।',
-    avatarKind: 'female',
-    gradient: 'olive',
-  },
-  {
-    id: -3,
-    name: 'রাফি',
-    classLabel: 'দশম শ্রেণি',
-    comment:
-      'আদর্শ কোচিং বিভাগের মডেল টেস্টগুলো একদম পরীক্ষার মতো। নিয়মিত মডেল টেস্টের মাধ্যমে নিজেকে যাচাই করতে পারছি, এখন আত্মবিশ্বাস অনেক বেড়েছে। শিক্ষকরা দুর্বল বিষয়ে আলাদা গুরুত্ব দেন।',
-    avatarKind: 'male',
-    gradient: 'navy',
-  },
-];
-
 const TESTI_TRUNC = 140;
 const SYL_VISIBLE = 4;
 
@@ -113,12 +73,23 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
     });
   }, []);
 
+  // The class's DB row. 'loading' shows the skeleton; 'missing' (the API
+  // answered with no row for this key, or failed) is the not-found page.
   const [detail, setDetail] = useState<PublicClassDetail | null>(null);
+  const [detailState, setDetailState] = useState<'loading' | 'loaded' | 'missing'>('loading');
   const [allClasses, setAllClasses] = useState<PublicClassDetail[]>([]);
   useEffect(() => {
     let alive = true;
+    setDetailState('loading');
     api.publicClassDetails(params.key).then((r) => {
-      if (alive && r.ok && r.data.length) setDetail(r.data[0]);
+      if (!alive) return;
+      if (r.ok && r.data.length) {
+        setDetail(r.data[0]);
+        setDetailState('loaded');
+      } else {
+        setDetail(null);
+        setDetailState('missing');
+      }
     });
     api.publicClassDetails().then((r) => {
       if (alive && r.ok) setAllClasses(r.data);
@@ -129,12 +100,12 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   }, [params.key]);
 
   // Testimonials — the site's existing ones, automatically (same API as
-  // the homepage); the demo rows show while they load / when none exist.
-  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>(DEMO_TESTIMONIALS);
+  // the homepage). Null while loading; an empty list hides the section.
+  const [testimonials, setTestimonials] = useState<PublicTestimonial[] | null>(null);
   useEffect(() => {
     let alive = true;
     api.publicTestimonials().then((r) => {
-      if (alive && r.ok && r.data.length) setTestimonials(r.data);
+      if (alive) setTestimonials(r.ok ? r.data : []);
     });
     return () => {
       alive = false;
@@ -156,20 +127,40 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [expandedTesti, setExpandedTesti] = useState<Record<number, boolean>>({});
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
-  const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
-  const email = info?.email || 'qap2k25@gmail.com';
+  const instituteName = info?.instituteName || '—';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
 
   const key = params.key;
-  const fallback = CLASS_DETAILS[key as ClassKey];
 
   // Routine sheet class name ('Five'..'Ten') — the page key is lowercase
   // ('five'..'ten'); capitalising it also works for a class added later
   // from the admin (e.g. 'four' → 'Four').
   const routineClass = key.charAt(0).toUpperCase() + key.slice(1);
 
-  if (!detail && !fallback) {
+  if (detailState === 'loading') {
+    return (
+      <div className="pub cls-page">
+        <PublicTopbar instituteName={instituteName} />
+        <PublicAdmissionBanner />
+        <section className="pub-section cls-detail" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+          <span className="skel skel-banner" />
+          <span className="skel skel-title" />
+          <span className="skel skel-line" />
+          <span className="skel skel-line" style={{ width: '70%' }} />
+          <div className="skel-row">
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+          </div>
+        </section>
+        <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
+      </div>
+    );
+  }
+
+  if (detailState === 'missing' || !detail) {
     return (
       <div className="pub">
         <PublicTopbar instituteName={instituteName} />
@@ -184,37 +175,18 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
     );
   }
 
-  // Admin's values when the API returned a row, otherwise the hardcoded
-  // defaults. An empty admin field falls back to the hardcoded one too.
-  const name = detail?.name || fallback?.name || '';
-  const subjects = detail?.subjects || fallback?.subjects || '';
-  const description = detail?.description || fallback?.description || '';
-  const fee = detail ? detail.fee : fallback?.fee ?? 0;
-  const accordionToShow =
-    detail && detail.accordion.length
-      ? detail.accordion.map((a) => ({ title: a.title, description: a.description }))
-      : fallback?.accordion ?? STD_ACCORDION;
-  const exclusiveToShow =
-    detail && detail.exclusive.length
-      ? detail.exclusive.map((e) => ({ title: e.title, description: e.description }))
-      : fallback?.exclusive ?? STD_EXCLUSIVE;
-  const syllabusToShow =
-    detail && detail.syllabus.length
-      ? detail.syllabus.map((y) => ({ subject: y.subject, topics: y.topics }))
-      : fallback?.syllabus ?? subjectsToSyllabus(subjects);
-  const faqToShow =
-    detail && detail.faq.length
-      ? detail.faq.map((q) => ({ question: q.question, answer: q.answer }))
-      : fallback?.faq ?? STD_FAQ;
+  const name = detail.name || '';
+  const subjects = detail.subjects || '';
+  const description = detail.description || '';
+  const fee = detail.fee;
+  const accordionToShow = detail.accordion.map((a) => ({ title: a.title, description: a.description }));
+  const exclusiveToShow = detail.exclusive.map((e) => ({ title: e.title, description: e.description }));
+  const syllabusToShow = detail.syllabus.map((y) => ({ subject: y.subject, topics: y.topics }));
+  const faqToShow = detail.faq.map((q) => ({ question: q.question, answer: q.answer }));
 
-  const others =
-    allClasses.length > 0
-      ? allClasses.filter((c) => c.key !== key).map((c) => ({ key: c.key, name: c.name, fee: c.fee }))
-      : CLASS_KEYS.filter((k) => k !== key).map((k) => ({
-          key: k,
-          name: CLASS_DETAILS[k].name,
-          fee: CLASS_DETAILS[k].fee,
-        }));
+  const others = allClasses
+    .filter((c) => c.key !== key)
+    .map((c) => ({ key: c.key, name: c.name, fee: c.fee }));
 
   const sylVisible = showAllSyl ? syllabusToShow : syllabusToShow.slice(0, SYL_VISIBLE);
 
@@ -254,9 +226,9 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
         </div>
 
         <h2 className="cls-title">
-          {name} — {subjects}
+          {subjects ? `${name} — ${subjects}` : name}
         </h2>
-        <p className="cls-desc">{description}</p>
+        {description && <p className="cls-desc">{description}</p>}
 
         <p className="cls-fee">
           {t('মাসিক বেতন')} <b>{money(fee)}</b>
@@ -266,153 +238,184 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
           <Link className="cls-cta-enroll" href={`/admission?class=${key}`}>
             {t('ভর্তি হোন')}
           </Link>
-          <a className="cls-cta-call" href="tel:01776997688">
+          <a className="cls-cta-call" href={telHref(info?.phone)}>
             {t('কল করুন')} {phone}
           </a>
         </div>
 
-        {/* কী কী থাকছে — expandable items, first one open by default. */}
-        <h2>{t('কী কী থাকছে')}</h2>
-        <div className="cls-acc">
-          {accordionToShow.map((a, i) => {
-            const open = openAcc === i;
-            return (
-              <div className="cls-acc-item" key={i}>
-                <button
-                  type="button"
-                  className="cls-acc-head"
-                  onClick={() => setOpenAcc(open ? null : i)}
-                  aria-expanded={open}
-                >
-                  <span>{a.title}</span>
-                  <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
-                    {icChevron}
-                  </span>
-                </button>
-                {open && <p className="cls-acc-body">{a.description}</p>}
-              </div>
-            );
-          })}
-        </div>
+        {/* কী কী থাকছে — expandable items, first one open by default.
+            Hidden when the class has no accordion rows in the DB. */}
+        {accordionToShow.length > 0 && (
+          <>
+            <h2>{t('কী কী থাকছে')}</h2>
+            <div className="cls-acc">
+              {accordionToShow.map((a, i) => {
+                const open = openAcc === i;
+                return (
+                  <div className="cls-acc-item" key={i}>
+                    <button
+                      type="button"
+                      className="cls-acc-head"
+                      onClick={() => setOpenAcc(open ? null : i)}
+                      aria-expanded={open}
+                    >
+                      <span>{a.title}</span>
+                      <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
+                        {icChevron}
+                      </span>
+                    </button>
+                    {open && <p className="cls-acc-body">{a.description}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         {/* কোর্স ইনস্ট্রাক্টর — the coaching division's teachers,
             automatically (same component as the coaching page). */}
         <PublicTeachers title={t('কোর্স ইনস্ট্রাক্টর')} />
 
         {/* কোর্স এক্সক্লুসিভ ফিচার */}
-        <h2>{t('কোর্স এক্সক্লুসিভ ফিচার')}</h2>
-        <div className="cls-excl-grid">
-          {exclusiveToShow.map((e, i) => (
-            <div className="cls-excl-card" key={i}>
-              <span className="cls-excl-star" aria-hidden="true">★</span>
-              <b>{e.title}</b>
-              <p>{e.description}</p>
+        {exclusiveToShow.length > 0 && (
+          <>
+            <h2>{t('কোর্স এক্সক্লুসিভ ফিচার')}</h2>
+            <div className="cls-excl-grid">
+              {exclusiveToShow.map((e, i) => (
+                <div className="cls-excl-card" key={i}>
+                  <span className="cls-excl-star" aria-hidden="true">★</span>
+                  <b>{e.title}</b>
+                  <p>{e.description}</p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-
-        {/* কোর্স সিলেবাস — expandable subject rows. */}
-        <h2>{t('কোর্স সিলেবাস')}</h2>
-        <div className="cls-acc">
-          {sylVisible.map((y, i) => {
-            const open = openSyl === i;
-            return (
-              <div className="cls-acc-item" key={i}>
-                <button
-                  type="button"
-                  className="cls-acc-head"
-                  onClick={() => setOpenSyl(open ? null : i)}
-                  aria-expanded={open}
-                >
-                  <span>{y.subject}</span>
-                  <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
-                    {icChevron}
-                  </span>
-                </button>
-                {open && <p className="cls-acc-body">{y.topics}</p>}
-              </div>
-            );
-          })}
-        </div>
-        {syllabusToShow.length > SYL_VISIBLE && (
-          <button
-            type="button"
-            className="cls-more-btn"
-            onClick={() => {
-              setShowAllSyl(!showAllSyl);
-              setOpenSyl(null);
-            }}
-          >
-            {showAllSyl
-              ? t('কম দেখুন')
-              : t('সব দেখুন') + ` (${syllabusToShow.length})`}
-          </button>
+          </>
         )}
 
-        {/* শিক্ষার্থীরা যা বলছে — the site's testimonials, automatically. */}
-        <h2>{t('শিক্ষার্থীরা যা বলছে')}</h2>
-        <div className="testi-stars" aria-hidden="true">
-          {icStar}{icStar}{icStar}{icStar}{icStar}
-        </div>
-        <div className="testi-track">
-          {testimonials.map((tm) => {
-            const long = tm.comment.length > TESTI_TRUNC;
-            const open = !!expandedTesti[tm.id];
-            const text = long && !open ? tm.comment.slice(0, TESTI_TRUNC).trimEnd() + '...' : tm.comment;
-            return (
-              <article className={`testi-card tg-${tm.gradient || 'maroon'}`} key={tm.id}>
-                <p className="testi-comment">{text}</p>
-                {long && (
-                  <button
-                    type="button"
-                    className="testi-more"
-                    onClick={() => setExpandedTesti((prev) => ({ ...prev, [tm.id]: !prev[tm.id] }))}
-                    aria-expanded={open}
-                  >
-                    {open ? t('কম দেখুন') : t('আরও দেখুন')}
-                  </button>
-                )}
-                <div className="testi-foot">
-                  <span className="testi-avatar" aria-hidden="true">
-                    {tm.avatarKind === 'female' ? avatarFemale : avatarMale}
-                  </span>
-                  <span className="testi-who">
-                    <b>{tm.name}</b>
-                    <small>{tm.classLabel}</small>
-                  </span>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        {/* কোর্স সিলেবাস — expandable subject rows. */}
+        {syllabusToShow.length > 0 && (
+          <>
+            <h2>{t('কোর্স সিলেবাস')}</h2>
+            <div className="cls-acc">
+              {sylVisible.map((y, i) => {
+                const open = openSyl === i;
+                return (
+                  <div className="cls-acc-item" key={i}>
+                    <button
+                      type="button"
+                      className="cls-acc-head"
+                      onClick={() => setOpenSyl(open ? null : i)}
+                      aria-expanded={open}
+                    >
+                      <span>{y.subject}</span>
+                      <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
+                        {icChevron}
+                      </span>
+                    </button>
+                    {open && <p className="cls-acc-body">{y.topics}</p>}
+                  </div>
+                );
+              })}
+            </div>
+            {syllabusToShow.length > SYL_VISIBLE && (
+              <button
+                type="button"
+                className="cls-more-btn"
+                onClick={() => {
+                  setShowAllSyl(!showAllSyl);
+                  setOpenSyl(null);
+                }}
+              >
+                {showAllSyl
+                  ? t('কম দেখুন')
+                  : t('সব দেখুন') + ` (${syllabusToShow.length})`}
+              </button>
+            )}
+          </>
+        )}
+
+        {/* শিক্ষার্থীরা যা বলছে — the site's testimonials, automatically.
+            Skeleton while loading; hidden when the DB has none. */}
+        {testimonials === null ? (
+          <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+            <span className="skel skel-title" />
+            <div className="skel-row">
+              <span className="skel skel-card" />
+              <span className="skel skel-card" />
+              <span className="skel skel-card" />
+            </div>
+          </div>
+        ) : testimonials.length > 0 ? (
+          <>
+            <h2>{t('শিক্ষার্থীরা যা বলছে')}</h2>
+            <div className="testi-stars" aria-hidden="true">
+              {icStar}{icStar}{icStar}{icStar}{icStar}
+            </div>
+            <div className="testi-track">
+              {testimonials.map((tm) => {
+                const long = tm.comment.length > TESTI_TRUNC;
+                const open = !!expandedTesti[tm.id];
+                const text = long && !open ? tm.comment.slice(0, TESTI_TRUNC).trimEnd() + '...' : tm.comment;
+                return (
+                  <article className={`testi-card tg-${tm.gradient || 'maroon'}`} key={tm.id}>
+                    <p className="testi-comment">{text}</p>
+                    {long && (
+                      <button
+                        type="button"
+                        className="testi-more"
+                        onClick={() => setExpandedTesti((prev) => ({ ...prev, [tm.id]: !prev[tm.id] }))}
+                        aria-expanded={open}
+                      >
+                        {open ? t('কম দেখুন') : t('আরও দেখুন')}
+                      </button>
+                    )}
+                    <div className="testi-foot">
+                      <span className="testi-avatar" aria-hidden="true">
+                        {tm.avatarKind === 'female' ? avatarFemale : avatarMale}
+                      </span>
+                      <span className="testi-who">
+                        <b>{tm.name}</b>
+                        <small>{tm.classLabel}</small>
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
 
         {/* সচরাচর জিজ্ঞাসা */}
-        <h2>{t('সচরাচর জিজ্ঞাসা')}</h2>
-        <div className="cls-acc">
-          {faqToShow.map((q, i) => {
-            const open = openFaq === i;
-            return (
-              <div className="cls-acc-item" key={i}>
-                <button
-                  type="button"
-                  className="cls-acc-head"
-                  onClick={() => setOpenFaq(open ? null : i)}
-                  aria-expanded={open}
-                >
-                  <span>{q.question}</span>
-                  <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
-                    {icChevron}
-                  </span>
-                </button>
-                {open && <p className="cls-acc-body">{q.answer}</p>}
-              </div>
-            );
-          })}
-        </div>
+        {faqToShow.length > 0 && (
+          <>
+            <h2>{t('সচরাচর জিজ্ঞাসা')}</h2>
+            <div className="cls-acc">
+              {faqToShow.map((q, i) => {
+                const open = openFaq === i;
+                return (
+                  <div className="cls-acc-item" key={i}>
+                    <button
+                      type="button"
+                      className="cls-acc-head"
+                      onClick={() => setOpenFaq(open ? null : i)}
+                      aria-expanded={open}
+                    >
+                      <span>{q.question}</span>
+                      <span className={'cls-acc-chev' + (open ? ' open' : '')} aria-hidden="true">
+                        {icChevron}
+                      </span>
+                    </button>
+                    {open && <p className="cls-acc-body">{q.answer}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
-          <a className="pub-hero-cta-call" href="tel:01776997688">
+          <a className="pub-hero-cta-call" href={telHref(info?.phone)}>
             {t('কল করুন')} — {phone}
           </a>
           <p className="muted">
@@ -420,17 +423,21 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
           </p>
         </div>
 
-        <h2>{t('অন্যান্য শ্রেণি')}</h2>
-        <div className="cls-other-grid">
-          {others.map((o) => (
-            <Link key={o.key} href={`/class/${o.key}`} className="cls-other">
-              <b>{o.name}</b>
-              <span>
-                {t('মাসিক বেতন')} {money(o.fee)}
-              </span>
-            </Link>
-          ))}
-        </div>
+        {others.length > 0 && (
+          <>
+            <h2>{t('অন্যান্য শ্রেণি')}</h2>
+            <div className="cls-other-grid">
+              {others.map((o) => (
+                <Link key={o.key} href={`/class/${o.key}`} className="cls-other">
+                  <b>{o.name}</b>
+                  <span>
+                    {t('মাসিক বেতন')} {money(o.fee)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
 
         {/* Full routine table for THIS class — moved here from the coaching
             division page (2026-12-08): the division page has no routine

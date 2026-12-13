@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type AttendanceTeacher, type Teacher } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // Attendance teacher logins (2026-12-09, Phase 2): which teachers can log
 // in to mark attendance, and which classes each one marks. An existing HR
@@ -12,6 +12,8 @@ import { CLASS_ORDER, classBn } from '@/lib/utils';
 // teacher's mobile number.
 export default function AttendanceTeachersPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<AttendanceTeacher[]>([]);
   const [hrTeachers, setHrTeachers] = useState<Teacher[]>([]);
   const [err, setErr] = useState('');
@@ -266,7 +268,7 @@ export default function AttendanceTeachersPage() {
         <div style={{ marginTop: 10 }}>
           <label>{t('শ্রেণি')}</label>
           <div>
-            {CLASS_ORDER.map((c) => chip(classes.includes(c), () => toggleClass(c), classBn(c)))}
+            {classNames.map((c) => chip(classes.includes(c), () => toggleClass(c), labelBn(c)))}
           </div>
         </div>
         {editingId !== null && (
@@ -320,7 +322,7 @@ export default function AttendanceTeachersPage() {
                   <td>{at.mobile}</td>
                   <td>{at.employeeId || '—'}</td>
                   <td>{at.designation || '—'}</td>
-                  <td>{at.classes.map((c) => classBn(c)).join(', ') || '—'}</td>
+                  <td>{at.classes.map((c) => labelBn(c)).join(', ') || '—'}</td>
                   <td>{at.active ? t('সক্রিয়') : t('নিষ্ক্রিয়')}</td>
                   <td>{at.hasPassword ? t('সেট আছে') : t('সেট নেই')}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>

@@ -2,30 +2,29 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { api, type ApiResult, type PublicDirector, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
+import { api, type ApiResult, type PublicDirector, type PublicDivisionInfo, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
-import { classBn, CLASS_ORDER, toBn } from '@/lib/utils';
+import { classBn, CLASS_ORDER, telHref, toBn, waHref } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import InstallApp from '@/components/InstallApp';
 import { useDivisionSwitches } from '@/lib/divisionSwitches';
+import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
-const PHONE_TEL = 'tel:01776997688';
-const EMAIL = 'qap2k25@gmail.com';
-const ADDRESS_BN = 'শিবপুর, আটঘরিয়া, পাবনা';
+// Institution name/contact/slogan/goal/map come from DB settings
+// (publicInfo) — no institution values in code; blanks while loading.
 
 const scrollToId = (id: string) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
-const classLabel = (c: string, lang: string, t: (s: string) => string) =>
-  lang === 'bn' ? classBn(c) + ' ' + t('শ্রেণি') : 'Class ' + c;
+const classLabel = (c: string, lang: string, t: (s: string) => string, label?: string) =>
+  lang === 'bn' ? (label || classBn(c)) + ' ' + t('শ্রেণি') : 'Class ' + c;
 
 const icTeacher = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -52,8 +51,8 @@ const icWhatsApp = (
   </svg>
 );
 
-// Mobile → wa.me link for a Bangladeshi mobile
-// (০১৩০০-৯৪৯২৫১ → https://wa.me/8801300949251). Reuses BN_DIGITS above.
+// Mobile → wa.me link for a Bangladeshi mobile (Bengali digits are
+// converted first). Reuses BN_DIGITS above.
 const waLink = (mobile: string) => {
   const d = mobile.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');
   if (!d) return '';
@@ -104,56 +103,40 @@ const icPin = (
   </svg>
 );
 
-// Hero division blocks, in DOM order for the 2x2 grid:
-// row 1: আধুনিক মাদ্রাসা | নূরানী কোরআন — row 2: আদর্শ কোচিং | কম্পিউটার.
-// Division names stay in Bengali in both languages (proper names).
+// Hero division blocks render in DIVISION_ORDER for the 2x2 grid;
+// names/subs/images come from the DB and stay in Bengali in both
+// languages (proper names).
 // Class icon colours in the nav dropdown (approved v2 mockup): one colour
 // per class for the 10MS-style coloured number tiles (৫ red, ৬ purple,
 // ৭ green, ৮ orange, ৯ amber, ১০ blue), in CLASS_ORDER.
 const CLASS_COLORS = ['#ef4444', '#8b5cf6', '#22c55e', '#f97316', '#eab308', '#3b82f6'];
 
-const DIVISIONS = [
-  { key: 'madrasa', name: 'আধুনিক মাদ্রাসা', sub: 'বিভাগ', img: '/divisions/madrasa.webp', cls: 'div-madrasa', icon: icMosque },
-  { key: 'quran', name: 'নূরানী কোরআন', sub: 'শিক্ষা', img: '/divisions/quran.webp', cls: 'div-quran', icon: icCrescent },
-  { key: 'coaching', name: 'আদর্শ কোচিং', sub: 'বিভাগ', img: '/divisions/coaching.webp', cls: 'div-coaching', icon: icTeacher },
-  { key: 'computer', name: 'কম্পিউটার', sub: 'ট্রেনিং', img: '/divisions/computer.webp', cls: 'div-computer', icon: icMonitor },
-];
+// Division card icons (structural, per key). The name/sub/img on each
+// card come from the DB (DivisionInfo, edited from /division-customize)
+// — no institution values in code (2026-12-13).
+const DIVISION_ICONS: Record<DivisionKey, JSX.Element> = {
+  madrasa: icMosque,
+  quran: icCrescent,
+  coaching: icTeacher,
+  computer: icMonitor,
+};
 
-// Director Panel (approved radiant mockup, 2026-12-04): three directors,
-// desktop and mobile both show all three in one row. Titles come from the
-// QAP admission leaflet. Photos: Rakibul's profile photo is a real file;
-// Tawhid and Abu Talha have no photo on file yet, so an initial is shown
-// until their photos are added. This is the FALLBACK — the live list comes
-// from /api/public/directors (the admin edits it from /directors) and
-// replaces this when it loads.
-const DIRECTORS_FALLBACK: PublicDirector[] = [
-  { id: 1, name: 'মোঃ রাকিবুল ইসলাম', role: 'নির্বাহী পরিচালক', mobile: '01300949251', qualifications: 'অনার্স (অধ্যয়নরত), রাষ্ট্রবিজ্ঞান বিভাগ, সরকারি এডওয়ার্ড কলেজ, পাবনা\nফাযিল (ডিগ্রী), ইসলামিক স্টাডিজ, ইসলামি আরবি বিশ্ববিদ্যালয়', photo: '/directors/rakibul.jpg' },
-  { id: 2, name: 'তাওহীদুল ইসলাম', role: 'মধ্যপরিচালক', mobile: '', qualifications: 'অনার্স (অধ্যয়নরত), আল-কুরআন ও ইসলামিক স্টাডিজ, ইসলামি বিশ্ববিদ্যালয়, কুষ্টিয়া\nকামিল, ইসলামি আরবি বিশ্ববিদ্যালয়, ঢাকা', photo: '' },
-  { id: 3, name: 'আবু তালহা মুহাম্মদ সিগাতুল্লাহ', role: 'ব্যবস্থাপনা পরিচালক', mobile: '', qualifications: 'ফাযিল (অধ্যয়নরত), তাহা ইসলামিয়া ফাযিল (ডিগ্রী) মাদ্রাসা, শিবপুর, আটঘরিয়া, পাবনা', photo: '' },
-];
+// Director Panel (approved radiant mockup, 2026-12-04): desktop and
+// mobile both show the directors in one row. The list comes only from
+// the DB (/api/public/directors, edited from /directors) — a skeleton
+// shows while it loads and the section is hidden when there are none.
 
 // Events marquee (approved 2026-12-04, Ten Minute School gallery style):
 // two rows of event photos scrolling forever in opposite directions. The
-// titles/dates/descriptions below are the admin's labels — the marquee
-// shows the photos only, like 10 Minute School's gallery wall, and
-// tapping a photo opens a popup with its title, date and description.
-// This is the FALLBACK — the live list comes from /api/public/events (the
-// admin edits it from /events) and replaces this when it loads. The
-// fallback uses the site's own images as placeholders until the admin
-// adds real event photos.
-const EVENTS_FALLBACK: PublicEvent[] = [
-  { id: -1, title: 'বার্ষিক ক্রীড়া প্রতিযোগিতা', eventDate: '১২ ডিসেম্বর ২০২৬', description: 'পঞ্চম থেকে দশম শ্রেণির শিক্ষার্থীদের বার্ষিক ক্রীড়া প্রতিযোগিতা — দৌড়, লাফ ও খেলাধুলার নানা আয়োজন।', image: '/qap-banner-children.webp' },
-  { id: -2, title: 'পুরস্কার বিতরণী অনুষ্ঠান', eventDate: '০৫ ডিসেম্বর ২০২৬', description: 'বছরের মেধাবী শিক্ষার্থীদের পুরস্কার বিতরণী অনুষ্ঠান।', image: '/qap-hero-bg.webp' },
-  { id: -3, title: 'সাংস্কৃতিক অনুষ্ঠান', eventDate: '২৮ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের গান, কবিতা ও নাটকের সাংস্কৃতিক অনুষ্ঠান।', image: '/divisions/coaching.webp' },
-  { id: -4, title: 'শিক্ষা সফর', eventDate: '২০ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের শিক্ষা সফর — বইয়ের বাইরে শেখার আনন্দ।', image: '/divisions/madrasa.webp' },
-  { id: -5, title: 'নবীন বরণ', eventDate: '১৫ নভেম্বর ২০২৬', description: 'নতুন শিক্ষার্থীদের বরণ অনুষ্ঠান।', image: '/divisions/quran.webp' },
-  { id: -6, title: 'কোরআন তিলাওয়াত প্রতিযোগিতা', eventDate: '০৮ নভেম্বর ২০২৬', description: 'শিক্ষার্থীদের কোরআন তিলাওয়াত প্রতিযোগিতা।', image: '/divisions/computer.webp' },
-];
+// marquee shows the photos only, like 10 Minute School's gallery wall,
+// and tapping a photo opens a popup with its title, date and
+// description. The list comes only from the DB (/api/public/events,
+// edited from /events) — a skeleton shows while it loads and the
+// section is hidden when there are none.
 
 // A marquee half must be wider than the viewport, otherwise a gap opens at
 // the end of the -50% loop. Repeat a short list until it has at least `min`
-// photos (the fallback always has 6; this only matters if the admin keeps
-// very few active events).
+// photos (this matters when the admin keeps very few active events).
 const repeatTo = (items: PublicEvent[], min: number): PublicEvent[] => {
   if (items.length === 0) return items;
   const out: PublicEvent[] = [];
@@ -189,40 +172,10 @@ const icDownload = (
   </svg>
 );
 
-// Testimonials (10 Minute School style, bottom of the homepage). The three
-// demo rows below are the initial state AND the fallback: the section shows
-// them immediately (they are SSR'd into the HTML), and the public API
-// replaces them with the admin-managed rows when it returns data. The admin
-// edits/replaces them later from the testimonials panel (/testimonials).
-const DEMO_TESTIMONIALS: PublicTestimonial[] = [
-  {
-    id: -1,
-    name: 'তুসার',
-    classLabel: 'নবম শ্রেণি',
-    comment:
-      'QAP-এ ভর্তি হওয়ার পর পড়াশোনায় অনেক আত্মবিশ্বাস বেড়েছে। শিক্ষকরা প্রতিটা বিষয় খুব যত্ন নিয়ে পড়ান, আর নিয়মিত মডেল টেস্টের কারণে পরীক্ষার ভয়টাই চলে গেছে। এখন কঠিন বিষয়গুলোও সহজ মনে হয়।',
-    avatarKind: 'male',
-    gradient: 'maroon',
-  },
-  {
-    id: -2,
-    name: 'ফাতিমা',
-    classLabel: 'অষ্টম শ্রেণি',
-    comment:
-      'নূরানী কোরআন ক্লাসে আমি খুব উপকৃত হয়েছি। ধাপে ধাপে সহজভাবে শেখানো হয়েছে, তাজবিদ এখন অনেক সহজ লাগছে।',
-    avatarKind: 'female',
-    gradient: 'olive',
-  },
-  {
-    id: -3,
-    name: 'রাফি',
-    classLabel: 'দশম শ্রেণি',
-    comment:
-      'আদর্শ কোচিং বিভাগের মডেল টেস্টগুলো একদম পরীক্ষার মতো। নিয়মিত মডেল টেস্টের মাধ্যমে নিজেকে যাচাই করতে পারছি, এখন আত্মবিশ্বাস অনেক বেড়েছে। শিক্ষকরা দুর্বল বিষয়ে আলাদা গুরুত্ব দেন।',
-    avatarKind: 'male',
-    gradient: 'navy',
-  },
-];
+// Testimonials (10 Minute School style, bottom of the homepage). The
+// rows come only from the DB (/api/public/testimonials, edited from
+// /testimonials) — a skeleton shows while they load and the section is
+// hidden when there are none.
 // Long comments collapse after this many characters; the green "আরও দেখুন"
 // expands that card in place. Short comments show in full, no link.
 const TESTI_TRUNC = 140;
@@ -259,17 +212,21 @@ export default function PublicHomePage() {
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
   const [showAllNotices, setShowAllNotices] = useState(false);
-  // Testimonials start as the demo rows (SSR'd into the HTML) and are
-  // replaced by the admin-managed rows when the public API returns data.
-  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>(DEMO_TESTIMONIALS);
+  // Testimonials/directors/events/division cards come only from the DB:
+  // null while the first fetch is in flight (skeleton), [] when the DB
+  // has none (section hidden). No demo/fallback rows in code.
+  const [testimonials, setTestimonials] = useState<PublicTestimonial[] | null>(null);
   const [expandedTesti, setExpandedTesti] = useState<Record<number, boolean>>({});
-  // Directors — from /api/public/directors when it loads, otherwise the
-  // hardcoded fallback above. Tapping a card expands it (openDirector).
-  const [directors, setDirectors] = useState<PublicDirector[]>(DIRECTORS_FALLBACK);
+  // Directors — from /api/public/directors. Tapping a card expands it
+  // (openDirector).
+  const [directors, setDirectors] = useState<PublicDirector[] | null>(null);
   const [openDirector, setOpenDirector] = useState<number | null>(null);
-  // Events marquee — from /api/public/events when it loads, otherwise the
-  // hardcoded fallback above (the site's own images as placeholders).
-  const [events, setEvents] = useState<PublicEvent[]>(EVENTS_FALLBACK);
+  // Events marquee — from /api/public/events.
+  const [events, setEvents] = useState<PublicEvent[] | null>(null);
+  // Division cards (name/sub/img) — DivisionInfo rows from
+  // /api/public/division-content (infos), edited from
+  // /division-customize.
+  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[] | null>(null);
   // Tap-to-open event popup: the tapped photo's full details. While it is
   // open the marquee is paused (see the imperative pub-events-paused
   // toggle below — it must NOT live in the section's React className).
@@ -315,7 +272,13 @@ export default function PublicHomePage() {
   // Owner-panel division switches: only ON divisions show as cards /
   // menu entries. Fail-open (all shown) until/unless the fetch succeeds.
   const { switches: divisionSwitches } = useDivisionSwitches();
-  const visibleDivisions = DIVISIONS.filter((d) => divisionSwitches[d.key as keyof typeof divisionSwitches] !== false);
+  const infosByKey = new Map((divisionInfos || []).map((r) => [r.division, r]));
+  const visibleDivisions = DIVISION_ORDER.filter(
+    (k) => divisionSwitches[k] !== false && infosByKey.get(k)?.name,
+  ).map((k) => {
+    const r = infosByKey.get(k)!;
+    return { key: k, name: r.name, sub: r.sub, img: r.img, cls: DIVISION_CLS[k], icon: DIVISION_ICONS[k] };
+  });
   useEffect(() => {
     let cancelled = false;
     api.studentMe().then((r) => {
@@ -389,16 +352,17 @@ export default function PublicHomePage() {
       else setNotices([]);
     });
     api.publicTestimonials().then((r) => {
-      if (cancelled) return;
-      if (r.ok && r.data.length) setTestimonials(r.data);
+      if (!cancelled) setTestimonials(r.ok ? r.data : []);
     });
     api.publicDirectors().then((r) => {
-      if (cancelled) return;
-      if (r.ok && r.data.length) setDirectors(r.data);
+      if (!cancelled) setDirectors(r.ok ? r.data : []);
     });
     api.publicEvents().then((r) => {
-      if (cancelled) return;
-      if (r.ok && r.data.length) setEvents(r.data);
+      if (!cancelled) setEvents(r.ok ? r.data : []);
+    });
+    // No division param = infos only (the division cards' name/sub/img).
+    api.publicDivisionContent('').then((r) => {
+      if (!cancelled) setDivisionInfos(r.ok ? r.data.infos || [] : []);
     });
     return () => {
       cancelled = true;
@@ -431,7 +395,7 @@ export default function PublicHomePage() {
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [info, notices, testimonials, infoLoading, showAllNotices]);
+  }, [info, notices, testimonials, directors, events, divisionInfos, infoLoading, showAllNotices]);
 
 
   // Testimonials carousel: mouse drag (touch scrolls natively). On release
@@ -489,19 +453,20 @@ export default function PublicHomePage() {
   };
 
   // Director Panel carousel: swipe/drag left-right like the testimonials.
-  // The middle director (তাওহীদুল ইসলাম, মধ্যপরিচালক) starts centred, with
-  // the other two peeking from the sides. Cards snap to centre (CSS
-  // scroll-snap: mandatory + scroll-snap-align: center), so no JS snap is
-  // needed — the drag only moves the track and the browser centres a card.
+  // The middle director starts centred, with the others peeking from the
+  // sides. Cards snap to centre (CSS scroll-snap: mandatory +
+  // scroll-snap-align: center), so no JS snap is needed — the drag only
+  // moves the track and the browser centres a card. Runs once the DB
+  // list has rendered.
   useIsomorphicLayoutEffect(() => {
     const track = dirTrackRef.current;
-    if (!track || dirInitRef.current) return;
+    if (!track || dirInitRef.current || !directors || directors.length === 0) return;
     dirInitRef.current = true;
     const cards = track.querySelectorAll<HTMLElement>('.pub-dir-card');
-    const mid = cards[1];
+    const mid = cards[Math.floor(cards.length / 2)];
     if (!mid) return;
     track.scrollLeft = Math.round(mid.offsetLeft - (track.clientWidth - mid.offsetWidth) / 2);
-  }, []);
+  }, [directors]);
 
   const onDirPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse') return;
@@ -533,10 +498,15 @@ export default function PublicHomePage() {
     }
   };
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t(ADDRESS_BN);
-  const phone = info?.phone || PHONE_BN;
-  const email = info?.email || EMAIL;
+  const instituteName = info?.instituteName || '—';
+  const instituteNameEn = info?.instituteNameEn || '';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
+  const phoneTel = telHref(info?.phone);
+  const wa = waHref(info?.phone);
+  const mapLat = info?.mapLat || '';
+  const mapLng = info?.mapLng || '';
 
   return (
     <div className="pub">
@@ -548,11 +518,11 @@ export default function PublicHomePage() {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <span>
             <b>{instituteName}</b>
-            <small>Quest Academy Pabna</small>
+            <small>{instituteNameEn}</small>
           </span>
         </a>
         <div className="pub-top-actions">
-          <a className="pub-icon-btn" href={PHONE_TEL} aria-label={t('ফোন')}>
+          <a className="pub-icon-btn" href={phoneTel} aria-label={t('ফোন')}>
             {icPhone}
           </a>
           {user ? (
@@ -620,10 +590,13 @@ export default function PublicHomePage() {
                 </div>
               ) : hamGroup === 'classes' ? (
                 <div className="pub-ham-list">
-                  {CLASS_ORDER.map((c, i) => (
-                    <Link key={c} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
-                      <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i] }}>{toBn(i + 5)}</span>
-                      {classLabel(c, lang, t)}
+                  {(info?.classes?.length
+                    ? info.classes.map((c) => ({ name: c.className, label: c.labelBn }))
+                    : CLASS_ORDER.map((c) => ({ name: c as string, label: undefined as string | undefined }))
+                  ).map((c, i) => (
+                    <Link key={c.name} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                      <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i % CLASS_COLORS.length] }}>{toBn(i + 5)}</span>
+                      {classLabel(c.name, lang, t, c.label)}
                     </Link>
                   ))}
                   <hr />
@@ -670,30 +643,50 @@ export default function PublicHomePage() {
         <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
         <h1 className="pub-hero-slogan">
-          <span className="slogan-line">{t('সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান')}</span>
+          <span className="slogan-line">{info?.slogan ? t(info.slogan) : '—'}</span>
         </h1>
         <div className="pub-hero-goal-pill">{t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
         <p className="pub-hero-goal-text">
-          {t('অনুসন্ধানী পাঠদানের মাধ্যমে শিক্ষার্থীদের দুর্বলতা কাটিয়ে সুপ্ত প্রতিভার বিকাশ ঘটানো এবং কাঙ্ক্ষিত সাফল্য ও নৈতিক উৎকর্ষ সাধনের মাধ্যমে তাদের যোগ্য নাগরিক হিসেবে গড়ে তোলা।')}
+          {info?.goalText ? t(info.goalText) : '—'}
         </p>
-        <div className={`div-grid div-grid-count-${visibleDivisions.length}`} id="divisions">
-          {visibleDivisions.map((d) => (
-            <Link key={d.key} href={`/division/${d.key}`} className={`div-block ${d.cls}`}>
-              <img className="div-photo" src={d.img} alt={d.name} loading="lazy" />
-              <span className="div-ic" aria-hidden="true">{d.icon}</span>
-              <div className="div-name">{d.name}</div>
-              <div className="div-sub">{d.sub}</div>
-            </Link>
-          ))}
-        </div>
-        <a className="pub-hero-cta-call" href={PHONE_TEL}>
+        {divisionInfos === null ? (
+          <div className="div-grid" id="divisions" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+          </div>
+        ) : (
+          <div className={`div-grid div-grid-count-${visibleDivisions.length}`} id="divisions">
+            {visibleDivisions.map((d) => (
+              <Link key={d.key} href={`/division/${d.key}`} className={`div-block ${d.cls}`}>
+                {d.img ? <img className="div-photo" src={d.img} alt={d.name} loading="lazy" /> : null}
+                <span className="div-ic" aria-hidden="true">{d.icon}</span>
+                <div className="div-name">{d.name}</div>
+                <div className="div-sub">{d.sub}</div>
+              </Link>
+            ))}
+          </div>
+        )}
+        <a className="pub-hero-cta-call" href={phoneTel}>
           {t('ভর্তি হতে যোগাযোগ করুন')} - {phone}
         </a>
       </section>
 
       {/* Director Panel — above the notice board (approved radiant mockup,
           2026-12-04). Dark section, radiant gradient cards, red wave shape
-          below. All three directors in one row on desktop and mobile. */}
+          below. Directors in one row on desktop and mobile, from the DB
+          (/directors); skeleton while loading, hidden when none. */}
+      {directors === null ? (
+        <section className="pub-section" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+          <span className="skel skel-title" style={{ marginLeft: 'auto', marginRight: 'auto' }} />
+          <div className="skel-row">
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+          </div>
+        </section>
+      ) : directors.length > 0 ? (
       <section className="pub-directors reveal" id="directors">
         <div className="pub-dir-stars" aria-hidden="true" />
         <div className="pub-dir-arc" aria-hidden="true" />
@@ -767,6 +760,7 @@ export default function PublicHomePage() {
         </div>
         <div className="pub-dir-wave" aria-hidden="true" />
       </section>
+      ) : null}
 
       {/* Notice board — right after the four-division group (approved v4).
           Only a downloadable notice shows its "PDF ডাউনলোড" button; the
@@ -839,7 +833,18 @@ export default function PublicHomePage() {
           show different photos. Photos only, no captions — like 10MS.
           Tapping a photo opens a popup with its title, date and
           description (the admin's text from /events); while the popup is
-          open the marquee pauses. */}
+          open the marquee pauses. Skeleton while loading; hidden when
+          the DB has no active events. */}
+      {events === null ? (
+        <section className="pub-section" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+          <span className="skel skel-title" style={{ marginLeft: 'auto', marginRight: 'auto' }} />
+          <div className="skel-row">
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+          </div>
+        </section>
+      ) : events.length > 0 ? (
       <section className="pub-events reveal" id="events" ref={eventsSectionRef}>
         <h2 className="pub-events-title">{t('আমাদের ইভেন্টসমূহ')}</h2>
         <p className="pub-events-sub">{t('প্রতিষ্ঠানের বিভিন্ন অনুষ্ঠানের মুহূর্তগুলো')}</p>
@@ -862,6 +867,7 @@ export default function PublicHomePage() {
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* Event popup — tapping a marquee photo shows its full details:
           photo, title, date and the admin's description from /events.
@@ -884,7 +890,18 @@ export default function PublicHomePage() {
       {/* Testimonials — above the contact section at the very bottom
           of the homepage (10 Minute School style: black section, orange
           stars, gradient heading, full-bleed drag/swipe carousel,
-          dark-gradient cards). */}
+          dark-gradient cards). From the DB (/testimonials); skeleton
+          while loading, hidden when none. */}
+      {testimonials === null ? (
+        <section className="pub-section" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+          <span className="skel skel-title" style={{ marginLeft: 'auto', marginRight: 'auto' }} />
+          <div className="skel-row">
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+            <span className="skel skel-card" />
+          </div>
+        </section>
+      ) : testimonials.length > 0 ? (
       <section className="testi reveal" id="testimonials">
         <div className="testi-stars" aria-hidden="true">
           {icStar}{icStar}{icStar}{icStar}{icStar}
@@ -934,13 +951,14 @@ export default function PublicHomePage() {
           })}
         </div>
       </section>
+      ) : null}
 
       {/* ভর্তির জন্য যোগাযোগ — হোমপেজের একেবারে নিচে, শিক্ষার্থীদের
           মন্তব্যের নিচে (2026-12-07); ম্যাপ সবসময় স্যাটেলাইট মোডে (t=k)। */}
       <section className="pub-section reveal" id="contact">
         <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
         <div className="contact-grid">
-          <a className="contact-card" href={PHONE_TEL}>
+          <a className="contact-card" href={phoneTel}>
             <span className="contact-ic" aria-hidden="true">{icPhone}</span>
             <span>
               <small>{t('ফোন')}</small>
@@ -962,30 +980,35 @@ export default function PublicHomePage() {
             </span>
           </div>
         </div>
+        {mapLat && mapLng && (
         <div className="pub-map">
           <iframe
             title={t('আমাদের অবস্থান')}
-            src="https://www.google.com/maps?q=24.0569908,89.3527286&z=16&t=k&output=embed"
+            src={`https://www.google.com/maps?q=${mapLat},${mapLng}&z=16&t=k&output=embed`}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
           />
-          <a className="pub-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=24.0569908,89.3527286" target="_blank" rel="noreferrer">
+          <a className="pub-map-directions" href={`https://www.google.com/maps/dir/?api=1&destination=${mapLat},${mapLng}`} target="_blank" rel="noreferrer">
             {t('Google Maps-এ দিকনির্দেশনা')}
           </a>
         </div>
-        <p className="pub-director">
-          {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
-        </p>
+        )}
+        {directors && directors.length > 0 && (
+          <p className="pub-director">
+            {t('পরিচালক')}: {directors[0].name}
+          </p>
+        )}
       </section>
 
       <div className="reveal">
-        <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
+        <PublicFooter instituteName={instituteName} instituteNameEn={instituteNameEn} phone={phone} email={email} address={address} />
       </div>
 
-      {/* Floating WhatsApp button — opens WhatsApp chat with the academy (01776997688). */}
+      {/* Floating WhatsApp button — number from DB settings. */}
+      {wa && (
       <a
         className="pub-wa-fab"
-        href="https://wa.me/8801776997688"
+        href={wa}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="WhatsApp"
@@ -993,6 +1016,7 @@ export default function PublicHomePage() {
       >
         <img src="/whatsapp-icon.png" alt="WhatsApp" width="56" height="56" />
       </a>
+      )}
 
       {/* Floating message button — opens the direct-message form. */}
       <button

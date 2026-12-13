@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type BannerSettings, type PublicBanner } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { telHref } from '@/lib/utils';
 
 // Reusable admission banner (thin red strip) — the same banner the homepage
 // shows directly below its header. Rendered on the homepage and on every
@@ -10,23 +11,8 @@ import { useLang } from '@/lib/i18n';
 // this visit. When the admin has uploaded an active banner image from the
 // banners panel (/banners), that image is shown here instead.
 
-const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
-const PHONE_TEL = 'tel:01776997688';
-
-// Bengali digits → ASCII (used by telLink for tel: links).
-const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
-
-// Banner phone → tel: link (০১৭৭৬-৯৯৭৬৮৮ → tel:+8801776997688). A leading
-// '+' is kept as-is; a leading 01 becomes +880.
-const telLink = (phone: string) => {
-  const hasPlus = phone.trim().startsWith('+');
-  const d = phone.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');
-  if (!d) return '';
-  if (hasPlus) return 'tel:+' + d;
-  if (d.startsWith('880')) return 'tel:+' + d;
-  if (d.startsWith('0')) return 'tel:+880' + d.slice(1);
-  return 'tel:+880' + d;
-};
+// Banner text/phone come from DB (BannerSettings row, seeded by
+// migration, edited in /banner-settings) — no banner values in code.
 
 const icPhone = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -41,9 +27,9 @@ export default function PublicAdmissionBanner() {
   // Uploaded banner from the admin panel (null = none active → the built-in
   // HTML admission banner below is shown instead).
   const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(null);
-  // HTML admission banner text settings from the admin panel (null = not
-  // loaded yet, or the fetch failed → the hardcoded defaults below are used
-  // so the banner still shows exactly as before).
+  // HTML admission banner text settings from the admin panel (null =
+  // not loaded yet / fetch failed → the HTML banner stays hidden until
+  // the DB values land; no hardcoded banner text).
   const [bannerSettings, setBannerSettings] = useState<BannerSettings | null>(null);
 
   useEffect(() => {
@@ -61,21 +47,20 @@ export default function PublicAdmissionBanner() {
     };
   }, []);
 
-  // HTML admission banner text — from the admin's banner settings when
-  // loaded, otherwise the hardcoded defaults (the banner looks exactly as
-  // before). The text goes through t() so the English translations of the
-  // default strings still work; admin-entered text shows as-is.
+  // HTML admission banner text — from the admin's banner settings
+  // (DB). The text goes through t() so English translations of the
+  // seeded strings still work; admin-entered text shows as-is.
   const bs = bannerSettings;
-  const bLine1 = bs?.line1 ?? 'আদর্শ কোচিং বিভাগে';
-  const bBadge = bs?.badge ?? 'ভর্তি চলছে!';
-  const bLine3 = bs?.line3 ?? 'পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত';
-  const bGreenLabel = bs?.greenLabel ?? 'ভর্তি হতে';
-  const bGreenText = bs?.greenText ?? 'ভর্তি হতে যোগাযোগ করুন';
-  const bRedLabel = bs?.redLabel ?? 'কল করুন';
-  const bPhone = bs?.phone ? bs.phone : PHONE_BN;
-  const bPhoneTel = (bs?.phone ? telLink(bs.phone) : '') || PHONE_TEL;
-  const bShowPhoto = bs?.showPhoto ?? true;
-  const bIsActive = bs?.isActive ?? true;
+  const bLine1 = bs?.line1 ?? '';
+  const bBadge = bs?.badge ?? '';
+  const bLine3 = bs?.line3 ?? '';
+  const bGreenLabel = bs?.greenLabel ?? '';
+  const bGreenText = bs?.greenText ?? '';
+  const bRedLabel = bs?.redLabel ?? '';
+  const bPhone = bs?.phone ?? '';
+  const bPhoneTel = telHref(bPhone);
+  const bShowPhoto = bs?.showPhoto ?? false;
+  const bIsActive = bs?.isActive ?? false;
 
   return (
     <>

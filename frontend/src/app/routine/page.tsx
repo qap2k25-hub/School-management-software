@@ -3,7 +3,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 // Used to measure the routine sheet before paint so it never flashes unscaled.
@@ -31,13 +33,17 @@ interface DatedRow {
 
 export default function RoutinePage() {
   const { t } = useLang();
+  const info = usePublicInfo();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [saved, setSaved] = useState<RoutineCell[] | null>(null);
   const [draft, setDraft] = useState<Record<string, DraftCell>>({});
   const [savedTimes, setSavedTimes] = useState<PeriodTime[]>([]);
   const [times, setTimes] = useState<PeriodTime[]>([]);
-  const [rangeDays, setRangeDays] = useState(17);
-  const [rangeStart, setRangeStart] = useState('2026-12-15');
-  const [savedRange, setSavedRange] = useState({ rangeDays: 17, rangeStart: '2026-12-15' });
+  // Range comes from DB (RoutineMeta via bootstrap/routine API).
+  const [rangeDays, setRangeDays] = useState(0);
+  const [rangeStart, setRangeStart] = useState('');
+  const [savedRange, setSavedRange] = useState({ rangeDays: 0, rangeStart: '' });
   const [cls, setCls] = useState('Eight');
   const [view, setView] = useState<'weekly' | 'dated'>('dated');
   const [periodCounts, setPeriodCounts] = useState<Record<string, number>>({});
@@ -66,7 +72,7 @@ export default function RoutinePage() {
       m[key(c.className, c.dayIndex, c.period)] = { subject: c.subject || '', teacher: c.teacher || '' };
       counts[c.className] = Math.max(counts[c.className] || 0, Number(c.period));
     });
-    CLASS_ORDER.forEach((c) => {
+    classNames.forEach((c) => {
       if (!counts[c]) counts[c] = 3;
     });
     setSaved(d.savedCells);
@@ -78,7 +84,7 @@ export default function RoutinePage() {
     setSavedRange({ rangeDays: d.rangeDays, rangeStart: d.rangeStart });
     setPeriodCounts(counts);
     setSavedCounts({ ...counts });
-    const s2 = await api.get<Subject[]>('/api/subjects');
+    const s2 = await api.get<Subject[]>('/api/subjects?division=' + encodeURIComponent(divisionKey));
     if (s2.ok) setSubjects(s2.data);
     const t2 = await api.get<Teacher[]>('/api/teachers');
     if (t2.ok) setTeachers(t2.data);
@@ -211,7 +217,7 @@ export default function RoutinePage() {
     // would vanish on reload. Send one empty placeholder cell per new period
     // so the count survives (the row itself renders as an empty cell).
     const cellKeys = new Set(cells.map((c) => c.className + '|' + c.dayIndex + '|' + c.period));
-    CLASS_ORDER.forEach((c) => {
+    classNames.forEach((c) => {
       const sc = savedCounts[c] || 3;
       const nc = periodCounts[c] || 3;
       for (let p = sc + 1; p <= nc; p++) {
@@ -223,7 +229,7 @@ export default function RoutinePage() {
       }
     });
     const removedPeriods: { className: string; period: number }[] = [];
-    CLASS_ORDER.forEach((c) => {
+    classNames.forEach((c) => {
       const sc = savedCounts[c] || 3;
       const nc = periodCounts[c] || 3;
       for (let p = nc + 1; p <= sc; p++) removedPeriods.push({ className: c, period: p });
@@ -351,9 +357,9 @@ export default function RoutinePage() {
               setConfirmRemove(false);
             }}
           >
-            {CLASS_ORDER.map((c) => (
+            {classNames.map((c) => (
               <option key={c} value={c}>
-                {c} ({classBn(c)})
+                {c} ({labelBn(c)})
               </option>
             ))}
           </select>
@@ -411,10 +417,10 @@ export default function RoutinePage() {
             <img src="/qap-logo.webp" alt="" />
           </div>
           <div className="routine-head">
-            <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
-            <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+            <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
             <div>{t('আদর্শ কোচিং বিভাগ')}</div>
-            <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
+            <div>{info?.address || '—'}</div>
           </div>
           <div className="routine-classline">
             {t('শ্রেণীঃ')} {cls}

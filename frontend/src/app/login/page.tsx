@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // No Shell on this page (see AppFrame). If already logged in, go straight to
 // the dashboard. Otherwise the backend tells us whether this is the very
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const router = useRouter();
   const { user, refresh } = useAuth();
   const { t } = useLang();
+  const info = usePublicInfo();
   // The form renders immediately (login mode by default) — it does NOT
   // wait for the status call. The status call runs in the background and
   // only corrects the mode (to the one-time setup form, or a redirect if
@@ -100,7 +102,7 @@ export default function LoginPage() {
         <div className="login-brand">
           <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
-            <b>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</b>
+            <b>{info?.instituteName ? t(info.instituteName) : '—'}</b>
             <small>{t('আদর্শ কোচিং বিভাগ')}</small>
           </div>
         </div>

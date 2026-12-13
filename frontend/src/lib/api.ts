@@ -398,8 +398,9 @@ export const api = {
     call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
 
   // ---- Monthly fee discounts (admin, Super Admin only) ----
-  listFeeDiscounts: () => call<MonthlyDiscount[]>('/api/fee-discounts'),
-  saveFeeDiscount: (body: { month: string; className: string; feeType: string; percent: number }) =>
+  listFeeDiscounts: (division?: string) =>
+    call<MonthlyDiscount[]>(`/api/fee-discounts${division ? `?division=${encodeURIComponent(division)}` : ''}`),
+  saveFeeDiscount: (body: { division?: string; month: string; className: string; feeType: string; percent: number }) =>
     call<MonthlyDiscount>('/api/fee-discounts', { method: 'POST', body: JSON.stringify(body) }),
   deleteFeeDiscount: (id: number) =>
     call<{ deleted: boolean }>(`/api/fee-discounts/${id}`, { method: 'DELETE' }),
@@ -460,12 +461,53 @@ export const api = {
 
 // ---------- Types (shapes from backend/API.md) ----------
 
+// Institution settings from the Setting table (admin Settings page).
+// New fields are optional so a preview against an older backend still
+// type-checks; missing values render as blank/'—', never hardcoded.
+export interface SocialLinks {
+  facebook: string;
+  instagram: string;
+  youtube: string;
+  tiktok: string;
+  twitter: string;
+}
+export interface ProrationConfig {
+  reducedFromDay: number;
+  officeFromDay: number;
+  percent: number;
+}
+// New-class section template (Setting JSON, admin Settings page): the
+// default sections a newly added class gets. {instituteName} /
+// {address} / {phone} in a text are filled from the site settings when
+// the rows are inserted for a new class.
+export interface ClassTemplate {
+  features: string[];
+  featuresSsc: string[];
+  accordion: { title: string; description: string }[];
+  exclusive: { title: string; description: string }[];
+  faq: { question: string; answer: string }[];
+  syllabusTopics: string;
+  paymentInfo: string;
+}
+
 export interface Settings {
   instituteName: string;
+  classTemplate?: ClassTemplate;
+  instituteNameEn?: string;
   address: string;
+  addressEn?: string;
   phone: string;
   email: string;
   session: string;
+  slogan?: string;
+  goalText?: string;
+  admissionFormFee?: number;
+  bkashNumber?: string;
+  nagadNumber?: string;
+  social?: SocialLinks;
+  mapLat?: string;
+  mapLng?: string;
+  proration?: ProrationConfig;
   admissionFee?: number;
   smsSenderId?: string;
   smsTokenSaved?: boolean;
@@ -492,9 +534,15 @@ export interface Student {
   monthlyFee: number;
   admissionDate: string;
   status: string;
-  division: string;
+  division: string; // গ্রুপ: 'Science' | 'Arts' | 'Commerce' | ''
   program: string;
   course: string;
+  // Student-list fields (2026-12-13): শিফট/সেকশন/সেশন; '' = not set.
+  // Optional so older API responses (preview → production backend
+  // before the migration deploys) still type-check at runtime.
+  shift?: string;
+  section?: string;
+  sessionYear?: string;
   uniqueId: string;
   institution: string;
   dob: string;
@@ -552,6 +600,7 @@ export interface Teacher {
   address: string;
   photo: string;
   qualifications: string;
+  divisions: string[];
 }
 
 // ---- Attendance (2026-12-09, Phase 1 PR #37) ----
@@ -763,6 +812,7 @@ export interface ExamMarkInput {
 export interface Subject {
   id: number;
   row: number;
+  division?: string;
   name: string;
   code: string;
   className: string;
@@ -811,8 +861,20 @@ export interface AuthUser {
 
 export interface PublicClassInfo {
   className: string;
+  labelBn?: string;
+  sortOrder?: number;
   monthlyFee: number;
   admissionFee?: number;
+}
+
+// One DB class-list row (2026-12-13): division-wise, admin-editable.
+export interface ClassInfo {
+  id?: number;
+  division: string;
+  name: string;
+  labelBn: string;
+  sortOrder: number;
+  active?: boolean;
 }
 
 export interface PublicTeacherInfo {
@@ -836,10 +898,21 @@ export interface PublicDivisionSwitches {
 
 export interface PublicInfo {
   instituteName: string;
+  instituteNameEn?: string;
   address: string;
+  addressEn?: string;
   phone: string;
   email: string;
   session: string;
+  slogan?: string;
+  goalText?: string;
+  admissionFormFee?: number;
+  bkashNumber?: string;
+  nagadNumber?: string;
+  social?: SocialLinks;
+  mapLat?: string;
+  mapLng?: string;
+  proration?: ProrationConfig;
   classes: PublicClassInfo[];
   teachers: PublicTeacherInfo[];
   rangeDays: number;
@@ -926,8 +999,8 @@ export interface DirectorInput {
 // opposite directions, like Ten Minute School's gallery wall). The public
 // version is what the homepage renders; the marquee shows the photos only
 // (title/date are the admin's labels for managing the list). The image is
-// a base64 data URL (uploaded, ≤1MB). With no active events the homepage
-// shows its placeholder images instead.
+// a base64 data URL (uploaded, ≤1MB) or a site image path. With no active
+// events the homepage hides the section (the DB is the only source).
 export interface PublicEvent {
   id: number;
   title: string;
@@ -999,6 +1072,9 @@ export interface PublicDivisionInfo {
   dates: string;
   schedule: string;
   img: string;
+  // Division-page banner photo; '' = use img. Optional so a preview
+  // against an older backend still type-checks.
+  bannerImg?: string;
 }
 
 export interface PublicDivisionDoc {
@@ -1030,6 +1106,10 @@ export interface PublicDivisionFeature {
 
 export interface PublicDivisionContent {
   info: PublicDivisionInfo | null;
+  // Every division's info row (name/sub/img) — the homepage cards and
+  // the "অন্যান্য বিভাগ" cards render from these. Optional so a preview
+  // against an older backend still type-checks.
+  infos?: PublicDivisionInfo[];
   docs: PublicDivisionDoc[];
   courses: PublicDivisionCourse[];
   features: PublicDivisionFeature[];
@@ -1046,6 +1126,7 @@ export interface DivisionInfoAdmin {
   dates: string;
   schedule: string;
   img: string;
+  bannerImg?: string;
 }
 
 export interface DivisionInfoInput {
@@ -1057,6 +1138,7 @@ export interface DivisionInfoInput {
   dates: string;
   schedule: string;
   img: string;
+  bannerImg: string;
 }
 
 export interface DivisionDocAdmin {
@@ -1481,7 +1563,9 @@ export interface Bootstrap {
   mode: string;
   settings: Settings;
   classes: string[];
+  classesByDivision?: Record<string, ClassInfo[]>;
   feeSetup: Record<string, number>;
+  feeSetupByDivision?: Record<string, Record<string, number>>;
   feeCategories: Category[];
   expenseCategories: Category[];
   subjects: Subject[];
@@ -1679,6 +1763,7 @@ export interface ChatMessagesData {
 // Admin moderation list: one row per class that has students.
 export interface ChatClassSummary {
   classKey: string;
+  labelBn?: string;
   messageCount: number;
   latestText: string;
   latestSenderName: string;
@@ -1771,6 +1856,7 @@ export interface SalaryRecord {
 
 export interface FeeSetupRow {
   row: number;
+  division?: string;
   className: string;
   monthlyFee: number;
   admissionFee: number;
@@ -1785,6 +1871,7 @@ export interface FeeSetupRow {
 // ('ALL' = every class) + one fee type + a percent. That month only.
 export interface MonthlyDiscount {
   id: number;
+  division?: string;
   month: string;
   className: string;
   feeType: 'tuition' | 'exam' | 'sheet' | 'all';

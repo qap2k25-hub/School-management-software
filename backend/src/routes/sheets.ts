@@ -13,7 +13,8 @@ import { Router } from 'express';
 import type { Request, Response, RequestHandler } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, CLASS_ORDER } from '../lib/helpers';
+import { s, num, todayDhaka } from '../lib/helpers';
+import { isKnownClassName, getClassesByDivision, sortClassNames } from '../lib/classes';
 import { requireRole, getSessionUser, type SessionUser } from '../lib/auth';
 import { getStudentSession, requireStudentAuth, sessionStudent, type StudentSessionInfo } from './student';
 
@@ -56,9 +57,15 @@ const sheetMetaOut = (sh: SheetMeta) => ({
 // ---- Admin: list all sheets (metadata only, no bytes) ----
 sheetsRouter.get('/api/sheets', guard, asyncHandler(async (_req, res) => {
   const list = await prisma.studySheet.findMany();
-  // Class order (Five–Ten), then the admin's display order, then oldest first.
+  // DB class order (2026-12-13), then the admin's display order, then
+  // oldest first. Unknown/legacy classes sort last.
+  const byDivision = await getClassesByDivision(prisma);
+  const ordered = sortClassNames(
+    Array.from(new Set(list.map((x) => s(x.className)))),
+    Object.values(byDivision).flat(),
+  );
   const classRank = (c: string) => {
-    const i = CLASS_ORDER.indexOf(c);
+    const i = ordered.indexOf(c);
     return i === -1 ? 99 : i;
   };
   list.sort(
@@ -78,7 +85,7 @@ sheetsRouter.post('/api/sheets', guard, asyncHandler(async (req, res) => {
   const subject = s(d.subject);
   const title = s(d.title);
   const fileName = s(d.fileName) || 'sheet.pdf';
-  if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
+  if (!(await isKnownClassName(prisma, className))) {
     throw new Error('শ্রেণি নির্বাচন করুন।');
   }
   if (!subject) throw new Error('বিষয় দিন।');
@@ -181,7 +188,7 @@ sheetsRouter.post('/api/sheets/finish', guard, asyncHandler(async (req, res) => 
   const title = s(d.title);
   const fileName = s(d.fileName) || 'sheet.pdf';
   if (!UPLOAD_ID_RE.test(uploadId)) throw new Error('আপলোড আইডি সঠিক নয়।');
-  if (!CLASS_ORDER.includes(className as (typeof CLASS_ORDER)[number])) {
+  if (!(await isKnownClassName(prisma, className))) {
     throw new Error('শ্রেণি নির্বাচন করুন।');
   }
   if (!subject) throw new Error('বিষয় দিন।');

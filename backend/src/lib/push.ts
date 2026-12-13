@@ -6,9 +6,10 @@
 // leaves the server; only the public key is served (GET /api/public/vapid-key).
 import webpush from 'web-push';
 import { prisma } from './prisma';
+import { SETTING_KEYS } from './siteSettings';
 
 const VAPID_SETTING_KEY = 'vapid';
-const VAPID_SUBJECT = 'mailto:qap2k25@gmail.com';
+// VAPID subject = institution email from Settings (DB).
 
 export type VapidKeys = { publicKey: string; privateKey: string };
 
@@ -51,7 +52,11 @@ export async function sendChatPush(
 ): Promise<void> {
   if (!targets.length) return;
   const keys = await getVapidKeys();
-  webpush.setVapidDetails(VAPID_SUBJECT, keys.publicKey, keys.privateKey);
+  const emailRow = await prisma.setting.findUnique({ where: { key: SETTING_KEYS.email } });
+  const subject = emailRow && emailRow.value.trim()
+    ? 'mailto:' + emailRow.value.trim()
+    : 'https://questacademypabna.vercel.app';
+  webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
   const results = await Promise.allSettled(
     targets.map((t) =>
       webpush.sendNotification(

@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type FeeSetupRow, type Settings } from '@/lib/api';
+import { api, type ClassInfo, type ClassTemplate, type FeeSetupRow, type Settings } from '@/lib/api';
+import { ADMIN_DIVISIONS } from '@/lib/divisions';
+import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -12,7 +14,17 @@ export default function SettingsPage() {
   const { t, lang, setLang } = useLang();
   const [s, setS] = useState<Settings | null>(null);
   const [fees, setFees] = useState<FeeSetupRow[]>([]);
-  const [classes, setClasses] = useState<string[]>([]);
+  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  // Class list + fee setup are per division (2026-12-13). Settings is
+  // a shared admin page, so it carries its own division selector;
+  // ?division= (when present) is the starting selection.
+  const paramDivision = useSelectedDivisionKey();
+  const [divisionKey, setDivisionKey] = useState('coaching');
+  const [divisionTouched, setDivisionTouched] = useState(false);
+  useEffect(() => {
+    if (!divisionTouched) setDivisionKey(paramDivision);
+  }, [paramDivision, divisionTouched]);
+  const [newClassLabel, setNewClassLabel] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [newClass, setNewClass] = useState('');
@@ -21,17 +33,24 @@ export default function SettingsPage() {
     const r = await api.get<Settings>('/api/settings');
     if (r.ok) setS(r.data);
     else setErr(r.error);
-    const f = await api.get<FeeSetupRow[]>('/api/fee-setup');
+    const f = await api.get<FeeSetupRow[]>('/api/fee-setup?division=' + encodeURIComponent(divisionKey));
     if (f.ok) setFees(f.data);
-    const c = await api.get<string[]>('/api/classes');
-    if (c.ok) setClasses(c.data);
+    const c = await api.get<ClassInfo[] | string[]>('/api/classes?division=' + encodeURIComponent(divisionKey));
+    if (c.ok) {
+      // Legacy backend answers plain names — normalise to rows.
+      setClasses((c.data as unknown[]).map((x, i) =>
+        typeof x === 'string'
+          ? { division: divisionKey, name: x, labelBn: x, sortOrder: i + 1 }
+          : (x as ClassInfo),
+      ));
+    }
   };
   useEffect(() => {
     // Settings are Super Admin only (the backend also returns 403 for
     // Admins) — do not even load the form data for anyone else.
     if (!authLoading && user?.role === 'SUPER_ADMIN') load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user]);
+  }, [authLoading, user, divisionKey]);
 
   const save = async () => {
     if (!s) return;
@@ -46,6 +65,7 @@ export default function SettingsPage() {
 
   const saveFee = async (row: FeeSetupRow) => {
     const r = await api.post<{ className: string; monthlyFee: number }>('/api/fee-setup', {
+      division: divisionKey,
       className: row.className,
       monthlyFee: Number(row.monthlyFee),
       admissionFee: Number(row.admissionFee || 0),
@@ -61,25 +81,105 @@ export default function SettingsPage() {
     load();
   };
 
+  const setSocial = (field: 'facebook' | 'instagram' | 'youtube' | 'tiktok' | 'twitter', value: string) => {
+    if (!s) return;
+    setS({
+      ...s,
+      social: {
+        facebook: '', instagram: '', youtube: '', tiktok: '', twitter: '',
+        ...(s.social || {}),
+        [field]: value,
+      },
+    });
+  };
+  const setProration = (field: 'reducedFromDay' | 'officeFromDay' | 'percent', value: number) => {
+    if (!s) return;
+    setS({
+      ...s,
+      proration: {
+        reducedFromDay: 0, officeFromDay: 0, percent: 0,
+        ...(s.proration || {}),
+        [field]: value,
+      },
+    });
+  };
+
+  // New-class section template (Setting JSON): edited as plain lines —
+  // one item per line; pair sections use "শিরোনাম | বিবরণ" per line.
+  // The raw text lives here so typing a trailing newline is not eaten
+  // by the parse; every change also updates s.classTemplate, which the
+  // normal save() posts.
+  const [tplText, setTplText] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!s || tplText) return;
+    const tpl = s.classTemplate;
+    const pairs = (list?: { title: string; description: string }[]) =>
+      (list || []).map((x) => `${x.title} | ${x.description}`).join('\n');
+    setTplText({
+      features: (tpl?.features || []).join('\n'),
+      featuresSsc: (tpl?.featuresSsc || []).join('\n'),
+      accordion: pairs(tpl?.accordion),
+      exclusive: pairs(tpl?.exclusive),
+      faq: (tpl?.faq || []).map((x) => `${x.question} | ${x.answer}`).join('\n'),
+      syllabusTopics: tpl?.syllabusTopics || '',
+      paymentInfo: tpl?.paymentInfo || '',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
+  const setTplField = (field: string, value: string) => {
+    if (!s) return;
+    const nextText = { ...(tplText || {}), [field]: value };
+    setTplText(nextText);
+    const lines = (v: string) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+    const pairLines = (v: string) =>
+      lines(v).map((line) => {
+        const i = line.indexOf('|');
+        return i < 0
+          ? { title: line, description: '' }
+          : { title: line.slice(0, i).trim(), description: line.slice(i + 1).trim() };
+      });
+    const classTemplate: ClassTemplate = {
+      features: lines(nextText.features || ''),
+      featuresSsc: lines(nextText.featuresSsc || ''),
+      accordion: pairLines(nextText.accordion || ''),
+      exclusive: pairLines(nextText.exclusive || ''),
+      faq: pairLines(nextText.faq || '').map((x) => ({ question: x.title, answer: x.description })),
+      syllabusTopics: (nextText.syllabusTopics || '').trim(),
+      paymentInfo: (nextText.paymentInfo || '').trim(),
+    };
+    setS({ ...s, classTemplate });
+  };
+
   const addClass = async () => {
     if (!newClass.trim()) return;
-    const r = await api.post<{ className: string }>('/api/classes', { name: newClass.trim() });
+    const r = await api.post<{ className: string }>('/api/classes', {
+      name: newClass.trim(),
+      labelBn: newClassLabel.trim(),
+      division: divisionKey,
+    });
     if (!r.ok) {
       setErr(r.error);
       return;
     }
     setNewClass('');
+    setNewClassLabel('');
+    clearClassCache();
     load();
+    reload();
   };
 
   const delClass = async (n: string) => {
     if (!confirm(n + ' ' + t('শ্রেণি মুছবেন?'))) return;
-    const r = await api.del<{ deleted: boolean }>('/api/classes/' + encodeURIComponent(n));
+    const r = await api.del<{ deleted: boolean }>(
+      '/api/classes/' + encodeURIComponent(n) + '?division=' + encodeURIComponent(divisionKey),
+    );
     if (!r.ok) {
       setErr(r.error);
       return;
     }
+    clearClassCache();
     load();
+    reload();
   };
 
   if (authLoading) return <p>{t('লোড হচ্ছে…')}</p>;
@@ -121,38 +221,157 @@ export default function SettingsPage() {
         </div>
       </div>
       <div className="panel">
-        <h2>{t('প্রতিষ্ঠান')}</h2>
+        <h2>{t('সাধারণ তথ্য')}</h2>
+        <p className="muted">{t('এই তথ্যগুলো ওয়েবসাইট, রশিদ ও ভর্তি ফরমে দেখায় — এখান থেকে বদলালে সব জায়গায় বদলে যাবে।')}</p>
         <div className="row">
           <div>
             <label>{t('প্রতিষ্ঠানের নাম')}</label>
             <input value={s.instituteName} onChange={(e) => setS({ ...s, instituteName: e.target.value })} />
           </div>
           <div>
-            <label>{t('ঠিকানা')}</label>
-            <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
+            <label>{t('প্রতিষ্ঠানের ইংরেজি নাম')}</label>
+            <input value={s.instituteNameEn || ''} onChange={(e) => setS({ ...s, instituteNameEn: e.target.value })} />
           </div>
         </div>
         <div className="row">
           <div>
-            <label>{t('ফোন')}</label>
-            <input value={s.phone} readOnly />
+            <label>{t('ঠিকানা')}</label>
+            <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
           </div>
           <div>
-            <label>{t('ইমেইল')}</label>
-            <input value={s.email} readOnly />
+            <label>{t('ইংরেজি ঠিকানা (রশিদে)')}</label>
+            <input value={s.addressEn || ''} onChange={(e) => setS({ ...s, addressEn: e.target.value })} />
           </div>
           <div>
             <label>{t('শিক্ষাবর্ষ')}</label>
             <input value={s.session} onChange={(e) => setS({ ...s, session: e.target.value })} />
           </div>
+        </div>
+        <div className="row">
           <div>
-            <label>{t('ভর্তি ফি')}</label>
-            <input type="number" value={s.admissionFee || 0} onChange={(e) => setS({ ...s, admissionFee: Number(e.target.value) })} />
+            <label>{t('স্লোগান')}</label>
+            <input value={s.slogan || ''} onChange={(e) => setS({ ...s, slogan: e.target.value })} />
+          </div>
+        </div>
+        <label>{t('লক্ষ্য উদ্দেশ্য (প্রথম পাতায়)')}</label>
+        <textarea rows={3} value={s.goalText || ''} onChange={(e) => setS({ ...s, goalText: e.target.value })} />
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('যোগাযোগ')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('ফোন')}</label>
+            <input value={s.phone} onChange={(e) => setS({ ...s, phone: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ইমেইল')}</label>
+            <input value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })} />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>{t('বিকাশ সেন্ড মানি নম্বর')}</label>
+            <input value={s.bkashNumber || ''} onChange={(e) => setS({ ...s, bkashNumber: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('নগদ সেন্ড মানি নম্বর')}</label>
+            <input value={s.nagadNumber || ''} onChange={(e) => setS({ ...s, nagadNumber: e.target.value })} />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>{t('ম্যাপ অক্ষাংশ (latitude)')}</label>
+            <input value={s.mapLat || ''} onChange={(e) => setS({ ...s, mapLat: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ম্যাপ দ্রাঘিমাংশ (longitude)')}</label>
+            <input value={s.mapLng || ''} onChange={(e) => setS({ ...s, mapLng: e.target.value })} />
           </div>
         </div>
         <button className="btn" onClick={save}>
           {t('সংরক্ষণ')}
         </button>
+      </div>
+      <div className="panel">
+        <h2>{t('সোশ্যাল লিংক')}</h2>
+        <p className="muted">{t('খালি রাখলে ওই আইকনটি ফুটারে দেখাবে না।')}</p>
+        <div className="row">
+          <div>
+            <label>Facebook</label>
+            <input value={s.social?.facebook || ''} onChange={(e) => setSocial('facebook', e.target.value)} placeholder="https://www.facebook.com/…" />
+          </div>
+          <div>
+            <label>Instagram</label>
+            <input value={s.social?.instagram || ''} onChange={(e) => setSocial('instagram', e.target.value)} placeholder="https://www.instagram.com/…" />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>YouTube</label>
+            <input value={s.social?.youtube || ''} onChange={(e) => setSocial('youtube', e.target.value)} placeholder="https://www.youtube.com/…" />
+          </div>
+          <div>
+            <label>TikTok</label>
+            <input value={s.social?.tiktok || ''} onChange={(e) => setSocial('tiktok', e.target.value)} placeholder="https://www.tiktok.com/…" />
+          </div>
+          <div>
+            <label>Twitter / X</label>
+            <input value={s.social?.twitter || ''} onChange={(e) => setSocial('twitter', e.target.value)} placeholder="https://x.com/…" />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('ভর্তি ফি সেটিংস')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('ভর্তি ফরম ফি (অনলাইন আবেদনে, ০ = ফ্রি)')}</label>
+            <input type="number" min="0" value={s.admissionFormFee ?? 0} onChange={(e) => setS({ ...s, admissionFormFee: Number(e.target.value) })} />
+          </div>
+          <div>
+            <label>{t('ভর্তি ফি (পুরনো সেটিং — অনলাইন ফরমে ব্যবহৃত হয় না)')}</label>
+            <input type="number" value={s.admissionFee || 0} onChange={(e) => setS({ ...s, admissionFee: Number(e.target.value) })} />
+          </div>
+        </div>
+        <p className="muted">{t('ভর্তির মাসের বেতন কমানোর নিয়ম: যে তারিখ থেকে কম বেতন, যে তারিখ থেকে অফিস নির্ধারণ করবে, আর কম বেতন কত শতাংশ।')}</p>
+        <div className="row">
+          <div>
+            <label>{t('কম বেতন শুরুর তারিখ')}</label>
+            <input type="number" min="0" max="31" value={s.proration?.reducedFromDay ?? 0} onChange={(e) => setProration('reducedFromDay', Number(e.target.value))} />
+          </div>
+          <div>
+            <label>{t('অফিস নির্ধারণ শুরুর তারিখ')}</label>
+            <input type="number" min="0" max="31" value={s.proration?.officeFromDay ?? 0} onChange={(e) => setProration('officeFromDay', Number(e.target.value))} />
+          </div>
+          <div>
+            <label>{t('কম বেতনের শতাংশ (%)')}</label>
+            <input type="number" min="0" max="100" value={s.proration?.percent ?? 0} onChange={(e) => setProration('percent', Number(e.target.value))} />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('বিভাগ')}</h2>
+        <p className="muted">{t('শ্রেণি তালিকা ও ফি সেটআপ বিভাগ অনুযায়ী আলাদা — যে বিভাগেরটা বদলাবেন, সেটি বেছে নিন।')}</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {ADMIN_DIVISIONS.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              className={divisionKey === d.key ? 'btn small' : 'btn small secondary'}
+              onClick={() => { setDivisionTouched(true); setDivisionKey(d.key); }}
+            >
+              {t(d.label)}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="panel">
         <h2>{t('ফি সেটআপ (মাসিক টিউশন ফি)')}</h2>
@@ -172,8 +391,8 @@ export default function SettingsPage() {
           </thead>
           <tbody>
             {fees.map((f) => (
-              <tr key={f.className}>
-                <td>{f.className}</td>
+              <tr key={(f.division || divisionKey) + '|' + f.className}>
+                <td>{f.className}{classes.find((c) => c.name === f.className)?.labelBn ? ` (${classes.find((c) => c.name === f.className)?.labelBn})` : ''}</td>
                 <td>
                   <input
                     type="number"
@@ -222,17 +441,21 @@ export default function SettingsPage() {
       </div>
       <div className="panel">
         <h2>{t('শ্রেণি তালিকা')}</h2>
+        {classes.length === 0 && <p className="muted">{t('এই বিভাগে এখনো কোনো শ্রেণি নেই — নিচে যোগ করুন।')}</p>}
         {classes.map((c) => (
-          <span key={c} className="tag" style={{ margin: 3 }}>
-            {c}{' '}
-            <button onClick={() => delClass(c)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
+          <span key={c.name} className="tag" style={{ margin: 3 }}>
+            {c.name}{c.labelBn && c.labelBn !== c.name ? ` (${c.labelBn})` : ''}{' '}
+            <button onClick={() => delClass(c.name)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
               ✕
             </button>
           </span>
         ))}
         <div className="row" style={{ marginTop: 10 }}>
           <div>
-            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম')} />
+            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম (ইংরেজিতে, যেমন: Eleven)')} />
+          </div>
+          <div>
+            <input value={newClassLabel} onChange={(e) => setNewClassLabel(e.target.value)} placeholder={t('বাংলা নাম (যেমন: একাদশ)')} />
           </div>
           <div style={{ flex: '0 0 auto' }}>
             <button className="btn" onClick={addClass}>
@@ -269,7 +492,7 @@ export default function SettingsPage() {
         <div className="row">
           <div>
             <label>{t('Sender ID')}</label>
-            <input value={s.smsSenderId || 'QAP'} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
+            <input value={s.smsSenderId || ''} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
           </div>
           <div>
             <label>{t('টোকেন সংরক্ষিত?')}</label>
@@ -306,6 +529,29 @@ export default function SettingsPage() {
             </label>
           </div>
         </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('নতুন শ্রেণির ডিফল্ট লেখা')}</h2>
+        <p className="muted">
+          {t('নতুন শ্রেণি যোগ করলে তার পেজে এই লেখাগুলোই প্রথমে বসে — পরে শ্রেণি কাস্টমাইজ পেজ থেকে বদলানো যায়। প্রতিটা আইটেম এক লাইনে লিখুন; জোড়া অংশে "শিরোনাম | বিবরণ" আকারে লিখুন। লেখার ভিতরে {instituteName}, {address}, {phone} লিখলে নতুন শ্রেণি তৈরির সময় প্রতিষ্ঠানের নাম, ঠিকানা ও মোবাইল নম্বর বসে যাবে।')}
+        </p>
+        <label>{t('বৈশিষ্ট্য (প্রতি লাইনে একটি)')}</label>
+        <textarea rows={5} value={tplText?.features || ''} onChange={(e) => setTplField('features', e.target.value)} />
+        <label>{t('বৈশিষ্ট্য — এসএসসি শ্রেণির জন্য (প্রতি লাইনে একটি)')}</label>
+        <textarea rows={5} value={tplText?.featuresSsc || ''} onChange={(e) => setTplField('featuresSsc', e.target.value)} />
+        <label>{t('কী কী থাকছে (প্রতি লাইনে: শিরোনাম | বিবরণ)')}</label>
+        <textarea rows={5} value={tplText?.accordion || ''} onChange={(e) => setTplField('accordion', e.target.value)} />
+        <label>{t('কোর্স এক্সক্লুসিভ ফিচার (প্রতি লাইনে: শিরোনাম | বিবরণ)')}</label>
+        <textarea rows={3} value={tplText?.exclusive || ''} onChange={(e) => setTplField('exclusive', e.target.value)} />
+        <label>{t('সচরাচর জিজ্ঞাসা (প্রতি লাইনে: প্রশ্ন | উত্তর)')}</label>
+        <textarea rows={4} value={tplText?.faq || ''} onChange={(e) => setTplField('faq', e.target.value)} />
+        <label>{t('সিলেবাসের বিষয়ের ডিফল্ট টপিক')}</label>
+        <textarea rows={2} value={tplText?.syllabusTopics || ''} onChange={(e) => setTplField('syllabusTopics', e.target.value)} />
+        <label>{t('পেমেন্টের তথ্য (নতুন শ্রেণিতে খালি রাখলে এটাই বসবে)')}</label>
+        <textarea rows={2} value={tplText?.paymentInfo || ''} onChange={(e) => setTplField('paymentInfo', e.target.value)} />
         <button className="btn" onClick={save}>
           {t('সংরক্ষণ')}
         </button>

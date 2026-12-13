@@ -11,12 +11,13 @@ import type { Teacher } from '@prisma/client';
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, pad2, todayDhaka, currentMonthStr, CLASS_ORDER } from '../lib/helpers';
+import { s, num, pad2, todayDhaka, currentMonthStr } from '../lib/helpers';
+import { isKnownClassName, getClassesByDivision, sortClassNames } from '../lib/classes';
 import { hashPassword, requireRole } from '../lib/auth';
 import type { SessionUser } from '../lib/auth';
 import { normalizeMobile } from './student';
 import {
-  isValidClassName, isValidDateString, isValidMonthString, isValidTimeString,
+  isValidDateString, isValidMonthString, isValidTimeString,
   isFutureDate, currentTimeDhaka, isLateTime, attendanceRecordOut,
   summarizeAttendance, markAttendance, parseMarks,
 } from '../lib/attendance';
@@ -25,8 +26,9 @@ export const attendanceRouter = Router();
 
 const adminGuard = requireRole('SUPER_ADMIN', 'ADMIN');
 const RFID_KEY_SETTING = 'rfidKey';
-const DEFAULT_START_TIME = '07:00';
-const DEFAULT_LATE_AFTER_MINUTES = 15;
+// Attendance start/late values live in the AttendanceSetting row
+// (id=1, seeded by migration, edited in /attendance/settings) —
+// no values in code; a missing row reads as 0 / ''.
 
 function sessionUser(req: Request): SessionUser | undefined {
   return (req as unknown as { user?: SessionUser }).user;
@@ -45,18 +47,22 @@ function teacherLoginOut(t: Teacher & { classes: { className: string }[] }) {
   };
 }
 
-// Class names from the body, validated against the known class list
-// (Student.className keys 'Five'..'Ten'), de-duplicated, in class order.
-function parseClasses(raw: unknown): string[] {
+// Class names from the body, validated against the DB class list
+// (any active class in any division, 2026-12-13), de-duplicated, in
+// DB class order.
+async function parseClasses(raw: unknown): Promise<string[]> {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw new Error('শ্রেণির তালিকা সঠিক নয়।');
+  const byDivision = await getClassesByDivision(prisma);
+  const rows = Object.values(byDivision).flat();
+  const known = new Set(rows.map((r) => r.name));
   const picked: string[] = [];
   for (const c of raw as unknown[]) {
     const name = s(c);
-    if (!isValidClassName(name)) throw new Error('সঠিক শ্রেণি দিন (' + CLASS_ORDER.join(', ') + ')।');
+    if (!known.has(name)) throw new Error('সঠিক শ্রেণি দিন (' + Array.from(known).join(', ') + ')।');
     if (!picked.includes(name)) picked.push(name);
   }
-  return CLASS_ORDER.filter((c) => picked.includes(c));
+  return sortClassNames(picked, rows);
 }
 
 // A mobile already used by ANOTHER login-enabled teacher blocks the
@@ -114,7 +120,7 @@ attendanceRouter.post('/api/attendance/teachers', adminGuard, asyncHandler(async
   const d = req.body || {};
   const password = s(d.password);
   if (password.length < 6) throw new Error('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
-  const classes = parseClasses(d.classes);
+  const classes = await parseClasses(d.classes);
   const teacherId = num(d.teacherId);
   let teacher: Teacher;
   if (teacherId) {
@@ -178,7 +184,7 @@ attendanceRouter.put('/api/attendance/teachers/:row', adminGuard, asyncHandler(a
     if (s(d.password).length < 6) throw new Error('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
     patch.passwordHash = await hashPassword(s(d.password));
   }
-  const classes = d.classes !== undefined ? parseClasses(d.classes) : null;
+  const classes = d.classes !== undefined ? await parseClasses(d.classes) : null;
   const updated = await prisma.$transaction(async (tx) => {
     const t = await tx.teacher.update({ where: { id: row }, data: patch });
     if (classes !== null) await replaceClasses(tx, row, classes);
@@ -210,8 +216,8 @@ attendanceRouter.post('/api/attendance/teachers/:row/reset-password', adminGuard
 async function loadSettings() {
   const row = await prisma.attendanceSetting.findUnique({ where: { id: 1 } });
   return {
-    lateAfterMinutes: row ? row.lateAfterMinutes : DEFAULT_LATE_AFTER_MINUTES,
-    startTime: row ? s(row.startTime) : DEFAULT_START_TIME,
+    lateAfterMinutes: row ? row.lateAfterMinutes : 0,
+    startTime: row ? s(row.startTime) : '',
   };
 }
 
@@ -319,7 +325,7 @@ attendanceRouter.get('/api/attendance/records', adminGuard, asyncHandler(async (
   const className = s(q.className);
   if (date) {
     if (!isValidDateString(date)) throw new Error('সঠিক তারিখ দিন (YYYY-MM-DD)।');
-    if (className && !isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+    if (className && !(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
     const rows = await prisma.attendanceRecord.findMany({
       where: { date, ...(className ? { className } : {}) },
       include: { student: true },
@@ -330,7 +336,7 @@ attendanceRouter.get('/api/attendance/records', adminGuard, asyncHandler(async (
   }
   if (month) {
     if (!isValidMonthString(month)) throw new Error('সঠিক মাস দিন (YYYY-MM)।');
-    if (!className || !isValidClassName(className)) throw new Error('মাসের সারাংশের জন্য শ্রেণি দিতে হবে।');
+    if (!className || !(await isKnownClassName(prisma, className))) throw new Error('মাসের সারাংশের জন্য শ্রেণি দিতে হবে।');
     const students = await prisma.student.findMany({ where: { className }, orderBy: { id: 'asc' } });
     const records = await prisma.attendanceRecord.findMany({
       where: { className, date: { startsWith: month + '-' } },
@@ -361,7 +367,7 @@ attendanceRouter.post('/api/attendance/records', adminGuard, asyncHandler(async 
   const d = req.body || {};
   const className = s(d.className);
   const date = s(d.date);
-  if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+  if (!(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
   if (!isValidDateString(date)) throw new Error('সঠিক তারিখ দিন (YYYY-MM-DD)।');
   if (isFutureDate(date)) throw new Error('ভবিষ্যতের তারিখে হাজিরা দেওয়া যাবে না।');
   const marks = parseMarks(d.marks);
@@ -397,7 +403,7 @@ attendanceRouter.post('/api/attendance/records', adminGuard, asyncHandler(async 
 // return the SAME generic 400 — never reveal which failed. On success
 // the student's record for today is upserted: 'present', or 'late'
 // when the tap time is after startTime + lateAfterMinutes
-// (AttendanceSetting, defaults 07:00 + 15 min). No machine exists yet —
+// (AttendanceSetting row, seeded 07:00 + 15 min). No machine exists yet —
 // this endpoint is the contract a machine must call.
 attendanceRouter.post('/api/public/attendance/rfid-tap', asyncHandler(async (req, res) => {
   const d = req.body || {};

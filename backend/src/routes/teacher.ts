@@ -10,11 +10,12 @@ import { Router } from 'express';
 import type { Request, Response, RequestHandler } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, todayDhaka, CLASS_ORDER } from '../lib/helpers';
+import { s, todayDhaka } from '../lib/helpers';
+import { isKnownClassName, getClassesByDivision, sortClassNames } from '../lib/classes';
 import { hashPassword, verifyPassword } from '../lib/auth';
 import { normalizeMobile } from './student';
 import {
-  isValidClassName, isValidDateString, isFutureDate, currentTimeDhaka,
+  isValidDateString, isFutureDate, currentTimeDhaka,
   attendanceRecordOut, markAttendance, parseMarks,
 } from '../lib/attendance';
 import {
@@ -112,7 +113,10 @@ export function sessionTeacher(req: Request): TeacherSessionInfo {
 async function teacherClasses(teacherId: number): Promise<string[]> {
   const rows = await prisma.teacherClass.findMany({ where: { teacherId }, orderBy: { className: 'asc' } });
   const names = rows.map((r) => r.className);
-  return CLASS_ORDER.filter((c) => names.includes(c));
+  // DB class order (2026-12-13); an assigned class since removed from
+  // the list still shows (after the known ones), never silently drops.
+  const byDivision = await getClassesByDivision(prisma);
+  return sortClassNames(names, Object.values(byDivision).flat());
 }
 
 function teacherOut(t: TeacherSessionInfo, classes: string[]) {
@@ -178,7 +182,7 @@ teacherRouter.get('/api/teacher/classes', requireTeacherAuth, asyncHandler(async
 teacherRouter.get('/api/teacher/class/:className/students', requireTeacherAuth, asyncHandler(async (req, res) => {
   const t = sessionTeacher(req);
   const className = s(req.params.className);
-  if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+  if (!(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
   const classes = await teacherClasses(t.id);
   if (!classes.includes(className)) {
     res.status(403).json({ ok: false, error: 'এই শ্রেণির অনুমতি নেই।' });
@@ -217,7 +221,7 @@ teacherRouter.post('/api/teacher/attendance', requireTeacherAuth, asyncHandler(a
   const d = req.body || {};
   const className = s(d.className);
   const date = s(d.date);
-  if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+  if (!(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
   if (!isValidDateString(date)) throw new Error('সঠিক তারিখ দিন (YYYY-MM-DD)।');
   if (isFutureDate(date)) throw new Error('ভবিষ্যতের তারিখে হাজিরা দেওয়া যাবে না।');
   const classes = await teacherClasses(t.id);
@@ -297,7 +301,7 @@ teacherRouter.get('/api/teacher/exams', requireTeacherAuth, asyncHandler(async (
   const classes = await teacherClasses(t.id);
   const className = s(req.query.className);
   if (className) {
-    if (!isValidClassName(className)) throw new Error('সঠিক শ্রেণি দিন।');
+    if (!(await isKnownClassName(prisma, className))) throw new Error('সঠিক শ্রেণি দিন।');
     if (!classes.includes(className)) {
       res.status(403).json({ ok: false, error: 'এই শ্রেণির অনুমতি নেই।' });
       return;

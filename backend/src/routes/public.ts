@@ -7,9 +7,11 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, DEFAULT_FEES, todayDhaka } from '../lib/helpers';
+import { s, num, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { siteSettingsFromMap } from '../lib/siteSettings';
+import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
-import { FORM_FEE, KEY_TO_CLASS, classNameForKey, isSscClass } from './admissions';
+import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 
 export const publicRouter = Router();
 
@@ -46,30 +48,36 @@ publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
 publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
-  const [feeSetupRows, teachers] = await Promise.all([
-    prisma.feeSetup.findMany(),
+  const [feeSetupRows, teachers, coachingClasses] = await Promise.all([
+    prisma.feeSetup.findMany({ where: { division: 'coaching' } }),
     prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
+    getDivisionClasses(prisma, 'coaching'),
   ]);
-  const fees = feeSetupMap(feeSetupRows);
+  const fees = feeSetupMap(feeSetupRows, 'coaching');
   const admissionByClass: Record<string, number> = {};
   feeSetupRows.forEach((r) => { admissionByClass[r.className] = num(r.admissionFee); });
   res.json(ok({
-    instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: OFFICE_PHONE,
-    email: INSTITUTE_EMAIL,
-    session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
-    classes: CLASS_ORDER.map((cls) => ({
-      className: cls,
-      monthlyFee: fees[cls] || 0,
-      admissionFee: admissionByClass[cls] || 0,
+    // Institution identity/contact/slogan/goal/social/send-money
+    // numbers/form fee/proration — Setting table, admin-editable.
+    ...siteSettingsFromMap(settings),
+    // Coaching classes from the DB class list, in admin order, with
+    // the Bengali label the homepage/footer/routine render.
+    classes: coachingClasses.map((c) => ({
+      className: c.name,
+      labelBn: c.labelBn,
+      sortOrder: c.sortOrder,
+      monthlyFee: fees[c.name] || 0,
+      admissionFee: admissionByClass[c.name] || 0,
     })),
-    // Public teachers section: photo, qualifications and mobile (the mobile
-    // is shown with a WhatsApp link when the name is tapped). No salary or
-    // other private fields.
-    teachers: teachers.map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    // Public teachers section (coaching division page): only teachers
+    // whose division set includes coaching. Photo, qualifications and
+    // mobile (the mobile is shown with a WhatsApp link when the name
+    // is tapped). No salary or other private fields.
+    teachers: teachers
+      .filter((t) => teacherInDivision(t.divisions, 'coaching', t.department))
+      .map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
   }));
 }));
 
@@ -118,8 +126,8 @@ publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
 // Only active ones with a photo, in admin order. The title/date/description
 // are the admin's labels; the marquee shows the photos only, like Ten Minute
 // School's gallery wall, and tapping a photo opens a popup with the title,
-// date and description. An empty list means the homepage shows its
-// placeholder images instead.
+// date and description. An empty list hides the homepage events section
+// (the DB is the only source — no placeholder images in code).
 publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
   const rows = await prisma.event.findMany({
     where: { active: true },
@@ -136,8 +144,8 @@ publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
 
 // Public admission steps for a division's "ভর্তি প্রক্রিয়া" section
 // (Ten Minute School checklist card: white card, green circled checkmarks).
-// Only active ones, in admin order. With no rows for a division the public
-// page falls back to the hardcoded steps in divisions.ts.
+// Only active ones, in admin order. With no rows for a division the
+// section is hidden (the DB is the only source).
 publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) => {
   const division = s(req.query.division);
   const rows = await prisma.admissionStep.findMany({
@@ -151,35 +159,45 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
 
 // Public division content for a division's public page — one combined
 // call: the division's info row (or null), active docs, active courses
-// and active features, all in admin order. Edited from
-// /division-customize. With no rows for a division the public page falls
-// back to the hardcoded values in divisions.ts. (The admission steps have
-// their own endpoint above; teachers and routine are separate too.)
+// and active features, all in admin order. `infos` carries every
+// division's info row (name/sub/img) so the homepage cards and the
+// "অন্যান্য বিভাগ" cards render from the DB too. Edited from
+// /division-customize. With no rows for a division its sections are
+// hidden (the DB is the only source). (The admission steps have their
+// own endpoint above; teachers and routine are separate too.)
 publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
   const division = s(req.query.division);
-  const [info, docs, courses, features] = await Promise.all([
+  const [info, allInfos, docs, courses, features] = await Promise.all([
     division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
-    prisma.divisionDoc.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
-    prisma.divisionCourse.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
-    prisma.divisionFeature.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
+    prisma.divisionInfo.findMany({ orderBy: { id: 'asc' } }),
+    // No division param = the homepage asking for `infos` only.
+    division
+      ? prisma.divisionDoc.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
+    division
+      ? prisma.divisionCourse.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
+    division
+      ? prisma.divisionFeature.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
   ]);
+  const infoOut = (r: (typeof allInfos)[number]) => ({
+    id: r.id, division: s(r.division), name: s(r.name), sub: s(r.sub),
+    tagline: s(r.tagline), about: s(r.about), dates: s(r.dates),
+    schedule: s(r.schedule), img: s(r.img), bannerImg: s(r.bannerImg),
+  });
   res.json(ok({
-    info: info
-      ? {
-          id: info.id, division: s(info.division), name: s(info.name), sub: s(info.sub),
-          tagline: s(info.tagline), about: s(info.about), dates: s(info.dates),
-          schedule: s(info.schedule), img: s(info.img),
-        }
-      : null,
+    info: info ? infoOut(info) : null,
+    infos: allInfos.map(infoOut),
     docs: docs.map((r) => ({ id: r.id, division: s(r.division), text: s(r.text), sortOrder: r.sortOrder, active: r.active })),
     courses: courses.map((r) => ({
       id: r.id, division: s(r.division), name: s(r.name), detail: s(r.detail),
@@ -199,8 +217,8 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
 // all classes (each with its sections) — the coaching page renders its
 // batch cards from this list, grouped by `group`, so a class added from
 // /class-customize appears there automatically. Edited from
-// /class-customize. With no rows for a class the public page falls back
-// to the hardcoded defaults in frontend/src/lib/classes.ts.
+// /class-customize. With no row for a class its page shows "not found"
+// (the DB is the only source).
 publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
   const classKey = s(req.query.class);
   const where = classKey ? { key: classKey } : {};
@@ -444,16 +462,18 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   }
   if (passportPhotoDoc.length > 2800000) throw new Error('পাসপোর্ট সাইজ ছবি ২ MB-এর বেশি হতে পারবে না।');
 
-  const monthlyFeeFull = detail ? num(detail.fee) : (DEFAULT_FEES[classNameForKey(classKey)] || 0);
+  const monthlyFeeFull = await monthlyFeeForKey(classKey);
   // Pro-rated admission-month fee (user rule, 2026-12-07): the amount is
-  // fixed by the SUBMISSION date — 1st–10th full, 11th–20th 70%, 21st+
-  // decided by the office at approval (monthlyFee 0 until then; only the
-  // ৳100 form fee is charged at submission). The ৳100 form fee is always
-  // added on top.
+  // fixed by the SUBMISSION date under the admin's proration settings
+  // (seeded 11th–20th at 70%, 21st+ decided by the office at approval —
+  // monthlyFee 0 until then; only the form fee is charged at
+  // submission). The admission form fee is the 'ভর্তি ফরম ফি' setting
+  // (seeded ৳100; 0 = free), added on top.
+  const site = siteSettingsFromMap(await getSettingsMap(prisma));
   const submitDay = parseInt(todayDhaka().slice(8, 10), 10) || 1;
-  const prorated = proratedAdmissionFee(monthlyFeeFull, submitDay);
+  const prorated = proratedAdmissionFee(monthlyFeeFull, submitDay, site.proration);
   const monthlyFee = prorated.fee;
-  const formFee = FORM_FEE;
+  const formFee = site.admissionFormFee;
   const created = await prisma.admission.create({
     data: {
       classKey,

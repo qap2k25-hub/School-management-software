@@ -2,13 +2,16 @@
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
 import type { Student, Payment, Teacher, TeacherSalary, Expense, FeeSetup, Subject } from '@prisma/client';
-import { s } from './helpers';
+import { s, parseTeacherDivisions } from './helpers';
 
 export function studentOut(st: Student) {
   return {
     row: st.id, name: st.name, className: st.className, roll: st.roll,
     mobile: st.mobile, monthlyFee: st.monthlyFee, admissionDate: st.admissionDate,
     status: st.status, division: st.division, program: st.program, course: st.course,
+    // Student-list fields (2026-12-13): shift/section/sessionYear;
+    // group = division, অবস্থা = status (see Student model).
+    shift: s(st.shift), section: s(st.section), sessionYear: s(st.sessionYear),
     uniqueId: st.uniqueId, institution: st.institution, dob: st.dob,
     // Admission-form fields (see Student model) — the manual add/edit form
     // and the student detail page use these.
@@ -54,6 +57,7 @@ export function teacherOut(t: Teacher) {
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,
     qualifications: t.qualifications,
+    divisions: parseTeacherDivisions(t.divisions, t.department),
   };
 }
 
@@ -75,21 +79,21 @@ export function expenseOut(e: Expense) {
 
 export function feeSetupOut(f: FeeSetup) {
   return {
-    row: f.id, className: f.className, monthlyFee: f.monthlyFee,
+    row: f.id, division: f.division, className: f.className, monthlyFee: f.monthlyFee,
     admissionFee: f.admissionFee, otherFee: f.otherFee, note: f.note,
     examFee: f.examFee, sheetFee: f.sheetFee,
   };
 }
 
-export function discountOut(d: { id: number; month: string; className: string; feeType: string; percent: number; active: boolean }) {
+export function discountOut(d: { id: number; division?: string; month: string; className: string; feeType: string; percent: number; active: boolean }) {
   return {
-    id: d.id, month: s(d.month), className: s(d.className),
+    id: d.id, division: s(d.division) || 'coaching', month: s(d.month), className: s(d.className),
     feeType: s(d.feeType), percent: d.percent, active: !!d.active,
   };
 }
 
 export function subjectOut(x: Subject) {
-  return { id: x.id, row: x.id, name: x.name, code: x.code, className: x.className, type: x.type };
+  return { id: x.id, row: x.id, division: x.division, name: x.name, code: x.code, className: x.className, type: x.type };
 }
 
 export function routineCellOut(r: { id: number; className: string; day: string; dayIndex: number; period: number; start: string; end: string; subject: string; teacher: string }) {

@@ -106,7 +106,7 @@ export default function ChatsAdminPage() {
               {classes.map((c) => (
                 <tr key={c.classKey} style={selected === c.classKey ? { background: '#eef4ff' } : undefined}>
                   <td>
-                    <b>{classBn(c.classKey)}</b>
+                    <b>{c.labelBn || classBn(c.classKey)}</b>
                   </td>
                   <td>{toBn(c.messageCount)}</td>
                   <td>
@@ -134,7 +134,7 @@ export default function ChatsAdminPage() {
       {selected && (
         <div className="panel">
           <h2>
-            {classBn(selected)} {t('শ্রেণির চ্যাট')}
+            {classes.find((c) => c.classKey === selected)?.labelBn || classBn(selected)} {t('শ্রেণির চ্যাট')}
           </h2>
           {hasMore && (
             <div style={{ textAlign: 'center', marginBottom: 10 }}>

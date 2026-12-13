@@ -9,8 +9,9 @@ import { useLang } from '@/lib/i18n';
 // start + lateAfterMinutes is marked Late; a tap before that is Present.
 export default function AttendanceSettingsPage() {
   const { t } = useLang();
-  const [lateAfterMinutes, setLateAfterMinutes] = useState(15);
-  const [startTime, setStartTime] = useState('07:00');
+  // Blank until the DB row loads (seeded 07:00 + 15).
+  const [lateAfterMinutes, setLateAfterMinutes] = useState(0);
+  const [startTime, setStartTime] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);

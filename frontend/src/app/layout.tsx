@@ -22,52 +22,66 @@ import { LanguageProvider } from '@/lib/i18n';
 // the chat input bar rises above the keyboard, WhatsApp-style (2026-12-07).
 export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, userScalable: false, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
-export const metadata: Metadata = {
-  title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
-  description:
-    'Quest Academy Pabna (QAP) — অনুসন্ধানী শিক্ষালয় পাবনা। শিবপুর বাজার, আটঘরিয়া, পাবনায় পঞ্চম থেকে দশম শ্রেণি, আধুনিক মাদ্রাসা, নূরানী কোরআন শিক্ষা ও কম্পিউটার ট্রেনিং। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।',
-  keywords: [
-    'Quest Academy Pabna',
-    'QAP',
-    'অনুসন্ধানী শিক্ষালয় পাবনা',
-    'অনুসন্ধানী শিক্ষালয়',
-    'কোয়েস্ট একাডেমি পাবনা',
-    'Quest Academy',
-  ],
-  openGraph: {
-    title: 'Quest Academy Pabna (QAP) | অনুসন্ধানী শিক্ষালয় পাবনা',
-    description:
-      'Quest Academy Pabna (QAP) — অনুসন্ধানী শিক্ষালয় পাবনা। পঞ্চম থেকে দশম শ্রেণি, আধুনিক মাদ্রাসা, নূরানী কোরআন শিক্ষা ও কম্পিউটার ট্রেনিং।',
-    url: 'https://questacademypabna.vercel.app',
-    siteName: 'Quest Academy Pabna',
-    locale: 'bn_BD',
-    type: 'website',
-  },
-  // PWA — installable as an app from the browser (no Play Store needed).
-  manifest: '/manifest.json',
-  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'QAP' },
-  icons: { apple: '/icons/apple-touch-icon.png' },
-};
+// Institution identity for SEO/JSON-LD comes from DB settings
+// (GET /api/public/info), fetched server-side with a short timeout +
+// 5-minute cache. If the backend is unreachable the title falls back
+// to the generic structural name only and phone/email/geo are omitted
+// — no institution contact values in code.
+interface SeoInfo {
+  instituteName?: string;
+  instituteNameEn?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  mapLat?: string;
+  mapLng?: string;
+}
 
-// Structured data so Google understands the academy as one entity under all
-// three names: Quest Academy Pabna, অনুসন্ধানী শিক্ষালয় পাবনা, and QAP.
-const JSON_LD = {
-  '@context': 'https://schema.org',
-  '@type': 'EducationalOrganization',
-  name: 'Quest Academy Pabna',
-  alternateName: ['QAP', 'অনুসন্ধানী শিক্ষালয় পাবনা', 'কোয়েস্ট একাডেমি পাবনা'],
-  url: 'https://questacademypabna.vercel.app',
-  telephone: '+8801776997688',
-  email: 'qap2k25@gmail.com',
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: 'শিবপুর বাজার, আটঘরিয়া',
-    addressLocality: 'Pabna',
-    addressRegion: 'Rajshahi',
-    addressCountry: 'BD',
-  },
-  geo: { '@type': 'GeoCoordinates', latitude: 24.0569908, longitude: 89.3527286 },
-};
+async function fetchSeoInfo(): Promise<SeoInfo | null> {
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  try {
+    const res = await fetch(apiBase + '/api/public/info', {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { ok?: boolean; data?: SeoInfo };
+    return json.ok && json.data ? json.data : null;
+  } catch {
+    return null;
+  }
+}
+
+const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+const digitsOnly = (v: string) =>
+  v.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/[^0-9+]/g, '');
+
+export async function generateMetadata(): Promise<Metadata> {
+  const info = await fetchSeoInfo();
+  const nameEn = info?.instituteNameEn || 'Quest Academy Pabna';
+  const nameBn = info?.instituteName || '';
+  const title = nameBn ? `${nameEn} (QAP) | ${nameBn}` : `${nameEn} (QAP)`;
+  const description = nameBn
+    ? `${nameEn} (QAP) — ${nameBn}। ${info?.address || ''}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`
+    : `${nameEn} (QAP)। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`;
+  return {
+    title,
+    description,
+    keywords: [nameEn, 'QAP', ...(nameBn ? [nameBn] : [])],
+    openGraph: {
+      title,
+      description,
+      url: 'https://questacademypabna.vercel.app',
+      siteName: nameEn,
+      locale: 'bn_BD',
+      type: 'website',
+    },
+    // PWA — installable as an app from the browser (no Play Store needed).
+    manifest: '/manifest.json',
+    appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'QAP' },
+    icons: { apple: '/icons/apple-touch-icon.png' },
+  };
+}
 
 // The theme script MUST live in <head> so it runs before any CSS or body
 // content is parsed — that is what prevents a flash of the wrong theme.
@@ -79,12 +93,37 @@ const JSON_LD = {
 // treat that as a mismatch.
 const THEME_SCRIPT = `(function(){try{document.documentElement.classList.add('js');var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const info = await fetchSeoInfo();
+  const nameEn = info?.instituteNameEn || 'Quest Academy Pabna';
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'EducationalOrganization',
+    name: nameEn,
+    alternateName: ['QAP', ...(info?.instituteName ? [info.instituteName] : [])],
+    url: 'https://questacademypabna.vercel.app',
+  };
+  if (info?.phone) jsonLd.telephone = digitsOnly(info.phone).startsWith('0')
+    ? '+880' + digitsOnly(info.phone).slice(1)
+    : digitsOnly(info.phone);
+  if (info?.email) jsonLd.email = info.email;
+  if (info?.address) {
+    jsonLd.address = {
+      '@type': 'PostalAddress',
+      streetAddress: info.address,
+      addressCountry: 'BD',
+    };
+  }
+  const lat = parseFloat(info?.mapLat || '');
+  const lng = parseFloat(info?.mapLng || '');
+  if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+    jsonLd.geo = { '@type': 'GeoCoordinates', latitude: lat, longitude: lng };
+  }
   return (
     <html lang="bn" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* Kalpurush Google Fonts link removed 2026-12-07: Kalpurush is not

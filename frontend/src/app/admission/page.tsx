@@ -7,8 +7,7 @@ import { api, type AdmissionInput, type PublicClassDetail, type PublicInfo } fro
 import { isValidUpazila } from '@/lib/bd-districts';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { useLang } from '@/lib/i18n';
-import { CLASS_DETAILS, type ClassKey } from '@/lib/classes';
-import { money, toBn } from '@/lib/utils';
+import { money, phoneDigits, phoneDisplayBn, toBn } from '@/lib/utils';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 
 // Public online admission form (ভর্তির আবেদন ফরম) — opened by the
@@ -16,7 +15,7 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 // class pre-filled. FIVE steps (redesign approved by demo, 2026-12-08):
 //   1. শিক্ষার্থীর তথ্য   2. পিতা-মাতা ও অভিভাবক   3. আচরণ ও দক্ষতা
 //   4. ঠিকানা ও কাগজপত্র (ends with a Preview of steps 1–4)
-//   5. পেমেন্ট (ভর্তি ফি ৳100 + one month's class fee, bKash/Nagad
+//   5. পেমেন্ট (admission form fee from settings + one month's class fee, bKash/Nagad
 //      send-money + TrxID or cash at the office).
 // Stream rules (user, 2026-12-07): classes 5–8 → শাখা মাদরাসা/স্কুল
 // only; classes 9–10 → প্রতিষ্ঠান স্কুল/মাদরাসা + বিভাগ বিজ্ঞান/মানবিক.
@@ -25,13 +24,9 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 // The blank form (খালি ফরম) is a PDF generated at build time from
 // frontend/scripts/make-blank-form-pdf.py into public/ — the download
 // button and প্রিন্ট ভিউ link below point at it.
-const FORM_FEE = 100;
-const OFFICE_PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
-const OFFICE_PHONE = '01776997688';
 const BLANK_FORM_URL = '/admission-blank-form.pdf';
-// Session is provisional (2026 vs 2027 still open with the user, 2026-12-08).
-const SESSION_LABEL = '2026';
-const SLOGAN = 'সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান';
+// Form fee, session, slogan and send-money numbers come from DB
+// settings (publicInfo) — no institution values in code.
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -47,12 +42,19 @@ const BEHAVIOR_QUESTIONS: { key: BehaviorKey; q: string; options: string[] }[] =
 ];
 
 // Pro-rated admission-month fee (user rule, 2026-12-07) — same rule as
-// the server (services/qap.ts): 1st–10th full, 11th–20th 70%, 21st+ the
-// office decides (only the ৳100 form fee is charged at submission).
+// the server (services/qap.ts), thresholds/percent from DB settings
+// (seeded 11 / 21 / 70). Only the form fee is charged at submission
+// in the 'office' band.
 type ProrationRule = 'full' | 'reduced' | 'office';
-function prorate(fee: number, day: number): { fee: number; rule: ProrationRule } {
-  if (day >= 21) return { fee: 0, rule: 'office' };
-  if (day >= 11) return { fee: Math.round(fee * 0.7), rule: 'reduced' };
+function prorate(
+  fee: number,
+  day: number,
+  cfg: { reducedFromDay: number; officeFromDay: number; percent: number },
+): { fee: number; rule: ProrationRule } {
+  if (cfg.officeFromDay > 0 && day >= cfg.officeFromDay) return { fee: 0, rule: 'office' };
+  if (cfg.reducedFromDay > 0 && day >= cfg.reducedFromDay) {
+    return { fee: Math.round(fee * (cfg.percent / 100)), rule: 'reduced' };
+  }
   return { fee, rule: 'full' };
 }
 
@@ -272,15 +274,25 @@ function AdmissionPageInner() {
   }, [searchParams]);
 
   const detail = classes.find((c) => c.key === form.classKey);
-  const fallback = CLASS_DETAILS[form.classKey as ClassKey];
-  const className = detail?.name || fallback?.name || form.classKey;
-  const monthlyFeeFull = detail ? detail.fee : fallback?.fee ?? 0;
-  const group = detail?.group || fallback?.group || '';
+  // Class name/fee/group come only from the DB (publicClassDetails +
+  // publicInfo fee setup) — no code fallback; blank/0 until they load
+  // or when the class has no DB row.
+  const className = detail?.name || form.classKey;
+  // Canonical monthly fee: coaching FeeSetup via publicInfo (same
+  // source the server charges from); class-detail fee only when the
+  // class has no FeeSetup row in the response.
+  const feeClassName = form.classKey ? form.classKey.charAt(0).toUpperCase() + form.classKey.slice(1) : '';
+  const setupFee = info?.classes?.find((c) => c.className === feeClassName)?.monthlyFee;
+  const monthlyFeeFull = setupFee !== undefined ? setupFee : detail ? detail.fee : 0;
+  const group = detail?.group || '';
   const ssc = form.classKey === 'nine' || form.classKey === 'ten' || group === 'এসএসসি';
+  const formFee = info?.admissionFormFee ?? 0;
+  const prorationCfg = info?.proration ?? { reducedFromDay: 0, officeFromDay: 0, percent: 0 };
   // The amount is fixed by the SUBMISSION date (today).
-  const prorated = prorate(monthlyFeeFull, new Date().getDate());
+  const prorated = prorate(monthlyFeeFull, new Date().getDate(), prorationCfg);
   const monthlyFee = prorated.fee;
-  const total = FORM_FEE + monthlyFee;
+  const total = formFee + monthlyFee;
+  const sendNumber = form.paymentMethod === 'নগদ' ? info?.nagadNumber || '' : info?.bkashNumber || '';
 
   const set = <K extends keyof AdmissionInput>(key: K, value: AdmissionInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -344,7 +356,7 @@ function AdmissionPageInner() {
 
   const copyNumber = async () => {
     try {
-      await navigator.clipboard.writeText(OFFICE_PHONE);
+      await navigator.clipboard.writeText(phoneDigits(sendNumber));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -457,10 +469,10 @@ function AdmissionPageInner() {
     setStep('done');
   };
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
-  const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
-  const email = info?.email || 'qap2k25@gmail.com';
+  const instituteName = info?.instituteName || '—';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
   const age = ageText(form.dob);
   const streamLabel = ssc
     ? [form.institution, form.section].filter(Boolean).join(' / ')
@@ -487,7 +499,7 @@ function AdmissionPageInner() {
           <div className="adm-head">
             <h1>{t('ভর্তি ফরম')}</h1>
             <p>
-              {t('Admission Application')} — {t('Session')} {SESSION_LABEL}
+              {t('Admission Application')} — {t('Session')} {info?.session || '—'}
             </p>
             <span className="adm-class-chip">
               {className} — {t('আদর্শ কোচিং বিভাগ')}
@@ -507,9 +519,9 @@ function AdmissionPageInner() {
           <div className="adm-banner">
             <h2>{t('ভর্তি ফরম')}</h2>
             <span className="adm-banner-slogan">
-              <span className="star">✦</span> {SLOGAN} <span className="star">✦</span>
+              <span className="star">✦</span> {info?.slogan || '—'} <span className="star">✦</span>
               <br />
-              {t('সেশন')} {SESSION_LABEL}
+              {t('সেশন')} {info?.session || '—'}
             </span>
           </div>
 
@@ -1108,7 +1120,7 @@ function AdmissionPageInner() {
                     <div className="adm-summary">
                       <div className="adm-sum-row">
                         <span>{t('ভর্তি ফি')}</span>
-                        <b>{money(FORM_FEE)}</b>
+                        <b>{money(formFee)}</b>
                       </div>
                       {prorated.rule === 'office' ? (
                         <div className="adm-sum-row">
@@ -1138,12 +1150,20 @@ function AdmissionPageInner() {
                     </div>
                     {prorated.rule === 'reduced' && (
                       <p className="adm-pay-note">
-                        {t('এই মাসের ১১–২০ তারিখে আবেদন করায় এই মাসের বেতনে ৩০% কম — ৭০% প্রযোজ্য। পরের মাস থেকে পুরো বেতন।')}
+                        {t('এই মাসের {from}–{to} তারিখে আবেদন করায় এই মাসের বেতনে {off}% কম — {pct}% প্রযোজ্য। পরের মাস থেকে পুরো বেতন।', {
+                          from: toBn(prorationCfg.reducedFromDay),
+                          to: toBn(prorationCfg.officeFromDay - 1),
+                          off: toBn(100 - prorationCfg.percent),
+                          pct: toBn(prorationCfg.percent),
+                        })}
                       </p>
                     )}
                     {prorated.rule === 'office' && (
                       <p className="adm-pay-note">
-                        {t('২১ তারিখের পরে আবেদন করায় এই মাসের বেতন অফিস নির্ধারণ করবে। এখন শুধু ভর্তি ফি ৳১০০ দিতে হবে — অফিস থেকে বেতনের পরিমাণ জানিয়ে দেওয়া হবে।')}
+                        {t('{day} তারিখের পরে আবেদন করায় এই মাসের বেতন অফিস নির্ধারণ করবে। এখন শুধু ভর্তি ফি {fee} দিতে হবে — অফিস থেকে বেতনের পরিমাণ জানিয়ে দেওয়া হবে।', {
+                          day: toBn(prorationCfg.officeFromDay - 1),
+                          fee: money(formFee),
+                        })}
                       </p>
                     )}
 
@@ -1167,7 +1187,7 @@ function AdmissionPageInner() {
                       <>
                         <button type="button" className="adm-send-box" onClick={copyNumber}>
                           <b>bKash / Nagad — Send Money</b>
-                          <span className="num">{OFFICE_PHONE_BN}</span>
+                          <span className="num">{phoneDisplayBn(sendNumber) || '—'}</span>
                           <span className="hint">
                             {copied ? t('নম্বরটি কপি হয়েছে ✓') : t('নম্বরটি কপি করতে চাপ দিন')}
                           </span>

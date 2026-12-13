@@ -9,7 +9,7 @@
 // there, that number is the password; the system has no other field that
 // identifies "the guardian's number".)
 // Login normalises both sides (spaces/dashes/+880 stripped) so
-// "01776-997688", "01776997688" and "+8801776997688" all match.
+// "01XXX-XXXXXX", "01XXXXXXXXX" and "+8801XXXXXXXXX" all match.
 // Sessions are opaque random tokens in their own table + HttpOnly cookie
 // (qap_student_session) — the admin qap_session cookie is never used here,
 // and the two logins never mix.

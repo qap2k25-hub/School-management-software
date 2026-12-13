@@ -3,14 +3,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type ApiResult, type RoutineData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { addDays, classBn, CLASS_ORDER, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
+import { usePublicCoachingClasses } from '@/lib/useClasses';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import { EmptyState } from '@/components/graphics';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const classLabel = (c: string, lang: string, t: (s: string) => string) =>
-  lang === 'bn' ? classBn(c) + ' ' + t('শ্রেণি') : 'Class ' + c;
+const classLabel = (c: string, lang: string, t: (s: string) => string, label?: string) =>
+  lang === 'bn' ? (label || c) + ' ' + t('শ্রেণি') : 'Class ' + c;
 
 // Public class routine — the dated timetable (class pills + routine sheet).
 // Moved verbatim from the homepage into the coaching division page: same
@@ -21,6 +23,8 @@ const classLabel = (c: string, lang: string, t: (s: string) => string) =>
 // class pills — the student only ever sees their own class's routine.
 export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
   const { t, lang } = useLang();
+  const info = usePublicInfo();
+  const { classes: coachingClasses } = usePublicCoachingClasses();
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   const [routineLoading, setRoutineLoading] = useState(true);
   const [selClass, setSelClass] = useState<string>(fixedClass || 'Eight');
@@ -65,7 +69,7 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
     if (fixedClass) return;
     const onSel = (e: Event) => {
       const cls = (e as CustomEvent<string>).detail;
-      if (typeof cls === 'string' && (CLASS_ORDER as readonly string[]).includes(cls)) setSelClass(cls);
+      if (typeof cls === 'string' && cls) setSelClass(cls);
     };
     window.addEventListener('qap:routine-class', onSel);
     return () => window.removeEventListener('qap:routine-class', onSel);
@@ -133,14 +137,14 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
       <h2 id="routine">{t('ক্লাসের রুটিন')}</h2>
       {!fixedClass && (
         <div className="pub-class-pills">
-          {CLASS_ORDER.map((c) => (
+          {coachingClasses.map((c) => (
             <button
               type="button"
-              key={c}
-              className={selClass === c ? 'btn small' : 'btn small secondary'}
-              onClick={() => setSelClass(c)}
+              key={c.name}
+              className={selClass === c.name ? 'btn small' : 'btn small secondary'}
+              onClick={() => setSelClass(c.name)}
             >
-              {classLabel(c, lang, t)}
+              {classLabel(c.name, lang, t, c.labelBn)}
             </button>
           ))}
         </div>
@@ -164,10 +168,10 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
               <img src="/qap-logo.webp" alt="" />
             </div>
             <div className="routine-head">
-              <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
-              <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+              <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
               <div>{t('আদর্শ কোচিং বিভাগ')}</div>
-              <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
+              <div>{info?.address || '—'}</div>
             </div>
             <div className="routine-classline">
               {t('শ্রেণীঃ')} {selClass}

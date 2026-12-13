@@ -11,8 +11,8 @@ import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 // Ten Minute School checklist card (white card, green circled checkmark).
 // Pick a division above, then edit a step's text in place (it saves when
 // you leave the field), reorder with the arrows, or add a new step below.
-// With no steps for a division the public page shows the hardcoded steps
-// from divisions.ts instead.
+// With no steps for a division the section is hidden on the public
+// page (the DB is the only source).
 export default function AdmissionStepsPage() {
   const { t } = useLang();
   const [division, setDivision] = useState<DivisionKey>('coaching');
@@ -120,7 +120,7 @@ export default function AdmissionStepsPage() {
     <div>
       <h1 style={{ fontSize: 19 }}>{t('ভর্তি প্রক্রিয়া')}</h1>
       <p className="muted">
-        {t('প্রতিটা বিভাগের পেজে ভর্তি প্রক্রিয়ার ধাপগুলো এখান থেকে বদলানো যায়। প্রতিটা ধাপ এক লাইনে লেখা থাকে ("শিরোনাম — বিবরণ") আর সাইটে নীল কার্ডে সাদা টিক চিহ্ন দিয়ে দেখায়। কোনো বিভাগে ধাপ না থাকলে সাইটে আগের লেখাগুলোই দেখাবে।')}
+        {t('প্রতিটা বিভাগের পেজে ভর্তি প্রক্রিয়ার ধাপগুলো এখান থেকে বদলানো যায়। প্রতিটা ধাপ এক লাইনে লেখা থাকে ("শিরোনাম — বিবরণ") আর সাইটে নীল কার্ডে সাদা টিক চিহ্ন দিয়ে দেখায়। কোনো বিভাগে ধাপ না থাকলে সাইটে এই অংশটি দেখাবে না।')}
       </p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
@@ -182,7 +182,7 @@ export default function AdmissionStepsPage() {
         <textarea
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
-          placeholder={t('যেমন: যোগাযোগ — অফিসে এসে অথবা ফোনে (০১৭৭৬-৯৯৭৬৮৮) যোগাযোগ করুন।')}
+          placeholder={t('যেমন: যোগাযোগ — অফিসে এসে অথবা ফোনে যোগাযোগ করুন।')}
           rows={2}
           style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' }}
         />

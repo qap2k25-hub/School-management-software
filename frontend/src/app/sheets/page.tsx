@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, type StudySheetAdmin } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, fmtDateBn, toBn, todayStr } from '@/lib/utils';
+import { fmtDateBn, toBn, todayStr } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // Study sheets (admin, 2026-12-08): upload a class's study sheet (PDF) so
 // that class's students see it in their dashboard's শীট section — in the
@@ -53,6 +54,8 @@ const emptyForm = (): SheetForm => ({
 
 export default function SheetsPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<StudySheetAdmin[]>([]);
   const [form, setForm] = useState<SheetForm | null>(null);
   const [fileErr, setFileErr] = useState('');
@@ -237,8 +240,8 @@ export default function SheetsPage() {
             <div>
               <label>{t('শ্রেণি')} *</label>
               <select value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })}>
-                {CLASS_ORDER.map((c) => (
-                  <option key={c} value={c}>{classBn(c)} {t('শ্রেণি')}</option>
+                {classNames.map((c) => (
+                  <option key={c} value={c}>{labelBn(c)} {t('শ্রেণি')}</option>
                 ))}
               </select>
             </div>
@@ -306,13 +309,15 @@ export default function SheetsPage() {
       {list.length === 0 ? (
         <EmptyState kind="generic">{t('এখনো কোনো শীট দেওয়া হয়নি।')}</EmptyState>
       ) : (
-        CLASS_ORDER.map((c) => {
+        // Selected division's classes first (DB order), then any
+        // other class that still has sheets, so nothing is hidden.
+        [...classNames, ...Array.from(new Set(list.map((sh) => sh.className))).filter((c) => !classNames.includes(c))].map((c) => {
           const rows = list.filter((sh) => sh.className === c);
           if (rows.length === 0) return null;
           return (
             <div key={c} style={{ marginBottom: 20 }}>
               <h2 style={{ fontSize: 17 }}>
-                {classBn(c)} {t('শ্রেণি')} <span className="muted">({toBn(rows.length)})</span>
+                {labelBn(c)} {t('শ্রেণি')} <span className="muted">({toBn(rows.length)})</span>
               </h2>
               <div className="notice-list">
                 {rows.map((sh, i) => (

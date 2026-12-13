@@ -4,11 +4,11 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, fail } from './common';
-import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, DEFAULT_FEES } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, divisionKeyForProgram } from '../lib/helpers';
 import { getSessionUser } from '../lib/auth';
 import { getStudentSession } from './student';
 import { paymentOut } from '../lib/serializers';
-import { feeSetupMap, paidByMonth, buildLedger, buildReceiptObject, nextReceiptNo, getActiveDiscounts } from '../services/qap';
+import { feeSetupMap, paidByMonth, buildLedger, buildReceiptObject, nextReceiptNo, getActiveDiscounts, getSiteSettings } from '../services/qap';
 
 export const paymentsRouter = Router();
 
@@ -35,8 +35,8 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
   const method = s(d.method) || 'নগদ';
   const note = s(d.note);
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const fees = feeSetupMap(feeSetupRows);
-  const monthlyFee = student.monthlyFee || fees[student.className] || DEFAULT_FEES[student.className] || 0;
+  const fees = feeSetupMap(feeSetupRows, divisionKeyForProgram(student.program));
+  const monthlyFee = student.monthlyFee || fees[student.className] || 0;
   const allPayments = await prisma.payment.findMany();
   const paidMap = paidByMonth(allPayments, student.name, student.roll);
   const ledger = buildLedger(student, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
@@ -87,7 +87,7 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
     });
   }
   const ledgerAfter = buildLedger(student, await prisma.payment.findMany(), feeSetupRows, await getActiveDiscounts(prisma));
-  const receipt = buildReceiptObject(receiptNo, dateStr, student, lines, method, note, ledgerAfter);
+  const receipt = buildReceiptObject(receiptNo, dateStr, student, lines, method, note, ledgerAfter, await getSiteSettings(prisma));
   const total = lines.reduce((a, l) => a + l.amount, 0);
   res.json(ok({ receiptNo, date: dateStr, lines, total, paidThrough: ledgerAfter.paidThrough, totalDueAfter: ledgerAfter.totalDue, receipt, smsStatus: { sent: false, reason: 'sms-not-configured' } }));
 }));
@@ -128,7 +128,7 @@ paymentsRouter.get('/api/receipt/:receiptNo', asyncHandler(async (req, res) => {
   // server-side from the session that authenticated the request (never from
   // client-side cookie reading): admins see both copies, students see ONLY
   // the Student Copy.
-  const receipt = buildReceiptObject(first.receiptNo, first.date, student, lines, first.method, first.note, ledger);
+  const receipt = buildReceiptObject(first.receiptNo, first.date, student, lines, first.method, first.note, ledger, await getSiteSettings(prisma));
   res.json(ok({ ...receipt, viewer: admin ? 'admin' : 'student' }));
 }));
 

@@ -2,7 +2,9 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR } from '../lib/helpers';
+import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, normalizeDivisionKey, studentInDivision, divisionKeyForProgram } from '../lib/helpers';
+import { CLASS_TEMPLATE_KEY, SETTING_KEYS, classTemplateFromMap, siteSettingsFromMap } from '../lib/siteSettings';
+import { getClassesByDivision, sortClassNames, classRowOut } from '../lib/classes';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts } from '../services/qap';
 import { requireRole } from '../lib/auth';
@@ -20,27 +22,38 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
     prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
     prisma.student.findMany({ orderBy: { id: 'asc' } }),
     prisma.routineCell.findMany(),
-    prisma.classList.findMany({ orderBy: { id: 'asc' } }),
+    getClassesByDivision(prisma),
   ]);
   res.json(ok({
     pinLockOn: false,
     mode: 'postgres',
-    settings: {
-      instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-      address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-      phone: OFFICE_PHONE,
-      email: INSTITUTE_EMAIL,
-      session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
-    },
-    classes: classes.length ? classes.map((c) => c.name) : CLASS_ORDER.slice(),
+    // Institution identity/contact/slogan/social/form-fee/proration —
+    // all from the Setting table (admin Settings page), no code values.
+    settings: siteSettingsFromMap(settings),
+    // Legacy shape: coaching class names. New clients use
+    // classesByDivision (name + Bengali label + order per division).
+    classes: classes.coaching.map((c) => c.name),
+    classesByDivision: classes,
     feeSetup: feeSetupMap(feeSetupRows),
+    feeSetupByDivision: {
+      coaching: feeSetupMap(feeSetupRows, 'coaching'),
+      madrasa: feeSetupMap(feeSetupRows, 'madrasa'),
+      quran: feeSetupMap(feeSetupRows, 'quran'),
+      computer: feeSetupMap(feeSetupRows, 'computer'),
+    },
     feeCategories: feeCategories.map((c) => ({ row: c.id, name: c.name, status: c.status, description: c.description })),
     expenseCategories: expenseCategories.map((c) => ({ row: c.id, name: c.name, status: c.status, description: c.description })),
     subjects: subjects.map(subjectOut),
     teachers: teachers.map(teacherOut),
     students: students.map(studentOut),
     routine: buildRoutineData(routineRows, meta),
-    sms: { senderId: settings['SMS সেন্ডার আইডি'] || 'QAP', tokenSaved: false, autoFee: false, autoAttendance: false, autoBirthday: false },
+    sms: {
+      senderId: settings['SMS সেন্ডার আইডি'] || '',
+      tokenSaved: false,
+      autoFee: s(settings['SMS অটো ফি']) === 'চালু',
+      autoAttendance: s(settings['SMS অটো হাজিরা']) === 'চালু',
+      autoBirthday: s(settings['SMS জন্মদিন']) === 'চালু',
+    },
   }));
 }));
 
@@ -48,13 +61,12 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
   const m = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
   res.json(ok({
-    instituteName: m['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: m['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: OFFICE_PHONE,
-    email: INSTITUTE_EMAIL,
-    session: m['শিক্ষাবর্ষ'] || SESSION_YEAR,
+    ...siteSettingsFromMap(m),
+    // New-class section template (Setting JSON) — edited from the
+    // settings page; routes/classDetails.ts reads the same row.
+    classTemplate: classTemplateFromMap(m),
     admissionFee: num(m['ভর্তি ফি']),
-    smsSenderId: m['SMS সেন্ডার আইডি'] || 'QAP',
+    smsSenderId: m['SMS সেন্ডার আইডি'] || '',
     smsTokenSaved: false,
     smsFeeTemplate: m['SMS ফি টেমপ্লেট'] || '',
     smsCheckInTemplate: m['SMS চেক-ইন টেমপ্লেট'] || '',
@@ -64,8 +76,8 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
     autoFee: s(m['SMS অটো ফি']) === 'চালু',
     autoAttendance: s(m['SMS অটো হাজিরা']) === 'চালু',
     autoBirthday: s(m['SMS জন্মদিন']) === 'চালু',
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
     sheetUrl: '',
     dataMode: 'postgres',
   }));
@@ -74,11 +86,59 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
 metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (req, res) => {
   const d = req.body || {};
   const map: Record<string, string> = {
-    instituteName: 'প্রতিষ্ঠানের নাম', address: 'ঠিকানা', admissionFee: 'ভর্তি ফি',
+    instituteName: SETTING_KEYS.instituteName,
+    instituteNameEn: SETTING_KEYS.instituteNameEn,
+    address: SETTING_KEYS.address,
+    addressEn: SETTING_KEYS.addressEn,
+    phone: SETTING_KEYS.phone,
+    email: SETTING_KEYS.email,
+    session: SETTING_KEYS.session,
+    slogan: SETTING_KEYS.slogan,
+    goalText: SETTING_KEYS.goalText,
+    admissionFormFee: SETTING_KEYS.admissionFormFee,
+    bkashNumber: SETTING_KEYS.bkashNumber,
+    nagadNumber: SETTING_KEYS.nagadNumber,
+    mapLat: SETTING_KEYS.mapLat,
+    mapLng: SETTING_KEYS.mapLng,
+    admissionFee: 'ভর্তি ফি',
     smsSenderId: 'SMS সেন্ডার আইডি', smsFeeTemplate: 'SMS ফি টেমপ্লেট',
     smsCheckInTemplate: 'SMS চেক-ইন টেমপ্লেট', smsCheckOutTemplate: 'SMS চেক-আউট টেমপ্লেট',
     smsBirthdayTemplate: 'SMS জন্মদিন টেমপ্লেট', smsResultTemplate: 'SMS রেজাল্ট টেমপ্লেট',
   };
+  // Nested shapes from the settings form: social links + proration.
+  const social = (d.social && typeof d.social === 'object') ? d.social : {};
+  const socialMap: Record<string, string> = {
+    facebook: SETTING_KEYS.facebookUrl, instagram: SETTING_KEYS.instagramUrl,
+    youtube: SETTING_KEYS.youtubeUrl, tiktok: SETTING_KEYS.tiktokUrl,
+    twitter: SETTING_KEYS.twitterUrl,
+  };
+  for (const [field, key] of Object.entries(socialMap)) {
+    if (social[field] !== undefined) {
+      await prisma.setting.upsert({ where: { key }, update: { value: String(social[field]) }, create: { key, value: String(social[field]) } });
+    }
+  }
+  // New-class section template: stored as one JSON Setting row. Only an
+  // object is accepted, so a stray string can never wipe the template.
+  if (d.classTemplate && typeof d.classTemplate === 'object' && !Array.isArray(d.classTemplate)) {
+    const value = JSON.stringify(d.classTemplate);
+    await prisma.setting.upsert({
+      where: { key: CLASS_TEMPLATE_KEY },
+      update: { value },
+      create: { key: CLASS_TEMPLATE_KEY, value },
+    });
+  }
+  const proration = (d.proration && typeof d.proration === 'object') ? d.proration : {};
+  const prorationMap: Record<string, string> = {
+    reducedFromDay: SETTING_KEYS.prorationReducedFromDay,
+    officeFromDay: SETTING_KEYS.prorationOfficeFromDay,
+    percent: SETTING_KEYS.prorationPercent,
+  };
+  for (const [field, key] of Object.entries(prorationMap)) {
+    if (proration[field] !== undefined && proration[field] !== null && proration[field] !== '') {
+      const v = String(Math.max(0, Math.round(num(proration[field]))));
+      await prisma.setting.upsert({ where: { key }, update: { value: v }, create: { key, value: v } });
+    }
+  }
   for (const [field, key] of Object.entries(map)) {
     if (d[field] !== undefined) {
       await prisma.setting.upsert({ where: { key }, update: { value: String(d[field]) }, create: { key, value: String(d[field]) } });
@@ -125,14 +185,33 @@ metaRouter.get('/api/reports', asyncHandler(async (req, res) => {
   expenses.forEach((e) => dayBook.push({ date: s(e.date), type: 'ব্যয়', description: e.description + ' (' + e.head + ')', amount: -e.amount }));
   dayBook.sort((a, b) => s(a.date).localeCompare(s(b.date)));
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const fees = feeSetupMap(feeSetupRows);
-  const classReport = CLASS_ORDER.map((cls) => ({ className: cls, students: 0, expected: 0, collected: 0, due: 0 }));
-  const students = (await prisma.student.findMany()).filter((st) => st.status !== 'নিষ্ক্রিয়');
-  CLASS_ORDER.forEach((cls, i) => {
+  // Class rows from the DB class list (2026-12-13): ?division=<key>
+  // reports that division only; without it, every division's classes
+  // (unique names) plus any legacy class a student still sits in.
+  const divisionKey = normalizeDivisionKey(req.query.division);
+  const classRows = (await prisma.classList.findMany({
+    where: { active: true, ...(divisionKey ? { division: divisionKey } : {}) },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  })).map(classRowOut);
+  const allStudents = (await prisma.student.findMany()).filter((st) => st.status !== 'নিষ্ক্রিয়');
+  const students = divisionKey
+    ? allStudents.filter((st) => studentInDivision(st.program, divisionKey))
+    : allStudents;
+  const feesByDivision = new Map<string, Record<string, number>>();
+  const feeFor = (st: { program: string; className: string; monthlyFee: number }) => {
+    const div = divisionKeyForProgram(st.program);
+    if (!feesByDivision.has(div)) feesByDivision.set(div, feeSetupMap(feeSetupRows, div));
+    return st.monthlyFee || (feesByDivision.get(div) as Record<string, number>)[st.className] || 0;
+  };
+  const classNames = sortClassNames(
+    Array.from(new Set([...classRows.map((c) => c.name), ...students.map((st) => st.className)])),
+    classRows,
+  );
+  const classReport = classNames.map((cls) => {
     const clsStudents = students.filter((st) => st.className === cls);
     const collected = payments.filter((p) => p.className === cls && isTuitionHead(p.head)).reduce((a, p) => a + p.amount, 0);
-    const expected = clsStudents.reduce((a, st) => a + (st.monthlyFee || fees[cls] || 0), 0);
-    classReport[i] = { className: cls, students: clsStudents.length, expected, collected, due: Math.max(0, expected - collected) };
+    const expected = clsStudents.reduce((a, st) => a + feeFor(st), 0);
+    return { className: cls, students: clsStudents.length, expected, collected, due: Math.max(0, expected - collected) };
   });
   const allPayments = await prisma.payment.findMany();
   const defaulters: { row: number; name: string; className: string; roll: string; mobile: string; due: number; paidThrough: string }[] = [];

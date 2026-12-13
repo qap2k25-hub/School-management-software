@@ -3,15 +3,13 @@
 // Pure functions only: Bengali numerals, transliteration, amount-in-words,
 // Asia/Dhaka dates, class/fee-head rules.
 
-export const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-export const DEFAULT_FEES: Record<string, number> = {
-  Five: 500, Six: 600, Seven: 700, Eight: 800, Nine: 1000, Ten: 1000,
-};
-export const GLOBAL_PERIOD_TIMES = [
-  { period: 1, start: '07:10', end: '07:50' },
-  { period: 2, start: '07:51', end: '08:30' },
-  { period: 3, start: '08:31', end: '09:10' },
-];
+// Class lists and fees live in the DB (ClassList / FeeSetup tables,
+// admin-editable) since 2026-12-13 — never hardcode them here. The
+// migration seeds coaching Five–Ten + fees 500/600/700/800/1000/1000
+// and madrasa Play–Ten (fees ৳0 until the admin sets them).
+// Institution contact/settings data likewise lives in the Setting
+// table (see lib/siteSettings.ts) and routine period times in
+// RoutineMeta ('periodTimes' JSON) — no institution values in code.
 export const TUITION_HEAD = 'Tuition Fee';
 export const EXAM_HEAD = 'পরীক্ষার ফি';
 export const SHEET_HEAD = 'শীট ফি';
@@ -43,6 +41,47 @@ export function studentInDivision(program: unknown, divisionKey: string): boolea
   if (divisionKey === 'coaching') return isCoachingProgram(program);
   return s(program) === DIVISION_PROGRAMS[divisionKey];
 }
+// Student.program → division key, for division-aware fee/class lookup.
+// Empty or unknown program = coaching (legacy students; same rule as
+// isCoachingProgram), so existing coaching behaviour never changes.
+export function divisionKeyForProgram(program: unknown): string {
+  const p = s(program);
+  const key = Object.keys(DIVISION_PROGRAMS).find((k) => DIVISION_PROGRAMS[k] === p);
+  return key || 'coaching';
+}
+// Teacher division set (2026-12-13): a teacher may belong to several
+// divisions at once. Teacher.divisions is a JSON array of division
+// keys stored as text. Legacy/blank data = coaching only, consistent
+// with students; the old teachers form stored the division program
+// value in department, so a known program value there is honoured
+// when divisions itself is blank.
+export function parseTeacherDivisions(raw: unknown, department?: unknown): string[] {
+  let keys: string[] = [];
+  if (Array.isArray(raw)) {
+    keys = raw.map((k) => s(k));
+  } else if (s(raw)) {
+    try {
+      const parsed = JSON.parse(s(raw));
+      if (Array.isArray(parsed)) keys = parsed.map((k) => s(k));
+    } catch { keys = []; }
+  }
+  keys = keys.filter((k, i) => normalizeDivisionKey(k) !== null && keys.indexOf(k) === i);
+  if (keys.length) return keys;
+  const deptKey = Object.keys(DIVISION_PROGRAMS).find((k) => DIVISION_PROGRAMS[k] === s(department));
+  return [deptKey || 'coaching'];
+}
+export function teacherInDivision(divisions: unknown, divisionKey: string, department?: unknown): boolean {
+  return parseTeacherDivisions(divisions, department).includes(divisionKey);
+}
+// Sanitise a divisions value coming from the admin form. Returns the
+// JSON text to store, or null when the field was not sent at all
+// (caller keeps the existing value / applies its own default). A sent
+// but empty/invalid set falls back to coaching only — a teacher always
+// belongs to at least one division.
+export function sanitizeTeacherDivisions(input: unknown): string | null {
+  if (input === undefined || input === null) return null;
+  return JSON.stringify(parseTeacherDivisions(input));
+}
 export function isExamHead(head: unknown): boolean {
   return s(head) === EXAM_HEAD;
 }
@@ -56,9 +95,6 @@ export const DAY_NAMES = ['শনিবার', 'রবিবার', 'সোম
 export const WEEKDAYS_BN = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 export const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MONTHS_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
-export const OFFICE_PHONE = '০১৭৭৬-৯৯৭৬৮৮';
-export const INSTITUTE_EMAIL = 'qap2k25@gmail.com';
-export const SESSION_YEAR = '2026';
 export const TZ = 'Asia/Dhaka';
 export const FEE_HEADS = ['Tuition Fee', 'ভর্তি ফি', 'পরীক্ষার ফি', 'অনুপস্থিতির জরিমানা', 'বিলম্ব ফি জরিমানা', 'ক্রীড়া ফি', 'পাঠাগার ফি', 'কম্পিউটার ও বিজ্ঞানাগার ফি', 'বিদ্যুৎ বিল', 'পরিচয়পত্র/সনদপত্র/নম্বর পত্র', 'লেকচার শীট', 'কোর্স ফি', 'বই ফি', 'যানবাহন', 'অন্যান্য'];
 
@@ -122,15 +158,24 @@ export function monthLabelEn(ym: string): string {
 export function dayNameFromIndex(i: number): string {
   return DAY_NAMES[((parseInt(String(i), 10) % 7) + 7) % 7];
 }
+// Bengali class label. The DB label (ClassList.labelBn) is the source
+// of truth; this map is only a fallback for places that have no class
+// row at hand (e.g. a receipt for a since-deleted class).
 export function classLabelBn(cls: string): string {
-  const m: Record<string, string> = { Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম' };
+  const m: Record<string, string> = {
+    Play: 'প্লে', Nursery: 'নার্সারি', One: 'প্রথম', Two: 'দ্বিতীয়', Three: 'তৃতীয়', Four: 'চতুর্থ',
+    Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম',
+  };
   return m[cls] || cls;
 }
 export function normalizeClass(cls: unknown): string {
   const c = s(cls);
   const map: Record<string, string> = {
+    '1': 'One', '2': 'Two', '3': 'Three', '4': 'Four',
     '9': 'Nine', '10': 'Ten', '5': 'Five', '6': 'Six', '7': 'Seven', '8': 'Eight',
+    'প্রথম': 'One', 'দ্বিতীয়': 'Two', 'তৃতীয়': 'Three', 'চতুর্থ': 'Four',
     'নবম': 'Nine', 'দশম': 'Ten', 'পঞ্চম': 'Five', 'ষষ্ঠ': 'Six', 'সপ্তম': 'Seven', 'অষ্টম': 'Eight',
+    'প্লে': 'Play', 'নার্সারি': 'Nursery',
   };
   return map[c] || c;
 }

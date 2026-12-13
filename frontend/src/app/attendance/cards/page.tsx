@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import { api, type RfidCardOut, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // RFID cards (2026-12-09, Phase 2): link a card UID to a student, unlink
 // it, and manage the machine key the RFID reader must send with every tap.
 export default function AttendanceCardsPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [cards, setCards] = useState<RfidCardOut[]>([]);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -175,9 +177,9 @@ export default function AttendanceCardsPage() {
             />
             <select value={searchCls} onChange={(e) => setSearchCls(e.target.value)} style={{ maxWidth: 140 }}>
               <option value="">{t('সব শ্রেণি')}</option>
-              {CLASS_ORDER.map((c) => (
+              {classNames.map((c) => (
                 <option key={c} value={c}>
-                  {classBn(c)}
+                  {labelBn(c)}
                 </option>
               ))}
             </select>
@@ -197,13 +199,13 @@ export default function AttendanceCardsPage() {
               <option value="">{t('— নির্বাচন করুন —')}</option>
               {searchResults.map((s) => (
                 <option key={s.row} value={s.row}>
-                  {s.name} — {t('রোল')} {s.roll} ({classBn(s.className)})
+                  {s.name} — {t('রোল')} {s.roll} ({labelBn(s.className)})
                 </option>
               ))}
             </select>
             {picked && (
               <p className="muted" style={{ marginTop: 6 }}>
-                {picked.name} • {t('রোল')} {picked.roll} • {classBn(picked.className)} • {picked.uniqueId}
+                {picked.name} • {t('রোল')} {picked.roll} • {labelBn(picked.className)} • {picked.uniqueId}
               </p>
             )}
           </div>
@@ -244,7 +246,7 @@ export default function AttendanceCardsPage() {
                   <td style={{ wordBreak: 'break-all' }}>{c.cardUid}</td>
                   <td>{c.studentName}</td>
                   <td>{c.roll}</td>
-                  <td>{classBn(c.className)}</td>
+                  <td>{labelBn(c.className)}</td>
                   <td>{c.active ? t('সক্রিয়') : t('নিষ্ক্রিয়')}</td>
                   <td>
                     <button type="button" className="btn small danger" onClick={() => unlink(c)}>
