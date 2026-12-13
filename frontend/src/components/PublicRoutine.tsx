@@ -5,6 +5,7 @@ import { api, type ApiResult, type RoutineData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { usePublicCoachingClasses } from '@/lib/useClasses';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import { EmptyState } from '@/components/graphics';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
@@ -22,6 +23,7 @@ const classLabel = (c: string, lang: string, t: (s: string) => string, label?: s
 // class pills — the student only ever sees their own class's routine.
 export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
   const { t, lang } = useLang();
+  const info = usePublicInfo();
   const { classes: coachingClasses } = usePublicCoachingClasses();
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   const [routineLoading, setRoutineLoading] = useState(true);
@@ -166,10 +168,10 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
               <img src="/qap-logo.webp" alt="" />
             </div>
             <div className="routine-head">
-              <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
-              <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+              <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
               <div>{t('আদর্শ কোচিং বিভাগ')}</div>
-              <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
+              <div>{info?.address || '—'}</div>
             </div>
             <div className="routine-classline">
               {t('শ্রেণীঃ')} {selClass}

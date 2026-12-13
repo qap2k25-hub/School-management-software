@@ -845,7 +845,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
           {t('স্কুল ম্যানেজমেন্ট সফটওয়্যার')}
           <br />
-          Quest Academy Pabna (QAP)
+          {bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + ' (QAP)' : ''}
         </div>
       </aside>
       <div className="main">

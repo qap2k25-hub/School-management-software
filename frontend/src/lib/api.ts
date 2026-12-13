@@ -461,12 +461,38 @@ export const api = {
 
 // ---------- Types (shapes from backend/API.md) ----------
 
+// Institution settings from the Setting table (admin Settings page).
+// New fields are optional so a preview against an older backend still
+// type-checks; missing values render as blank/'—', never hardcoded.
+export interface SocialLinks {
+  facebook: string;
+  instagram: string;
+  youtube: string;
+  tiktok: string;
+  twitter: string;
+}
+export interface ProrationConfig {
+  reducedFromDay: number;
+  officeFromDay: number;
+  percent: number;
+}
 export interface Settings {
   instituteName: string;
+  instituteNameEn?: string;
   address: string;
+  addressEn?: string;
   phone: string;
   email: string;
   session: string;
+  slogan?: string;
+  goalText?: string;
+  admissionFormFee?: number;
+  bkashNumber?: string;
+  nagadNumber?: string;
+  social?: SocialLinks;
+  mapLat?: string;
+  mapLng?: string;
+  proration?: ProrationConfig;
   admissionFee?: number;
   smsSenderId?: string;
   smsTokenSaved?: boolean;
@@ -857,10 +883,21 @@ export interface PublicDivisionSwitches {
 
 export interface PublicInfo {
   instituteName: string;
+  instituteNameEn?: string;
   address: string;
+  addressEn?: string;
   phone: string;
   email: string;
   session: string;
+  slogan?: string;
+  goalText?: string;
+  admissionFormFee?: number;
+  bkashNumber?: string;
+  nagadNumber?: string;
+  social?: SocialLinks;
+  mapLat?: string;
+  mapLng?: string;
+  proration?: ProrationConfig;
   classes: PublicClassInfo[];
   teachers: PublicTeacherInfo[];
   rangeDays: number;

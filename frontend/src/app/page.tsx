@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { api, type ApiResult, type PublicDirector, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
-import { classBn, CLASS_ORDER, toBn } from '@/lib/utils';
+import { classBn, CLASS_ORDER, telHref, toBn, waHref } from '@/lib/utils';
 import { EmptyState } from '@/components/graphics';
 import { PublicFooter } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
@@ -15,10 +15,8 @@ import { useDivisionSwitches } from '@/lib/divisionSwitches';
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const PHONE_BN = '০১৭৭৬-৯৯৭৬৮৮';
-const PHONE_TEL = 'tel:01776997688';
-const EMAIL = 'qap2k25@gmail.com';
-const ADDRESS_BN = 'শিবপুর, আটঘরিয়া, পাবনা';
+// Institution name/contact/slogan/goal/map come from DB settings
+// (publicInfo) — no institution values in code; blanks while loading.
 
 const scrollToId = (id: string) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -533,10 +531,15 @@ export default function PublicHomePage() {
     }
   };
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t(ADDRESS_BN);
-  const phone = info?.phone || PHONE_BN;
-  const email = info?.email || EMAIL;
+  const instituteName = info?.instituteName || '—';
+  const instituteNameEn = info?.instituteNameEn || '';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
+  const phoneTel = telHref(info?.phone);
+  const wa = waHref(info?.phone);
+  const mapLat = info?.mapLat || '';
+  const mapLng = info?.mapLng || '';
 
   return (
     <div className="pub">
@@ -548,11 +551,11 @@ export default function PublicHomePage() {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <span>
             <b>{instituteName}</b>
-            <small>Quest Academy Pabna</small>
+            <small>{instituteNameEn}</small>
           </span>
         </a>
         <div className="pub-top-actions">
-          <a className="pub-icon-btn" href={PHONE_TEL} aria-label={t('ফোন')}>
+          <a className="pub-icon-btn" href={phoneTel} aria-label={t('ফোন')}>
             {icPhone}
           </a>
           {user ? (
@@ -673,11 +676,11 @@ export default function PublicHomePage() {
         <div className="pub-hero-arc" aria-hidden="true" />
         <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
         <h1 className="pub-hero-slogan">
-          <span className="slogan-line">{t('সুপ্ত প্রতিভা বিকাশের সোপান – অনুসন্ধান')}</span>
+          <span className="slogan-line">{info?.slogan ? t(info.slogan) : '—'}</span>
         </h1>
         <div className="pub-hero-goal-pill">{t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
         <p className="pub-hero-goal-text">
-          {t('অনুসন্ধানী পাঠদানের মাধ্যমে শিক্ষার্থীদের দুর্বলতা কাটিয়ে সুপ্ত প্রতিভার বিকাশ ঘটানো এবং কাঙ্ক্ষিত সাফল্য ও নৈতিক উৎকর্ষ সাধনের মাধ্যমে তাদের যোগ্য নাগরিক হিসেবে গড়ে তোলা।')}
+          {info?.goalText ? t(info.goalText) : '—'}
         </p>
         <div className={`div-grid div-grid-count-${visibleDivisions.length}`} id="divisions">
           {visibleDivisions.map((d) => (
@@ -689,7 +692,7 @@ export default function PublicHomePage() {
             </Link>
           ))}
         </div>
-        <a className="pub-hero-cta-call" href={PHONE_TEL}>
+        <a className="pub-hero-cta-call" href={phoneTel}>
           {t('ভর্তি হতে যোগাযোগ করুন')} - {phone}
         </a>
       </section>
@@ -943,7 +946,7 @@ export default function PublicHomePage() {
       <section className="pub-section reveal" id="contact">
         <h2>{t('ভর্তির জন্য যোগাযোগ')}</h2>
         <div className="contact-grid">
-          <a className="contact-card" href={PHONE_TEL}>
+          <a className="contact-card" href={phoneTel}>
             <span className="contact-ic" aria-hidden="true">{icPhone}</span>
             <span>
               <small>{t('ফোন')}</small>
@@ -965,30 +968,33 @@ export default function PublicHomePage() {
             </span>
           </div>
         </div>
+        {mapLat && mapLng && (
         <div className="pub-map">
           <iframe
             title={t('আমাদের অবস্থান')}
-            src="https://www.google.com/maps?q=24.0569908,89.3527286&z=16&t=k&output=embed"
+            src={`https://www.google.com/maps?q=${mapLat},${mapLng}&z=16&t=k&output=embed`}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
           />
-          <a className="pub-map-directions" href="https://www.google.com/maps/dir/?api=1&destination=24.0569908,89.3527286" target="_blank" rel="noreferrer">
+          <a className="pub-map-directions" href={`https://www.google.com/maps/dir/?api=1&destination=${mapLat},${mapLng}`} target="_blank" rel="noreferrer">
             {t('Google Maps-এ দিকনির্দেশনা')}
           </a>
         </div>
+        )}
         <p className="pub-director">
           {t('পরিচালক')}: {t('মোঃ রাকিবুল ইসলাম')}
         </p>
       </section>
 
       <div className="reveal">
-        <PublicFooter instituteName={instituteName} phone={phone} email={email} address={address} />
+        <PublicFooter instituteName={instituteName} instituteNameEn={instituteNameEn} phone={phone} email={email} address={address} />
       </div>
 
-      {/* Floating WhatsApp button — opens WhatsApp chat with the academy (01776997688). */}
+      {/* Floating WhatsApp button — number from DB settings. */}
+      {wa && (
       <a
         className="pub-wa-fab"
-        href="https://wa.me/8801776997688"
+        href={wa}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="WhatsApp"
@@ -996,6 +1002,7 @@ export default function PublicHomePage() {
       >
         <img src="/whatsapp-icon.png" alt="WhatsApp" width="56" height="56" />
       </a>
+      )}
 
       {/* Floating message button — opens the direct-message form. */}
       <button

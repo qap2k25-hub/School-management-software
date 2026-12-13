@@ -81,6 +81,29 @@ export default function SettingsPage() {
     load();
   };
 
+  const setSocial = (field: 'facebook' | 'instagram' | 'youtube' | 'tiktok' | 'twitter', value: string) => {
+    if (!s) return;
+    setS({
+      ...s,
+      social: {
+        facebook: '', instagram: '', youtube: '', tiktok: '', twitter: '',
+        ...(s.social || {}),
+        [field]: value,
+      },
+    });
+  };
+  const setProration = (field: 'reducedFromDay' | 'officeFromDay' | 'percent', value: number) => {
+    if (!s) return;
+    setS({
+      ...s,
+      proration: {
+        reducedFromDay: 0, officeFromDay: 0, percent: 0,
+        ...(s.proration || {}),
+        [field]: value,
+      },
+    });
+  };
+
   const addClass = async () => {
     if (!newClass.trim()) return;
     const r = await api.post<{ className: string }>('/api/classes', {
@@ -152,33 +175,136 @@ export default function SettingsPage() {
         </div>
       </div>
       <div className="panel">
-        <h2>{t('প্রতিষ্ঠান')}</h2>
+        <h2>{t('সাধারণ তথ্য')}</h2>
+        <p className="muted">{t('এই তথ্যগুলো ওয়েবসাইট, রশিদ ও ভর্তি ফরমে দেখায় — এখান থেকে বদলালে সব জায়গায় বদলে যাবে।')}</p>
         <div className="row">
           <div>
             <label>{t('প্রতিষ্ঠানের নাম')}</label>
             <input value={s.instituteName} onChange={(e) => setS({ ...s, instituteName: e.target.value })} />
           </div>
           <div>
-            <label>{t('ঠিকানা')}</label>
-            <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
+            <label>{t('প্রতিষ্ঠানের ইংরেজি নাম')}</label>
+            <input value={s.instituteNameEn || ''} onChange={(e) => setS({ ...s, instituteNameEn: e.target.value })} />
           </div>
         </div>
         <div className="row">
           <div>
-            <label>{t('ফোন')}</label>
-            <input value={s.phone} readOnly />
+            <label>{t('ঠিকানা')}</label>
+            <input value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} />
           </div>
           <div>
-            <label>{t('ইমেইল')}</label>
-            <input value={s.email} readOnly />
+            <label>{t('ইংরেজি ঠিকানা (রশিদে)')}</label>
+            <input value={s.addressEn || ''} onChange={(e) => setS({ ...s, addressEn: e.target.value })} />
           </div>
           <div>
             <label>{t('শিক্ষাবর্ষ')}</label>
             <input value={s.session} onChange={(e) => setS({ ...s, session: e.target.value })} />
           </div>
+        </div>
+        <div className="row">
           <div>
-            <label>{t('ভর্তি ফি')}</label>
+            <label>{t('স্লোগান')}</label>
+            <input value={s.slogan || ''} onChange={(e) => setS({ ...s, slogan: e.target.value })} />
+          </div>
+        </div>
+        <label>{t('লক্ষ্য উদ্দেশ্য (প্রথম পাতায়)')}</label>
+        <textarea rows={3} value={s.goalText || ''} onChange={(e) => setS({ ...s, goalText: e.target.value })} />
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('যোগাযোগ')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('ফোন')}</label>
+            <input value={s.phone} onChange={(e) => setS({ ...s, phone: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ইমেইল')}</label>
+            <input value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })} />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>{t('বিকাশ সেন্ড মানি নম্বর')}</label>
+            <input value={s.bkashNumber || ''} onChange={(e) => setS({ ...s, bkashNumber: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('নগদ সেন্ড মানি নম্বর')}</label>
+            <input value={s.nagadNumber || ''} onChange={(e) => setS({ ...s, nagadNumber: e.target.value })} />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>{t('ম্যাপ অক্ষাংশ (latitude)')}</label>
+            <input value={s.mapLat || ''} onChange={(e) => setS({ ...s, mapLat: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('ম্যাপ দ্রাঘিমাংশ (longitude)')}</label>
+            <input value={s.mapLng || ''} onChange={(e) => setS({ ...s, mapLng: e.target.value })} />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('সোশ্যাল লিংক')}</h2>
+        <p className="muted">{t('খালি রাখলে ওই আইকনটি ফুটারে দেখাবে না।')}</p>
+        <div className="row">
+          <div>
+            <label>Facebook</label>
+            <input value={s.social?.facebook || ''} onChange={(e) => setSocial('facebook', e.target.value)} placeholder="https://www.facebook.com/…" />
+          </div>
+          <div>
+            <label>Instagram</label>
+            <input value={s.social?.instagram || ''} onChange={(e) => setSocial('instagram', e.target.value)} placeholder="https://www.instagram.com/…" />
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <label>YouTube</label>
+            <input value={s.social?.youtube || ''} onChange={(e) => setSocial('youtube', e.target.value)} placeholder="https://www.youtube.com/…" />
+          </div>
+          <div>
+            <label>TikTok</label>
+            <input value={s.social?.tiktok || ''} onChange={(e) => setSocial('tiktok', e.target.value)} placeholder="https://www.tiktok.com/…" />
+          </div>
+          <div>
+            <label>Twitter / X</label>
+            <input value={s.social?.twitter || ''} onChange={(e) => setSocial('twitter', e.target.value)} placeholder="https://x.com/…" />
+          </div>
+        </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('ভর্তি ফি সেটিংস')}</h2>
+        <div className="row">
+          <div>
+            <label>{t('ভর্তি ফরম ফি (অনলাইন আবেদনে, ০ = ফ্রি)')}</label>
+            <input type="number" min="0" value={s.admissionFormFee ?? 0} onChange={(e) => setS({ ...s, admissionFormFee: Number(e.target.value) })} />
+          </div>
+          <div>
+            <label>{t('ভর্তি ফি (পুরনো সেটিং — অনলাইন ফরমে ব্যবহৃত হয় না)')}</label>
             <input type="number" value={s.admissionFee || 0} onChange={(e) => setS({ ...s, admissionFee: Number(e.target.value) })} />
+          </div>
+        </div>
+        <p className="muted">{t('ভর্তির মাসের বেতন কমানোর নিয়ম: যে তারিখ থেকে কম বেতন, যে তারিখ থেকে অফিস নির্ধারণ করবে, আর কম বেতন কত শতাংশ।')}</p>
+        <div className="row">
+          <div>
+            <label>{t('কম বেতন শুরুর তারিখ')}</label>
+            <input type="number" min="0" max="31" value={s.proration?.reducedFromDay ?? 0} onChange={(e) => setProration('reducedFromDay', Number(e.target.value))} />
+          </div>
+          <div>
+            <label>{t('অফিস নির্ধারণ শুরুর তারিখ')}</label>
+            <input type="number" min="0" max="31" value={s.proration?.officeFromDay ?? 0} onChange={(e) => setProration('officeFromDay', Number(e.target.value))} />
+          </div>
+          <div>
+            <label>{t('কম বেতনের শতাংশ (%)')}</label>
+            <input type="number" min="0" max="100" value={s.proration?.percent ?? 0} onChange={(e) => setProration('percent', Number(e.target.value))} />
           </div>
         </div>
         <button className="btn" onClick={save}>
@@ -320,7 +446,7 @@ export default function SettingsPage() {
         <div className="row">
           <div>
             <label>{t('Sender ID')}</label>
-            <input value={s.smsSenderId || 'QAP'} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
+            <input value={s.smsSenderId || ''} onChange={(e) => setS({ ...s, smsSenderId: e.target.value })} />
           </div>
           <div>
             <label>{t('টোকেন সংরক্ষিত?')}</label>

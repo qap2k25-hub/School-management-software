@@ -9,22 +9,23 @@ import { useLang } from '@/lib/i18n';
 // homepage — no code change needed. If an uploaded banner image is active
 // (/banners), that image is shown instead of this HTML banner. Turning the
 // banner off hides the HTML banner entirely.
-const DEFAULTS: BannerSettings = {
+// Blank until the saved/seeded DB row loads — no banner values in code.
+const EMPTY: BannerSettings = {
   id: 1,
-  isActive: true,
-  line1: 'আদর্শ কোচিং বিভাগে',
-  badge: 'ভর্তি চলছে!',
-  line3: 'পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত',
-  greenLabel: 'ভর্তি হতে',
-  greenText: 'ভর্তি হতে যোগাযোগ করুন',
-  redLabel: 'কল করুন',
-  phone: '০১৭৭৬-৯৯৭৬৮৮',
-  showPhoto: true,
+  isActive: false,
+  line1: '',
+  badge: '',
+  line3: '',
+  greenLabel: '',
+  greenText: '',
+  redLabel: '',
+  phone: '',
+  showPhoto: false,
 };
 
 export default function BannerSettingsPage() {
   const { t } = useLang();
-  const [form, setForm] = useState<BannerSettings>(DEFAULTS);
+  const [form, setForm] = useState<BannerSettings>(EMPTY);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
@@ -86,36 +87,36 @@ export default function BannerSettingsPage() {
         <div className="row" style={{ marginTop: 12 }}>
           <div>
             <label>{t('প্রথম লাইন')}</label>
-            <input value={form.line1} onChange={(e) => set('line1', e.target.value)} placeholder={t('আদর্শ কোচিং বিভাগে')} />
+            <input value={form.line1} onChange={(e) => set('line1', e.target.value)} />
           </div>
           <div>
             <label>{t('ব্যাজ (মাঝের লাল লেখা)')}</label>
-            <input value={form.badge} onChange={(e) => set('badge', e.target.value)} placeholder={t('ভর্তি চলছে!')} />
+            <input value={form.badge} onChange={(e) => set('badge', e.target.value)} />
           </div>
         </div>
         <div style={{ marginTop: 12 }}>
           <label>{t('তৃতীয় লাইন')}</label>
-          <input value={form.line3} onChange={(e) => set('line3', e.target.value)} placeholder={t('পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত')} />
+          <input value={form.line3} onChange={(e) => set('line3', e.target.value)} />
         </div>
 
         <div className="row" style={{ marginTop: 12 }}>
           <div>
             <label>{t('সবুজ বোতামের উপরের লেখা')}</label>
-            <input value={form.greenLabel} onChange={(e) => set('greenLabel', e.target.value)} placeholder={t('ভর্তি হতে')} />
+            <input value={form.greenLabel} onChange={(e) => set('greenLabel', e.target.value)} />
           </div>
           <div>
             <label>{t('সবুজ বোতামের লেখা')}</label>
-            <input value={form.greenText} onChange={(e) => set('greenText', e.target.value)} placeholder={t('ভর্তি হতে যোগাযোগ করুন')} />
+            <input value={form.greenText} onChange={(e) => set('greenText', e.target.value)} />
           </div>
         </div>
         <div className="row" style={{ marginTop: 12 }}>
           <div>
             <label>{t('লাল বোতামের উপরের লেখা')}</label>
-            <input value={form.redLabel} onChange={(e) => set('redLabel', e.target.value)} placeholder={t('কল করুন')} />
+            <input value={form.redLabel} onChange={(e) => set('redLabel', e.target.value)} />
           </div>
           <div>
             <label>{t('ফোন নম্বর (যেমন দেখাবে)')}</label>
-            <input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder={t('০১৭৭৬-৯৯৭৬৮৮')} />
+            <input value={form.phone} onChange={(e) => set('phone', e.target.value)} />
           </div>
         </div>
 

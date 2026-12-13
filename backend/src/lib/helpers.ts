@@ -7,11 +7,9 @@
 // admin-editable) since 2026-12-13 — never hardcode them here. The
 // migration seeds coaching Five–Ten + fees 500/600/700/800/1000/1000
 // and madrasa Play–Ten (fees ৳0 until the admin sets them).
-export const GLOBAL_PERIOD_TIMES = [
-  { period: 1, start: '07:10', end: '07:50' },
-  { period: 2, start: '07:51', end: '08:30' },
-  { period: 3, start: '08:31', end: '09:10' },
-];
+// Institution contact/settings data likewise lives in the Setting
+// table (see lib/siteSettings.ts) and routine period times in
+// RoutineMeta ('periodTimes' JSON) — no institution values in code.
 export const TUITION_HEAD = 'Tuition Fee';
 export const EXAM_HEAD = 'পরীক্ষার ফি';
 export const SHEET_HEAD = 'শীট ফি';
@@ -97,9 +95,6 @@ export const DAY_NAMES = ['শনিবার', 'রবিবার', 'সোম
 export const WEEKDAYS_BN = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
 export const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MONTHS_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
-export const OFFICE_PHONE = '০১৭৭৬-৯৯৭৬৮৮';
-export const INSTITUTE_EMAIL = 'qap2k25@gmail.com';
-export const SESSION_YEAR = '2026';
 export const TZ = 'Asia/Dhaka';
 export const FEE_HEADS = ['Tuition Fee', 'ভর্তি ফি', 'পরীক্ষার ফি', 'অনুপস্থিতির জরিমানা', 'বিলম্ব ফি জরিমানা', 'ক্রীড়া ফি', 'পাঠাগার ফি', 'কম্পিউটার ও বিজ্ঞানাগার ফি', 'বিদ্যুৎ বিল', 'পরিচয়পত্র/সনদপত্র/নম্বর পত্র', 'লেকচার শীট', 'কোর্স ফি', 'বই ফি', 'যানবাহন', 'অন্যান্য'];
 

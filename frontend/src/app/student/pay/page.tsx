@@ -14,7 +14,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type StudentLedgerData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { monthLabelBn, toBn } from '@/lib/utils';
+import { monthLabelBn, phoneDigits, phoneDisplayBn, telHref, toBn } from '@/lib/utils';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import {
   COMP_ORDER, compLabel, compRem, clearPaySelection, PAY_RETURN_KEY,
   readPaySelection, type PaySelection,
@@ -22,12 +23,12 @@ import {
 import { NAGAD_LOGO_DATA_URI } from '@/lib/paymentLogos';
 import styles from './pay.module.css';
 
-const OFFICE_NUMBER = '01776997688';
-const OFFICE_NUMBER_BN = '০১৭৭৬-৯৯৭৬৮৮';
+// Send-money numbers come from DB settings (publicInfo).
 
 export default function StudentPayPage() {
   const router = useRouter();
   const { t } = useLang();
+  const info = usePublicInfo();
   const [data, setData] = useState<StudentLedgerData | null>(null);
   const [loading, setLoading] = useState(true);
   const [stored, setStored] = useState<PaySelection | null>(null);
@@ -108,9 +109,11 @@ export default function StudentPayPage() {
     router.push('/student');
   }, [router]);
 
+  const sendNumber = payMethod === 'নগদ' ? info?.nagadNumber || '' : info?.bkashNumber || '';
+
   const copyPayNumber = async () => {
     try {
-      await navigator.clipboard.writeText(OFFICE_NUMBER);
+      await navigator.clipboard.writeText(phoneDigits(sendNumber));
       setCopiedNum(true);
       setTimeout(() => setCopiedNum(false), 2000);
     } catch {
@@ -285,7 +288,7 @@ export default function StudentPayPage() {
                     : t('নগদ অ্যাপ খুলে Send Money-তে যান')}
                 </p>
                 <div className={styles.numRow}>
-                  <a href={`tel:${OFFICE_NUMBER}`}>{OFFICE_NUMBER_BN}</a>
+                  <a href={telHref(sendNumber)}>{phoneDisplayBn(sendNumber) || '—'}</a>
                   <button type="button" className="student-copy-chip" onClick={copyPayNumber}>
                     {copiedNum ? t('কপি হয়েছে') : t('কপি করুন')}
                   </button>

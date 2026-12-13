@@ -26,8 +26,9 @@ export const attendanceRouter = Router();
 
 const adminGuard = requireRole('SUPER_ADMIN', 'ADMIN');
 const RFID_KEY_SETTING = 'rfidKey';
-const DEFAULT_START_TIME = '07:00';
-const DEFAULT_LATE_AFTER_MINUTES = 15;
+// Attendance start/late values live in the AttendanceSetting row
+// (id=1, seeded by migration, edited in /attendance/settings) —
+// no values in code; a missing row reads as 0 / ''.
 
 function sessionUser(req: Request): SessionUser | undefined {
   return (req as unknown as { user?: SessionUser }).user;
@@ -215,8 +216,8 @@ attendanceRouter.post('/api/attendance/teachers/:row/reset-password', adminGuard
 async function loadSettings() {
   const row = await prisma.attendanceSetting.findUnique({ where: { id: 1 } });
   return {
-    lateAfterMinutes: row ? row.lateAfterMinutes : DEFAULT_LATE_AFTER_MINUTES,
-    startTime: row ? s(row.startTime) : DEFAULT_START_TIME,
+    lateAfterMinutes: row ? row.lateAfterMinutes : 0,
+    startTime: row ? s(row.startTime) : '',
   };
 }
 
@@ -402,7 +403,7 @@ attendanceRouter.post('/api/attendance/records', adminGuard, asyncHandler(async 
 // return the SAME generic 400 — never reveal which failed. On success
 // the student's record for today is upserted: 'present', or 'late'
 // when the tap time is after startTime + lateAfterMinutes
-// (AttendanceSetting, defaults 07:00 + 15 min). No machine exists yet —
+// (AttendanceSetting row, seeded 07:00 + 15 min). No machine exists yet —
 // this endpoint is the contract a machine must call.
 attendanceRouter.post('/api/public/attendance/rfid-tap', asyncHandler(async (req, res) => {
   const d = req.body || {};

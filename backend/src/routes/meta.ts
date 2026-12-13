@@ -2,7 +2,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, normalizeDivisionKey, studentInDivision, divisionKeyForProgram } from '../lib/helpers';
+import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, normalizeDivisionKey, studentInDivision, divisionKeyForProgram } from '../lib/helpers';
+import { SETTING_KEYS, siteSettingsFromMap } from '../lib/siteSettings';
 import { getClassesByDivision, sortClassNames, classRowOut } from '../lib/classes';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts } from '../services/qap';
@@ -26,13 +27,9 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
   res.json(ok({
     pinLockOn: false,
     mode: 'postgres',
-    settings: {
-      instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-      address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-      phone: OFFICE_PHONE,
-      email: INSTITUTE_EMAIL,
-      session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
-    },
+    // Institution identity/contact/slogan/social/form-fee/proration —
+    // all from the Setting table (admin Settings page), no code values.
+    settings: siteSettingsFromMap(settings),
     // Legacy shape: coaching class names. New clients use
     // classesByDivision (name + Bengali label + order per division).
     classes: classes.coaching.map((c) => c.name),
@@ -50,7 +47,13 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
     teachers: teachers.map(teacherOut),
     students: students.map(studentOut),
     routine: buildRoutineData(routineRows, meta),
-    sms: { senderId: settings['SMS সেন্ডার আইডি'] || 'QAP', tokenSaved: false, autoFee: false, autoAttendance: false, autoBirthday: false },
+    sms: {
+      senderId: settings['SMS সেন্ডার আইডি'] || '',
+      tokenSaved: false,
+      autoFee: s(settings['SMS অটো ফি']) === 'চালু',
+      autoAttendance: s(settings['SMS অটো হাজিরা']) === 'চালু',
+      autoBirthday: s(settings['SMS জন্মদিন']) === 'চালু',
+    },
   }));
 }));
 
@@ -58,13 +61,9 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
   const m = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
   res.json(ok({
-    instituteName: m['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: m['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: OFFICE_PHONE,
-    email: INSTITUTE_EMAIL,
-    session: m['শিক্ষাবর্ষ'] || SESSION_YEAR,
+    ...siteSettingsFromMap(m),
     admissionFee: num(m['ভর্তি ফি']),
-    smsSenderId: m['SMS সেন্ডার আইডি'] || 'QAP',
+    smsSenderId: m['SMS সেন্ডার আইডি'] || '',
     smsTokenSaved: false,
     smsFeeTemplate: m['SMS ফি টেমপ্লেট'] || '',
     smsCheckInTemplate: m['SMS চেক-ইন টেমপ্লেট'] || '',
@@ -74,8 +73,8 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
     autoFee: s(m['SMS অটো ফি']) === 'চালু',
     autoAttendance: s(m['SMS অটো হাজিরা']) === 'চালু',
     autoBirthday: s(m['SMS জন্মদিন']) === 'চালু',
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
     sheetUrl: '',
     dataMode: 'postgres',
   }));
@@ -84,11 +83,49 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
 metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (req, res) => {
   const d = req.body || {};
   const map: Record<string, string> = {
-    instituteName: 'প্রতিষ্ঠানের নাম', address: 'ঠিকানা', admissionFee: 'ভর্তি ফি',
+    instituteName: SETTING_KEYS.instituteName,
+    instituteNameEn: SETTING_KEYS.instituteNameEn,
+    address: SETTING_KEYS.address,
+    addressEn: SETTING_KEYS.addressEn,
+    phone: SETTING_KEYS.phone,
+    email: SETTING_KEYS.email,
+    session: SETTING_KEYS.session,
+    slogan: SETTING_KEYS.slogan,
+    goalText: SETTING_KEYS.goalText,
+    admissionFormFee: SETTING_KEYS.admissionFormFee,
+    bkashNumber: SETTING_KEYS.bkashNumber,
+    nagadNumber: SETTING_KEYS.nagadNumber,
+    mapLat: SETTING_KEYS.mapLat,
+    mapLng: SETTING_KEYS.mapLng,
+    admissionFee: 'ভর্তি ফি',
     smsSenderId: 'SMS সেন্ডার আইডি', smsFeeTemplate: 'SMS ফি টেমপ্লেট',
     smsCheckInTemplate: 'SMS চেক-ইন টেমপ্লেট', smsCheckOutTemplate: 'SMS চেক-আউট টেমপ্লেট',
     smsBirthdayTemplate: 'SMS জন্মদিন টেমপ্লেট', smsResultTemplate: 'SMS রেজাল্ট টেমপ্লেট',
   };
+  // Nested shapes from the settings form: social links + proration.
+  const social = (d.social && typeof d.social === 'object') ? d.social : {};
+  const socialMap: Record<string, string> = {
+    facebook: SETTING_KEYS.facebookUrl, instagram: SETTING_KEYS.instagramUrl,
+    youtube: SETTING_KEYS.youtubeUrl, tiktok: SETTING_KEYS.tiktokUrl,
+    twitter: SETTING_KEYS.twitterUrl,
+  };
+  for (const [field, key] of Object.entries(socialMap)) {
+    if (social[field] !== undefined) {
+      await prisma.setting.upsert({ where: { key }, update: { value: String(social[field]) }, create: { key, value: String(social[field]) } });
+    }
+  }
+  const proration = (d.proration && typeof d.proration === 'object') ? d.proration : {};
+  const prorationMap: Record<string, string> = {
+    reducedFromDay: SETTING_KEYS.prorationReducedFromDay,
+    officeFromDay: SETTING_KEYS.prorationOfficeFromDay,
+    percent: SETTING_KEYS.prorationPercent,
+  };
+  for (const [field, key] of Object.entries(prorationMap)) {
+    if (proration[field] !== undefined && proration[field] !== null && proration[field] !== '') {
+      const v = String(Math.max(0, Math.round(num(proration[field]))));
+      await prisma.setting.upsert({ where: { key }, update: { value: v }, create: { key, value: v } });
+    }
+  }
   for (const [field, key] of Object.entries(map)) {
     if (d[field] !== undefined) {
       await prisma.setting.upsert({ where: { key }, update: { value: String(d[field]) }, create: { key, value: String(d[field]) } });

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import styles from './login.module.css';
 
 // Student login — Student ID (uniqueId, e.g. QAP-0007) + the guardian's
@@ -15,6 +16,7 @@ import styles from './login.module.css';
 export default function StudentLoginPage() {
   const router = useRouter();
   const { t } = useLang();
+  const info = usePublicInfo();
   // "QAP-" stays fixed as a prefix in the field; the student types only
   // the digits (e.g. 0007). The full hyphenated ID ("QAP-0007") is
   // composed at submit time — the backend expects that format.
@@ -59,7 +61,7 @@ export default function StudentLoginPage() {
         <div className={styles.header}>
           <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
-            <div className={styles.headerName}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+            <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
             <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>
           </div>
         </div>

@@ -71,9 +71,9 @@ const empty: StudentForm = {
   className: 'Five',
   roll: '',
   mobile: '',
-  monthlyFee: 500,
+  monthlyFee: 0, // filled from DB FeeSetup when the form opens
   admissionDate: todayStr(),
-  admissionMonthFee: 500,
+  admissionMonthFee: 0,
   examFeeOverride: '',
   examFeeWaived: false,
   sheetFeeOverride: '',
