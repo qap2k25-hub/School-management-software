@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { MONTHS_BN, toBn } from '@/lib/utils';
@@ -33,6 +33,7 @@ function applyTheme(next: 'light' | 'dark') {
 
 function ThemeToggle() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mounted, setMounted] = useState(false);
 
@@ -118,7 +119,7 @@ const ADMIN_NAV_ENTRIES: NavEntry[] = [
 // Labels stay English in both languages, exactly as he named them.
 const STUDENT_GROUP_HREFS = ['/students'];
 const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
-  { label: 'Student List', href: '/students', icon: '/students' },
+  { label: 'ছাত্র তালিকা', href: '/students', icon: '/students' },
 ];
 // 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
 // lives under one expandable menu, with sub-menu focus like every group
@@ -219,6 +220,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { bootstrap } = useBootstrap();
   const { user, loading: authLoading, logout } = useAuth();
   const { t, lang } = useLang();
+  const fmt = useFmt();
   const [navOpen, setNavOpen] = useState(false);
   // Expandable menu groups share one openGroup state (exactly one open at
   // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
@@ -262,7 +264,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const divisionHoldPointerIdRef = useRef<number | null>(null);
   const divisionHoldCompletedRef = useRef(false);
   const today = new Date();
-  const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
+  const dateBn = fmt.num(today.getDate()) + ' ' + fmt.monthName(today.getMonth()) + ' ' + fmt.num(today.getFullYear());
 
   // Management routes need a login: once auth has finished loading, an
   // anonymous visitor is sent to /login (the Shell only renders on
@@ -547,16 +549,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             onDragStart={(event) => event.preventDefault()}
             aria-haspopup="listbox"
             aria-expanded={switcherOpen}
-            aria-label={`${t(currentDiv.label)} — ${
-              lang === 'en'
-                ? 'press and hold for 5 seconds to switch division'
-                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
-            }`}
-            title={
-              lang === 'en'
-                ? 'Press and hold for 5 seconds to switch division'
-                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
-            }
+            aria-label={`${t(currentDiv.label)} — ${t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}`}
+            title={t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}
           >
             <span className="div-switcher-hold-progress" aria-hidden="true" />
             <span
@@ -569,7 +563,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {switcherOpen && (
             <div className="div-switcher-opts" role="listbox" aria-label={t('বিভাগ')}>
               <div className="div-switcher-opts-head">
-                <span>{lang === 'en' ? 'Choose division' : 'বিভাগ বেছে নিন'}</span>
+                <span>{t('বিভাগ বেছে নিন')}</span>
                 <button
                   type="button"
                   className="div-switcher-close"
@@ -653,7 +647,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     <span className="nav-ic" aria-hidden="true">
                       {NavIcons['/students']}
                     </span>
-                    {t('Student Management')}
+                    {t('ছাত্র ব্যবস্থাপনা')}
                     <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 9l6 6 6-6" />

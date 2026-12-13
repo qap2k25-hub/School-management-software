@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type ReportData } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { money, monthInput, toBn } from '@/lib/utils';
 
 export default function ReportsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [month, setMonth] = useState(monthInput());
   const [d, setD] = useState<ReportData | null>(null);
   const [err, setErr] = useState('');
@@ -19,7 +20,7 @@ export default function ReportsPage() {
     });
   }, [month]);
 
-  if (!d) return <p>{t('লোড হচ্ছে…')}</p>;
+  if (!d) return err ? <div className="err">{err}</div> : <p>{t('লোড হচ্ছে…')}</p>;
   const inc = d.dayBook.filter((x) => x.type === 'আয়').reduce((a, x) => a + Number(x.amount || 0), 0);
   const exp = d.dayBook.filter((x) => x.type === 'ব্যয়').reduce((a, x) => a + Math.abs(Number(x.amount || 0)), 0);
 
@@ -36,15 +37,15 @@ export default function ReportsPage() {
       <div className="cards">
         <div className="card">
           <h3>{t('মোট আয়')}</h3>
-          <div className="big">{money(inc)}</div>
+          <div className="big">{fmt.money(inc)}</div>
         </div>
         <div className="card">
           <h3>{t('মোট ব্যয়')}</h3>
-          <div className="big">{money(exp)}</div>
+          <div className="big">{fmt.money(exp)}</div>
         </div>
         <div className="card">
           <h3>{t('নিট')}</h3>
-          <div className="big">{money(inc - exp)}</div>
+          <div className="big">{fmt.money(inc - exp)}</div>
         </div>
       </div>
       <div className="panel">
@@ -61,10 +62,10 @@ export default function ReportsPage() {
           <tbody>
             {d.dayBook.map((x, i) => (
               <tr key={i}>
-                <td>{x.date}</td>
+                <td>{fmt.date(x.date)}</td>
                 <td>{t(x.type)}</td>
                 <td>{x.description}</td>
-                <td>{money(x.amount)}</td>
+                <td>{fmt.money(x.amount)}</td>
               </tr>
             ))}
           </tbody>
@@ -85,11 +86,11 @@ export default function ReportsPage() {
           <tbody>
             {d.classReport.map((c) => (
               <tr key={c.className}>
-                <td>{c.className}</td>
-                <td>{toBn(c.students)}</td>
-                <td>{money(c.expected)}</td>
-                <td>{money(c.collected)}</td>
-                <td>{money(c.due)}</td>
+                <td>{fmt.className(c.className)}</td>
+                <td>{fmt.num(c.students)}</td>
+                <td>{fmt.money(c.expected)}</td>
+                <td>{fmt.money(c.collected)}</td>
+                <td>{fmt.money(c.due)}</td>
               </tr>
             ))}
           </tbody>
@@ -113,10 +114,10 @@ export default function ReportsPage() {
             {d.defaulters.map((p) => (
               <tr key={p.row}>
                 <td>{p.name}</td>
-                <td>{p.className}</td>
-                <td>{toBn(p.roll)}</td>
+                <td>{fmt.className(p.className)}</td>
+                <td>{fmt.num(p.roll)}</td>
                 <td>{p.mobile}</td>
-                <td>{money(p.due)}</td>
+                <td>{fmt.money(p.due)}</td>
                 <td>{p.paidThrough || '-'}</td>
                 <td>
                   <Link className="btn small" href={`/collect?studentRow=${p.row}`}>

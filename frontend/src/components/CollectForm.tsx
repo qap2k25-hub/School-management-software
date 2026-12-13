@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PaymentResult, type Student } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { monthLabelBn, toBn } from '@/lib/utils';
 
 interface Line {
@@ -48,6 +48,7 @@ export default function CollectForm({
   onDone?: (data: PaymentResult) => void;
 }) {
   const { t } = useLang();
+  const fmt = useFmt();
   const [lines, setLines] = useState<Line[]>(() => {
     if (!presetMonth) return [];
     const m = ledger?.months?.find((x) => x.month === presetMonth);
@@ -108,9 +109,9 @@ export default function CollectForm({
   // Month options for a fee-only line: the collectable months, plus the
   // line's current month if it is not among them.
   const monthOptions = (current: string) => {
-    const opts = collectable.map((m) => ({ month: m.month, labelBn: m.labelBn }));
+    const opts = collectable.map((m) => ({ month: m.month, labelBn: fmt.month(m.month) }));
     if (current && !opts.some((o) => o.month === current)) {
-      opts.unshift({ month: current, labelBn: monthLabelBn(current) });
+      opts.unshift({ month: current, labelBn: fmt.month(current) });
     }
     return opts;
   };
@@ -135,7 +136,7 @@ export default function CollectForm({
   return (
     <div className="panel">
       <h2>
-        {t('ফি আদায়')} — {student.name} ({student.className}, {t('রোল')} {toBn(student.roll)})
+        {t('ফি আদায়')} — {student.name} ({fmt.className(student.className)}, {t('রোল')} {fmt.num(student.roll)})
       </h2>
       {err && <div className="err">{err}</div>}
       <p className="muted">{t('মাস ও ফির অংশ নির্বাচন করুন (এক রশিদে একাধিক মাস নেওয়া যাবে):')}</p>
@@ -174,7 +175,7 @@ export default function CollectForm({
                         onClick={() => toggleComponent(m, c)}
                         aria-pressed={on}
                       >
-                        {on ? '☑' : '☐'} {t(c.label)} ৳{toBn(compRem(m, c.key, student))}
+                        {on ? '☑' : '☐'} {t(c.label)} ৳{fmt.num(compRem(m, c.key, student))}
                       </button>
                     );
                   })}
@@ -204,7 +205,7 @@ export default function CollectForm({
                 ))}
               </select>
             ) : (
-              <input value={monthLabelBn(l.month)} readOnly />
+              <input value={fmt.month(l.month)} readOnly />
             )}
           </div>
           <div>
@@ -254,7 +255,7 @@ export default function CollectForm({
           <select value={method} onChange={(e) => setMethod(e.target.value)}>
             <option value="নগদ">{t('নগদ')}</option>
             <option value="বিকাশ">{t('বিকাশ')}</option>
-            <option value="Nagad">Nagad</option>
+            <option value="Nagad">{fmt.method('Nagad')}</option>
             <option value="ব্যাংক">{t('ব্যাংক')}</option>
           </select>
         </div>
@@ -265,7 +266,7 @@ export default function CollectForm({
       </div>
       <p>
         <b>
-          {t('মোট:')} ৳{toBn(total.toLocaleString('en-US'))}
+          {t('মোট:')} ৳{fmt.num(total.toLocaleString('en-US'))}
         </b>
       </p>
       <button className="btn" disabled={busy || !lines.length} onClick={submit}>

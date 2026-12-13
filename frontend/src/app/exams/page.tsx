@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type Exam, type ExamType } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn, todayStr } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { EXAM_TYPES, examStatusBn, examTitle, examTypeBn, fmtPublishAtBn, publishStatusBn } from '@/lib/exams';
@@ -18,6 +18,7 @@ const emptySubjectRow = (): SubjectRow => ({ name: '', fullMarks: '100' });
 
 export default function ExamsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -255,7 +256,7 @@ export default function ExamsPage() {
                 <select value={cType} onChange={(e) => setCType(e.target.value as ExamType)}>
                   {EXAM_TYPES.map((ty) => (
                     <option key={ty} value={ty}>
-                      {examTypeBn(ty)}
+                      {examTypeBn(ty, fmt.lang)}
                     </option>
                   ))}
                 </select>
@@ -265,7 +266,7 @@ export default function ExamsPage() {
                 <select value={cClass} onChange={(e) => setCClass(e.target.value)}>
                   {classNames.map((c) => (
                     <option key={c} value={c}>
-                      {labelBn(c)} ({c})
+                      {fmt.classLabel(c, labelBn(c))}
                     </option>
                   ))}
                 </select>
@@ -300,14 +301,14 @@ export default function ExamsPage() {
           <label>{t('শ্রেণি')}</label>
           <div>
             {chip(fClass === '', () => setFClass(''), t('সব শ্রেণি'))}
-            {classNames.map((c) => chip(fClass === c, () => setFClass(c), labelBn(c)))}
+            {classNames.map((c) => chip(fClass === c, () => setFClass(c), fmt.classLabel(c, labelBn(c))))}
           </div>
         </div>
         <div style={{ marginBottom: 10 }}>
           <label>{t('ধরন')}</label>
           <div>
             {chip(fType === '', () => setFType(''), t('সব ধরন'))}
-            {EXAM_TYPES.map((ty) => chip(fType === ty, () => setFType(ty), examTypeBn(ty)))}
+            {EXAM_TYPES.map((ty) => chip(fType === ty, () => setFType(ty), examTypeBn(ty, fmt.lang)))}
           </div>
         </div>
         <div>
@@ -341,23 +342,23 @@ export default function ExamsPage() {
               {exams.map((e) => (
                 <tr key={e.id}>
                   <td>
-                    <b>{examTitle(e)}</b>
+                    <b>{examTitle(e, fmt.lang)}</b>
                     <br />
                     <span className="muted">{e.name}</span>
                   </td>
-                  <td>{e.examDate ? fmtDateBn(e.examDate) : '—'}</td>
+                  <td>{e.examDate ? fmt.date(e.examDate) : '—'}</td>
                   <td>
-                    {e.subjects.map((s) => `${s.subject} (${toBn(s.fullMarks)})`).join(', ')}
+                    {e.subjects.map((s) => `${s.subject} (${fmt.num(s.fullMarks)})`).join(', ')}
                   </td>
                   <td>
-                    <span className="badge">{examStatusBn(e.status)}</span>
+                    <span className="badge">{examStatusBn(e.status, fmt.lang)}</span>
                   </td>
                   <td>
-                    <span className="badge">{publishStatusBn(e.publishStatus)}</span>
+                    <span className="badge">{publishStatusBn(e.publishStatus, fmt.lang)}</span>
                     {e.publishStatus === 'scheduled' && e.publishAt && (
                       <>
                         <br />
-                        <span className="muted">{fmtPublishAtBn(e.publishAt)}</span>
+                        <span className="muted">{fmtPublishAtBn(e.publishAt, fmt.lang)}</span>
                       </>
                     )}
                   </td>

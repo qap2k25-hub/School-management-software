@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type AdmissionAdmin, type AdmissionDetail, type PublicClassDetail } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, money, toBn } from '@/lib/utils';
 
 // Admin inbox for online admission applications (ভর্তির আবেদন ফরম).
@@ -14,13 +14,14 @@ import { fmtDateBn, money, toBn } from '@/lib/utils';
 // (see backend routes/admissions.ts) — the admin never re-types the
 // student. The created student's Unique ID and receipt number are shown
 // right here, with links to the student and the receipt.
-function streamLabel(a: AdmissionAdmin): string {
-  if (a.section) return `${a.institution} — ${a.section}`;
-  return a.stream || a.institution || '';
+function streamLabel(a: AdmissionAdmin, fmt: ReturnType<typeof useFmt>): string {
+  if (a.section) return `${fmt.institution(a.institution)} — ${fmt.section(a.section)}`;
+  return a.stream ? fmt.institution(a.stream) : fmt.institution(a.institution);
 }
 
 export default function AdmissionsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [list, setList] = useState<AdmissionAdmin[]>([]);
   const [classes, setClasses] = useState<PublicClassDetail[]>([]);
   const [filter, setFilter] = useState('');
@@ -125,8 +126,8 @@ export default function AdmissionsPage() {
   };
 
   const when = (a: AdmissionAdmin) => {
-    const date = fmtDateBn(a.createdAt.slice(0, 10)) || '';
-    const time = a.createdAt ? toBn(a.createdAt.slice(11, 16)) : '';
+    const date = fmt.date(a.createdAt.slice(0, 10)) || '';
+    const time = a.createdAt ? fmt.num(a.createdAt.slice(11, 16)) : '';
     return time ? `${date} ${time}` : date;
   };
 
@@ -134,7 +135,7 @@ export default function AdmissionsPage() {
     a.status === 'approved' ? (
       <span className="badge" style={{ background: '#16a34a', color: '#fff' }}>{t('অনুমোদিত')}</span>
     ) : a.status === 'rejected' ? (
-      <span className="badge" style={{ background: '#a83232', color: '#fff' }}>{t('বাতিল')}</span>
+      <span className="badge" style={{ background: '#a83232', color: '#fff' }}>{t('বাতিল হয়েছে')}</span>
     ) : (
       <span className="badge" style={{ background: '#d97706', color: '#fff' }}>{t('নতুন')}</span>
     );
@@ -162,7 +163,7 @@ export default function AdmissionsPage() {
       };
       return Object.keys(labels)
         .filter((k) => o[k])
-        .map((k) => [labels[k], o[k]] as [string, string]);
+        .map((k) => [t(labels[k]), t(o[k])] as [string, string]);
     } catch {
       return [];
     }
@@ -176,7 +177,7 @@ export default function AdmissionsPage() {
         <p style={{ margin: '2px 0' }}>
           <span className="muted">{label}: </span>
           <a href={dataUrl} target="_blank" rel="noreferrer">
-            PDF খুলুন
+            {t('PDF খুলুন')}
           </a>
         </p>
       );
@@ -199,7 +200,7 @@ export default function AdmissionsPage() {
     <div>
       <h1 style={{ fontSize: 19 }}>{t('ভর্তির আবেদন')}</h1>
       <p className="muted">
-        {t('মোট {total}টি আবেদন | {pending}টি নতুন', { total: toBn(list.length), pending: toBn(pending) })}
+        {t('মোট {total}টি আবেদন | {pending}টি নতুন', { total: fmt.num(list.length), pending: fmt.num(pending) })}
       </p>
       <div className="row" style={{ marginBottom: 12 }}>
         <div>
@@ -208,7 +209,7 @@ export default function AdmissionsPage() {
             <option value="">{t('সব')}</option>
             <option value="pending">{t('নতুন')}</option>
             <option value="approved">{t('অনুমোদিত')}</option>
-            <option value="rejected">{t('বাতিল')}</option>
+            <option value="rejected">{t('বাতিল হয়েছে')}</option>
           </select>
         </div>
       </div>
@@ -233,19 +234,19 @@ export default function AdmissionsPage() {
                   <span className="muted">{when(a)}</span>
                 </div>
                 <div className="muted" style={{ fontSize: 14 }}>
-                  {classNameOf(a.classKey)}
-                  {streamLabel(a) ? ` • ${streamLabel(a)}` : ''} • {a.mobile1}
+                  {t(classNameOf(a.classKey))}
+                  {streamLabel(a, fmt) ? ` • ${streamLabel(a, fmt)}` : ''} • {a.mobile1}
                 </div>
                 <p style={{ margin: '6px 0' }}>
-                  {a.paymentMethod}
-                  {a.trxId ? ` • TrxID: ${a.trxId}` : ''} • {t('মোট')} {money(a.amount)}
+                  {fmt.method(a.paymentMethod)}
+                  {a.trxId ? ` • TrxID: ${a.trxId}` : ''} • {t('মোট')} {fmt.money(a.amount)}
                   {prorationLabel(a) ? ` • ${prorationLabel(a)}` : ''}
                 </p>
                 <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {statusBadge(a)}
                   {a.status === 'approved' && a.receiptNo && (
                     <Link className="btn small secondary" href={`/receipt/${a.receiptNo}`}>
-                      {t('রসিদ')} {toBn(a.receiptNo)}
+                      {t('রসিদ')} {fmt.num(a.receiptNo)}
                     </Link>
                   )}
                   {a.status === 'approved' && a.studentId && (
@@ -303,9 +304,9 @@ export default function AdmissionsPage() {
                     {docView(t('শিক্ষার্থীর পাসপোর্ট সাইজ ছবি'), d.passportPhotoDoc)}
                     <p style={{ margin: '8px 0 0' }}>
                       <span className="muted">{t('পেমেন্ট')}: </span>
-                      {t('ভর্তি ফি')} {money(d.formFee)} + {t('এই মাসের বেতন')} {money(d.monthlyFee)} = <b>{money(d.amount)}</b>
+                      {t('ভর্তি ফি')} {fmt.money(d.formFee)} + {t('এই মাসের বেতন')} {fmt.money(d.monthlyFee)} = <b>{fmt.money(d.amount)}</b>
                       {' • '}
-                      {d.paymentMethod}
+                      {fmt.method(d.paymentMethod)}
                       {d.trxId ? ` • TrxID: ${d.trxId}` : ''}
                     </p>
                     {prorationLabel(d) && (
@@ -332,7 +333,7 @@ export default function AdmissionsPage() {
                           {busy ? t('প্রক্রিয়া চলছে…') : t('✓ অনুমোদন করুন — ছাত্র যোগ + পেমেন্ট পরিশোধিত')}
                         </button>
                         <button type="button" className="btn secondary" onClick={() => decide(a, 'rejected')} disabled={busy}>
-                          {t('বাতিল করুন')}
+                          {t('প্রত্যাখ্যান করুন')}
                         </button>
                       </div>
                     )}

@@ -186,7 +186,7 @@ export default function DivisionCustomizePage() {
   };
 
   const del = async (row: number, what: string, fn: (id: number) => Promise<ApiResult<unknown>>) => {
-    if (!confirm(t('এই ' + what + ' মুছবেন?'))) return;
+    if (!confirm(t('এই {what} মুছবেন?', { what: t(what) }))) return;
     const r = await fn(row);
     if (!r.ok) {
       setErr(r.error);
@@ -346,12 +346,12 @@ export default function DivisionCustomizePage() {
             className={dv.key === division ? 'btn small' : 'btn small secondary'}
             onClick={() => pickDivision(dv.key)}
           >
-            {dv.label}
+            {t(dv.label)}
           </button>
         ))}
       </div>
 
-      <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{divLabel}</h2>
+      <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{t(divLabel)}</h2>
 
       {/* ---- বিভাগের তথ্য ---- */}
       <h2 style={{ fontSize: 16, margin: '18px 0 10px' }}>{t('বিভাগের তথ্য')}</h2>

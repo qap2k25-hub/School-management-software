@@ -115,7 +115,7 @@ export default function TestimonialsPage() {
     setMsg('');
   };
 
-  const gradientLabel = (key: string) => GRADIENTS.find((g) => g.key === key)?.label || key;
+  const gradientLabel = (key: string) => t(GRADIENTS.find((g) => g.key === key)?.label || key);
 
   return (
     <div>

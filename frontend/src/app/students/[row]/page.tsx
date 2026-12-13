@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type ReceiptData, type StudentDetailData } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import Ledger from '@/components/Ledger';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
@@ -14,6 +14,7 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
   const row = params.row;
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  const fmt = useFmt();
   const [d, setD] = useState<StudentDetailData | null>(null);
   const [err, setErr] = useState('');
   const [collectMonth, setCollectMonth] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
         {t('← ছাত্র তালিকা')}
       </Link>
       <h1 style={{ fontSize: 19 }}>
-        {s.name} — {s.className} ({classBn(s.className)}), {t('রোল')} {toBn(s.roll)}
+        {s.name} — {fmt.className(s.className)}, {t('রোল')} {fmt.num(s.roll)}
       </h1>
       <div className="panel">
         <div className="rc-grid">
@@ -53,19 +54,19 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
             <b>{t('ভর্তি:')}</b> {s.admissionDate}
           </div>
           <div>
-            <b>{t('মাসিক ফি:')}</b> {money(s.monthlyFee)}
+            <b>{t('মাসিক ফি:')}</b> {fmt.money(s.monthlyFee)}
           </div>
           <div>
-            <b>{t('বিভাগ:')}</b> {s.division}
+            <b>{t('বিভাগ:')}</b> {fmt.institution(s.division)}
           </div>
           <div>
             <b>{t('প্রতিষ্ঠান:')}</b> {s.institution}
           </div>
           <div>
-            <b>{t('প্রোগ্রাম:')}</b> {s.program}
+            <b>{t('প্রোগ্রাম:')}</b> {fmt.program(s.program)}
           </div>
           <div>
-            <b>{t('মোট পরিশোধ:')}</b> {money(d.totalPaid)} • <b>{t('মোট বকেয়া:')}</b> {money(d.totalDue)}
+            <b>{t('মোট পরিশোধ:')}</b> {fmt.money(d.totalPaid)} • <b>{t('মোট বকেয়া:')}</b> {fmt.money(d.totalDue)}
           </div>
         </div>
       </div>
@@ -124,10 +125,10 @@ export default function StudentDetailPage({ params }: { params: { row: string } 
             {(d.payments || []).map((p) => (
               <tr key={p.receiptNo + '-' + p.month}>
                 <td>{p.receiptNo}</td>
-                <td>{p.date}</td>
-                <td>{p.month}</td>
-                <td>{p.head}</td>
-                <td>{money(p.amount)}</td>
+                <td>{fmt.date(p.date)}</td>
+                <td>{fmt.month(p.month)}</td>
+                <td>{fmt.feeHead(p.head)}</td>
+                <td>{fmt.money(p.amount)}</td>
               </tr>
             ))}
           </tbody>

@@ -8,7 +8,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState, HeroDecor } from '@/components/graphics';
 import { ADMIN_DIVISIONS, adminDivisionByKey, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { monthInput, money, toBn } from '@/lib/utils';
 
 const icStudents = (
@@ -45,6 +45,7 @@ const icDue = (
 
 export default function DashboardPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <DashboardInner />
@@ -54,6 +55,7 @@ export default function DashboardPage() {
 
 function DashboardInner() {
   const { t } = useLang();
+  const fmt = useFmt();
   const { bootstrap } = useBootstrap();
   const [month, setMonth] = useState(monthInput());
   const [d, setD] = useState<DashboardData | null>(null);
@@ -117,8 +119,8 @@ function DashboardInner() {
             </span>
             <h3>{t('মোট ছাত্র')}</h3>
           </div>
-          <div className="big">{toBn(d.activeStudents)}</div>
-          <div className="muted">{t('সক্রিয় / মোট {n}', { n: toBn(d.totalStudents) })}</div>
+          <div className="big">{fmt.num(d.activeStudents)}</div>
+          <div className="muted">{t('সক্রিয় / মোট {n}', { n: fmt.num(d.totalStudents) })}</div>
         </div>
         <div className="card stat">
           <div className="stat-head">
@@ -127,7 +129,7 @@ function DashboardInner() {
             </span>
             <h3>{t('মোট শিক্ষক')}</h3>
           </div>
-          <div className="big">{toBn(d.totalTeachers)}</div>
+          <div className="big">{fmt.num(d.totalTeachers)}</div>
           <div className="muted">&nbsp;</div>
         </div>
         <div className="card stat">
@@ -137,8 +139,8 @@ function DashboardInner() {
             </span>
             <h3>{t('এই মাসের আদায়')}</h3>
           </div>
-          <div className="big">{money(d.collected)}</div>
-          <div className="muted">{t('প্রত্যাশিত {n}', { n: money(d.expected) })}</div>
+          <div className="big">{fmt.money(d.collected)}</div>
+          <div className="muted">{t('প্রত্যাশিত {n}', { n: fmt.money(d.expected) })}</div>
         </div>
         <div className="card stat">
           <div className="stat-head">
@@ -147,8 +149,8 @@ function DashboardInner() {
             </span>
             <h3>{t('মোট বকেয়া')}</h3>
           </div>
-          <div className="big">{money(d.totalDueAmount)}</div>
-          <div className="muted">{t('বকেয়া ছাত্র {n} জন', { n: toBn(d.dueCount) })}</div>
+          <div className="big">{fmt.money(d.totalDueAmount)}</div>
+          <div className="muted">{t('বকেয়া ছাত্র {n} জন', { n: fmt.num(d.dueCount) })}</div>
         </div>
       </div>
       <div className="panel">
@@ -175,7 +177,7 @@ function DashboardInner() {
               <div
                 className="bar"
                 key={x.month}
-                title={t('আদায় {c} / বকেয়া {p}', { c: toBn(x.collected), p: toBn(x.pending) })}
+                title={t('আদায় {c} / বকেয়া {p}', { c: fmt.num(x.collected), p: fmt.num(x.pending) })}
               >
                 <div className="fill-stack" style={{ height: h + 'px' }}>
                   {total === 0 ? (
@@ -187,8 +189,8 @@ function DashboardInner() {
                     </>
                   )}
                 </div>
-                <div className="lbl bar-lbl">{x.labelBn}</div>
-                <div className="lbl bar-val">{toBn(x.collected)}</div>
+                <div className="lbl bar-lbl">{fmt.month(x.month)}</div>
+                <div className="lbl bar-val">{fmt.num(x.collected)}</div>
               </div>
             );
           })}
@@ -208,9 +210,9 @@ function DashboardInner() {
             <tbody>
               {(d.classPerformance || []).map((c) => (
                 <tr key={c.className}>
-                  <td>{c.className}</td>
-                  <td>{toBn(c.students)}</td>
-                  <td>{money(c.collected)}</td>
+                  <td>{fmt.className(c.className)}</td>
+                  <td>{fmt.num(c.students)}</td>
+                  <td>{fmt.money(c.collected)}</td>
                 </tr>
               ))}
             </tbody>
@@ -231,8 +233,8 @@ function DashboardInner() {
               {(d.pendingFees || []).map((p) => (
                 <tr key={p.row}>
                   <td>{p.name}</td>
-                  <td>{p.className}</td>
-                  <td>{money(p.due)}</td>
+                  <td>{fmt.className(p.className)}</td>
+                  <td>{fmt.money(p.due)}</td>
                   <td>
                     <Link className="btn small" href={`/collect?studentRow=${p.row}`}>
                       {t('আদায়')}
@@ -268,13 +270,13 @@ function DashboardInner() {
                     {p.receiptNo}
                   </Link>
                 </td>
-                <td>{p.date}</td>
+                <td>{fmt.date(p.date)}</td>
                 <td>
-                  {p.studentName} ({p.className})
+                  {p.studentName} ({fmt.className(p.className)})
                 </td>
-                <td>{p.month}</td>
-                <td>{money(p.amount)}</td>
-                <td>{p.method}</td>
+                <td>{fmt.month(p.month)}</td>
+                <td>{fmt.money(p.amount)}</td>
+                <td>{fmt.method(p.method)}</td>
               </tr>
             ))}
           </tbody>

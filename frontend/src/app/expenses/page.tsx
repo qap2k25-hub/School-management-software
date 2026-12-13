@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, type Expense } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, money, monthInput, todayStr, toBn } from '@/lib/utils';
 
 interface ExpenseForm {
@@ -34,6 +34,7 @@ const empty: ExpenseForm = {
 export default function ExpensesPage() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  const fmt = useFmt();
   const [month, setMonth] = useState(monthInput());
   const [list, setList] = useState<Expense[]>([]);
   const [form, setForm] = useState<ExpenseForm | null>(null);
@@ -130,7 +131,7 @@ export default function ExpensesPage() {
         </div>
         <div>
           <label>{t('মোট ব্যয়')}</label>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{money(total)}</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>{fmt.money(total)}</div>
         </div>
         <div style={{ flex: '0 0 auto' }}>
           <button
@@ -182,7 +183,7 @@ export default function ExpensesPage() {
               <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
                 <option value="নগদ">{t('নগদ')}</option>
                 <option value="বিকাশ">{t('বিকাশ')}</option>
-                <option value="Nagad">Nagad</option>
+                <option value="Nagad">{fmt.method('Nagad')}</option>
                 <option value="ব্যাংক">{t('ব্যাংক')}</option>
               </select>
             </div>
@@ -221,7 +222,7 @@ export default function ExpensesPage() {
         .reverse()
         .map((d) => (
           <div className="panel" key={d}>
-            <h2>{fmtDateBn(d)}</h2>
+            <h2>{fmt.date(d)}</h2>
             <table>
               <thead>
                 <tr>
@@ -243,8 +244,8 @@ export default function ExpensesPage() {
                     </td>
                     <td>{x.head}</td>
                     <td>{x.vendor || '-'}</td>
-                    <td>{money(x.amount)}</td>
-                    <td>{t(x.method)}</td>
+                    <td>{fmt.money(x.amount)}</td>
+                    <td>{fmt.method(x.method)}</td>
                     <td>{x.voucherNo || '-'}</td>
                     <td>
                       <button
@@ -268,7 +269,7 @@ export default function ExpensesPage() {
           </div>
         ))}
       {!list.length && <EmptyState kind="expenses">{t('এই মাসে কোনো ব্যয় নেই।')}</EmptyState>}
-      <p className="muted">{t('মোট {n}টি ব্যয় — {total}', { n: toBn(list.length), total: money(total) })}</p>
+      <p className="muted">{t('মোট {n}টি ব্যয় — {total}', { n: fmt.num(list.length), total: fmt.money(total) })}</p>
     </div>
   );
 }

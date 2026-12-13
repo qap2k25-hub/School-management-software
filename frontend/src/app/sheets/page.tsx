@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type StudySheetAdmin } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn, todayStr } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
@@ -54,6 +54,7 @@ const emptyForm = (): SheetForm => ({
 
 export default function SheetsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<StudySheetAdmin[]>([]);
@@ -241,7 +242,7 @@ export default function SheetsPage() {
               <label>{t('শ্রেণি')} *</label>
               <select value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })}>
                 {classNames.map((c) => (
-                  <option key={c} value={c}>{labelBn(c)} {t('শ্রেণি')}</option>
+                  <option key={c} value={c}>{fmt.classLabel(c, labelBn(c))} {t('শ্রেণি')}</option>
                 ))}
               </select>
             </div>
@@ -300,7 +301,7 @@ export default function SheetsPage() {
           </div>
           {uploading && (
             <div className="muted" style={{ marginTop: 10 }}>
-              {t('আপলোড হচ্ছে…')} {toBn(Math.round((uploading.done / uploading.total) * 100))}%
+              {t('আপলোড হচ্ছে…')} {fmt.num(Math.round((uploading.done / uploading.total) * 100))}%
             </div>
           )}
         </div>
@@ -317,14 +318,14 @@ export default function SheetsPage() {
           return (
             <div key={c} style={{ marginBottom: 20 }}>
               <h2 style={{ fontSize: 17 }}>
-                {labelBn(c)} {t('শ্রেণি')} <span className="muted">({toBn(rows.length)})</span>
+                {fmt.classLabel(c, labelBn(c))} {t('শ্রেণি')} <span className="muted">({fmt.num(rows.length)})</span>
               </h2>
               <div className="notice-list">
                 {rows.map((sh, i) => (
                   <article className="notice-card" key={sh.id}>
                     <div className="notice-head">
-                      <b>{toBn(i + 1)}. {sh.title}</b>
-                      <span className="muted">{sh.date ? fmtDateBn(sh.date) || sh.date : ''}</span>
+                      <b>{fmt.num(i + 1)}. {sh.title}</b>
+                      <span className="muted">{sh.date ? fmt.date(sh.date) || sh.date : ''}</span>
                     </div>
                     <p className="muted" style={{ margin: '4px 0 0' }}>
                       {sh.subject} • {sh.fileName} • {kb(sh.sizeBytes)}

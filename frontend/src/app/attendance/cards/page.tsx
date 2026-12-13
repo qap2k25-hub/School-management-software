@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { api, type RfidCardOut, type Student } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // RFID cards (2026-12-09, Phase 2): link a card UID to a student, unlink
 // it, and manage the machine key the RFID reader must send with every tap.
 export default function AttendanceCardsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [cards, setCards] = useState<RfidCardOut[]>([]);
@@ -159,7 +160,7 @@ export default function AttendanceCardsPage() {
             <input
               value={cardUid}
               onChange={(e) => setCardUid(e.target.value)}
-              placeholder="যেমন: 04A1B2C3D4E80"
+              placeholder={t('যেমন: 04A1B2C3D4E80')}
               style={{ maxWidth: '100%' }}
             />
           </div>
@@ -179,7 +180,7 @@ export default function AttendanceCardsPage() {
               <option value="">{t('সব শ্রেণি')}</option>
               {classNames.map((c) => (
                 <option key={c} value={c}>
-                  {labelBn(c)}
+                  {fmt.classLabel(c, labelBn(c))}
                 </option>
               ))}
             </select>
@@ -199,13 +200,13 @@ export default function AttendanceCardsPage() {
               <option value="">{t('— নির্বাচন করুন —')}</option>
               {searchResults.map((s) => (
                 <option key={s.row} value={s.row}>
-                  {s.name} — {t('রোল')} {s.roll} ({labelBn(s.className)})
+                  {s.name} — {t('রোল')} {s.roll} ({fmt.classLabel(s.className, labelBn(s.className))})
                 </option>
               ))}
             </select>
             {picked && (
               <p className="muted" style={{ marginTop: 6 }}>
-                {picked.name} • {t('রোল')} {picked.roll} • {labelBn(picked.className)} • {picked.uniqueId}
+                {picked.name} • {t('রোল')} {picked.roll} • {fmt.classLabel(picked.className, labelBn(picked.className))} • {picked.uniqueId}
               </p>
             )}
           </div>
@@ -246,7 +247,7 @@ export default function AttendanceCardsPage() {
                   <td style={{ wordBreak: 'break-all' }}>{c.cardUid}</td>
                   <td>{c.studentName}</td>
                   <td>{c.roll}</td>
-                  <td>{labelBn(c.className)}</td>
+                  <td>{fmt.classLabel(c.className, labelBn(c.className))}</td>
                   <td>{c.active ? t('সক্রিয়') : t('নিষ্ক্রিয়')}</td>
                   <td>
                     <button type="button" className="btn small danger" onClick={() => unlink(c)}>
@@ -308,7 +309,7 @@ export default function AttendanceCardsPage() {
         >
           POST /api/public/attendance/rfid-tap
           <br />
-          {'{ "cardUid": "...", "key": "<উপরের কী>", "time": "HH:mm" }'}
+          {'{ "cardUid": "...", "key": "<' + t('উপরের কী') + '>", "time": "HH:mm" }'}
         </div>
       </div>
     </div>

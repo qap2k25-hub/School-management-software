@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type AuthUser } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn } from '@/lib/utils';
 
 // Super Admin only: list Admin accounts, create new ones, enable/disable
@@ -12,6 +12,7 @@ import { fmtDateBn } from '@/lib/utils';
 export default function UsersPage() {
   const { user, loading: authLoading } = useAuth();
   const { t } = useLang();
+  const fmt = useFmt();
   const [users, setUsers] = useState<AuthUser[] | null>(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -146,7 +147,7 @@ export default function UsersPage() {
                   <td>
                     <span className="tag">{u.active ? t('সক্রিয়') : t('নিষ্ক্রিয়')}</span>
                   </td>
-                  <td>{u.createdAt ? fmtDateBn(u.createdAt.slice(0, 10)) || u.createdAt.slice(0, 10) : '—'}</td>
+                  <td>{u.createdAt ? fmt.date(u.createdAt.slice(0, 10)) || u.createdAt.slice(0, 10) : '—'}</td>
                   <td>
                     <div className="users-actions">
                       <button
