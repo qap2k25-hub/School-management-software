@@ -8,7 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import styles from '../teacher.module.css';
 
-// Teacher login — mobile number + password (set by the admin). Same
+// Teacher login — email + password (set by the admin). Same
 // look/feel and same pattern as the student login: the form renders
 // IMMEDIATELY, the session check runs in the background, never gate the
 // form behind an async check.
@@ -16,7 +16,7 @@ export default function TeacherLoginPage() {
   const router = useRouter();
   const { t } = useLang();
   const info = usePublicInfo();
-  const [mobile, setMobile] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,13 +35,13 @@ export default function TeacherLoginPage() {
   }, [router]);
 
   const submit = async () => {
-    if (!mobile.trim() || !password) {
+    if (!email.trim() || !password) {
       setErr(t('সব ঘর পূরণ করুন।'));
       return;
     }
     setBusy(true);
     setErr('');
-    const r = await api.teacherLogin({ mobile: mobile.trim(), password });
+    const r = await api.teacherLogin({ email: email.trim(), password });
     setBusy(false);
     if (!r.ok) {
       setErr(r.error);
@@ -62,20 +62,20 @@ export default function TeacherLoginPage() {
         </div>
         <div className={styles.body}>
           <h1>{t('শিক্ষক লগইন')}</h1>
-          <p className={styles.muted}>{t('আপনার মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন।')}</p>
+          <p className={styles.muted}>{t('আপনার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।')}</p>
           {err && <div className={styles.err}>{err}</div>}
-          <label className={styles.label} htmlFor="teacher-mobile">
-            {t('মোবাইল নম্বর')}
+          <label className={styles.label} htmlFor="teacher-email">
+            {t('ইমেইল')}
           </label>
           <input
-            id="teacher-mobile"
+            id="teacher-email"
             className={styles.input}
-            type="tel"
-            value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
-            inputMode="tel"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            inputMode="email"
             autoComplete="username"
-            placeholder="01XXXXXXXXX"
+            placeholder="teacher@example.com"
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit();
             }}

@@ -2,10 +2,10 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram } from '../lib/helpers';
+import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram, normalizeDivisionKey, DIVISION_PROGRAMS, sanitizeWaivedMonths } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
-import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts } from '../services/qap';
+import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts, getAdmissionCharge, sanitizeAdmissionHeads, admissionSummary } from '../services/qap';
 import { guardianPasswordHash } from './student';
 
 export const studentsRouter = Router();
@@ -37,9 +37,9 @@ studentsRouter.get('/api/students/:row', asyncHandler(async (req, res) => {
   payments.sort((a, b) => s(b.date).localeCompare(s(a.date)));
   const feeSetupRows = await prisma.feeSetup.findMany();
   const allPayments = await prisma.payment.findMany();
-  const ledger = buildLedger(st, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
+  const ledger = buildLedger(st, allPayments, feeSetupRows, await getActiveDiscounts(prisma), await getAdmissionCharge(prisma, st.id));
   const totalPaid = payments.filter((p) => p.status !== 'বাতিল' && !p.void).reduce((a, p) => a + p.amount, 0);
-  res.json(ok({ student: studentOut(st), payments: payments.map(paymentOut), ledger, totalPaid, totalDue: ledger.totalDue }));
+  res.json(ok({ student: studentOut(st), payments: payments.map(paymentOut), ledger, admission: ledger.admission, totalPaid, totalDue: ledger.totalDue }));
 }));
 
 studentsRouter.get('/api/ledger/:studentRow', asyncHandler(async (req, res) => {
@@ -47,7 +47,7 @@ studentsRouter.get('/api/ledger/:studentRow', asyncHandler(async (req, res) => {
   if (Number.isNaN(row)) throw new Error('ছাত্র পাওয়া যায়নি।');
   const st = await prisma.student.findUnique({ where: { id: row } });
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma));
+  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma), await getAdmissionCharge(prisma, st.id));
   res.json(ok(ledger));
 }));
 
@@ -56,18 +56,32 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
   if (!s(d.name)) throw new Error('ছাত্রের নাম দিন।');
   if (!s(d.className)) throw new Error('শ্রেণি নির্বাচন করুন।');
   const className = normalizeClass(d.className);
+  // Institution Type + Program dropdowns removed from the admin form
+  // (2026-12-13): auto-set from the division context. An explicit
+  // program in the payload still wins; otherwise divisionKey (sent by
+  // the form) decides, falling back to legacy coaching.
+  const divisionKey = normalizeDivisionKey(d.divisionKey) || divisionKeyForProgram(d.program);
+  const program = s(d.program) || DIVISION_PROGRAMS[divisionKey];
+  const institution = s(d.institution) || 'Madrasa';
   // Default fee from the student's own division (program), so a new
   // madrasa Five student is not priced at coaching Five's fee.
-  const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKeyForProgram(d.program));
+  const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKey);
   const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || 0);
   const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }));
-  const created = await prisma.student.create({
+  // One-time admission charge snapshot (2026-12-13): optional
+  // admissionHeads [{nameBn,nameEn,amount}] from the add-student form.
+  // Validated BEFORE creating the student; a non-empty set (even ৳0)
+  // is snapshotted in the same transaction. PUT update never touches it.
+  const admissionHeads = d.admissionHeads === undefined ? [] : sanitizeAdmissionHeads(d.admissionHeads);
+  const passwordHash = await guardianPasswordHash(s(d.mobile));
+  const created = await prisma.$transaction(async (tx) => {
+    const student = await tx.student.create({
     data: {
       name: s(d.name), className, roll: s(d.roll), mobile: s(d.mobile), monthlyFee,
       admissionDate: s(d.admissionDate) || todayDhaka(), status: s(d.status) || 'সক্রিয়',
-      division: s(d.division), program: s(d.program), course: s(d.course),
+      division: s(d.division), program, course: s(d.course),
       shift: s(d.shift), section: s(d.section), sessionYear: s(d.sessionYear),
-      uniqueId, institution: s(d.institution), dob: s(d.dob),
+      uniqueId, institution, dob: s(d.dob),
       // Admission-form fields (manual add uses the same fields as the
       // online form; see the Student model).
       nameEn: s(d.nameEn), nameAr: s(d.nameAr),
@@ -83,10 +97,11 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       mobile2: s(d.mobile2), mobile2Relation: s(d.mobile2Relation),
       mobile3: s(d.mobile3), mobile3Relation: s(d.mobile3Relation),
       photo: s(d.photo),
-      // Pro-rated admission-month fee (null = full monthly fee). The manual
-      // form computes the suggestion from the admission date; the admin
-      // can override it (e.g. office-decided amount for 21st+ admissions).
-      admissionMonthFee: d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
+      // Pro-rated admission-month fee (null = full monthly fee) —
+      // COACHING ONLY (Rakibul, 2026-12-13). Other divisions always
+      // store null so the ledger charges the full monthly fee from
+      // the admission month, whatever the payload carried.
+      admissionMonthFee: divisionKey !== 'coaching' || d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null
         : Math.max(0, Math.round(num(d.admissionMonthFee))),
       // Per-student fee overrides (2026-12-08): null = class default.
@@ -98,12 +113,32 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
         ? null
         : Math.max(0, Math.round(num(d.sheetFeeOverride))),
       sheetFeeWaived: !!d.sheetFeeWaived,
+      // Principal-waived tuition months (madrasa/core session rule);
+      // coaching stores none.
+      waivedMonths: divisionKey === 'coaching' ? '[]' : sanitizeWaivedMonths(d.waivedMonths),
       // Student login: the password is the guardian mobile, hashed at
       // creation so the new student can log in immediately.
-      passwordHash: await guardianPasswordHash(s(d.mobile)),
+      passwordHash,
     },
+    });
+    if (admissionHeads.length) {
+      await tx.studentAdmissionCharge.create({
+        data: {
+          studentId: student.id,
+          division: divisionKey,
+          className,
+          heads: JSON.stringify(admissionHeads),
+          total: admissionHeads.reduce((a, h) => a + h.amount, 0),
+        },
+      });
+    }
+    return student;
   });
-  res.json(ok({ row: created.id, uniqueId }));
+  const charge = await getAdmissionCharge(prisma, created.id);
+  res.json(ok({
+    row: created.id, uniqueId,
+    admission: charge ? admissionSummary(charge, [], created) : null,
+  }));
 }));
 
 studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
@@ -124,7 +159,10 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
    'mobile2', 'mobile2Relation', 'mobile3', 'mobile3Relation', 'photo'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
-  if (d.admissionMonthFee !== undefined) {
+  // Admission-month proration is coaching-only: for other divisions
+  // the stored value is left exactly as-is (payload omission or a
+  // stray value never wipes/changes it; the ledger ignores it there).
+  if (d.admissionMonthFee !== undefined && divisionKeyForProgram(s(d.program) || st.program) === 'coaching') {
     patch.admissionMonthFee =
       d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null
@@ -145,6 +183,10 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
         : Math.max(0, Math.round(num(d.sheetFeeOverride)));
   }
   if (d.sheetFeeWaived !== undefined) patch.sheetFeeWaived = !!d.sheetFeeWaived;
+  // Waived months: madrasa/core only; omission preserves the stored list.
+  if (d.waivedMonths !== undefined && divisionKeyForProgram(s(d.program) || st.program) !== 'coaching') {
+    patch.waivedMonths = sanitizeWaivedMonths(d.waivedMonths);
+  }
   if (d.className !== undefined) patch.className = normalizeClass(d.className);
   if (d.monthlyFee !== undefined && d.monthlyFee !== '') patch.monthlyFee = num(d.monthlyFee);
   // The guardian mobile IS the login password: if the admin changes it,

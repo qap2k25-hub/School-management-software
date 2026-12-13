@@ -1,13 +1,20 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
-import { adminDivisionByKey } from '@/lib/divisions';
+import { useLang, useFmt } from '@/lib/i18n';
+import { adminDivisionByKey, ADMIN_DIVISIONS } from '@/lib/divisions';
+import {
+  AdmissionHeadAmountRows,
+  AdmissionSummaryRows,
+  admTotal,
+  type AdmHeadRow,
+} from '@/components/AdmissionFee';
+import type { AdmissionSummary } from '@/lib/api';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { toBn, todayStr } from '@/lib/utils';
 import { useDivisionClasses } from '@/lib/useClasses';
@@ -26,6 +33,7 @@ interface StudentForm {
   examFeeWaived: boolean;
   sheetFeeOverride: number | '';
   sheetFeeWaived: boolean;
+  waivedMonths: string[]; // principal-waived tuition months ["2026-01", …] (madrasa/core)
   status: string;
   division: string; // গ্রুপ: Science | Arts | Commerce | ''
   shift: string; // শিফট: সকাল | বিকেল | ''
@@ -38,13 +46,10 @@ interface StudentForm {
   // Admission-form fields (paper ভর্তির আবেদন ফরম) — the manual add uses
   // the same fields as the online form.
   nameEn: string;
-  nameAr: string;
   fatherName: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherName: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -78,6 +83,7 @@ const empty: StudentForm = {
   examFeeWaived: false,
   sheetFeeOverride: '',
   sheetFeeWaived: false,
+  waivedMonths: [],
   status: 'সক্রিয়',
   division: '', // 5–8 has no division; the admin picks Science/Arts for 9–10
   shift: '',
@@ -88,13 +94,10 @@ const empty: StudentForm = {
   institution: 'Madrasa',
   dob: '',
   nameEn: '',
-  nameAr: '',
   fatherName: '',
   fatherNameEn: '',
-  fatherNameAr: '',
   motherName: '',
   motherNameEn: '',
-  motherNameAr: '',
   guardianName: '',
   guardianRelation: '',
   permVillage: '',
@@ -166,10 +169,17 @@ const sessionOptions = () => {
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  const fmt = useFmt();
   // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
   // division's students (program === the division's program value). Without
   // the param, the page behaves exactly as before (all students).
-  const division = adminDivisionByKey(useSearchParams().get('division'));
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const division = adminDivisionByKey(searchParams.get('division'));
+  // 'Add New Student' sub-menu (Rakibul, 2026-12-13) links here with
+  // ?add=1: the add form opens directly. The param stays while the
+  // form is open (sidebar highlight) and is removed when it closes.
+  const addParam = searchParams.get('add') === '1';
   // DB class list of the selected division (2026-12-13).
   const { names: classNames, labelBn } = useDivisionClasses(division?.key);
   const [list, setList] = useState<Student[]>([]);
@@ -185,10 +195,28 @@ function StudentsPageInner() {
   const [statusF, setStatusF] = useState('সক্রিয়');
   const [sessionF, setSessionF] = useState('');
   const [form, setForm] = useState<StudentForm | null>(null);
+  // বর্তমান ঠিকানা স্থায়ী ঠিকানার মতোই (Rakibul, 2026-12-13): when
+  // ticked, present address mirrors permanent and its fields disable.
+  const [sameAddress, setSameAddress] = useState(false);
   const [editRow, setEditRow] = useState<number | null>(null);
   const [fileName, setFileName] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  // Monthly-fee auto-fill (Rakibul, 2026-12-13): the field fills from
+  // Fee Setup for the selected division+class and stays editable (a
+  // reduction on the principal's approval). A manual edit is never
+  // overwritten by unrelated re-renders or a late bootstrap load —
+  // only a class/division change re-fills it (expected behaviour).
+  const feeTouchedRef = useRef(false);
+  // Admission one-time fee heads (2026-12-13, mockup 02): new student
+  // auto-loads the setup heads for division+class (amounts editable
+  // for a discount); edit loads the student's own charge snapshot.
+  const [admHeads, setAdmHeads] = useState<AdmHeadRow[]>([]);
+  const [admState, setAdmState] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle');
+  const [admCharge, setAdmCharge] = useState<AdmissionSummary | null>(null);
+  const [admOriginal, setAdmOriginal] = useState('');
+  const admSeq = useRef(0);
+  const formPanelRef = useRef<HTMLDivElement | null>(null);
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -206,12 +234,20 @@ function StudentsPageInner() {
     }
   };
 
+  // Request-sequence guard + status-unfiltered fetch (2026-12-13 bug:
+  // "সব অবস্থা" showed 34 instead of 36). Status is filtered client-side
+  // in `shown` below, so the fetch must not pre-filter by status — and
+  // a slower earlier response must never overwrite a newer filter's
+  // list, or the total disagrees with the selected filters.
+  const loadSeq = useRef(0);
   const load = async () => {
+    const seq = ++loadSeq.current;
     const params = new URLSearchParams({
       q, className: cls, section: sectionF, shift: shiftF,
-      group: groupF, status: statusF, sessionYear: sessionF,
+      group: groupF, status: '', sessionYear: sessionF,
     });
     const r = await api.get<Student[]>('/api/students?' + params.toString());
+    if (seq !== loadSeq.current) return;
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
@@ -220,8 +256,103 @@ function StudentsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, cls, sectionF, shiftF, groupF, statusF, sessionF]);
 
-  const feeFor = (c: string) =>
-    (bootstrap?.feeSetupByDivision?.[division?.key || 'coaching'] || bootstrap?.feeSetup || {})[c] ?? 0;
+  // Fee Setup amount for a division+class (DB data via bootstrap).
+  // Keyed by the form's program, which is auto-set from the selected
+  // division (no Program dropdown in the form since 2026-12-13).
+  const divisionKeyForProgram = (program: string) =>
+    ADMIN_DIVISIONS.find((d) => d.program === program)?.key || division?.key || 'coaching';
+  const feeFor = (c: string, program?: string) => {
+    const key = program ? divisionKeyForProgram(program) : division?.key || 'coaching';
+    return (bootstrap?.feeSetupByDivision?.[key] || bootstrap?.feeSetup || {})[c] ?? 0;
+  };
+
+  // Bootstrap arriving after the new-student form opened (slow first
+  // load): fill the monthly fee + admission-month proration once,
+  // unless the admin already typed a fee by hand.
+  useEffect(() => {
+    if (!bootstrap || !form || editRow || feeTouchedRef.current) return;
+    const fee = feeFor(form.className, form.program);
+    if (Number(form.monthlyFee) === fee) return;
+    setForm((f) =>
+      f
+        ? { ...f, monthlyFee: fee, admissionMonthFee: suggestedAdmissionFee(f.admissionDate, fee) }
+        : f,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap]);
+
+  // DB class list arriving after the form opened: if the form's class
+  // is not a class of this division (fallback 'Five' in madrasa), move
+  // to the division's first class and re-fill the fee for it.
+  useEffect(() => {
+    if (!form || editRow || !classNames.length || classNames.includes(form.className)) return;
+    const firstClass = classNames[0];
+    const fee = feeFor(firstClass, form.program);
+    feeTouchedRef.current = false;
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            className: firstClass,
+            monthlyFee: fee,
+            admissionMonthFee: suggestedAdmissionFee(f.admissionDate, fee),
+          }
+        : f,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classNames]);
+
+  // Admission heads for a NEW student: auto-load the setup heads when
+  // division (program) or class changes. Amount edits survive every
+  // other field change; a class/division change reloads the defaults.
+  // Empty/error never blocks admission (note shown in the form).
+  const formProgram = form?.program;
+  const formClassName = form?.className;
+  useEffect(() => {
+    if (!formProgram || !formClassName || editRow) return;
+    const seq = ++admSeq.current;
+    setAdmState('loading');
+    api
+      .getAdmissionFeeHeads(divisionKeyForProgram(formProgram), formClassName)
+      .then((r) => {
+        if (seq !== admSeq.current) return;
+        if (!r.ok) {
+          setAdmHeads([]);
+          setAdmState('error');
+          return;
+        }
+        const heads = (r.data.heads || [])
+          .filter((h) => h.active !== false)
+          .map((h) => ({ nameBn: h.nameBn || '', nameEn: h.nameEn || '', amount: Number(h.amount) || 0 }));
+        setAdmHeads(heads);
+        setAdmState(heads.length && admTotal(heads) > 0 ? 'ready' : 'empty');
+      })
+      .catch(() => {
+        if (seq !== admSeq.current) return;
+        setAdmHeads([]);
+        setAdmState('error');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formProgram, formClassName, editRow]);
+
+  // Edit form, no charge yet: pull the setup defaults in so the admin
+  // can add a charge to an existing student (saved with the student).
+  const loadAdmDefaults = async () => {
+    if (!form) return;
+    const seq = ++admSeq.current;
+    setAdmState('loading');
+    const r = await api.getAdmissionFeeHeads(divisionKeyForProgram(form.program), form.className);
+    if (seq !== admSeq.current) return;
+    if (!r.ok) {
+      setAdmState('error');
+      return;
+    }
+    const heads = (r.data.heads || [])
+      .filter((h) => h.active !== false)
+      .map((h) => ({ nameBn: h.nameBn || '', nameEn: h.nameEn || '', amount: Number(h.amount) || 0 }));
+    setAdmHeads(heads);
+    setAdmState(heads.length && admTotal(heads) > 0 ? 'ready' : 'empty');
+  };
 
   // Division scope + the new list filters. The server filters too;
   // filtering again here keeps the page correct on a preview whose
@@ -235,15 +366,59 @@ function StudentsPageInner() {
     (!sessionF || (s.sessionYear || '') === sessionF),
   );
 
+  // Close the form; if it was opened via the 'Add New Student'
+  // sub-menu (?add=1), drop that param so the URL is the plain list
+  // again and the sidebar highlight returns to Student List.
+  const closeForm = () => {
+    setForm(null);
+    setEditRow(null);
+    if (addParam) {
+      router.replace(division ? `/students?division=${division.key}` : '/students', { scroll: false });
+    }
+  };
+
   const save = async () => {
     if (!form) return;
+    setErr('');
+    setMsg('');
+    // Fee Exceptions (exam/sheet overrides) are coaching-only
+    // (Rakibul, 2026-12-13: not needed for madrasa). When the section
+    // is hidden the override fields are OMITTED from the payload, so
+    // saving never wipes a stored override (backend patches only
+    // fields that are present; create defaults them to null/false).
+    const showFeeExceptions = divisionKeyForProgram(form.program) === 'coaching';
+    // Admission Month Fee (pro-rated first month) is coaching-only too
+    // (Rakibul, 2026-12-13): hidden for madrasa/quran/computer and
+    // OMITTED from the payload there — create stores null (= full
+    // monthly fee in the ledger), edit preserves any stored value.
+    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, admissionMonthFee, waivedMonths, ...formRest } = form;
     const body = {
-      ...form,
+      ...formRest,
+      ...(showFeeExceptions
+        ? {
+            examFeeOverride: examFeeOverride === '' ? null : Number(examFeeOverride),
+            examFeeWaived,
+            sheetFeeOverride: sheetFeeOverride === '' ? null : Number(sheetFeeOverride),
+            sheetFeeWaived,
+            admissionMonthFee: admissionMonthFee === '' ? null : Number(admissionMonthFee),
+          }
+        : { waivedMonths }),
+      // Division context for the backend auto-set of program /
+      // institution on create (the form no longer asks for them).
+      divisionKey: division?.key || '',
       monthlyFee: Number(form.monthlyFee),
       roll: String(form.roll),
-      admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
-      examFeeOverride: form.examFeeOverride === '' ? null : Number(form.examFeeOverride),
-      sheetFeeOverride: form.sheetFeeOverride === '' ? null : Number(form.sheetFeeOverride),
+      // New student: snapshot the (possibly discounted) admission
+      // heads; the backend stores a charge only when the sum is > 0.
+      ...(editRow
+        ? {}
+        : {
+            admissionHeads: admHeads.map((h) => ({
+              nameBn: h.nameBn,
+              nameEn: h.nameEn,
+              amount: Number(h.amount) || 0,
+            })),
+          }),
     };
     const r = editRow
       ? await api.put<{ row: number; uniqueId?: string }>('/api/students/' + editRow, body)
@@ -252,9 +427,27 @@ function StudentsPageInner() {
       setErr(r.error);
       return;
     }
+    // Edit: also save the admission charge when it changed. A charge
+    // failure never undoes/blocks the student save — it is surfaced
+    // clearly and the form stays open so the admin can retry.
+    if (editRow) {
+      const heads = admHeads.map((h) => ({
+        nameBn: h.nameBn,
+        nameEn: h.nameEn,
+        amount: Number(h.amount) || 0,
+      }));
+      if (JSON.stringify(heads) !== admOriginal) {
+        const cr = await api.saveStudentAdmissionCharge(editRow, heads);
+        if (!cr.ok) {
+          setMsg(t('আপডেট হয়েছে।'));
+          setErr(t('ছাত্র সংরক্ষিত হয়েছে, কিন্তু ভর্তির ফি সংরক্ষণ করা যায়নি: {error}', { error: cr.error }));
+          load();
+          return;
+        }
+      }
+    }
     setMsg(editRow ? t('আপডেট হয়েছে।') : t('ছাত্র যোগ হয়েছে। Unique ID: {id}', { id: r.data.uniqueId || '' }));
-    setForm(null);
-    setEditRow(null);
+    closeForm();
     load();
   };
 
@@ -271,16 +464,46 @@ function StudentsPageInner() {
 
   const openNewForm = () => {
     const firstClass = classNames[0] || 'Five';
-    const fee = feeFor(firstClass);
+    const program = division ? division.program : empty.program;
+    const fee = feeFor(firstClass, program);
+    feeTouchedRef.current = false;
+    setSameAddress(false);
+    admSeq.current++;
+    setAdmHeads([]);
+    setAdmCharge(null);
+    setAdmOriginal('');
+    setAdmState('idle');
     setForm({
       ...empty,
       className: firstClass,
       monthlyFee: fee,
       admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
-      program: division ? division.program : empty.program,
+      program,
+      // Institution Type dropdown removed (2026-12-13): auto-set from
+      // the division — madrasa/quran students are Madrasa; other
+      // divisions keep the previous form default.
+      institution:
+        division?.key === 'madrasa' || division?.key === 'quran' ? 'Madrasa' : empty.institution,
     });
     setEditRow(null);
   };
+
+  // ?add=1 (Add New Student sub-menu): open the add form directly for
+  // the selected division, and scroll it into view (on a phone it sits
+  // below the filters). Runs when the param appears — direct load,
+  // refresh, or tapping the sub-menu from another page / while editing
+  // (the edit form is replaced by a fresh add form). An already-open
+  // add form is left untouched so typed data is never wiped.
+  useEffect(() => {
+    if (!addParam) return;
+    if (!form || editRow) openNewForm();
+    const id = setTimeout(() => {
+      formPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam]);
+
   const statusBadge = (s: Student) => (
     <span className={'student-status-badge ' + (s.status === 'নিষ্ক্রিয়' ? 'inactive' : 'active')}>
       {t(s.status === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়')}
@@ -296,13 +519,60 @@ function StudentsPageInner() {
       '—'
     );
   const editStudent = (s: Student) => {
+    feeTouchedRef.current = true; // the student's own fee — never auto-overwritten
+    // Same-address checkbox starts ticked when the stored present
+    // address equals the permanent one (all four, non-empty).
+    setSameAddress(
+      !!s.permVillage && !!s.permPostOffice && !!s.permDistrict && !!s.permUpazila &&
+        s.curVillage === s.permVillage && s.curPostOffice === s.permPostOffice &&
+        s.curDistrict === s.permDistrict && s.curUpazila === s.permUpazila,
+    );
     setForm({
       ...empty, ...s,
       shift: s.shift || '', section: s.section || '', sessionYear: s.sessionYear || '',
       monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '',
       examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '',
+      waivedMonths: s.waivedMonths || [],
     });
     setEditRow(s.row);
+    // Load the student's admission charge snapshot (existing students
+    // have none until one is added here — never auto-created). A load
+    // failure (e.g. preview backend) shows a note, never blocks saving.
+    const seq = ++admSeq.current;
+    setAdmHeads([]);
+    setAdmCharge(null);
+    setAdmOriginal('[]');
+    setAdmState('loading');
+    api
+      .getStudentAdmissionCharge(s.row)
+      .then((r) => {
+        if (seq !== admSeq.current) return;
+        if (!r.ok) {
+          setAdmState('error');
+          return;
+        }
+        if (r.data.charge) {
+          const heads = (r.data.charge.heads || []).map((h) => ({
+            nameBn: h.nameBn || '',
+            nameEn: h.nameEn || '',
+            amount: Number(h.amount) || 0,
+          }));
+          setAdmHeads(heads);
+          setAdmOriginal(JSON.stringify(heads));
+          setAdmCharge({
+            total: Number(r.data.charge.total) || admTotal(heads),
+            paid: Number(r.data.paid) || 0,
+            due: Number(r.data.due) || 0,
+            heads,
+          });
+          setAdmState('ready');
+        } else {
+          setAdmState('empty');
+        }
+      })
+      .catch(() => {
+        if (seq === admSeq.current) setAdmState('error');
+      });
   };
 
   return (
@@ -330,7 +600,7 @@ function StudentsPageInner() {
               <option value="">{t('সব শ্রেণি')}</option>
               {classNames.map((c) => (
                 <option key={c} value={c}>
-                  {c} ({labelBn(c)})
+                  {fmt.classLabel(c, labelBn(c))}
                 </option>
               ))}
             </select>
@@ -340,7 +610,7 @@ function StudentsPageInner() {
             <select value={sectionF} onChange={(e) => setSectionF(e.target.value)}>
               <option value="">{t('সব সেকশন')}</option>
               {SECTION_OPTIONS.map((v) => (
-                <option key={v} value={v}>{v}</option>
+                <option key={v} value={v}>{fmt.section(v)}</option>
               ))}
             </select>
           </div>
@@ -375,12 +645,12 @@ function StudentsPageInner() {
             <select value={sessionF} onChange={(e) => setSessionF(e.target.value)}>
               <option value="">{t('সব সেশন')}</option>
               {sessionOptions().map((y) => (
-                <option key={y} value={y}>{toBn(y)}</option>
+                <option key={y} value={y}>{fmt.num(y)}</option>
               ))}
             </select>
           </div>
           <div className="student-filters-total">
-            {t('মোট {n} জন ছাত্র', { n: toBn(shown.length) })}
+            {t('মোট {n} জন ছাত্র', { n: fmt.num(shown.length) })}
           </div>
         </div>
         <button className="btn student-new-btn-mobile" onClick={openNewForm}>
@@ -388,19 +658,32 @@ function StudentsPageInner() {
         </button>
       </div>
       {form && (
-        <div className="panel">
+        <div className="panel" ref={formPanelRef}>
           <h2>{editRow ? t('ছাত্র সম্পাদনা') : t('নতুন ছাত্র')}</h2>
           <div className="row">
             <div>
-              <label>{t('নাম *')}</label>
+              <label>{t('নাম (বাংলা)')} *</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
+            <div>
+              <label>{t('নাম (ইংরেজিতে)')}</label>
+              <input
+                value={form.nameEn}
+                onChange={(e) => setForm({ ...form, nameEn: e.target.value.toUpperCase() })}
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+          </div>
+          <div className="row">
             <div>
               <label>{t('শ্রেণি')}</label>
               <select
                 value={form.className}
                 onChange={(e) => {
-                  const fee = feeFor(e.target.value);
+                  // Class change re-fills the monthly fee from Fee
+                  // Setup (even over a manual edit) + proration.
+                  const fee = feeFor(e.target.value, form.program);
+                  feeTouchedRef.current = false;
                   const isJunior = !['Nine', 'Ten'].includes(e.target.value);
                   setForm({
                     ...form,
@@ -430,7 +713,7 @@ function StudentsPageInner() {
               <select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })}>
                 <option value="">{t('— (সেট করা নেই)')}</option>
                 {SECTION_OPTIONS.map((v) => (
-                  <option key={v} value={v}>{v}</option>
+                  <option key={v} value={v}>{fmt.section(v)}</option>
                 ))}
               </select>
             </div>
@@ -457,23 +740,9 @@ function StudentsPageInner() {
               <select value={form.sessionYear} onChange={(e) => setForm({ ...form, sessionYear: e.target.value })}>
                 <option value="">{t('— (সেট করা নেই)')}</option>
                 {sessionOptions().map((y) => (
-                  <option key={y} value={y}>{toBn(y)}</option>
+                  <option key={y} value={y}>{fmt.num(y)}</option>
                 ))}
               </select>
-            </div>
-          </div>
-          <div className="row">
-            <div>
-              <label>{t('নাম (ইংরেজিতে)')}</label>
-              <input
-                value={form.nameEn}
-                onChange={(e) => setForm({ ...form, nameEn: e.target.value.toUpperCase() })}
-                style={{ textTransform: 'uppercase' }}
-              />
-            </div>
-            <div>
-              <label>{t('নাম (আরবীতে)')}</label>
-              <input value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} />
             </div>
           </div>
           <div className="row">
@@ -489,10 +758,6 @@ function StudentsPageInner() {
                 style={{ textTransform: 'uppercase' }}
               />
             </div>
-            <div>
-              <label>{t('পিতার নাম (আরবীতে)')}</label>
-              <input value={form.fatherNameAr} onChange={(e) => setForm({ ...form, fatherNameAr: e.target.value })} />
-            </div>
           </div>
           <div className="row">
             <div>
@@ -506,10 +771,6 @@ function StudentsPageInner() {
                 onChange={(e) => setForm({ ...form, motherNameEn: e.target.value.toUpperCase() })}
                 style={{ textTransform: 'uppercase' }}
               />
-            </div>
-            <div>
-              <label>{t('মাতার নাম (আরবীতে)')}</label>
-              <input value={form.motherNameAr} onChange={(e) => setForm({ ...form, motherNameAr: e.target.value })} />
             </div>
           </div>
           <div className="row">
@@ -529,7 +790,21 @@ function StudentsPageInner() {
             </div>
             <div>
               <label>{t('মাসিক ফি')}</label>
-              <input type="number" value={form.monthlyFee} onChange={(e) => setForm({ ...form, monthlyFee: e.target.value })} />
+              <input
+                type="number"
+                value={form.monthlyFee}
+                onChange={(e) => {
+                  // Manual edit (e.g. reduction): kept as typed, and
+                  // the admission-month proration follows the new fee.
+                  feeTouchedRef.current = true;
+                  const fee = Number(e.target.value) || 0;
+                  setForm({
+                    ...form,
+                    monthlyFee: e.target.value,
+                    admissionMonthFee: suggestedAdmissionFee(form.admissionDate, fee),
+                  });
+                }}
+              />
             </div>
             <div>
               <label>{t('ভর্তির তারিখ')}</label>
@@ -546,6 +821,10 @@ function StudentsPageInner() {
               />
             </div>
           </div>
+          {/* Admission Month Fee + proration note: coaching division
+              ONLY (Rakibul, 2026-12-13) — madrasa/quran/computer pay
+              the full monthly fee from the admission month. */}
+          {divisionKeyForProgram(form.program) === 'coaching' && (
           <div className="row">
             <div>
               <label>{t('ভর্তির মাসের বেতন')}</label>
@@ -560,10 +839,110 @@ function StudentsPageInner() {
               </div>
             </div>
           </div>
+          )}
+          {/* Admission one-time fee heads (2026-12-13, mockup 02): new
+              student auto-loads the setup heads for division+class,
+              amounts editable for a discount; edit shows the student's
+              snapshot + paid/due, or offers the setup defaults when no
+              charge exists yet. Monthly fee stays the separate field
+              above (shown again here per the mockup). */}
+          <div className="panel" style={{ marginTop: 4 }}>
+            <h3 style={{ margin: '0 0 4px' }}>{t('ভর্তির এককালীন ফি (খাত অনুযায়ী)')}</h3>
+            {admState === 'loading' && <p className="muted">{t('খাত লোড হচ্ছে…')}</p>}
+            {admState === 'error' && (
+              <p className="muted">{t('ভর্তির খাত লোড করা যায়নি — ভর্তি তবু করা যাবে।')}</p>
+            )}
+            {admState === 'empty' && !editRow && (
+              <p className="muted">{t('এই শ্রেণির ভর্তির খাত ফি সেটআপে এখনো সেট করা হয়নি।')}</p>
+            )}
+            {admState === 'empty' && editRow && admHeads.length === 0 && (
+              <>
+                <p className="muted">{t('এই ছাত্রের ভর্তির এককালীন ফি এখনো সেট করা হয়নি।')}</p>
+                <button type="button" className="btn small secondary" onClick={loadAdmDefaults}>
+                  {t('ফি সেটআপ থেকে খাত আনুন')}
+                </button>
+              </>
+            )}
+            {admHeads.length > 0 && admState !== 'loading' && (
+              <>
+                <p className="muted" style={{ margin: '0 0 10px' }}>
+                  {t('ছাড় দিতে চাইলে অঙ্ক বদলে দিন')}
+                </p>
+                <AdmissionHeadAmountRows
+                  heads={admHeads}
+                  onAmount={(i, amount) =>
+                    setAdmHeads(admHeads.map((h, j) => (j === i ? { ...h, amount } : h)))
+                  }
+                />
+                <div className="adm-total-bar green">
+                  <span>{t('মোট দিতে হবে')}</span>
+                  <span>{t('{amount} টাকা', { amount: fmt.num(admTotal(admHeads).toLocaleString('en-US')) })}</span>
+                </div>
+                {editRow && admCharge && (
+                  <AdmissionSummaryRows
+                    summary={{
+                      ...admCharge,
+                      total: admTotal(admHeads),
+                      due: Math.max(0, admTotal(admHeads) - admCharge.paid),
+                      heads: [],
+                    }}
+                    showHeads={false}
+                  />
+                )}
+              </>
+            )}
+            <div className="adm-monthly-line">
+              <span>{t('মাসিক বেতন (প্রতি মাসে)')}</span>
+              <span>{t('{amount} টাকা', { amount: fmt.num((Number(form.monthlyFee) || 0).toLocaleString('en-US')) })}</span>
+            </div>
+            <p className="muted" style={{ marginTop: 6 }}>
+              {t('ভর্তির টাকা একবারই, বেতন প্রতি মাসে চলবে।')}
+            </p>
+          </div>
+          {/* Month waiver (2026-12-13): madrasa/core tuition runs from
+              January of the session year; the principal may waive
+              specific months. Non-coaching divisions only. */}
+          {divisionKeyForProgram(form.program) !== 'coaching' && (() => {
+            const waiverYear = /^\d{4}$/.test(form.sessionYear)
+              ? form.sessionYear
+              : (form.admissionDate || todayStr()).substring(0, 4);
+            return (
+              <div className="panel" style={{ marginTop: 4 }}>
+                <h3 style={{ margin: '0 0 4px' }}>{t('মাস মাফ (অধ্যক্ষের অনুমোদনে)')}</h3>
+                <p className="muted" style={{ margin: '0 0 10px' }}>
+                  {t('বেতন সেশনের জানুয়ারি থেকে ধরা হয়। অধ্যক্ষ কোনো মাস মাফ করলে সেই মাসে টিক দিন — ওই মাসের বেতন বকেয়ায় আসবে না।')}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const ym = waiverYear + '-' + String(i + 1).padStart(2, '0');
+                    const checked = form.waivedMonths.includes(ym);
+                    return (
+                      <label key={ym} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              waivedMonths: e.target.checked
+                                ? [...form.waivedMonths, ym].sort()
+                                : form.waivedMonths.filter((x) => x !== ym),
+                            })
+                          }
+                        />
+                        {fmt.month(ym)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
           {/* Per-student fee overrides (2026-12-08, mockup v3): the class
               setup stays the default; a student may pay a different exam /
-              sheet fee, or be waived. Only coaching-division students pay
-              exam/sheet fees, so this applies to them. */}
+              sheet fee, or be waived. Coaching division ONLY — hidden for
+              madrasa/quran/computer (Rakibul, 2026-12-13). */}
+          {divisionKeyForProgram(form.program) === 'coaching' && (
           <div className="panel" style={{ marginTop: 4 }}>
             <h3 style={{ margin: '0 0 4px' }}>{t('ফি ব্যতিক্রম (ছাত্রভিত্তিক)')}</h3>
             <p className="muted" style={{ margin: '0 0 10px' }}>
@@ -622,60 +1001,82 @@ function StudentsPageInner() {
               </div>
             </div>
           </div>
+          )}
+          {/* Address grouped under plain headings (Rakibul, 2026-12-13):
+              heading once, fields গ্রাম/ডাকঘর/জেলা/উপজেলা — no repeated
+              "স্থায়ী ঠিকানা —" prefix, no colourful box; native form style. */}
+          <h3 style={{ margin: '14px 0 4px' }}>{t('স্থায়ী ঠিকানা')}</h3>
           <div className="row">
             <div>
-              <label>{t('প্রতিষ্ঠানের ধরন')}</label>
-              <select value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })}>
-                <option value="Madrasa">Madrasa</option>
-                <option value="School">School</option>
-                <option value="College">College</option>
-                <option value="অন্যান্য">{t('অন্যান্য')}</option>
-              </select>
+              <label>{t('গ্রাম')}</label>
+              <input
+                value={form.permVillage}
+                onChange={(e) =>
+                  setForm({ ...form, permVillage: e.target.value, ...(sameAddress ? { curVillage: e.target.value } : {}) })
+                }
+              />
             </div>
             <div>
-              <label>{t('প্রোগ্রাম')}</label>
-              <select value={form.program} onChange={(e) => setForm({ ...form, program: e.target.value })}>
-                <option>Adarsha Coaching</option>
-                <option>Computer Training</option>
-                <option>Modern Madrasa</option>
-                <option>Quran Training</option>
-              </select>
-            </div>
-          </div>
-          <div className="row">
-            <div>
-              <label>{t('স্থায়ী ঠিকানা — গ্রাম')}</label>
-              <input value={form.permVillage} onChange={(e) => setForm({ ...form, permVillage: e.target.value })} />
-            </div>
-            <div>
-              <label>{t('স্থায়ী ঠিকানা — ডাকঘর')}</label>
-              <input value={form.permPostOffice} onChange={(e) => setForm({ ...form, permPostOffice: e.target.value })} />
+              <label>{t('ডাকঘর')}</label>
+              <input
+                value={form.permPostOffice}
+                onChange={(e) =>
+                  setForm({ ...form, permPostOffice: e.target.value, ...(sameAddress ? { curPostOffice: e.target.value } : {}) })
+                }
+              />
             </div>
             <DistrictUpazilaFields
               district={form.permDistrict}
               upazila={form.permUpazila}
-              onDistrict={(d) => setForm((f) => (f ? { ...f, permDistrict: d, permUpazila: '' } : f))}
-              onUpazila={(u) => setForm((f) => (f ? { ...f, permUpazila: u } : f))}
-              districtLabel={t('স্থায়ী ঠিকানা — জেলা')}
-              upazilaLabel={t('স্থায়ী ঠিকানা — উপজেলা / থানা')}
+              onDistrict={(d) =>
+                setForm((f) => (f ? { ...f, permDistrict: d, permUpazila: '', ...(sameAddress ? { curDistrict: d, curUpazila: '' } : {}) } : f))
+              }
+              onUpazila={(u) =>
+                setForm((f) => (f ? { ...f, permUpazila: u, ...(sameAddress ? { curUpazila: u } : {}) } : f))
+              }
+              districtLabel={t('জেলা')}
+              upazilaLabel={t('উপজেলা / থানা')}
             />
           </div>
+          <h3 style={{ margin: '14px 0 4px' }}>{t('বর্তমান ঠিকানা')}</h3>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', margin: '2px 0 6px' }}>
+            <input
+              type="checkbox"
+              checked={sameAddress}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setSameAddress(on);
+                if (on) {
+                  setForm({
+                    ...form,
+                    curVillage: form.permVillage,
+                    curPostOffice: form.permPostOffice,
+                    curDistrict: form.permDistrict,
+                    curUpazila: form.permUpazila,
+                  });
+                }
+              }}
+              style={{ width: 20, height: 20, flex: 'none' }}
+            />
+            {t('বর্তমান ঠিকানা স্থায়ী ঠিকানার মতোই')}
+          </label>
           <div className="row">
             <div>
-              <label>{t('বর্তমান ঠিকানা — গ্রাম')}</label>
-              <input value={form.curVillage} onChange={(e) => setForm({ ...form, curVillage: e.target.value })} />
+              <label>{t('গ্রাম')}</label>
+              <input value={form.curVillage} disabled={sameAddress} onChange={(e) => setForm({ ...form, curVillage: e.target.value })} />
             </div>
             <div>
-              <label>{t('বর্তমান ঠিকানা — ডাকঘর')}</label>
-              <input value={form.curPostOffice} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
+              <label>{t('ডাকঘর')}</label>
+              <input value={form.curPostOffice} disabled={sameAddress} onChange={(e) => setForm({ ...form, curPostOffice: e.target.value })} />
             </div>
             <DistrictUpazilaFields
               district={form.curDistrict}
               upazila={form.curUpazila}
               onDistrict={(d) => setForm((f) => (f ? { ...f, curDistrict: d, curUpazila: '' } : f))}
               onUpazila={(u) => setForm((f) => (f ? { ...f, curUpazila: u } : f))}
-              districtLabel={t('বর্তমান ঠিকানা — জেলা')}
-              upazilaLabel={t('বর্তমান ঠিকানা — উপজেলা / থানা')}
+              districtLabel={t('জেলা')}
+              upazilaLabel={t('উপজেলা / থানা')}
+              disabled={sameAddress}
             />
           </div>
           <div className="row">
@@ -766,7 +1167,7 @@ function StudentsPageInner() {
             <button className="btn" onClick={save}>
               {t('সংরক্ষণ')}
             </button>{' '}
-            <button className="btn secondary" onClick={() => setForm(null)}>
+            <button className="btn secondary" onClick={closeForm}>
               {t('বাতিল')}
             </button>
           </div>
@@ -809,13 +1210,13 @@ function StudentsPageInner() {
                     {s.name} <span aria-hidden="true">›</span>
                   </Link>
                 </td>
-                <td>{labelBn(s.className)}</td>
-                <td>{s.section || '—'}</td>
+                <td>{fmt.classLabel(s.className, labelBn(s.className))}</td>
+                <td>{s.section ? fmt.section(s.section) : '—'}</td>
                 <td>{shiftCell(s)}</td>
-                <td>{toBn(s.roll) || '—'}</td>
+                <td>{fmt.num(s.roll) || '—'}</td>
                 <td>{groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</td>
                 <td>{s.mobile || '—'}</td>
-                <td>৳{toBn(s.monthlyFee)}</td>
+                <td>৳{fmt.num(s.monthlyFee)}</td>
                 <td>{statusBadge(s)}</td>
                 <td>
                   <Link className="btn small" href={`/students/${s.row}`}>
@@ -855,22 +1256,22 @@ function StudentsPageInner() {
               {statusBadge(s)}
             </div>
             <div className="student-card-chips">
-              <span className="student-chip">{labelBn(s.className)} {t('শ্রেণি')}</span>
-              {s.section && <span className="student-chip">{t('সেকশন')} {s.section}</span>}
+              <span className="student-chip">{fmt.classLabel(s.className, labelBn(s.className))} {t('শ্রেণি')}</span>
+              {s.section && <span className="student-chip">{t('সেকশন')} {fmt.section(s.section)}</span>}
               {s.shift && (
                 <span className="student-chip">
                   <span className={'student-shift-dot ' + (s.shift === 'বিকেল' ? 'afternoon' : 'morning')} />
                   {t(s.shift === 'বিকেল' ? 'বিকেল শিফট' : 'সকাল শিফট')}
                 </span>
               )}
-              {s.roll && <span className="student-chip">{t('রোল')} {toBn(s.roll)}</span>}
+              {s.roll && <span className="student-chip">{t('রোল')} {fmt.num(s.roll)}</span>}
             </div>
             <div className="student-card-meta">
               <span>{t('গ্রুপ')}: {groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</span>
               <span aria-hidden="true">|</span>
               <span>{t('মোবাইল')}: {s.mobile || '—'}</span>
               <span aria-hidden="true">|</span>
-              <span>{t('ফি')}: ৳{toBn(s.monthlyFee)}</span>
+              <span>{t('ফি')}: ৳{fmt.num(s.monthlyFee)}</span>
             </div>
             <div className="student-card-actions">
               <Link className="btn small" href={`/students/${s.row}`}>
@@ -897,6 +1298,7 @@ function StudentsPageInner() {
 
 export default function StudentsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <StudentsPageInner />

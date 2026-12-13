@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type Exam } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { examStatusBn, examTitle, fmtPublishAtBn, publishStatusBn } from '@/lib/exams';
@@ -13,6 +13,7 @@ import { examStatusBn, examTitle, fmtPublishAtBn, publishStatusBn } from '@/lib/
 // from students and rejects new marks; re-enabling restores it.
 export default function WeeklyExamsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -82,7 +83,7 @@ export default function WeeklyExamsPage() {
         <label>{t('শ্রেণি')}</label>
         <div>
           {chip(fClass === '', () => setFClass(''), t('সব শ্রেণি'))}
-          {classNames.map((c) => chip(fClass === c, () => setFClass(c), labelBn(c)))}
+          {classNames.map((c) => chip(fClass === c, () => setFClass(c), fmt.classLabel(c, labelBn(c))))}
         </div>
       </div>
 
@@ -110,23 +111,23 @@ export default function WeeklyExamsPage() {
               {exams.map((e) => (
                 <tr key={e.id}>
                   <td>
-                    <b>{examTitle(e)}</b>
+                    <b>{examTitle(e, fmt.lang)}</b>
                     <br />
                     <span className="muted">{e.name}</span>
                   </td>
-                  <td>{e.examDate ? fmtDateBn(e.examDate) : '—'}</td>
-                  <td>{e.subjects.map((s) => `${s.subject} (${toBn(s.fullMarks)})`).join(', ')}</td>
+                  <td>{e.examDate ? fmt.date(e.examDate) : '—'}</td>
+                  <td>{e.subjects.map((s) => `${s.subject} (${fmt.num(s.fullMarks)})`).join(', ')}</td>
                   <td>
-                    <span className="badge">{publishStatusBn(e.publishStatus)}</span>
+                    <span className="badge">{publishStatusBn(e.publishStatus, fmt.lang)}</span>
                     {e.publishStatus === 'scheduled' && e.publishAt && (
                       <>
                         <br />
-                        <span className="muted">{fmtPublishAtBn(e.publishAt)}</span>
+                        <span className="muted">{fmtPublishAtBn(e.publishAt, fmt.lang)}</span>
                       </>
                     )}
                   </td>
                   <td>
-                    <span className="badge">{examStatusBn(e.status)}</span>
+                    <span className="badge">{examStatusBn(e.status, fmt.lang)}</span>
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button

@@ -1,8 +1,8 @@
 // Serializers — Prisma rows → the exact JSON shapes the reference
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
-import type { Student, Payment, Teacher, TeacherSalary, Expense, FeeSetup, Subject } from '@prisma/client';
-import { s, parseTeacherDivisions } from './helpers';
+import type { Student, Payment, Teacher, TeacherSalary, Staff, SalaryPayment, StaffAttendance, Expense, FeeSetup, Subject } from '@prisma/client';
+import { s, parseTeacherDivisions, parseWaivedMonths } from './helpers';
 
 export function studentOut(st: Student) {
   return {
@@ -38,6 +38,8 @@ export function studentOut(st: Student) {
     examFeeWaived: !!st.examFeeWaived,
     sheetFeeOverride: st.sheetFeeOverride ?? null,
     sheetFeeWaived: !!st.sheetFeeWaived,
+    // Waived tuition months ["2026-01", …] (madrasa/core session rule).
+    waivedMonths: parseWaivedMonths(st.waivedMonths),
   };
 }
 
@@ -56,9 +58,34 @@ export function teacherOut(t: Teacher) {
     employeeId: t.employeeId ?? '', email: t.email, designation: t.designation,
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,
+    biometricId: s(t.biometricId),
+    // Login state for the form (never the hash itself).
+    hasPassword: !!s(t.passwordHash),
     qualifications: t.qualifications,
     divisions: parseTeacherDivisions(t.divisions, t.department),
   };
+}
+
+export function staffOut(st: Staff) {
+  return {
+    row: st.id, name: st.name, nameEn: st.nameEn, designation: st.designation,
+    mobile: st.mobile, joiningDate: st.joiningDate, monthlySalary: st.monthlySalary,
+    employeeId: st.employeeId ?? '', biometricId: s(st.biometricId),
+    address: s(st.address), photo: s(st.photo),
+    divisions: parseTeacherDivisions(st.divisions), status: st.status,
+  };
+}
+
+export function salaryPaymentOut(r: SalaryPayment) {
+  return {
+    row: r.id, personType: r.personType, staffRow: r.staffId ?? null,
+    personName: r.personName, month: r.month, amount: r.amount,
+    paidAt: r.paidAt, method: r.method, note: r.note,
+  };
+}
+
+export function staffAttendanceOut(r: StaffAttendance) {
+  return { row: r.id, staffRow: r.staffId, date: r.date, status: r.status };
 }
 
 export function teacherSalaryOut(r: TeacherSalary) {
@@ -105,14 +132,18 @@ export function routineCellOut(r: { id: number; className: string; day: string; 
 
 // Minimal shape used by the ledger / receipt / dashboard logic.
 export type StudentLike = {
+  id?: number;
   name: string; roll: string; className: string; monthlyFee: number;
   admissionDate: string; uniqueId?: string; division?: string;
   institution?: string; program?: string; mobile?: string; status?: string;
   admissionMonthFee?: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
   examFeeOverride?: number | null; examFeeWaived?: boolean;
   sheetFeeOverride?: number | null; sheetFeeWaived?: boolean;
+  sessionYear?: string; // madrasa/core: tuition billed from January of this year
+  waivedMonths?: string | string[]; // JSON text or parsed ["2026-01", …]
 };
 export type PaymentLike = {
+  studentId?: number | null;
   studentName: string; roll: string; month: string; amount: number;
   head: string; status: string; void?: boolean; receiptNo?: string; date?: string;
 };

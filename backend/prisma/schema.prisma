@@ -91,6 +91,10 @@ model Student {
   examFeeWaived    Boolean @default(false)
   sheetFeeOverride Int?
   sheetFeeWaived   Boolean @default(false)
+  // Waived tuition months (2026-12-13): JSON ["2026-01", …]. Madrasa/
+  // core tuition is billed from January of the session year regardless
+  // of admission month; the principal may waive specific months.
+  waivedMonths     String  @default("[]")
   // Student-login password hash (2026-12-07): the login password is the
   // guardian's mobile (Student.mobile). Empty for students created before
   // this feature — the login route backfills it on the first successful
@@ -110,8 +114,48 @@ model Student {
   rfidCards       RfidCard[]
   // Result system (2026-12-09, Phase 1): per-subject marks per exam.
   examMarks       ExamMark[]
+  // One-time admission charge snapshot (2026-12-13), see below.
+  admissionCharge StudentAdmissionCharge?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+// One-time admission fee heads (2026-12-13): the madrasa/school
+// admission lump sum itemised per division+class (ভর্তি ফি, সেশন
+// চার্জ, পরীক্ষার ফি, ডায়েরি ও আইডি কার্ড, অন্যান্য — seeded at ৳0
+// for every madrasa class, admin sets the real amounts). Separate
+// from monthly tuition and from the pro-rated admission-month fee.
+// Data-in-DB rule: amounts live here, editable from admin, never code.
+model AdmissionFeeHead {
+  id        Int      @id @default(autoincrement())
+  division  String
+  className String
+  nameBn    String
+  nameEn    String   @default("")
+  amount    Int      @default(0)
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([division, className])
+}
+
+// A student's one-time admission charge: a SNAPSHOT of the heads as
+// charged at admission (JSON [{nameBn,nameEn,amount}]), so later
+// FeeSetup/head edits never change what an already-admitted student
+// owes. One per student. Paid = non-void Payment rows with head
+// 'ভর্তির এককালীন ফি'; due = total - paid (computed, never stored).
+model StudentAdmissionCharge {
+  id        Int      @id @default(autoincrement())
+  studentId Int      @unique
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  division  String   @default("")
+  className String   @default("")
+  heads     String   @default("[]") // JSON [{nameBn,nameEn,amount}] snapshot
+  total     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Payment {
@@ -159,6 +203,10 @@ model Teacher {
   bloodGroup    String          @default("")
   address       String          @default("")
   photo         String          @default("")
+  // Biometric / RFID card id (2026-12-13, reference staff form).
+  // Student RFID taps use RfidCard (student-only); a teacher/staff
+  // card id is recorded here for the future machine, not yet tapped.
+  biometricId   String          @default("")
   qualifications String         @default("") // শিক্ষাগত যোগ্যতা — shown on the public teachers section, edited from the teacher panel
   salaries      TeacherSalary[]
   // Teacher login + attendance (2026-12-09, Phase 1): a teacher logs in
@@ -330,6 +378,68 @@ model TeacherSalary {
   updatedAt   DateTime @updatedAt
 
   @@index([month])
+}
+
+// Non-teaching staff (কর্মচারী, 2026-12-13): office/support employees
+// under the Faculty & Staff menu. divisions is the same JSON-text
+// array of division keys as Teacher.divisions — a staff member may
+// belong to several divisions at once. status follows the student
+// convention ('সক্রিয়' | 'নিষ্ক্রিয়').
+model Staff {
+  id            Int      @id @default(autoincrement())
+  name          String
+  nameEn        String   @default("")
+  designation   String   @default("")
+  mobile        String   @default("")
+  joiningDate   String   @default("")
+  monthlySalary Int      @default(0)
+  // Same extra fields as Teacher (2026-12-13): employee id,
+  // biometric/RFID card id, address, photo (data URL or URL).
+  employeeId    String?  @unique
+  biometricId   String   @default("")
+  address       String   @default("")
+  photo         String   @default("")
+  divisions     String   @default("[\"madrasa\"]")
+  status        String   @default("সক্রিয়")
+  attendance    StaffAttendance[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Staff salary payments (2026-12-13): teacher payments keep using
+// TeacherSalary; staff payments land here so the Salary page can show
+// paid/due per person per month for both. personName is a snapshot so
+// history survives renames/deletes (staffId SetNull on delete).
+model SalaryPayment {
+  id         Int      @id @default(autoincrement())
+  personType String   @default("staff") // 'staff' (teachers use TeacherSalary)
+  staffId    Int?
+  personName String   @default("")
+  month      String   @default("") // "YYYY-MM"
+  amount     Int      @default(0)
+  paidAt     String   @default("") // "YYYY-MM-DD"
+  method     String   @default("নগদ")
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([month])
+  @@index([staffId])
+}
+
+// Staff daily attendance (2026-12-13): manual marking by admin, one
+// row per staff member per day; re-marking updates the row.
+model StaffAttendance {
+  id        Int      @id @default(autoincrement())
+  staffId   Int
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date      String // "YYYY-MM-DD"
+  status    String // 'present' | 'absent' | 'late'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([staffId, date])
+  @@index([date])
 }
 
 model Expense {
@@ -901,6 +1011,12 @@ model StudentPayment {
   // '' = all due components of the covered months (legacy / full
   // payment). A component already paid can never be selected again.
   components String  @default("")
+  // One-time admission fee part of this request (2026-12-13): ৳ amount
+  // toward the student's StudentAdmissionCharge due, combinable with
+  // monthly components in one TrxID/receipt, or alone (then components
+  // is '{}' — an explicit empty selection, NOT the legacy all-due).
+  // On approval it becomes a Payment row head 'ভর্তির এককালীন ফি'.
+  admissionAmount Int @default(0)
   amount    Int      @default(0)
   method    String   @default("") // 'বিকাশ' | 'নগদ'
   trxId     String   @default("")

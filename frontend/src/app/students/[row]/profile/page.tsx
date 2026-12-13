@@ -12,9 +12,10 @@ import {
   type StudySheetAdmin,
 } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import Ledger from '@/components/Ledger';
+import { AdmissionSummaryRows, admissionSummaryOf } from '@/components/AdmissionFee';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
 import { EmptyState } from '@/components/graphics';
@@ -31,6 +32,7 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   const row = params.row;
   const { bootstrap } = useBootstrap();
   const { t, lang } = useLang();
+  const fmt = useFmt();
   const [d, setD] = useState<StudentDetailData | null>(null);
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [err, setErr] = useState('');
@@ -198,7 +200,7 @@ export default function StudentProfilePage({ params }: { params: { row: string }
       rows: [
         { label: t('নাম'), value: infoVal(student.name) },
         { label: t('নাম (English)'), value: infoVal(student.nameEn) },
-        { label: t('জন্ম তারিখ'), value: student.dob ? fmtDateBn(student.dob) : '—' },
+        { label: t('জন্ম তারিখ'), value: student.dob ? fmt.date(student.dob) : '—' },
         { label: t('জাতীয়তা'), value: infoVal(student.nationality) },
         { label: t('ধর্ম'), value: infoVal(student.religion) },
       ],
@@ -206,8 +208,10 @@ export default function StudentProfilePage({ params }: { params: { row: string }
     {
       title: t('পিতা-মাতা'),
       rows: [
-        { label: t('পিতার নাম'), value: infoVal(student.fatherName) },
-        { label: t('মাতার নাম'), value: infoVal(student.motherName) },
+        { label: t('পিতার নাম (বাংলায়)'), value: infoVal(student.fatherName) },
+        { label: t('পিতার নাম (ইংরেজিতে)'), value: infoVal(student.fatherNameEn) },
+        { label: t('মাতার নাম (বাংলায়)'), value: infoVal(student.motherName) },
+        { label: t('মাতার নাম (ইংরেজিতে)'), value: infoVal(student.motherNameEn) },
       ],
     },
     {
@@ -241,18 +245,18 @@ export default function StudentProfilePage({ params }: { params: { row: string }
     {
       title: t('ভর্তির তথ্য'),
       rows: [
-        { label: t('শ্রেণি'), value: infoVal(classBn(student.className)) },
-        { label: t('সেকশন'), value: infoVal(student.section) },
+        { label: t('শ্রেণি'), value: infoVal(fmt.className(student.className)) },
+        { label: t('সেকশন'), value: student.section ? fmt.section(student.section) : '—' },
         { label: t('শিফট'), value: student.shift ? t(student.shift) : '—' },
         { label: t('গ্রুপ'), value: divisionBn || infoVal(student.division) },
-        { label: t('সেশন'), value: student.sessionYear ? toBn(student.sessionYear) : '—' },
-        { label: t('অবস্থা'), value: infoVal(student.status) },
-        { label: t('প্রতিষ্ঠান'), value: infoVal(student.institution) },
-        { label: t('প্রোগ্রাম'), value: infoVal(student.program) },
+        { label: t('সেশন'), value: student.sessionYear ? fmt.num(student.sessionYear) : '—' },
+        { label: t('অবস্থা'), value: student.status ? t(student.status) : '—' },
+        { label: t('প্রতিষ্ঠান'), value: student.institution ? fmt.institution(student.institution) : '—' },
+        { label: t('প্রোগ্রাম'), value: student.program ? fmt.program(student.program) : '—' },
         { label: t('পূর্বের প্রতিষ্ঠান'), value: infoVal(student.prevInstitution) },
         { label: t('পূর্বের শ্রেণি'), value: infoVal(student.prevClass) },
-        { label: t('ভর্তির তারিখ'), value: student.admissionDate ? fmtDateBn(student.admissionDate) : '—' },
-        { label: t('মাসিক ফি'), value: `৳${toBn(student.monthlyFee)}` },
+        { label: t('ভর্তির তারিখ'), value: student.admissionDate ? fmt.date(student.admissionDate) : '—' },
+        { label: t('মাসিক ফি'), value: `৳${fmt.num(student.monthlyFee)}` },
       ],
     },
   ];
@@ -338,8 +342,8 @@ export default function StudentProfilePage({ params }: { params: { row: string }
           <div className="student-ring-info">
             <p className="student-ring-name">{student.name}</p>
             <p className="student-ring-sub">
-              {classBn(student.className)} {t('শ্রেণি')}
-              {divisionBn ? ` • ${divisionBn}` : ''} • {t('রোল')} {student.roll || '—'}
+              {fmt.className(student.className)} {t('শ্রেণি')}
+              {divisionBn ? ` • ${divisionBn}` : ''} • {t('রোল')} {student.roll ? fmt.num(student.roll) : '—'}
             </p>
             <p className="student-ring-id">{student.uniqueId}</p>
             <p className="student-ring-pct">
@@ -347,13 +351,13 @@ export default function StudentProfilePage({ params }: { params: { row: string }
                 t('এখনো কোনো ফি নেই')
               ) : (
                 <>
-                  <b>{toBn(ringPct)}%</b> {t('ফি পরিশোধিত')}
+                  <b>{fmt.num(ringPct)}%</b> {t('ফি পরিশোধিত')}
                 </>
               )}
             </p>
             {billableMonths.length > 0 && (
               <p className="student-ring-sub">
-                {toBn(paidMonths.length)} {t('মাস দেওয়া হয়েছে')} • {toBn(ringMonthsLeft)} {t('মাস বাকি')}
+                {fmt.num(paidMonths.length)} {t('মাস দেওয়া হয়েছে')} • {fmt.num(ringMonthsLeft)} {t('মাস বাকি')}
               </p>
             )}
           </div>
@@ -362,10 +366,10 @@ export default function StudentProfilePage({ params }: { params: { row: string }
           {payable.length > 0 ? (
             <>
               <span>
-                {toBn(payable.length)} {t('মাসের বকেয়া')}
+                {fmt.num(payable.length)} {t('মাসের বকেয়া')}
               </span>
               <b style={{ color: '#d32f2f' }}>
-                {t('বকেয়া')} ৳{toBn(payableTotal)}
+                {t('বকেয়া')} ৳{fmt.num(payableTotal)}
               </b>
             </>
           ) : (
@@ -435,8 +439,8 @@ export default function StudentProfilePage({ params }: { params: { row: string }
       <section className="panel" id="student-fee">
         <h2>{t('ফি ও বকেয়া')}</h2>
         <p>
-          {t('মোট বকেয়া:')} <b>৳{toBn(ledger.totalDue || 0)}</b> &nbsp;•&nbsp; {t('পরিশোধিত পর্যন্ত:')}{' '}
-          <b>{ledger.paidThrough ? monthLabelBn(ledger.paidThrough) : '—'}</b>
+          {t('মোট বকেয়া:')} <b>৳{fmt.num(ledger.totalDue || 0)}</b> &nbsp;•&nbsp; {t('পরিশোধিত পর্যন্ত:')}{' '}
+          <b>{ledger.paidThrough ? fmt.month(ledger.paidThrough) : '—'}</b>
         </p>
         <Ledger
           ledger={ledger}
@@ -445,6 +449,19 @@ export default function StudentProfilePage({ params }: { params: { row: string }
             setReceipt(null);
           }}
         />
+        {/* Admission one-time fee (2026-12-13): snapshot heads +
+            total/paid/due, when the student has a charge. Collecting
+            it happens in the collect form below / ফি আদায় page. */}
+        {(() => {
+          const admission = admissionSummaryOf(ledger, d);
+          if (!admission) return null;
+          return (
+            <div className="panel" style={{ marginTop: 14, marginBottom: 0 }}>
+              <h3 style={{ margin: '0 0 4px' }}>{t('ভর্তির এককালীন ফি')}</h3>
+              <AdmissionSummaryRows summary={admission} />
+            </div>
+          );
+        })()}
       </section>)}
       {openSection === 'fee' && collectMonth && (
         <CollectForm
@@ -499,10 +516,10 @@ export default function StudentProfilePage({ params }: { params: { row: string }
               {paymentGroups.map((g) => (
                 <tr key={g.receiptNo}>
                   <td>{g.receiptNo}</td>
-                  <td>{g.date}</td>
-                  <td>{g.months.map((m) => monthLabelBn(m)).join(', ')}</td>
-                  <td>{g.heads.join(' + ')}</td>
-                  <td>{money(g.total)}</td>
+                  <td>{fmt.date(g.date)}</td>
+                  <td>{g.months.map((m) => fmt.month(m)).join(', ')}</td>
+                  <td>{g.heads.map((h) => fmt.feeHead(h)).join(' + ')}</td>
+                  <td>{fmt.money(g.total)}</td>
                   <td>{lang === 'en' ? (g.voided ? 'Void' : 'Active') : g.voided ? 'বাতিল' : 'সক্রিয়'}</td>
                   <td>
                     <Link className="btn small secondary" href={`/receipt/${g.receiptNo}`}>
@@ -537,7 +554,7 @@ export default function StudentProfilePage({ params }: { params: { row: string }
             </div>
             <p className="muted" style={{ margin: '0 0 10px', fontSize: 14 }}>
               {openSheet.subject}
-              {openSheet.date ? ` • ${fmtDateBn(openSheet.date)}` : ''}
+              {openSheet.date ? ` • ${fmt.date(openSheet.date)}` : ''}
             </p>
             <iframe
               title={openSheet.title}
@@ -576,12 +593,12 @@ export default function StudentProfilePage({ params }: { params: { row: string }
                   }
                 }}
               >
-                <span className="student-sheet-num" aria-hidden="true">{toBn(i + 1)}</span>
+                <span className="student-sheet-num" aria-hidden="true">{fmt.num(i + 1)}</span>
                 <span className="student-sheet-main">
                   <b>{sh.title}</b>
                   <span className="muted">
                     {sh.subject}
-                    {sh.date ? ` • ${fmtDateBn(sh.date)}` : ''}
+                    {sh.date ? ` • ${fmt.date(sh.date)}` : ''}
                   </span>
                 </span>
                 <a
@@ -609,7 +626,7 @@ export default function StudentProfilePage({ params }: { params: { row: string }
         ) : (
           noticesShown.map((n) => (
             <div key={n.id} style={{ marginBottom: 12 }}>
-              <b>{n.title}</b> <span className="muted">({n.date})</span>
+              <b>{n.title}</b> <span className="muted">({fmt.date(n.date)})</span>
               {n.body && <p className="muted" style={{ margin: '4px 0 0' }}>{n.body}</p>}
             </div>
           ))

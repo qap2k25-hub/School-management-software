@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, type LedgerData, type ReceiptData, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import Ledger from '@/components/Ledger';
 import CollectForm from '@/components/CollectForm';
@@ -19,6 +19,7 @@ function CollectFeeInner() {
   const division = adminDivisionByKey(searchParams.get('division'));
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  const fmt = useFmt();
   const [q, setQ] = useState('');
   const [list, setList] = useState<Student[]>([]);
   const [sel, setSel] = useState<Student | null>(null);
@@ -110,7 +111,7 @@ function CollectFeeInner() {
         <div style={{ marginTop: 8 }}>
           {list.slice(0, 8).map((s) => (
             <button key={s.row} className="btn small secondary" style={{ margin: '2px' }} onClick={() => pick(s)}>
-              {s.name} — {s.className}, {t('রোল')} {toBn(s.roll)}
+              {s.name} — {fmt.className(s.className)}, {t('রোল')} {fmt.num(s.roll)}
             </button>
           ))}
         </div>
@@ -118,7 +119,7 @@ function CollectFeeInner() {
       {sel && (
         <div className="panel no-print">
           <h2>
-            {sel.name} ({sel.className}, {t('রোল')} {toBn(sel.roll)}) — {sel.uniqueId}
+            {sel.name} ({sel.className}, {t('রোল')} {fmt.num(sel.roll)}) — {sel.uniqueId}
           </h2>
           <Ledger ledger={ledger} onCollect={(m) => setPreset(m)} />
         </div>
@@ -168,6 +169,7 @@ function CollectFeeInner() {
 
 export default function CollectFeePage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <CollectFeeInner />

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type NoticeAdmin } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn, todayStr } from '@/lib/utils';
 
 const CATEGORIES = ['জরুরি', 'বকেয়া', 'ভর্তি', 'রুটিন', 'অন্যান্য'];
@@ -27,7 +27,8 @@ const empty: NoticeForm = {
 };
 
 export default function NoticesPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const fmt = useFmt();
   const [list, setList] = useState<NoticeAdmin[]>([]);
   const [form, setForm] = useState<NoticeForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
@@ -121,7 +122,7 @@ export default function NoticesPage() {
               <label>{t('বিভাগ')}</label>
               <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{c === 'ভর্তি' ? (lang === 'en' ? 'Admission' : c) : t(c)}</option>
                 ))}
               </select>
             </div>
@@ -165,12 +166,12 @@ export default function NoticesPage() {
             <article className="notice-card" key={n.row}>
               <div className="notice-head">
                 <b>{n.title}</b>
-                <span className="muted">{n.date ? fmtDateBn(n.date) || n.date : ''}</span>
+                <span className="muted">{n.date ? fmt.date(n.date) || n.date : ''}</span>
               </div>
               <p>{n.body}</p>
               <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="badge">{t('নোটিশ নং {no}', { no: toBn(i + 1) })}</span>
-                {n.category && <span className="badge">{t(n.category)}</span>}
+                <span className="badge">{t('নোটিশ নং {no}', { no: fmt.num(i + 1) })}</span>
+                {n.category && <span className="badge">{n.category === 'ভর্তি' ? (lang === 'en' ? 'Admission' : n.category) : t(n.category)}</span>}
                 <span className="badge">{n.downloadable ? t('ডাউনলোড করা যাবে') : t('ডাউনলোড বন্ধ')}</span>
                 <span className="badge">{n.active ? t('সক্রিয়') : t('নিষ্ক্রিয়')}</span>
                 <span style={{ flex: 1 }} />

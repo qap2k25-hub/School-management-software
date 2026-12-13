@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Subject } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
@@ -18,6 +18,7 @@ const emptyForm: SubjectForm = { name: '', code: '', className: 'Five', type: 'T
 
 export default function SubjectsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<Subject[]>([]);
@@ -73,14 +74,14 @@ export default function SubjectsPage() {
             <option value="">{t('সব শ্রেণি')}</option>
             {classNames.map((c) => (
               <option key={c} value={c}>
-                {c} ({labelBn(c)})
+                {fmt.classLabel(c, labelBn(c))}
               </option>
             ))}
           </select>
         </div>
         <div>
           <label>{t('মোট বিষয়')}</label>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>{toBn(list.length)}</div>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>{fmt.num(list.length)}</div>
         </div>
       </div>
       <div className="panel">
@@ -107,8 +108,8 @@ export default function SubjectsPage() {
           <div>
             <label>{t('ধরন')}</label>
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-              <option value="Theory">Theory</option>
-              <option value="Practical">Practical</option>
+              <option value="Theory">{t('তত্ত্বীয়')}</option>
+              <option value="Practical">{t('ব্যবহারিক')}</option>
             </select>
           </div>
         </div>
@@ -145,8 +146,8 @@ export default function SubjectsPage() {
               <tr key={s.id}>
                 <td>{s.name}</td>
                 <td>{s.code}</td>
-                <td>{s.className}</td>
-                <td>{t(s.type || 'Theory')}</td>
+                <td>{fmt.className(s.className)}</td>
+                <td>{fmt.subjectType(s.type)}</td>
                 <td>
                   <button
                     className="btn small secondary"

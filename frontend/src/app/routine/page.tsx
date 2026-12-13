@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { usePublicInfo } from '@/lib/usePublicInfo';
@@ -33,6 +33,7 @@ interface DatedRow {
 
 export default function RoutinePage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const info = usePublicInfo();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
@@ -270,16 +271,16 @@ export default function RoutinePage() {
   const renderRows = (rows: DatedRow[]) =>
     rows.map((r, idx) => {
       const di = r.di;
-      const dayName = DAY_NAMES[di];
-      const isExam = view === 'weekly' ? dayName === 'মঙ্গলবার' : dayName === 'সোমবার';
-      const isOff = view === 'weekly' ? dayName === 'বুধবার' : dayName === 'রবিবার';
+      const dayName = fmt.day(di);
+      const isExam = view === 'weekly' ? di === 3 : di === 2;
+      const isOff = view === 'weekly' ? di === 4 : di === 1;
       const dayCell = (
         <td className="daycol">
           {dayName}
           {r.date ? (
             <>
               <br />
-              <span style={{ fontWeight: 400, fontSize: 12 }}>{fmtDateBn(r.date)}</span>
+              <span style={{ fontWeight: 400, fontSize: 12 }}>{fmt.date(r.date)}</span>
             </>
           ) : null}
         </td>
@@ -359,7 +360,7 @@ export default function RoutinePage() {
           >
             {classNames.map((c) => (
               <option key={c} value={c}>
-                {c} ({labelBn(c)})
+                {fmt.classLabel(c, labelBn(c))}
               </option>
             ))}
           </select>
@@ -382,13 +383,13 @@ export default function RoutinePage() {
       </div>
       {dirtyCount > 0 && (
         <div className="okmsg dirty-banner">
-          <span className="dirty-mark">● {t('অসংরক্ষিত পরিবর্তন: {n}টি', { n: toBn(dirtyCount) })}</span> —{' '}
+          <span className="dirty-mark">● {t('অসংরক্ষিত পরিবর্তন: {n}টি', { n: fmt.num(dirtyCount) })}</span> —{' '}
           {t('Save Routine চাপলে সংরক্ষিত হবে। প্রিন্ট/PDF-এ শুধু সংরক্ষিত তথ্য দেখাবে।')}
         </div>
       )}
       <div className="no-print" style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
-          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + fmt.num(dirtyCount) + ')' : ''}
         </button>
         <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
           {t('পরিবর্তন বাতিল')}
@@ -439,14 +440,14 @@ export default function RoutinePage() {
                   const t2 = timeFor(p);
                   return (
                     <th key={p}>
-                      {toBn(t2.start)}-{toBn(t2.end)}
+                      {fmt.num(t2.start)}-{fmt.num(t2.end)}
                     </th>
                   );
                 })}
               </tr>
               <tr>
                 {periods.map((p) => (
-                  <th key={p}>{t('{n}ম ঘণ্টা', { n: toBn(p) })}</th>
+                  <th key={p}>{t('{n}ম ঘণ্টা', { n: fmt.num(p) })}</th>
                 ))}
               </tr>
             </thead>
@@ -460,7 +461,7 @@ export default function RoutinePage() {
         {times.map((tm, i) => (
           <div className="row" key={tm.period}>
             <div>
-              <label>{t('পিরিয়ড {n} — শুরু', { n: toBn(tm.period) })}</label>
+              <label>{t('পিরিয়ড {n} — শুরু', { n: fmt.num(tm.period) })}</label>
               <input
                 type="time"
                 value={tm.start}
@@ -472,7 +473,7 @@ export default function RoutinePage() {
               />
             </div>
             <div>
-              <label>{t('পিরিয়ড {n} — শেষ', { n: toBn(tm.period) })}</label>
+              <label>{t('পিরিয়ড {n} — শেষ', { n: fmt.num(tm.period) })}</label>
               <input
                 type="time"
                 value={tm.end}
@@ -489,7 +490,7 @@ export default function RoutinePage() {
       </div>
       {edit && (
         <div className="panel">
-          <h2>{t('সেল সম্পাদনা — {day}, পিরিয়ড {p} ({cls})', { day: DAY_NAMES[edit.dayIndex], p: toBn(edit.period), cls })}</h2>
+          <h2>{t('সেল সম্পাদনা — {day}, পিরিয়ড {p} ({cls})', { day: fmt.day(edit.dayIndex), p: fmt.num(edit.period), cls })}</h2>
           <div className="row">
             <div>
               <label>{t('বিষয়')}</label>
@@ -544,7 +545,7 @@ export default function RoutinePage() {
       )}
       <div className="no-print" style={{ display: 'flex', gap: 8, margin: '10px 0' }}>
         <button className="btn" disabled={!dirtyCount || busy} onClick={saveRoutine}>
-          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + toBn(dirtyCount) + ')' : ''}
+          {t('রুটিন সংরক্ষণ করুন')} {dirtyCount ? '(' + fmt.num(dirtyCount) + ')' : ''}
         </button>
         <button className="btn secondary" disabled={!dirtyCount} onClick={discard}>
           {t('পরিবর্তন বাতিল')}

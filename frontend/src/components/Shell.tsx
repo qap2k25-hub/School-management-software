@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { MONTHS_BN, toBn } from '@/lib/utils';
@@ -33,6 +33,7 @@ function applyTheme(next: 'light' | 'dark') {
 
 function ThemeToggle() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mounted, setMounted] = useState(false);
 
@@ -82,23 +83,24 @@ function ThemeToggle() {
 
 // Sidebar structure (approved mockup, 2026-12-12): division switcher at
 // the top, the selected division's menus in the middle (DIVISION_NAV_ENTRIES
-// below, with expandable groups: 'Student Management', 'ফি সেটআপ',
-// 'অ্যাটেনডেন্স ম্যানেজমেন্ট' and 'পরীক্ষা ব্যবস্থাপনা'), and at the bottom a
+// below, with expandable groups: 'Student Management',
+// 'Admission Management', 'হিসাব ও অর্থ', 'অ্যাটেনডেন্স ম্যানেজমেন্ট',
+// 'পরীক্ষা ব্যবস্থাপনা' and 'শিক্ষক ও কর্মচারী'), and at the bottom a
 // separate bordered 'অ্যাডমিন' section holding everything common to all divisions — the Homepage
 // Customize group, Users and Settings. The admin section is identical
 // whichever division is selected.
-type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'students' | 'homepage' | 'fees' | 'attendance' | 'exams' };
+type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'students' | 'admission' | 'faculty' | 'homepage' | 'fees' | 'attendance' | 'exams' };
 const DIVISION_NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
   { type: 'group', key: 'students' },
-  { type: 'link', href: '/admissions' },
+  { type: 'group', key: 'admission' },
   { type: 'group', key: 'fees' },
   { type: 'group', key: 'attendance' },
   { type: 'group', key: 'exams' },
   { type: 'link', href: '/chats' },
   { type: 'link', href: '/sheets' },
   { type: 'link', href: '/expenses' },
-  { type: 'link', href: '/teachers' },
+  { type: 'group', key: 'faculty' },
   { type: 'link', href: '/routine' },
   { type: 'link', href: '/messages' },
   { type: 'link', href: '/subjects' },
@@ -112,14 +114,44 @@ const ADMIN_NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/settings' },
 ];
 // 'Student Management' group (Rakibul, 2026-12-13): the old standalone
-// 'ছাত্রছাত্রী' menu moved inside as its only sub-menu, 'Student List',
-// for now — more sub-menus will be added later on his word. Same
+// 'ছাত্রছাত্রী' menu moved inside as 'Student List' — the only sub-menu
+// here (the 'Add New Student' sub-menu added earlier the same day was
+// removed on his word once 'Admission Management' below took over new
+// admissions; the +নতুন ছাত্র button inside the list stays). Same
 // sub-menu focus behaviour as every group; auto-opens on student routes.
-// Labels stay English in both languages, exactly as he named them.
+// Labels follow the admin language (ছাত্র তালিকা in Bengali,
+// Student List in English).
 const STUDENT_GROUP_HREFS = ['/students'];
 const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
-  { label: 'Student List', href: '/students', icon: '/students' },
+  { label: 'ছাত্র তালিকা', href: '/students', icon: '/students' },
 ];
+// 'Admission Management' group (Rakibul, 2026-12-13), right after
+// Student Management: New Admission (opens the existing add form on
+// the students page via ?add=1 — the page removes the param when the
+// form closes), Admission Applications (the old standalone ভর্তির
+// আবেদন menu, moved inside), Admission Fee Setup (moved out of the
+// ফি সেটআপ group, not duplicated) and Admission Report. Same
+// sub-menu focus behaviour as every group; auto-opens on its routes
+// (the ?add=1 form counts as its route, not Student Management's).
+const ADMISSION_GROUP_HREFS = ['/admissions', '/admission-fee-setup', '/admission-report'];
+const ADMISSION_GROUP_SUBS: { label: string; href: string; icon: string; add?: boolean }[] = [
+  { label: 'নতুন ভর্তি', href: '/students', icon: '/students/add', add: true },
+  { label: 'ভর্তির আবেদন', href: '/admissions', icon: '/notices' },
+  { label: 'ভর্তি ফি সেটআপ', href: '/admission-fee-setup', icon: '/settings' },
+  { label: 'ভর্তি প্রতিবেদন', href: '/admission-report', icon: '/reports' },
+];
+
+// Reports whether the URL carries ?add=1 (the New Admission sub-menu
+// target) so the sidebar can highlight that sub-menu while the form is
+// open. Kept in its own tiny component behind Suspense so the rest of
+// the Shell never needs a Suspense boundary for useSearchParams.
+function AddParamWatcher({ onChange }: { onChange: (add: boolean) => void }) {
+  const add = useSearchParams().get('add') === '1';
+  useEffect(() => {
+    onChange(add);
+  }, [add, onChange]);
+  return null;
+}
 // 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
 // lives under one expandable menu, with sub-menu focus like every group
 // (2026-12-12): opening it hides all other menus. The group
@@ -129,6 +161,8 @@ const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
 // absent: it is also the অ্যাডমিন section's সেটিংস page, so a direct load
 // there must not steal focus into the fee group (opening the group by
 // hand and tapping মাসিক ফি সেটআপ still keeps it open, as state persists).
+// Admission Fee Setup moved to the Admission Management group
+// (Rakibul, 2026-12-13) — it no longer appears here.
 const FEE_GROUP_HREFS = ['/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
 const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'মাসিক ফি সেটআপ', href: '/settings', icon: '/settings' },
@@ -158,13 +192,24 @@ const EXAM_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'সাপ্তাহিক পরীক্ষা চালু/বন্ধ', href: '/exams/weekly', icon: '/students' },
   { label: 'নম্বর দেওয়া ও প্রকাশ', href: '/exams/marks', icon: '/collect' },
 ];
+// 'শিক্ষক ও কর্মচারী' (Faculty & Staff) group (Rakibul, 2026-12-13), in
+// the old standalone Teachers menu's place: Teachers (moved inside,
+// not duplicated), Staff, Salary and Attendance. Same sub-menu focus
+// behaviour as every group.
+const FACULTY_GROUP_HREFS = ['/teachers', '/staff', '/salary', '/faculty-attendance'];
+const FACULTY_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+  { label: 'শিক্ষক', href: '/teachers', icon: '/teachers' },
+  { label: 'কর্মচারী', href: '/staff', icon: '/students' },
+  { label: 'বেতন', href: '/salary', icon: '/payments' },
+  { label: 'হাজিরা', href: '/faculty-attendance', icon: '/routine' },
+];
 // Pages scoped to the selected division (their hrefs carry ?division=<key>);
 // the rest are shared and link plainly.
 // Class-list pages joined 2026-12-13: their class picker reads the
 // selected division's DB class list, so they need ?division= too.
 const DIVISION_SCOPED_HREFS = [
-  '/students', '/collect', '/dues', '/payments', '/teachers', '/dashboard',
-  '/subjects', '/routine', '/sheets', '/fee-discounts',
+  '/students', '/collect', '/dues', '/payments', '/teachers', '/staff', '/salary', '/faculty-attendance', '/dashboard',
+  '/subjects', '/routine', '/sheets', '/fee-discounts', '/admission-fee-setup', '/admission-report',
   '/attendance/teachers', '/attendance/cards', '/attendance/view',
   '/exams', '/exams/weekly', '/exams/marks',
 ];
@@ -183,8 +228,13 @@ const NAV_LABELS: Record<string, string> = {
   '/chats': 'ছাত্র চ্যাট',
   '/sheets': 'শীট',
   '/fee-discounts': 'মাসিক ছাড়',
+  '/admission-fee-setup': 'ভর্তি ফি সেটআপ',
+  '/admission-report': 'ভর্তি প্রতিবেদন',
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
+  '/staff': 'কর্মচারী',
+  '/salary': 'বেতন',
+  '/faculty-attendance': 'হাজিরা',
   '/routine': 'রুটিন',
   '/notices': 'নোটিশ বোর্ড',
   '/events': 'ইভেন্টসমূহ',
@@ -219,7 +269,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { bootstrap } = useBootstrap();
   const { user, loading: authLoading, logout } = useAuth();
   const { t, lang } = useLang();
+  const fmt = useFmt();
   const [navOpen, setNavOpen] = useState(false);
+  // ?add=1 in the URL = the new-student form was opened from the
+  // 'New Admission' sub-menu; drives that sub-menu's highlight.
+  const [addStudentActive, setAddStudentActive] = useState(false);
   // Expandable menu groups share one openGroup state (exactly one open at
   // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
   // hides ALL other menus — only the open group's header + sub-menus show
@@ -228,7 +282,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // header again closes it and restores every menu. A division group open
   // hides the bordered 'অ্যাডমিন' box too; the Homepage Customize group
   // open inside that box hides the division menus.
-  const [openGroup, setOpenGroup] = useState<'students' | 'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
+  const [openGroup, setOpenGroup] = useState<'students' | 'admission' | 'faculty' | 'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
   // Current division (each division is treated as a "branch"): picked by
   // long-pressing the current division above the menu for five seconds
   // (Rakibul, 2026-12-12; a normal short tap does nothing), default
@@ -262,7 +316,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const divisionHoldPointerIdRef = useRef<number | null>(null);
   const divisionHoldCompletedRef = useRef(false);
   const today = new Date();
-  const dateBn = toBn(today.getDate()) + ' ' + MONTHS_BN[today.getMonth()] + ' ' + toBn(today.getFullYear());
+  const dateBn = fmt.num(today.getDate()) + ' ' + fmt.monthName(today.getMonth()) + ' ' + fmt.num(today.getFullYear());
 
   // Management routes need a login: once auth has finished loading, an
   // anonymous visitor is sent to /login (the Shell only renders on
@@ -271,10 +325,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (!authLoading && !user) router.replace('/login');
   }, [authLoading, user, router]);
 
-  // Close the mobile drawer whenever the route changes.
+  // Close the mobile drawer whenever the route changes. The
+  // addStudentActive dependency covers tapping 'New Admission' while
+  // already on /students (pathname unchanged, only ?add=1 appears) —
+  // the drawer must not stay open over the form.
   useEffect(() => {
     setNavOpen(false);
-  }, [pathname]);
+  }, [pathname, addStudentActive]);
 
   // Lock background scroll while the mobile drawer is open.
   useEffect(() => {
@@ -304,11 +361,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [homeActive]);
 
   // Same auto-open for the Student Management group on student routes
-  // (list and profile pages).
-  const studentsActive = STUDENT_GROUP_HREFS.some((h) => isActive(h));
+  // (list and profile pages) — except while the ?add=1 new-admission
+  // form is open, which belongs to Admission Management below.
+  const studentsActive = STUDENT_GROUP_HREFS.some((h) => isActive(h)) && !addStudentActive;
   useEffect(() => {
     if (studentsActive) setOpenGroup('students');
   }, [studentsActive]);
+
+  // Same auto-open for the Admission Management group on its routes,
+  // including the ?add=1 new-admission form on /students.
+  const admissionActive =
+    ADMISSION_GROUP_HREFS.some((h) => isActive(h)) ||
+    (pathname === '/students' && addStudentActive);
+  useEffect(() => {
+    if (admissionActive) setOpenGroup('admission');
+  }, [admissionActive]);
 
   // Same auto-open for the ফি সেটআপ group on its sub-pages.
   const feeActive = FEE_GROUP_HREFS.some((h) => isActive(h));
@@ -327,6 +394,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (examsActive) setOpenGroup('exams');
   }, [examsActive]);
+
+  // Same auto-open for the শিক্ষক ও কর্মচারী group on its sub-pages.
+  const facultyActive = FACULTY_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (facultyActive) setOpenGroup('faculty');
+  }, [facultyActive]);
 
   // Read the current division from ?division= (no useSearchParams in the
   // Shell, so no Suspense boundary is needed). Runs on navigation and on
@@ -519,6 +592,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="layout">
+      <Suspense fallback={null}>
+        <AddParamWatcher onChange={setAddStudentActive} />
+      </Suspense>
       {navOpen && <div className="nav-overlay" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <aside className={`sidebar no-print${navOpen ? ' open' : ''}`}>
         <button type="button" className="nav-close" onClick={() => setNavOpen(false)} aria-label={t('মেনু বন্ধ করুন')}>
@@ -547,16 +623,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             onDragStart={(event) => event.preventDefault()}
             aria-haspopup="listbox"
             aria-expanded={switcherOpen}
-            aria-label={`${t(currentDiv.label)} — ${
-              lang === 'en'
-                ? 'press and hold for 5 seconds to switch division'
-                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
-            }`}
-            title={
-              lang === 'en'
-                ? 'Press and hold for 5 seconds to switch division'
-                : 'বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন'
-            }
+            aria-label={`${t(currentDiv.label)} — ${t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}`}
+            title={t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}
           >
             <span className="div-switcher-hold-progress" aria-hidden="true" />
             <span
@@ -569,7 +637,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {switcherOpen && (
             <div className="div-switcher-opts" role="listbox" aria-label={t('বিভাগ')}>
               <div className="div-switcher-opts-head">
-                <span>{lang === 'en' ? 'Choose division' : 'বিভাগ বেছে নিন'}</span>
+                <span>{t('বিভাগ বেছে নিন')}</span>
                 <button
                   type="button"
                   className="div-switcher-close"
@@ -653,7 +721,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     <span className="nav-ic" aria-hidden="true">
                       {NavIcons['/students']}
                     </span>
-                    {t('Student Management')}
+                    {t('ছাত্র ব্যবস্থাপনা')}
                     <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 9l6 6 6-6" />
@@ -663,11 +731,61 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   {isOpen && (
                     <div className="nav-sub">
                       {STUDENT_GROUP_SUBS.map((s) => {
-                        const href = DIVISION_SCOPED_HREFS.includes(s.href)
-                          ? `${s.href}?division=${effectiveDivision}`
-                          : s.href;
+                        const href = `${s.href}?division=${effectiveDivision}`;
+                        // Student List highlights on the list/profile,
+                        // except while the ?add=1 new-admission form is
+                        // open (that highlights New Admission instead).
+                        const active = isActive(s.href) && !addStudentActive;
                         return (
-                          <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
+                          <Link key={s.label} href={href} className={active ? 'active' : ''}>
+                            <span className="nav-ic" aria-hidden="true">
+                              {NavIcons[s.icon]}
+                            </span>
+                            {t(s.label)}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            };
+            const renderAdmissionGroup = () => {
+              const isOpen = openGroup === 'admission';
+              return (
+                <div className="nav-group" key="admission">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${admissionActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'admission')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/students/add']}
+                    </span>
+                    {t('ভর্তি ব্যবস্থাপনা')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {ADMISSION_GROUP_SUBS.map((s) => {
+                        const href = s.add
+                          ? `${s.href}?division=${effectiveDivision}&add=1`
+                          : DIVISION_SCOPED_HREFS.includes(s.href)
+                            ? `${s.href}?division=${effectiveDivision}`
+                            : s.href;
+                        // New Admission highlights while its form is
+                        // open (?add=1); the rest highlight on their
+                        // own routes.
+                        const active = s.add
+                          ? pathname === '/students' && addStudentActive
+                          : isActive(s.href);
+                        return (
+                          <Link key={s.label} href={href} className={active ? 'active' : ''}>
                             <span className="nav-ic" aria-hidden="true">
                               {NavIcons[s.icon]}
                             </span>
@@ -700,7 +818,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     <span className="nav-ic" aria-hidden="true">
                       {NavIcons['/settings']}
                     </span>
-                    {t('ফি সেটআপ')}
+                    {t('হিসাব ও অর্থ')}
                     <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M6 9l6 6 6-6" />
@@ -797,9 +915,49 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
+            const renderFacultyGroup = () => {
+              const isOpen = openGroup === 'faculty';
+              return (
+                <div className="nav-group" key="faculty">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${facultyActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'faculty')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/teachers']}
+                    </span>
+                    {t('শিক্ষক ও কর্মচারী')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {FACULTY_GROUP_SUBS.map((s) => {
+                        const href = DIVISION_SCOPED_HREFS.includes(s.href)
+                          ? `${s.href}?division=${effectiveDivision}`
+                          : s.href;
+                        return (
+                          <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
+                            <span className="nav-ic" aria-hidden="true">
+                              {NavIcons[s.icon]}
+                            </span>
+                            {t(s.label)}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            };
             const renderEntry = (e: NavEntry) => {
               if (e.type === 'group')
-                return e.key === 'students' ? renderStudentGroup() : e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
+                return e.key === 'students' ? renderStudentGroup() : e.key === 'admission' ? renderAdmissionGroup() : e.key === 'faculty' ? renderFacultyGroup() : e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
                 ? `${e.href}?division=${effectiveDivision}`
                 : e.href;
@@ -818,9 +976,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             // division menus when Homepage Customize is open. Tapping the
             // open group's header closes it and restores all menus.
             if (openGroup === 'students') return renderStudentGroup();
+            if (openGroup === 'admission') return renderAdmissionGroup();
             if (openGroup === 'fees') return renderFeeGroup();
             if (openGroup === 'attendance') return renderAttendanceGroup();
             if (openGroup === 'exams') return renderExamsGroup();
+            if (openGroup === 'faculty') return renderFacultyGroup();
             if (openGroup === 'homepage')
               return (
                 <div className="nav-admin">

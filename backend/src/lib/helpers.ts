@@ -13,6 +13,14 @@
 export const TUITION_HEAD = 'Tuition Fee';
 export const EXAM_HEAD = 'পরীক্ষার ফি';
 export const SHEET_HEAD = 'শীট ফি';
+// One-time admission lump sum (2026-12-13): itemised into heads in
+// AdmissionFeeHead / StudentAdmissionCharge, collected as ONE Payment
+// head. Distinct from 'ভর্তি ফি' (the online admission form fee line)
+// and from the pro-rated admission-month tuition.
+export const ADMISSION_HEAD = 'ভর্তির এককালীন ফি';
+export function isAdmissionHead(head: unknown): boolean {
+  return s(head) === ADMISSION_HEAD;
+}
 // The coaching division's stored program value (see
 // frontend/src/lib/divisions.ts ADMIN_DIVISIONS). Exam + sheet fees
 // apply ONLY to these students. Students with an empty program are
@@ -48,6 +56,20 @@ export function divisionKeyForProgram(program: unknown): string {
   const p = s(program);
   const key = Object.keys(DIVISION_PROGRAMS).find((k) => DIVISION_PROGRAMS[k] === p);
   return key || 'coaching';
+}
+// Waived tuition months (2026-12-13): madrasa/core students are billed
+// from January of their session year; the principal may waive specific
+// months. Stored on Student.waivedMonths as JSON text ["2026-01", …].
+export function parseWaivedMonths(raw: unknown): string[] {
+  let arr: unknown[] = [];
+  if (Array.isArray(raw)) arr = raw;
+  else if (typeof raw === 'string' && raw.trim()) {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) arr = p; } catch { arr = []; }
+  }
+  return Array.from(new Set(arr.map((v) => s(v)).filter((v) => /^\d{4}-(0[1-9]|1[0-2])$/.test(v)))).sort();
+}
+export function sanitizeWaivedMonths(raw: unknown): string {
+  return JSON.stringify(parseWaivedMonths(raw));
 }
 // Teacher division set (2026-12-13): a teacher may belong to several
 // divisions at once. Teacher.divisions is a JSON array of division

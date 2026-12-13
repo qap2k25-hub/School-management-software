@@ -8,6 +8,113 @@ const BASE = '';
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
+// Backend error messages are Bengali. In the admin panel with English
+// selected, translate the common ones client-side (2026-12-13 sweep);
+// unknown errors show as-is. Public/student/teacher/owner areas stay
+// Bengali (BnLangProvider), so translation only applies on admin
+// routes when the stored admin language is English.
+const ERROR_EN: Record<string, string> = {
+  'লগইন করুন।': 'Please log in.',
+  'মালিক হিসেবে লগইন করুন।': 'Please log in as the owner.',
+  'পরীক্ষা পাওয়া যায়নি।': 'Exam not found.',
+  'ছাত্র পাওয়া যায়নি।': 'Student not found.',
+  'শ্রেণি নির্বাচন করুন।': 'Please select a class.',
+  'সঠিক শ্রেণি দিন।': 'Please give a valid class.',
+  'বিভাগ নির্বাচন করুন।': 'Please select a division.',
+  'সঠিক তারিখ দিন (YYYY-MM-DD)।': 'Please give a valid date (YYYY-MM-DD).',
+  'সঠিক নম্বর দিন।': 'Please give valid marks.',
+  'শিক্ষক পাওয়া যায়নি।': 'Teacher not found.',
+  'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।': 'The password must be at least 6 characters.',
+  'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।': 'The new password must be at least 6 characters.',
+  'শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।': 'Class is not set — please contact the office.',
+  'এই শ্রেণির অনুমতি নেই।': 'You do not have permission for this class.',
+  'টাকার পরিমাণ সঠিক নয়।': 'The amount is not valid.',
+  'আপলোড আইডি সঠিক নয়।': 'The upload ID is not valid.',
+  'শিক্ষকের নাম দিন।': 'Please enter the teacher’s name.',
+  'শুধু PNG বা JPEG ছবি দেওয়া যাবে।': 'Only PNG or JPEG photos are allowed.',
+  'বিষয়ের নাম দিন।': 'Please enter the subject name.',
+  'শ্রেণির নাম দিন।': 'Please enter the class name.',
+  'ইউজারনেম কমপক্ষে ৩ অক্ষরের হতে হবে।': 'The username must be at least 3 characters.',
+  'মোবাইল নম্বর দিন।': 'Please enter the mobile number.',
+  'শ্রেণি পাওয়া যায়নি।': 'Class not found.',
+  'মেসেজ পাওয়া যায়নি।': 'Message not found.',
+  'ছবিটি JPG, PNG বা WebP হতে হবে।': 'The photo must be JPG, PNG or WebP.',
+  'শ্রেণির কী ইংরেজি ছোট হাতের অক্ষরে দিন (যেমন: four)।': 'Please enter the class key in English lowercase letters (e.g. four).',
+  'আবেদন পাওয়া যায়নি।': 'Application not found.',
+  'সঠিক মাস দিন (YYYY-MM)।': 'Please give a valid month (YYYY-MM).',
+  'সঠিক মোবাইল নম্বর দিন (১১ ডিজিট)।': 'Please give a valid mobile number (11 digits).',
+  'বর্তমান পাসওয়ার্ড ভুল।': 'The current password is wrong.',
+  'ভয়েস মেসেজ পাওয়া যায়নি।': 'Voice message not found.',
+  'সঠিক ছাত্র নির্বাচন করুন।': 'Please select a valid student.',
+  'প্রতিষ্ঠান পাওয়া যায়নি।': 'Institution not found.',
+  'একটি সমস্যা হয়েছে।': 'Something went wrong.',
+  'একটি সমস্যা হয়েছে। আবার চেষ্টা করুন।': 'Something went wrong. Please try again.',
+  'ক্যাটাগরির নাম দিন।': 'Please enter the category name.',
+  'ক্যাটাগরি পাওয়া যায়নি।': 'Category not found.',
+  'নাম দিন।': 'Please enter the name.',
+  'নোটিশ পাওয়া যায়নি।': 'Notice not found.',
+  'মেসেজ লিখুন।': 'Please write a message.',
+  'ট্রানজেকশন আইডি (TrxID) দিন।': 'Please enter the Transaction ID (TrxID).',
+  'এই ট্রানজেকশন আইডিটি ইতিমধ্যে ব্যবহার করা হয়েছে। অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি দিন।': 'This Transaction ID has already been used. Please enter the correct Transaction ID.',
+  'ছবিটি সঠিক নয়।': 'The photo is not valid.',
+  'ব্যানার পাওয়া যায়নি।': 'Banner not found.',
+  'ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।': 'The photo is larger than 1 MB — upload a smaller photo.',
+  'বৈশিষ্ট্যের লেখা দিন।': 'Please enter the feature text.',
+  'বৈশিষ্ট্য পাওয়া যায়নি।': 'Feature not found.',
+  'পেমেন্ট পাওয়া যায়নি।': 'Payment not found.',
+  'এই পেমেন্টটি ইতিমধ্যে নিষ্পত্তি হয়েছে।': 'This payment has already been settled.',
+  'বিষয় দিন।': 'Please enter the subject.',
+  'শীটের শিরোনাম দিন।': 'Please enter the sheet title.',
+  'ফাইলটি PDF নয়।': 'The file is not a PDF.',
+  'শীট পাওয়া যায়নি।': 'Sheet not found.',
+  'শিক্ষকের মোবাইল নম্বর দিন।': 'Please enter the teacher’s mobile number.',
+  'ভবিষ্যতের তারিখে হাজিরা দেওয়া যাবে না।': 'Attendance cannot be given for a future date.',
+  'সব ছাত্রকে এই শ্রেণির সক্রিয় ছাত্র হতে হবে।': 'All students must be active students of this class.',
+  'এই পরীক্ষাটি বন্ধ আছে — নম্বর দেওয়া যাবে না।': 'This exam is turned off — marks cannot be entered.',
+  'পরীক্ষার ধরন সঠিক নয় (weekly / monthly / model)।': 'The exam type is not valid (weekly / monthly / model).',
+  'ফলাফল ইতিমধ্যে প্রকাশ হয়েছে — প্রকাশের সময় আর বদলানো যাবে না।': 'The results have already been published — the publish time can no longer be changed.',
+  'প্রতিষ্ঠানের নাম দিন।': 'Please enter the institution name.',
+  'প্রকাশের সময় সঠিক নয়।': 'The publish time is not valid.',
+  'পাওয়া যায়নি।': 'Not found.',
+  'ছাত্রের নাম দিন।': 'Please enter the student’s name.',
+  'ছাত্র নির্বাচন করুন।': 'Please select a student.',
+  'কমপক্ষে একটি মাস নির্বাচন করুন।': 'Please select at least one month.',
+  'বিবরণ দিন।': 'Please enter the description.',
+  'ব্যয় পাওয়া যায়নি।': 'Expense not found.',
+  'ছবি পাওয়া যায়নি।': 'Photo not found.',
+  'বিষয় পাওয়া যায়নি।': 'Subject not found.',
+  'সেটআপ ইতিমধ্যে সম্পন্ন হয়েছে।': 'Setup has already been completed.',
+  'ভুল ইউজারনেম বা পাসওয়ার্ড।': 'Wrong username or password.',
+  'এই ইউজারনেম ইতিমধ্যে ব্যবহৃত হচ্ছে।': 'This username is already in use.',
+  'নিজের অ্যাকাউন্ট বন্ধ করা যাবে না।': 'You cannot disable your own account.',
+  'আপনার নাম দিন।': 'Please enter your name.',
+  'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।': 'Cannot connect to the server. Please check whether the backend (port 4000) is running.',
+  'সার্ভার থেকে ভুল উত্তর এসেছে।': 'The server sent an invalid response.',
+  'অজানা ত্রুটি।': 'Unknown error.',
+};
+
+function translateError(error: string): string {
+  try {
+    if (typeof window === 'undefined') return error;
+    const path = window.location.pathname;
+    const bare =
+      path === '/' || path === '/login' || path.startsWith('/notice') ||
+      path.startsWith('/division') || path.startsWith('/class') ||
+      path.startsWith('/admission') && !path.startsWith('/admissions') ||
+      path.startsWith('/student') && !path.startsWith('/student-payments') ||
+      path.startsWith('/teacher') || path.startsWith('/receipt') ||
+      path.startsWith('/owner');
+    if (bare) return error;
+    // Admin default language is English on a new device (no stored
+    // preference); only a stored Bengali choice keeps errors in Bengali.
+    if (localStorage.getItem('qap-lang') === 'bn') return error;
+    return ERROR_EN[error] || error;
+  } catch {
+    return error;
+  }
+}
+
+
 async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   let res: Response;
   try {
@@ -17,16 +124,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     });
   } catch {
-    return { ok: false, error: 'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।' };
+    return { ok: false, error: translateError('সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।') };
   }
   let json: { ok?: boolean; data?: T; error?: string } = {};
   try {
     json = await res.json();
   } catch {
-    return { ok: false, error: 'সার্ভার থেকে ভুল উত্তর এসেছে।' };
+    return { ok: false, error: translateError('সার্ভার থেকে ভুল উত্তর এসেছে।') };
   }
   if (json.ok) return { ok: true, data: json.data as T };
-  return { ok: false, error: json.error || 'অজানা ত্রুটি।' };
+  return { ok: false, error: translateError(json.error || 'অজানা ত্রুটি।') };
 }
 
 export const api = {
@@ -258,7 +365,11 @@ export const api = {
   studentLogout: () => call<{ ok: boolean }>('/api/public/student/logout', { method: 'POST', body: '{}' }),
   studentMe: () => call<{ student: Student }>('/api/student/me'),
   studentLedger: () => call<StudentLedgerData>('/api/student/ledger'),
-  studentPay: (body: { month: string; months?: string[]; components?: Record<string, FeeComponentKey[]>; amount: number; method: string; trxId: string }) =>
+  // admissionAmount (2026-12-13): optional one-time admission fee paid
+  // in the same request (partial allowed, ≤ admission due) — alone
+  // (no month/months/components) or together with monthly components,
+  // one TrxID; `amount` must equal component due + admissionAmount.
+  studentPay: (body: { month?: string; months?: string[]; components?: Record<string, FeeComponentKey[]>; admissionAmount?: number; amount: number; method: string; trxId: string }) =>
     call<{ payment: StudentPayment }>('/api/student/payments', { method: 'POST', body: JSON.stringify(body) }),
   studentProfile: (body: { photo?: string; mobile?: string }) =>
     call<{ student: Student; passwordChanged: boolean }>('/api/student/profile', { method: 'POST', body: JSON.stringify(body) }),
@@ -274,7 +385,7 @@ export const api = {
   // Contract: backend/API.md. The preview frontend proxies to the
   // PRODUCTION backend, which lacks these endpoints until main deploys —
   // the UI must show a plain error until then, not a crash.
-  teacherLogin: (body: { mobile: string; password: string }) =>
+  teacherLogin: (body: { email: string; password: string }) =>
     call<{ teacher: TeacherLoginOut }>('/api/public/teacher/login', { method: 'POST', body: JSON.stringify(body) }),
   teacherLogout: () => call<{ ok: boolean }>('/api/public/teacher/logout', { method: 'POST', body: '{}' }),
   teacherMe: () => call<{ teacher: TeacherLoginOut }>('/api/teacher/me'),
@@ -304,9 +415,9 @@ export const api = {
 
   // ---- Attendance (admin) ----
   listAttendanceTeachers: () => call<AttendanceTeacher[]>('/api/attendance/teachers'),
-  createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile: string; designation?: string; password: string; classes: string[] }) =>
+  createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile?: string; email: string; designation?: string; password: string; classes: string[] }) =>
     call<{ teacher: AttendanceTeacher }>('/api/attendance/teachers', { method: 'POST', body: JSON.stringify(body) }),
-  updateAttendanceTeacher: (id: number, body: { name?: string; mobile?: string; designation?: string; active?: boolean; classes?: string[]; password?: string }) =>
+  updateAttendanceTeacher: (id: number, body: { name?: string; mobile?: string; email?: string; designation?: string; active?: boolean; classes?: string[]; password?: string }) =>
     call<{ teacher: AttendanceTeacher }>(`/api/attendance/teachers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   resetAttendanceTeacherPassword: (id: number) =>
     call<{ ok: boolean }>(`/api/attendance/teachers/${id}/reset-password`, { method: 'POST', body: '{}' }),
@@ -404,6 +515,30 @@ export const api = {
     call<MonthlyDiscount>('/api/fee-discounts', { method: 'POST', body: JSON.stringify(body) }),
   deleteFeeDiscount: (id: number) =>
     call<{ deleted: boolean }>(`/api/fee-discounts/${id}`, { method: 'DELETE' }),
+
+  // ---- Admission one-time fee heads (2026-12-13) ----
+  // Per division+class head list (ভর্তি ফি / সেশন চার্জ / …) edited in
+  // /admission-fee-setup; a new student's charge snapshots these heads
+  // (amounts editable per student for a discount). The preview proxies
+  // to the production backend, which lacks these endpoints until main
+  // deploys — every caller degrades gracefully on error (empty state /
+  // note, never a crash, never blocking admission).
+  getAdmissionFeeHeads: (division: string, className: string) =>
+    call<AdmissionFeeHeadsData>(
+      `/api/admission-fee-heads?division=${encodeURIComponent(division)}&className=${encodeURIComponent(className)}`,
+    ),
+  saveAdmissionFeeHeads: (body: {
+    division: string;
+    className: string;
+    heads: { nameBn: string; nameEn: string; amount: number; active?: boolean }[];
+  }) => call<AdmissionFeeHeadsData>('/api/admission-fee-heads', { method: 'PUT', body: JSON.stringify(body) }),
+  getStudentAdmissionCharge: (id: number) =>
+    call<AdmissionChargeData>(`/api/students/${id}/admission-charge`),
+  saveStudentAdmissionCharge: (id: number, heads: AdmissionChargeHead[]) =>
+    call<AdmissionChargeData>(`/api/students/${id}/admission-charge`, {
+      method: 'PUT',
+      body: JSON.stringify({ heads }),
+    }),
 
   // ---- Student class chat + push notifications ----
   // Per-class group chat (room = the student's own className). Polling is
@@ -549,13 +684,10 @@ export interface Student {
   // Admission-form fields (see backend Student model) — the manual
   // add/edit form uses these; older students have ''.
   nameEn: string;
-  nameAr: string;
   fatherName: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherName: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -583,6 +715,7 @@ export interface Student {
   examFeeWaived: boolean;
   sheetFeeOverride: number | null;
   sheetFeeWaived: boolean;
+  waivedMonths?: string[]; // principal-waived tuition months ["2026-01", …]
 }
 
 export interface Teacher {
@@ -599,8 +732,27 @@ export interface Teacher {
   bloodGroup: string;
   address: string;
   photo: string;
+  biometricId: string;
+  hasPassword: boolean;
   qualifications: string;
   divisions: string[];
+}
+
+// Non-teaching staff (কর্মচারী, 2026-12-13) — Faculty & Staff menu.
+export interface Staff {
+  row: number;
+  name: string;
+  nameEn: string;
+  designation: string;
+  mobile: string;
+  joiningDate: string;
+  monthlySalary: number;
+  employeeId: string;
+  biometricId: string;
+  address: string;
+  photo: string;
+  divisions: string[];
+  status: string; // 'সক্রিয়' | 'নিষ্ক্রিয়'
 }
 
 // ---- Attendance (2026-12-09, Phase 1 PR #37) ----
@@ -634,6 +786,7 @@ export interface AttendanceTeacher {
   id: number;
   name: string;
   mobile: string;
+  email: string;
   employeeId: string;
   designation: string;
   active: boolean;
@@ -1446,13 +1599,10 @@ export interface AdmissionInput {
   section: string;
   studentNameBn: string;
   studentNameEn: string;
-  studentNameAr: string;
   fatherNameBn: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherNameBn: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -1498,13 +1648,10 @@ export interface AdmissionAdmin {
   section: string;
   studentNameBn: string;
   studentNameEn: string;
-  studentNameAr: string;
   fatherNameBn: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherNameBn: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -1627,8 +1774,9 @@ export interface LedgerMonth {
   labelEn: string;
   paid: number;
   due: number;
-  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
+  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due' | 'waived';
   hasCollect: boolean;
+  waived?: boolean;
   // Three-component breakdown (2026-12-08 exam+sheet fee feature):
   // expected amounts after discounts, and what was paid per component.
   // Older backends omit these — the UI falls back to tuition-only.
@@ -1647,6 +1795,8 @@ export interface LedgerMonth {
 
 export interface LedgerData {
   admissionMonth: string;
+  billableStart?: string; // session January (madrasa/core) / admission month (coaching)
+  waivedMonths?: string[];
   monthlyFee: number;
   paidThrough: string;
   totalDue: number;
@@ -1654,6 +1804,9 @@ export interface LedgerData {
   isCoaching?: boolean;
   examFee?: number;
   sheetFee?: number;
+  // Admission one-time fee summary (2026-12-13); absent/null on older
+  // backends or when the student has no admission charge.
+  admission?: AdmissionSummary | null;
 }
 
 export interface StudentDetailData {
@@ -1662,6 +1815,55 @@ export interface StudentDetailData {
   ledger: LedgerData;
   totalPaid: number;
   totalDue: number;
+  admission?: AdmissionSummary | null;
+}
+
+// ---- Admission one-time fee heads (2026-12-13) ----
+// Setup head (per division+class, admin-editable). `active: false`
+// heads stay stored but are not offered on the admission form.
+export interface AdmissionFeeHead {
+  id?: number;
+  nameBn: string;
+  nameEn: string;
+  amount: number;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface AdmissionFeeHeadsData {
+  division: string;
+  className: string;
+  heads: AdmissionFeeHead[];
+  total: number;
+}
+
+// One head of a student's admission-charge snapshot.
+export interface AdmissionChargeHead {
+  nameBn: string;
+  nameEn: string;
+  amount: number;
+}
+
+export interface AdmissionCharge {
+  id: number;
+  division: string;
+  className: string;
+  heads: AdmissionChargeHead[];
+  total: number;
+}
+
+export interface AdmissionChargeData {
+  charge: AdmissionCharge | null;
+  paid: number;
+  due: number;
+}
+
+// Ledger-embedded summary (admin profile, collect, student panel).
+export interface AdmissionSummary {
+  total: number;
+  paid: number;
+  due: number;
+  heads: AdmissionChargeHead[];
 }
 
 // ---- Student login + dashboard (2026-12-07) ----
@@ -1677,6 +1879,9 @@ export interface StudentPayment {
   month: string;
   months?: string[];
   components?: Record<string, FeeComponentKey[]> | null;
+  // One-time admission fee included in this request (2026-12-13);
+  // absent/0 on older backends and monthly-only payments.
+  admissionAmount?: number;
   amount: number;
   method: string;
   trxId: string;
@@ -1709,6 +1914,7 @@ export interface StudentLedgerData {
   ledger: LedgerData;
   payments: PaymentRow[];
   pendingPayments: StudentPayment[];
+  admission?: AdmissionSummary | null;
 }
 
 // ---- Student class chat (2026-12-07) ----
@@ -1814,6 +2020,14 @@ export interface ReceiptData {
       both copies, 'student' sees ONLY the Student Copy. Absent (e.g. the
       receipt returned by admin payment approval) means admin — both copies. */
   viewer?: 'admin' | 'student';
+  // Admission one-time fee snapshot (2026-12-13), present when the
+  // receipt has an admission line. All optional/defensive: older
+  // backends omit them and the receipt falls back to the single line.
+  admission?: AdmissionSummary | null;
+  admissionHeads?: AdmissionChargeHead[];
+  admissionTotal?: number;
+  admissionPaid?: number;
+  admissionDue?: number;
 }
 
 export interface PaymentResult {
@@ -1852,6 +2066,26 @@ export interface SalaryRecord {
   method: string;
   note: string;
   teacherRow: number | null;
+}
+
+// Staff salary payment (2026-12-13); teachers use SalaryRecord above.
+export interface SalaryPaymentRecord {
+  row: number;
+  personType: string;
+  staffRow: number | null;
+  personName: string;
+  month: string;
+  amount: number;
+  paidAt: string;
+  method: string;
+  note: string;
+}
+
+export interface StaffAttendanceRecord {
+  row: number;
+  staffRow: number;
+  date: string;
+  status: string; // 'present' | 'absent' | 'late'
 }
 
 export interface FeeSetupRow {

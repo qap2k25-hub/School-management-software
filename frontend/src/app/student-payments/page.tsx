@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type FeeComponentKey, type StudentPaymentAdmin } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { classBn, monthLabelBn, toBn } from '@/lib/utils';
 
 const compLabel = (c: string) =>
@@ -20,6 +20,7 @@ const compLabel = (c: string) =>
 // it rejected.
 export default function StudentPaymentsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [list, setList] = useState<StudentPaymentAdmin[]>([]);
   const [filter, setFilter] = useState('PENDING');
   const [err, setErr] = useState('');
@@ -42,7 +43,7 @@ export default function StudentPaymentsPage() {
   const decide = async (p: StudentPaymentAdmin, action: 'approve' | 'reject') => {
     if (action === 'approve') {
       const months = p.months && p.months.length ? p.months : [p.month];
-      if (!confirm(t('অনুমোদনের আগে আপনার বিকাশ/নগদ অ্যাপে দেখে নিন টাকাটা সত্যিই এসেছে কিনা। অনুমোদন করলে {months} মাসের নির্বাচিত ফি পরিশোধিত হিসেবে ধরা হবে এবং একটাই রশিদ তৈরি হবে। নিশ্চিত?', { months: months.map((ym) => monthLabelBn(ym)).join(', ') }))) return;
+      if (!confirm(t('অনুমোদনের আগে আপনার বিকাশ/নগদ অ্যাপে দেখে নিন টাকাটা সত্যিই এসেছে কিনা। অনুমোদন করলে {months} মাসের নির্বাচিত ফি পরিশোধিত হিসেবে ধরা হবে এবং একটাই রশিদ তৈরি হবে। নিশ্চিত?', { months: months.map((ym) => fmt.month(ym)).join(', ') }))) return;
     } else if (!confirm(t('এই পেমেন্টটি বাতিল করবেন?'))) {
       return;
     }
@@ -70,7 +71,7 @@ export default function StudentPaymentsPage() {
   };
 
   const statusBn = (s: string) =>
-    s === 'PENDING' ? t('অপেক্ষমাণ') : s === 'APPROVED' ? t('অনুমোদিত') : s === 'REJECTED' ? t('বাতিল') : s;
+    s === 'PENDING' ? t('অপেক্ষমাণ') : s === 'APPROVED' ? t('অনুমোদিত') : s === 'REJECTED' ? t('বাতিল হয়েছে') : s;
 
   return (
     <div>
@@ -81,7 +82,7 @@ export default function StudentPaymentsPage() {
           <>
             {' '}
             <b>
-              {t('অপেক্ষমাণ:')} {toBn(pending)}
+              {t('অপেক্ষমাণ:')} {fmt.num(pending)}
             </b>
           </>
         )}
@@ -128,7 +129,7 @@ export default function StudentPaymentsPage() {
                       {t('রোল:')} {p.roll || '—'} • {p.mobile || '—'}
                     </span>
                   </td>
-                  <td>{classBn(p.className)}</td>
+                  <td>{fmt.className(p.className)}</td>
                   <td>
                     {(p.monthBreakdown && p.monthBreakdown.length
                       ? p.monthBreakdown
@@ -139,10 +140,10 @@ export default function StudentPaymentsPage() {
                       const dues = { tuition: b.tuitionDue, exam: b.examDue, sheet: b.sheetDue };
                       const parts = keys
                         .filter((k) => (dues[k] || 0) > 0)
-                        .map((k) => `${t(compLabel(k))} ৳${toBn(dues[k])}`);
+                        .map((k) => `${t(compLabel(k))} ৳${fmt.num(dues[k])}`);
                       return (
                         <div key={b.month} style={{ marginBottom: 4 }}>
-                          <b>{monthLabelBn(b.month)}</b>
+                          <b>{fmt.month(b.month)}</b>
                           {parts.length ? (
                             <> — {parts.join(', ')}</>
                           ) : (
@@ -152,8 +153,8 @@ export default function StudentPaymentsPage() {
                       );
                     })}
                   </td>
-                  <td>৳{toBn(p.amount)}</td>
-                  <td>{p.method}</td>
+                  <td>৳{fmt.num(p.amount)}</td>
+                  <td>{fmt.method(p.method)}</td>
                   <td>{p.trxId}</td>
                   <td>{statusBn(p.status)}</td>
                   <td>{p.createdAt ? p.createdAt.slice(0, 10) : ''}</td>
@@ -164,7 +165,7 @@ export default function StudentPaymentsPage() {
                           {t('অনুমোদন')}
                         </button>
                         <button type="button" className="btn small secondary" disabled={busy} onClick={() => decide(p, 'reject')}>
-                          {t('বাতিল')}
+                          {t('প্রত্যাখ্যান করুন')}
                         </button>
                       </span>
                     ) : p.status === 'APPROVED' ? (

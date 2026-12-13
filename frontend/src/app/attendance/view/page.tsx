@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type AttendanceRecordOut, type AttendanceMonthSummary, type AttendanceStatus, type Student } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, monthInput, monthLabelBn, toBn, todayStr } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
@@ -20,6 +20,7 @@ const byBn = (markedByType: string): string =>
 
 export default function AttendanceViewPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [mode, setMode] = useState<'day' | 'month'>('day');
@@ -149,7 +150,7 @@ export default function AttendanceViewPage() {
         <div style={{ marginBottom: 10 }}>
           <label>{t('শ্রেণি')}</label>
           <div>
-            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), fmt.classLabel(c, labelBn(c))))}
           </div>
         </div>
         {mode === 'day' ? (
@@ -169,7 +170,7 @@ export default function AttendanceViewPage() {
         <div className="panel">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
             <h2 style={{ margin: 0, marginRight: 'auto' }}>
-              {labelBn(className)} — {fmtDateBn(date)}
+              {fmt.classLabel(className, labelBn(className))} — {fmt.date(date)}
             </h2>
             {!markMode ? (
               <button type="button" className="btn small secondary" onClick={() => setMarkMode(true)}>
@@ -216,13 +217,13 @@ export default function AttendanceViewPage() {
                             {markBtn(s.row, 'late', t('দেরি'))}
                           </span>
                         ) : r ? (
-                          <b>{statusBn(r.status)}</b>
+                          <b>{t(statusBn(r.status))}</b>
                         ) : (
                           <span className="muted">{t('চিহ্নিত হয়নি')}</span>
                         )}
                       </td>
                       <td>{r?.time || '—'}</td>
-                      <td>{r ? `${viaBn(r.markedVia)} • ${byBn(r.markedByType)}` : '—'}</td>
+                      <td>{r ? `${t(viaBn(r.markedVia))} • ${t(byBn(r.markedByType))}` : '—'}</td>
                     </tr>
                   );
                 })}
@@ -233,7 +234,7 @@ export default function AttendanceViewPage() {
       ) : (
         <div className="panel">
           <h2>
-            {labelBn(className)} — {monthLabelBn(month)}
+            {fmt.classLabel(className, labelBn(className))} — {fmt.month(month)}
           </h2>
           {loading ? (
             <p className="muted">{t('লোড হচ্ছে…')}</p>
@@ -257,12 +258,12 @@ export default function AttendanceViewPage() {
                   <tr key={s.studentId}>
                     <td>{s.name}</td>
                     <td>{s.roll}</td>
-                    <td>{toBn(s.present)}</td>
-                    <td>{toBn(s.absent)}</td>
-                    <td>{toBn(s.late)}</td>
-                    <td>{toBn(s.total)}</td>
+                    <td>{fmt.num(s.present)}</td>
+                    <td>{fmt.num(s.absent)}</td>
+                    <td>{fmt.num(s.late)}</td>
+                    <td>{fmt.num(s.total)}</td>
                     <td>
-                      <b>{toBn(s.percent)}%</b>
+                      <b>{fmt.num(s.percent)}%</b>
                     </td>
                   </tr>
                 ))}
