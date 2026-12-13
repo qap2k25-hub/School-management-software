@@ -211,6 +211,8 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; c
 .ledger .m.not-admitted { background: #f2f2f2; color: #888; }
 .ledger .m.partly { background: var(--amber-soft); border-color: #fcd34d; }
 .ledger .m.upcoming { background: var(--blue-soft); border-color: #93c5fd; }
+.ledger .m.waived { background: #f5f3ff; border-color: #c4b5fd; }
+.tag.waived { background: #ede9fe; color: #6d28d9; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 12px; background: #e3ecf5; }
 .tag.paid { background: var(--green-soft); color: var(--green-700); } .tag.due { background: var(--orange-soft); color: var(--orange-700); } .tag.partly { background: var(--amber-soft); color: var(--amber-ink); } .tag.upcoming { background: var(--blue-soft); color: #1d4ed8; } .tag.not-admitted { background: #ddd; }
 

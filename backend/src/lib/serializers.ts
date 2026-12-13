@@ -2,7 +2,7 @@
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
 import type { Student, Payment, Teacher, TeacherSalary, Expense, FeeSetup, Subject } from '@prisma/client';
-import { s, parseTeacherDivisions } from './helpers';
+import { s, parseTeacherDivisions, parseWaivedMonths } from './helpers';
 
 export function studentOut(st: Student) {
   return {
@@ -38,6 +38,8 @@ export function studentOut(st: Student) {
     examFeeWaived: !!st.examFeeWaived,
     sheetFeeOverride: st.sheetFeeOverride ?? null,
     sheetFeeWaived: !!st.sheetFeeWaived,
+    // Waived tuition months ["2026-01", …] (madrasa/core session rule).
+    waivedMonths: parseWaivedMonths(st.waivedMonths),
   };
 }
 
@@ -112,6 +114,8 @@ export type StudentLike = {
   admissionMonthFee?: number | null; // pro-rated fee owed for the admission month only (null = full monthly fee)
   examFeeOverride?: number | null; examFeeWaived?: boolean;
   sheetFeeOverride?: number | null; sheetFeeWaived?: boolean;
+  sessionYear?: string; // madrasa/core: tuition billed from January of this year
+  waivedMonths?: string | string[]; // JSON text or parsed ["2026-01", …]
 };
 export type PaymentLike = {
   studentId?: number | null;

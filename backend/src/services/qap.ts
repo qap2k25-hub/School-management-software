@@ -21,7 +21,7 @@ import {
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
   isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, ADMISSION_HEAD, isAdmissionHead, methodEn, methodBn,
-  transliterateBn, amountInWords, MONTHS_BN, divisionKeyForProgram,
+  transliterateBn, amountInWords, MONTHS_BN, divisionKeyForProgram, parseWaivedMonths,
 } from '../lib/helpers';
 import { siteSettingsFromMap, type ProrationConfig, type SiteSettings } from '../lib/siteSettings';
 import { sortClassNames, classRowOut } from '../lib/classes';
@@ -357,8 +357,9 @@ export async function getAdmissionChargeMap(prisma: PrismaClient): Promise<Map<n
 
 export type LedgerMonth = {
   month: string; labelBn: string; labelEn: string; paid: number;
-  due: number; status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
+  due: number; status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due' | 'waived';
   hasCollect: boolean;
+  waived?: boolean; // principal-waived month (madrasa/core): 0 due, not collectable
   // Three-component breakdown (2026-12-08 exam+sheet fee feature):
   // expected amounts after discounts, and what was paid per component.
   tuition: number; exam: number; sheet: number;
@@ -371,6 +372,9 @@ export type LedgerMonth = {
 };
 export type Ledger = {
   admissionMonth: string; monthlyFee: number; months: LedgerMonth[];
+  // First billable month: coaching = admission month; madrasa/core =
+  // January of the session year. waivedMonths = principal-waived list.
+  billableStart: string; waivedMonths: string[];
   paidThrough: string; totalDue: number;
   // totalDue = monthlyDue + admission.due (2026-12-13). monthlyDue is
   // the old month-by-month due alone; admission is the one-time charge
@@ -379,8 +383,27 @@ export type Ledger = {
   isCoaching: boolean; examFee: number; sheetFee: number;
 };
 
-// 12-month ledger for one student. Dues count only from the admission month
-// through the current running month. A Paid month has NO collect option.
+// First billable tuition month (2026-12-13): coaching bills from the
+// admission month (with proration); madrasa/core (school) bills from
+// JANUARY of the student's session year regardless of admission month
+// (admitted in March → Jan+Feb+Mar owed), falling back to the
+// admission year when sessionYear is unset.
+export function billableStartMonth(student: StudentLike): string {
+  const admissionMonth = s(student.admissionDate) ? String(student.admissionDate).substring(0, 7) : currentYearStr() + '-01';
+  if (isCoachingProgram(student.program)) return admissionMonth;
+  const sessionYear = /^\d{4}$/.test(s(student.sessionYear)) ? s(student.sessionYear) : admissionMonth.substring(0, 4);
+  return sessionYear + '-01';
+}
+export function waivedMonthSet(student: StudentLike): Set<string> {
+  // Waivers are a madrasa/core mechanism; coaching stays unchanged.
+  if (isCoachingProgram(student.program)) return new Set();
+  return new Set(parseWaivedMonths(student.waivedMonths));
+}
+
+// 12-month ledger for one student. Dues count from the billable start
+// (admission month for coaching, session January for madrasa/core)
+// through the current running month, minus principal-waived months.
+// A Paid month has NO collect option.
 // Each month's expected amount is tuition + exam + sheet (coaching only,
 // after overrides and monthly discounts); a component's overpayment never
 // offsets another component's due — due is the sum of the per-component
@@ -401,6 +424,8 @@ export function buildLedger(
   const classFees = classFeesFor(feeSetupRows, divisionKeyForProgram(student.program), student.className);
   const monthlyFee = student.monthlyFee || classFees.monthlyFee || 0;
   const isCoaching = isCoachingProgram(student.program);
+  const billableStart = billableStartMonth(student);
+  const waived = waivedMonthSet(student);
   const paidMap = paidComponentsByMonth(payments, student.name, student.roll);
   const receiptsMap = paidReceiptsByMonth(payments, student.name, student.roll);
   const months: LedgerMonth[] = [];
@@ -417,7 +442,13 @@ export function buildLedger(
       discountPct: f.discountPct, isCoaching,
       receipts: receiptsMap[ym] || [],
     };
-    if (ym < admissionMonth) { entry.status = 'not-admitted'; entry.hasCollect = false; }
+    if (ym < billableStart) { entry.status = 'not-admitted'; entry.hasCollect = false; }
+    else if (waived.has(ym)) {
+      // Principal-waived month: nothing owed, not collectable (the
+      // zeroed components make the collect guard refuse any line).
+      entry.status = 'waived'; entry.waived = true; entry.due = 0; entry.hasCollect = false;
+      entry.tuition = 0; entry.exam = 0; entry.sheet = 0;
+    }
     else if (ym > curMonth) { entry.status = 'upcoming'; entry.due = 0; entry.hasCollect = true; }
     else {
       // The admission month's expected fee is the pro-rated amount when
@@ -442,8 +473,9 @@ export function buildLedger(
   }
   let through = '';
   for (let i = 0; i < months.length; i++) {
-    if (months[i].status === 'paid') through = months[i].month;
-    else if (months[i].month >= admissionMonth && months[i].month <= curMonth) break;
+    // Waived months count as settled for "paid through".
+    if (months[i].status === 'paid' || months[i].status === 'waived') through = months[i].month;
+    else if (months[i].month >= billableStart && months[i].month <= curMonth) break;
   }
   // One-time admission charge: its unpaid balance is part of what the
   // student owes, so every totalDue consumer (dues list, dashboard,
@@ -452,7 +484,8 @@ export function buildLedger(
   // head is not a fee-component head), so there is no double count.
   const admission = admissionSummary(admissionCharge, payments, student);
   return {
-    admissionMonth, monthlyFee, months, paidThrough: through,
+    admissionMonth, billableStart, waivedMonths: Array.from(waived).sort(),
+    monthlyFee, months, paidThrough: through,
     monthlyDue: totalDue, admission, totalDue: totalDue + admission.due,
     isCoaching, examFee: classFees.examFee, sheetFee: classFees.sheetFee,
   };
@@ -786,17 +819,23 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     else if (isAdmissionHead(p.head)) { collected += p.amount; admissionCollected += p.amount; }
   });
   const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; admissionDue: number; paidThrough: string }[] = [];
+  const ledgerByStudent = new Map<number, Ledger>();
   for (const st of active) {
     const fee = feeForStudent(st);
     const ledger = buildLedger(st, payments, feeSetupRows, discounts, chargeMap.get(st.id) || null);
-    expected += fee;
+    ledgerByStudent.set(st.id, ledger);
+    // Expected this month: only when the month is billable for the
+    // student (session-January rule) and not principal-waived.
+    const monthEntry = ledger.months.find((x) => x.month === m);
+    const billableThisMonth = m >= ledger.billableStart && !(monthEntry && monthEntry.status === 'waived');
+    if (billableThisMonth) expected += fee;
     totalDueAmount += ledger.totalDue;
     admissionDueAmount += ledger.admission.due;
     if (paidStudentsThisMonth[st.name + '|' + st.roll]) paidCount++;
-    // Dues list: unpaid this month's tuition OR any outstanding due —
-    // a student who paid tuition but still owes the one-time admission
-    // balance must appear here (2026-12-13).
-    if (!paidStudentsThisMonth[st.name + '|' + st.roll] || ledger.totalDue > 0) {
+    // Dues list: unpaid billable this month's tuition OR any
+    // outstanding due — a student who paid tuition but still owes the
+    // one-time admission balance must appear here (2026-12-13).
+    if ((billableThisMonth && !paidStudentsThisMonth[st.name + '|' + st.roll]) || ledger.totalDue > 0) {
       dueCount++;
       pendingFees.push({ row: st.id, name: st.name, className: st.className, roll: st.roll, mobile: st.mobile, monthlyFee: fee, due: ledger.totalDue, admissionDue: ledger.admission.due, paidThrough: ledger.paidThrough });
     }
@@ -817,12 +856,10 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     const coll = payments.filter((p) => p.month === ym && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
     let pend = 0;
     for (const st of active) {
-      const adm = s(st.admissionDate) ? String(st.admissionDate).substring(0, 7) : year + '-01';
-      if (ym >= adm && ym <= currentMonthStr()) {
-        const fee = feeForStudent(st);
-        const paidM = (paidByMonth(payments, st.name, st.roll)[ym] || 0);
-        pend += Math.max(0, fee - paidM);
-      }
+      // Pending from the student's ledger month (session-January
+      // billable start + waived months excluded, discounts applied).
+      const entry = ledgerByStudent.get(st.id)?.months.find((x) => x.month === ym);
+      if (entry && ym <= currentMonthStr()) pend += entry.due;
     }
     feeByMonth.push({ month: ym, labelBn: MONTHS_BN[mm - 1], collected: coll, pending: pend });
   }

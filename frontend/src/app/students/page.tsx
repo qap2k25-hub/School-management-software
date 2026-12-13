@@ -33,6 +33,7 @@ interface StudentForm {
   examFeeWaived: boolean;
   sheetFeeOverride: number | '';
   sheetFeeWaived: boolean;
+  waivedMonths: string[]; // principal-waived tuition months ["2026-01", …] (madrasa/core)
   status: string;
   division: string; // গ্রুপ: Science | Arts | Commerce | ''
   shift: string; // শিফট: সকাল | বিকেল | ''
@@ -82,6 +83,7 @@ const empty: StudentForm = {
   examFeeWaived: false,
   sheetFeeOverride: '',
   sheetFeeWaived: false,
+  waivedMonths: [],
   status: 'সক্রিয়',
   division: '', // 5–8 has no division; the admin picks Science/Arts for 9–10
   shift: '',
@@ -389,7 +391,7 @@ function StudentsPageInner() {
     // (Rakibul, 2026-12-13): hidden for madrasa/quran/computer and
     // OMITTED from the payload there — create stores null (= full
     // monthly fee in the ledger), edit preserves any stored value.
-    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, admissionMonthFee, ...formRest } = form;
+    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, admissionMonthFee, waivedMonths, ...formRest } = form;
     const body = {
       ...formRest,
       ...(showFeeExceptions
@@ -400,7 +402,7 @@ function StudentsPageInner() {
             sheetFeeWaived,
             admissionMonthFee: admissionMonthFee === '' ? null : Number(admissionMonthFee),
           }
-        : {}),
+        : { waivedMonths }),
       // Division context for the backend auto-set of program /
       // institution on create (the form no longer asks for them).
       divisionKey: division?.key || '',
@@ -530,6 +532,7 @@ function StudentsPageInner() {
       shift: s.shift || '', section: s.section || '', sessionYear: s.sessionYear || '',
       monthlyFee: s.monthlyFee, admissionMonthFee: s.admissionMonthFee ?? '',
       examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '',
+      waivedMonths: s.waivedMonths || [],
     });
     setEditRow(s.row);
     // Load the student's admission charge snapshot (existing students
@@ -896,6 +899,45 @@ function StudentsPageInner() {
               {t('ভর্তির টাকা একবারই, বেতন প্রতি মাসে চলবে।')}
             </p>
           </div>
+          {/* Month waiver (2026-12-13): madrasa/core tuition runs from
+              January of the session year; the principal may waive
+              specific months. Non-coaching divisions only. */}
+          {divisionKeyForProgram(form.program) !== 'coaching' && (() => {
+            const waiverYear = /^\d{4}$/.test(form.sessionYear)
+              ? form.sessionYear
+              : (form.admissionDate || todayStr()).substring(0, 4);
+            return (
+              <div className="panel" style={{ marginTop: 4 }}>
+                <h3 style={{ margin: '0 0 4px' }}>{t('মাস মাফ (অধ্যক্ষের অনুমোদনে)')}</h3>
+                <p className="muted" style={{ margin: '0 0 10px' }}>
+                  {t('বেতন সেশনের জানুয়ারি থেকে ধরা হয়। অধ্যক্ষ কোনো মাস মাফ করলে সেই মাসে টিক দিন — ওই মাসের বেতন বকেয়ায় আসবে না।')}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const ym = waiverYear + '-' + String(i + 1).padStart(2, '0');
+                    const checked = form.waivedMonths.includes(ym);
+                    return (
+                      <label key={ym} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              waivedMonths: e.target.checked
+                                ? [...form.waivedMonths, ym].sort()
+                                : form.waivedMonths.filter((x) => x !== ym),
+                            })
+                          }
+                        />
+                        {fmt.month(ym)}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
           {/* Per-student fee overrides (2026-12-08, mockup v3): the class
               setup stays the default; a student may pay a different exam /
               sheet fee, or be waived. Coaching division ONLY — hidden for
