@@ -105,6 +105,7 @@ export function routineCellOut(r: { id: number; className: string; day: string; 
 
 // Minimal shape used by the ledger / receipt / dashboard logic.
 export type StudentLike = {
+  id?: number;
   name: string; roll: string; className: string; monthlyFee: number;
   admissionDate: string; uniqueId?: string; division?: string;
   institution?: string; program?: string; mobile?: string; status?: string;
@@ -113,6 +114,7 @@ export type StudentLike = {
   sheetFeeOverride?: number | null; sheetFeeWaived?: boolean;
 };
 export type PaymentLike = {
+  studentId?: number | null;
   studentName: string; roll: string; month: string; amount: number;
   head: string; status: string; void?: boolean; receiptNo?: string; date?: string;
 };

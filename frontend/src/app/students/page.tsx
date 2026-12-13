@@ -7,7 +7,14 @@ import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
 import { useLang, useFmt } from '@/lib/i18n';
-import { adminDivisionByKey } from '@/lib/divisions';
+import { adminDivisionByKey, ADMIN_DIVISIONS } from '@/lib/divisions';
+import {
+  AdmissionHeadAmountRows,
+  AdmissionSummaryRows,
+  admTotal,
+  type AdmHeadRow,
+} from '@/components/AdmissionFee';
+import type { AdmissionSummary } from '@/lib/api';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { toBn, todayStr } from '@/lib/utils';
 import { useDivisionClasses } from '@/lib/useClasses';
@@ -184,6 +191,20 @@ function StudentsPageInner() {
   const [fileName, setFileName] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  // Monthly-fee auto-fill (Rakibul, 2026-12-13): the field fills from
+  // Fee Setup for the selected division+class and stays editable (a
+  // reduction on the principal's approval). A manual edit is never
+  // overwritten by unrelated re-renders or a late bootstrap load —
+  // only a class/division change re-fills it (expected behaviour).
+  const feeTouchedRef = useRef(false);
+  // Admission one-time fee heads (2026-12-13, mockup 02): new student
+  // auto-loads the setup heads for division+class (amounts editable
+  // for a discount); edit loads the student's own charge snapshot.
+  const [admHeads, setAdmHeads] = useState<AdmHeadRow[]>([]);
+  const [admState, setAdmState] = useState<'idle' | 'loading' | 'ready' | 'empty' | 'error'>('idle');
+  const [admCharge, setAdmCharge] = useState<AdmissionSummary | null>(null);
+  const [admOriginal, setAdmOriginal] = useState('');
+  const admSeq = useRef(0);
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -223,8 +244,103 @@ function StudentsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, cls, sectionF, shiftF, groupF, statusF, sessionF]);
 
-  const feeFor = (c: string) =>
-    (bootstrap?.feeSetupByDivision?.[division?.key || 'coaching'] || bootstrap?.feeSetup || {})[c] ?? 0;
+  // Fee Setup amount for a division+class (DB data via bootstrap).
+  // Keyed by the FORM's program (division), not just the URL division,
+  // so changing প্রোগ্রাম in the form re-fills from that division.
+  const divisionKeyForProgram = (program: string) =>
+    ADMIN_DIVISIONS.find((d) => d.program === program)?.key || division?.key || 'coaching';
+  const feeFor = (c: string, program?: string) => {
+    const key = program ? divisionKeyForProgram(program) : division?.key || 'coaching';
+    return (bootstrap?.feeSetupByDivision?.[key] || bootstrap?.feeSetup || {})[c] ?? 0;
+  };
+
+  // Bootstrap arriving after the new-student form opened (slow first
+  // load): fill the monthly fee + admission-month proration once,
+  // unless the admin already typed a fee by hand.
+  useEffect(() => {
+    if (!bootstrap || !form || editRow || feeTouchedRef.current) return;
+    const fee = feeFor(form.className, form.program);
+    if (Number(form.monthlyFee) === fee) return;
+    setForm((f) =>
+      f
+        ? { ...f, monthlyFee: fee, admissionMonthFee: suggestedAdmissionFee(f.admissionDate, fee) }
+        : f,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap]);
+
+  // DB class list arriving after the form opened: if the form's class
+  // is not a class of this division (fallback 'Five' in madrasa), move
+  // to the division's first class and re-fill the fee for it.
+  useEffect(() => {
+    if (!form || editRow || !classNames.length || classNames.includes(form.className)) return;
+    const firstClass = classNames[0];
+    const fee = feeFor(firstClass, form.program);
+    feeTouchedRef.current = false;
+    setForm((f) =>
+      f
+        ? {
+            ...f,
+            className: firstClass,
+            monthlyFee: fee,
+            admissionMonthFee: suggestedAdmissionFee(f.admissionDate, fee),
+          }
+        : f,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classNames]);
+
+  // Admission heads for a NEW student: auto-load the setup heads when
+  // division (program) or class changes. Amount edits survive every
+  // other field change; a class/division change reloads the defaults.
+  // Empty/error never blocks admission (note shown in the form).
+  const formProgram = form?.program;
+  const formClassName = form?.className;
+  useEffect(() => {
+    if (!formProgram || !formClassName || editRow) return;
+    const seq = ++admSeq.current;
+    setAdmState('loading');
+    api
+      .getAdmissionFeeHeads(divisionKeyForProgram(formProgram), formClassName)
+      .then((r) => {
+        if (seq !== admSeq.current) return;
+        if (!r.ok) {
+          setAdmHeads([]);
+          setAdmState('error');
+          return;
+        }
+        const heads = (r.data.heads || [])
+          .filter((h) => h.active !== false)
+          .map((h) => ({ nameBn: h.nameBn || '', nameEn: h.nameEn || '', amount: Number(h.amount) || 0 }));
+        setAdmHeads(heads);
+        setAdmState(heads.length && admTotal(heads) > 0 ? 'ready' : 'empty');
+      })
+      .catch(() => {
+        if (seq !== admSeq.current) return;
+        setAdmHeads([]);
+        setAdmState('error');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formProgram, formClassName, editRow]);
+
+  // Edit form, no charge yet: pull the setup defaults in so the admin
+  // can add a charge to an existing student (saved with the student).
+  const loadAdmDefaults = async () => {
+    if (!form) return;
+    const seq = ++admSeq.current;
+    setAdmState('loading');
+    const r = await api.getAdmissionFeeHeads(divisionKeyForProgram(form.program), form.className);
+    if (seq !== admSeq.current) return;
+    if (!r.ok) {
+      setAdmState('error');
+      return;
+    }
+    const heads = (r.data.heads || [])
+      .filter((h) => h.active !== false)
+      .map((h) => ({ nameBn: h.nameBn || '', nameEn: h.nameEn || '', amount: Number(h.amount) || 0 }));
+    setAdmHeads(heads);
+    setAdmState(heads.length && admTotal(heads) > 0 ? 'ready' : 'empty');
+  };
 
   // Division scope + the new list filters. The server filters too;
   // filtering again here keeps the page correct on a preview whose
@@ -240,6 +356,8 @@ function StudentsPageInner() {
 
   const save = async () => {
     if (!form) return;
+    setErr('');
+    setMsg('');
     const body = {
       ...form,
       monthlyFee: Number(form.monthlyFee),
@@ -247,6 +365,17 @@ function StudentsPageInner() {
       admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
       examFeeOverride: form.examFeeOverride === '' ? null : Number(form.examFeeOverride),
       sheetFeeOverride: form.sheetFeeOverride === '' ? null : Number(form.sheetFeeOverride),
+      // New student: snapshot the (possibly discounted) admission
+      // heads; the backend stores a charge only when the sum is > 0.
+      ...(editRow
+        ? {}
+        : {
+            admissionHeads: admHeads.map((h) => ({
+              nameBn: h.nameBn,
+              nameEn: h.nameEn,
+              amount: Number(h.amount) || 0,
+            })),
+          }),
     };
     const r = editRow
       ? await api.put<{ row: number; uniqueId?: string }>('/api/students/' + editRow, body)
@@ -254,6 +383,25 @@ function StudentsPageInner() {
     if (!r.ok) {
       setErr(r.error);
       return;
+    }
+    // Edit: also save the admission charge when it changed. A charge
+    // failure never undoes/blocks the student save — it is surfaced
+    // clearly and the form stays open so the admin can retry.
+    if (editRow) {
+      const heads = admHeads.map((h) => ({
+        nameBn: h.nameBn,
+        nameEn: h.nameEn,
+        amount: Number(h.amount) || 0,
+      }));
+      if (JSON.stringify(heads) !== admOriginal) {
+        const cr = await api.saveStudentAdmissionCharge(editRow, heads);
+        if (!cr.ok) {
+          setMsg(t('আপডেট হয়েছে।'));
+          setErr(t('ছাত্র সংরক্ষিত হয়েছে, কিন্তু ভর্তির ফি সংরক্ষণ করা যায়নি: {error}', { error: cr.error }));
+          load();
+          return;
+        }
+      }
     }
     setMsg(editRow ? t('আপডেট হয়েছে।') : t('ছাত্র যোগ হয়েছে। Unique ID: {id}', { id: r.data.uniqueId || '' }));
     setForm(null);
@@ -274,13 +422,20 @@ function StudentsPageInner() {
 
   const openNewForm = () => {
     const firstClass = classNames[0] || 'Five';
-    const fee = feeFor(firstClass);
+    const program = division ? division.program : empty.program;
+    const fee = feeFor(firstClass, program);
+    feeTouchedRef.current = false;
+    admSeq.current++;
+    setAdmHeads([]);
+    setAdmCharge(null);
+    setAdmOriginal('');
+    setAdmState('idle');
     setForm({
       ...empty,
       className: firstClass,
       monthlyFee: fee,
       admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
-      program: division ? division.program : empty.program,
+      program,
     });
     setEditRow(null);
   };
@@ -299,6 +454,7 @@ function StudentsPageInner() {
       '—'
     );
   const editStudent = (s: Student) => {
+    feeTouchedRef.current = true; // the student's own fee — never auto-overwritten
     setForm({
       ...empty, ...s,
       shift: s.shift || '', section: s.section || '', sessionYear: s.sessionYear || '',
@@ -306,6 +462,44 @@ function StudentsPageInner() {
       examFeeOverride: s.examFeeOverride ?? '', sheetFeeOverride: s.sheetFeeOverride ?? '',
     });
     setEditRow(s.row);
+    // Load the student's admission charge snapshot (existing students
+    // have none until one is added here — never auto-created). A load
+    // failure (e.g. preview backend) shows a note, never blocks saving.
+    const seq = ++admSeq.current;
+    setAdmHeads([]);
+    setAdmCharge(null);
+    setAdmOriginal('[]');
+    setAdmState('loading');
+    api
+      .getStudentAdmissionCharge(s.row)
+      .then((r) => {
+        if (seq !== admSeq.current) return;
+        if (!r.ok) {
+          setAdmState('error');
+          return;
+        }
+        if (r.data.charge) {
+          const heads = (r.data.charge.heads || []).map((h) => ({
+            nameBn: h.nameBn || '',
+            nameEn: h.nameEn || '',
+            amount: Number(h.amount) || 0,
+          }));
+          setAdmHeads(heads);
+          setAdmOriginal(JSON.stringify(heads));
+          setAdmCharge({
+            total: Number(r.data.charge.total) || admTotal(heads),
+            paid: Number(r.data.paid) || 0,
+            due: Number(r.data.due) || 0,
+            heads,
+          });
+          setAdmState('ready');
+        } else {
+          setAdmState('empty');
+        }
+      })
+      .catch(() => {
+        if (seq === admSeq.current) setAdmState('error');
+      });
   };
 
   return (
@@ -413,7 +607,10 @@ function StudentsPageInner() {
               <select
                 value={form.className}
                 onChange={(e) => {
-                  const fee = feeFor(e.target.value);
+                  // Class change re-fills the monthly fee from Fee
+                  // Setup (even over a manual edit) + proration.
+                  const fee = feeFor(e.target.value, form.program);
+                  feeTouchedRef.current = false;
                   const isJunior = !['Nine', 'Ten'].includes(e.target.value);
                   setForm({
                     ...form,
@@ -520,7 +717,21 @@ function StudentsPageInner() {
             </div>
             <div>
               <label>{t('মাসিক ফি')}</label>
-              <input type="number" value={form.monthlyFee} onChange={(e) => setForm({ ...form, monthlyFee: e.target.value })} />
+              <input
+                type="number"
+                value={form.monthlyFee}
+                onChange={(e) => {
+                  // Manual edit (e.g. reduction): kept as typed, and
+                  // the admission-month proration follows the new fee.
+                  feeTouchedRef.current = true;
+                  const fee = Number(e.target.value) || 0;
+                  setForm({
+                    ...form,
+                    monthlyFee: e.target.value,
+                    admissionMonthFee: suggestedAdmissionFee(form.admissionDate, fee),
+                  });
+                }}
+              />
             </div>
             <div>
               <label>{t('ভর্তির তারিখ')}</label>
@@ -550,6 +761,65 @@ function StudentsPageInner() {
                 {t('ভর্তির তারিখ অনুযায়ী: ১–১০ তারিখ পুরো বেতন, ১১–২০ তারিখ ৩০% কম, ২১ তারিখের পরে অফিস নির্ধারণ করবে। প্রয়োজনে এখানে বদলে দিন।')}
               </div>
             </div>
+          </div>
+          {/* Admission one-time fee heads (2026-12-13, mockup 02): new
+              student auto-loads the setup heads for division+class,
+              amounts editable for a discount; edit shows the student's
+              snapshot + paid/due, or offers the setup defaults when no
+              charge exists yet. Monthly fee stays the separate field
+              above (shown again here per the mockup). */}
+          <div className="panel" style={{ marginTop: 4 }}>
+            <h3 style={{ margin: '0 0 4px' }}>{t('ভর্তির এককালীন ফি (খাত অনুযায়ী)')}</h3>
+            {admState === 'loading' && <p className="muted">{t('খাত লোড হচ্ছে…')}</p>}
+            {admState === 'error' && (
+              <p className="muted">{t('ভর্তির খাত লোড করা যায়নি — ভর্তি তবু করা যাবে।')}</p>
+            )}
+            {admState === 'empty' && !editRow && (
+              <p className="muted">{t('এই শ্রেণির ভর্তির খাত ফি সেটআপে এখনো সেট করা হয়নি।')}</p>
+            )}
+            {admState === 'empty' && editRow && admHeads.length === 0 && (
+              <>
+                <p className="muted">{t('এই ছাত্রের ভর্তির এককালীন ফি এখনো সেট করা হয়নি।')}</p>
+                <button type="button" className="btn small secondary" onClick={loadAdmDefaults}>
+                  {t('ফি সেটআপ থেকে খাত আনুন')}
+                </button>
+              </>
+            )}
+            {admHeads.length > 0 && admState !== 'loading' && (
+              <>
+                <p className="muted" style={{ margin: '0 0 10px' }}>
+                  {t('ছাড় দিতে চাইলে অঙ্ক বদলে দিন')}
+                </p>
+                <AdmissionHeadAmountRows
+                  heads={admHeads}
+                  onAmount={(i, amount) =>
+                    setAdmHeads(admHeads.map((h, j) => (j === i ? { ...h, amount } : h)))
+                  }
+                />
+                <div className="adm-total-bar green">
+                  <span>{t('মোট দিতে হবে')}</span>
+                  <span>{t('{amount} টাকা', { amount: fmt.num(admTotal(admHeads).toLocaleString('en-US')) })}</span>
+                </div>
+                {editRow && admCharge && (
+                  <AdmissionSummaryRows
+                    summary={{
+                      ...admCharge,
+                      total: admTotal(admHeads),
+                      due: Math.max(0, admTotal(admHeads) - admCharge.paid),
+                      heads: [],
+                    }}
+                    showHeads={false}
+                  />
+                )}
+              </>
+            )}
+            <div className="adm-monthly-line">
+              <span>{t('মাসিক বেতন (প্রতি মাসে)')}</span>
+              <span>{t('{amount} টাকা', { amount: fmt.num((Number(form.monthlyFee) || 0).toLocaleString('en-US')) })}</span>
+            </div>
+            <p className="muted" style={{ marginTop: 6 }}>
+              {t('ভর্তির টাকা একবারই, বেতন প্রতি মাসে চলবে।')}
+            </p>
           </div>
           {/* Per-student fee overrides (2026-12-08, mockup v3): the class
               setup stays the default; a student may pay a different exam /
@@ -625,7 +895,26 @@ function StudentsPageInner() {
             </div>
             <div>
               <label>{t('প্রোগ্রাম')}</label>
-              <select value={form.program} onChange={(e) => setForm({ ...form, program: e.target.value })}>
+              <select
+                value={form.program}
+                onChange={(e) => {
+                  // Division change re-fills the monthly fee from that
+                  // division's Fee Setup + proration (new student; an
+                  // existing student's own fee is left alone).
+                  if (editRow) {
+                    setForm({ ...form, program: e.target.value });
+                    return;
+                  }
+                  const fee = feeFor(form.className, e.target.value);
+                  feeTouchedRef.current = false;
+                  setForm({
+                    ...form,
+                    program: e.target.value,
+                    monthlyFee: fee,
+                    admissionMonthFee: suggestedAdmissionFee(form.admissionDate, fee),
+                  });
+                }}
+              >
                 <option value="Adarsha Coaching">{fmt.program('Adarsha Coaching')}</option>
                 <option value="Computer Training">{fmt.program('Computer Training')}</option>
                 <option value="Modern Madrasa">{fmt.program('Modern Madrasa')}</option>

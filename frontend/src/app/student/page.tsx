@@ -9,6 +9,7 @@ import { usePublicInfo } from '@/lib/usePublicInfo';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import { COMP_ORDER, addMonth, compExpected, compLabel, compPct, compRem, PAY_RETURN_KEY, readPaySelection, savePaySelection } from '@/lib/feeComponents';
 import Ledger from '@/components/Ledger';
+import { AdmissionPaySelect, AdmissionSummaryRows, admissionSummaryOf, parseAdmissionPayAmount, pendingAdmissionPayment } from '@/components/AdmissionFee';
 import PublicRoutine from '@/components/PublicRoutine';
 import InstallApp from '@/components/InstallApp';
 import { EmptyState } from '@/components/graphics';
@@ -41,6 +42,11 @@ export default function StudentDashboardPage() {
   // selects the whole month's unpaid components; the chips inside select
   // parts. Only selected components are totalled and paid.
   const [selected, setSelected] = useState<Record<string, FeeComponentKey[]>>({});
+  // Admission one-time fee in the same payment (2026-12-13): tick +
+  // amount (prefilled with the full due once loaded, editable for a
+  // partial payment). Unticked by default, like the monthly chips.
+  const [admChecked, setAdmChecked] = useState(false);
+  const [admAmountStr, setAdmAmountStr] = useState('');
   // The pay form itself lives on its own page (/student/pay, 2026-12-09)
   // — this page keeps only the selection; the button below navigates there.
 
@@ -244,6 +250,18 @@ export default function StudentDashboardPage() {
       });
       if (Object.keys(kept).length > 0) setSelected(kept);
     }
+    // Admission fee: restore a ticked amount from the handoff (clamped
+    // to the current due, dropped when a payment covering it is already
+    // pending); otherwise prefill the amount box with the full due.
+    const adm = admissionSummaryOf(data.ledger, data);
+    if (adm && adm.due > 0) {
+      if (saved?.admissionAmount && !pendingAdmissionPayment(data.pendingPayments)) {
+        setAdmChecked(true);
+        setAdmAmountStr(String(Math.min(saved.admissionAmount, adm.due)));
+      } else {
+        setAdmAmountStr(String(adm.due));
+      }
+    }
     if (reopen) {
       setOpenSection('pay');
       setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
@@ -409,7 +427,10 @@ export default function StudentDashboardPage() {
   // covers all components of its months (legacy / full payment).
   const pendingPairs = new Set<string>();
   (data.pendingPayments || []).forEach((p) => {
-    const months = p.months && p.months.length ? p.months : [p.month];
+    // Admission-only request: covers no monthly components, whatever
+    // month value the backend stored on it.
+    if (Number(p.admissionAmount) > 0 && !p.components && !(p.months && p.months.length)) return;
+    const months = (p.months && p.months.length ? p.months : [p.month]).filter(Boolean);
     months.forEach((ym) => {
       const keys = p.components && p.components[ym] ? p.components[ym] : COMP_ORDER;
       keys.forEach((c) => pendingPairs.add(ym + '|' + c));
@@ -436,6 +457,17 @@ export default function StudentDashboardPage() {
     if (!m) return sum;
     return sum + (selected[ym] || []).reduce((a, c) => a + compRem(m, c), 0);
   }, 0);
+  // Admission one-time fee (2026-12-13): absent on older backends →
+  // admDue 0 → no card, no change to the monthly flow. A pending
+  // payment already covering it blocks selecting it again.
+  const admission = admissionSummaryOf(ledger, data);
+  const admDue = admission && admission.due > 0 ? admission.due : 0;
+  const admPending = admDue > 0 ? pendingAdmissionPayment(data.pendingPayments) : null;
+  const admPayAmount =
+    admDue > 0 && admChecked && !admPending ? parseAdmissionPayAmount(admAmountStr, admDue) : null;
+  const admInvalid = admDue > 0 && admChecked && !admPending && admPayAmount === null;
+  const payTotal = selectedTotal + (admPayAmount || 0);
+  const payCount = selectedCount + (admPayAmount ? 1 : 0);
   const toggleComponent = (m: LedgerMonth, c: FeeComponentKey) => {
     setSelected((prev) => {
       const cur = prev[m.month] || [];
@@ -598,13 +630,27 @@ export default function StudentDashboardPage() {
   // through the same endpoint as the old inline form.
   const goToPayPage = (sel: Record<string, FeeComponentKey[]>) => {
     const months = Object.keys(sel).filter((ym) => (sel[ym] || []).length > 0).sort();
-    if (months.length === 0) return;
-    savePaySelection({ months, components: sel });
+    // Admission-only payment (no monthly components) is allowed; an
+    // invalid ticked admission amount never navigates.
+    if (admInvalid) return;
+    if (months.length === 0 && !admPayAmount) return;
+    savePaySelection({
+      months,
+      components: sel,
+      ...(admPayAmount ? { admissionAmount: admPayAmount } : {}),
+    });
     setMsg('');
     router.push('/student/pay');
   };
 
   const openPay = (month: string) => {
+    // A ticked-but-invalid admission amount must be fixed first —
+    // show the pay section (with its error) instead of doing nothing.
+    if (admInvalid) {
+      setOpenSection('pay');
+      setTimeout(() => document.getElementById('student-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      return;
+    }
     // Pre-select the whole month's unpaid components (the month tick),
     // then go straight to the payment page with that month selected.
     const m = monthOf(month);
@@ -1015,6 +1061,18 @@ export default function StudentDashboardPage() {
           <b>{ledger.paidThrough ? monthLabelBn(ledger.paidThrough) : '—'}</b>
         </p>
         <Ledger ledger={ledgerForView} onCollect={openPay} collectLabel="এই মাসের ফি দিন" />
+        {/* Admission one-time fee (2026-12-13): total/paid/due + heads.
+            A due can be paid online from the ফি দিন section (alone or
+            with monthly fees), or at the office as before. */}
+        {admission && (
+          <div className="panel" style={{ marginTop: 14, marginBottom: 0 }}>
+            <h3 style={{ margin: '0 0 4px' }}>{t('ভর্তির এককালীন ফি')}</h3>
+            <AdmissionSummaryRows summary={admission} />
+            {admission.due > 0 && (
+              <p className="muted" style={{ marginTop: 8 }}>{t('এই ফি ‘ফি দিন’ অংশ থেকে অনলাইনেও দেওয়া যাবে।')}</p>
+            )}
+          </div>
+        )}
       </section>)}
 
       {/* Pay fee — component-level selection (2026-12-08, approved dashboard
@@ -1025,7 +1083,21 @@ export default function StudentDashboardPage() {
       <section className="panel" id="student-pay">
         <h2>{t('ফি দিন')}</h2>
         <p className="muted" style={{ marginTop: -6 }}>{t('আংশিক পেমেন্ট — ফি’র অংশ বেছে নেওয়া')}</p>
-        {ledger.totalDue === 0 && paidBlocks.length > 0 && (
+        {/* Admission one-time fee (2026-12-13): tick + amount (full due
+            prefilled, partial editable), paid alone or together with
+            the monthly components below in one request. Hidden when
+            there is no admission due / older backend. */}
+        {admDue > 0 && (
+          <AdmissionPaySelect
+            due={admDue}
+            checked={admChecked}
+            amount={admAmountStr}
+            pendingAmount={admPending ? Number(admPending.admissionAmount) : undefined}
+            onToggle={setAdmChecked}
+            onAmount={setAdmAmountStr}
+          />
+        )}
+        {ledger.totalDue === 0 && admDue === 0 && paidBlocks.length > 0 && (
           <div className="student-paid-box">
             <div className="student-paid-total">
               <span aria-hidden="true">✓</span> {t('সব ফি পরিশোধিত')}
@@ -1109,27 +1181,35 @@ export default function StudentDashboardPage() {
                 );
               })}
             </div>
-            {selectedCount > 0 && (
-              <div className="student-combined-box">
-                <div className="student-combined-head">
-                  <b>{t('নির্বাচিত ফি')}</b>
-                  <span>
-                    {toBn(selectedCount)} {t('টি ফি নির্বাচিত')}
-                  </span>
-                </div>
-                <div className="student-combined-total">
-                  {t('মোট')} ৳{toBn(selectedTotal)}
-                </div>
-                <button type="button" className="student-combined-btn" onClick={() => goToPayPage(selected)}>
-                  {t('নির্বাচিত ফি পেমেন্ট করুন')}
-                </button>
-              </div>
-            )}
-            {/* The pay form now lives on its own page (/student/pay) —
-                the button above navigates there with this selection. */}
           </>
         )}
-        {payable.length === 0 && ledger.totalDue === 0 && (
+        {/* Combined total: monthly components + admission fee when
+            ticked. Shown for an admission-only selection too (no
+            payable months), so that payment can proceed on its own.
+            The pay form lives on its own page (/student/pay) — the
+            button navigates there with this selection. */}
+        {payCount > 0 && (
+          <div className="student-combined-box">
+            <div className="student-combined-head">
+              <b>{t('নির্বাচিত ফি')}</b>
+              <span>
+                {toBn(payCount)} {t('টি ফি নির্বাচিত')}
+              </span>
+            </div>
+            <div className="student-combined-total">
+              {t('মোট')} ৳{toBn(payTotal)}
+            </div>
+            <button
+              type="button"
+              className="student-combined-btn"
+              disabled={admInvalid}
+              onClick={() => goToPayPage(selected)}
+            >
+              {t('নির্বাচিত ফি পেমেন্ট করুন')}
+            </button>
+          </div>
+        )}
+        {payable.length === 0 && ledger.totalDue === 0 && admDue === 0 && (
           <p className="student-paid-note">
             {t('এই মুহূর্তে দেওয়ার মতো কোনো বকেয়া নেই, তাই এখন পেমেন্ট করা যাবে না। নতুন মাসের ফি এলে এখান থেকেই দিতে পারবেন।')}
           </p>
@@ -1239,8 +1319,8 @@ export default function StudentDashboardPage() {
           <div style={{ marginTop: 16 }}>
             <h3>{t('অপেক্ষমাণ পেমেন্ট')}</h3>
             {(data.pendingPayments || []).map((p: StudentPayment) => {
-              const months = p.months && p.months.length ? p.months : [p.month];
-              const compText = p.components
+              const months = (p.months && p.months.length ? p.months : [p.month]).filter(Boolean);
+              const monthText = p.components
                 ? months
                     .map(
                       (ym) =>
@@ -1251,6 +1331,16 @@ export default function StudentDashboardPage() {
                     )
                     .join(', ')
                 : months.map((ym) => monthLabelBn(ym)).join(', ');
+              // Admission fee included in this request (2026-12-13) —
+              // an admission-only request has no months at all.
+              const compText = [
+                monthText,
+                Number(p.admissionAmount) > 0
+                  ? `${t('ভর্তির এককালীন ফি')} ৳${toBn(Number(p.admissionAmount))}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(', ');
               return (
                 <p key={p.id} className="muted">
                   {compText} — ৳{toBn(p.amount)} ({p.method}, TrxID: {p.trxId}) • <b>{statusBn(p.status)}</b>

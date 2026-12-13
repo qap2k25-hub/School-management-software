@@ -141,8 +141,8 @@ export const methodLabel = (m: string | null | undefined, lang: FmtLang = 'bn'):
   const v = String(m || '');
   return (lang === 'en' ? METHOD_EN : METHOD_BN)[v] || v;
 };
-const FEE_HEAD_BN: Record<string, string> = { 'Tuition Fee': 'মাসিক ফি', 'Exam Fee': 'পরীক্ষার ফি', 'Sheet Fee': 'শীট ফি', 'Admission Fee': 'ভর্তি ফি' };
-const FEE_HEAD_EN: Record<string, string> = { 'মাসিক ফি': 'Monthly Fee', 'বেতন': 'Monthly Fee', 'পরীক্ষার ফি': 'Exam Fee', 'শীট ফি': 'Sheet Fee', 'ভর্তি ফি': 'Admission Fee', 'ভর্তি ফরম ফি': 'Admission Form Fee' };
+const FEE_HEAD_BN: Record<string, string> = { 'Tuition Fee': 'মাসিক ফি', 'Exam Fee': 'পরীক্ষার ফি', 'Sheet Fee': 'শীট ফি', 'Admission Fee': 'ভর্তি ফি', 'Admission Fee (One-time)': 'ভর্তির এককালীন ফি' };
+const FEE_HEAD_EN: Record<string, string> = { 'মাসিক ফি': 'Monthly Fee', 'বেতন': 'Monthly Fee', 'পরীক্ষার ফি': 'Exam Fee', 'শীট ফি': 'Sheet Fee', 'ভর্তি ফি': 'Admission Fee', 'ভর্তি ফরম ফি': 'Admission Form Fee', 'ভর্তির এককালীন ফি': 'Admission Fee (One-time)' };
 export const feeHeadLabel = (h: string | null | undefined, lang: FmtLang = 'bn'): string => {
   const v = String(h || '');
   return (lang === 'en' ? FEE_HEAD_EN : FEE_HEAD_BN)[v] || v;

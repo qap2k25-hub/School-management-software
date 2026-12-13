@@ -46,7 +46,11 @@ export const addMonth = (ym: string, n: number): string => {
 // against a fresh ledger. sessionStorage (per tab) survives a refresh
 // of the payment page; a direct load with no selection shows the empty
 // state instead of crashing. Cleared once the payment is submitted.
-export type PaySelection = { months: string[]; components: Record<string, FeeComponentKey[]> };
+// admissionAmount: the one-time admission fee chosen for this payment
+// (2026-12-13) — present only when ticked; may be the ONLY selection
+// (months empty). The payment page re-validates it against the fresh
+// admission due before submitting.
+export type PaySelection = { months: string[]; components: Record<string, FeeComponentKey[]>; admissionAmount?: number };
 export const PAY_SELECTION_KEY = 'qap-pay-selection';
 export const PAY_RETURN_KEY = 'qap-pay-return';
 
@@ -73,7 +77,12 @@ export function readPaySelection(): PaySelection | null {
         components[ym] = list.filter((c): c is FeeComponentKey => COMP_ORDER.includes(c as FeeComponentKey));
       }
     });
-    return { months: parsed.months.filter((ym) => typeof ym === 'string'), components };
+    const admissionAmount = Number(parsed.admissionAmount);
+    return {
+      months: parsed.months.filter((ym) => typeof ym === 'string'),
+      components,
+      ...(Number.isFinite(admissionAmount) && admissionAmount > 0 ? { admissionAmount } : {}),
+    };
   } catch {
     return null;
   }

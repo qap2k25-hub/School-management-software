@@ -1424,6 +1424,7 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
 .student-combined-head b { font-size: 17px; }
 .student-combined-total { font-size: 30px; font-weight: 800; color: #087868; line-height: 1.2; margin: 4px 0 12px; }
 .student-combined-btn { display: block; width: 100%; background: #087868; color: #fff; border: 0; border-radius: 999px; padding: 13px 16px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; }
+.student-combined-btn:disabled { opacity: .55; cursor: not-allowed; }
 /* Paid list grouped BY PAYMENT (2026-12-08, approved mockup v2): one block
    per receipt; a multi-month block gets the green border. */
 .student-paid-block { background: #fff; border: 1.5px solid #d7dee8; border-radius: 12px; padding: 12px 14px; }
@@ -1537,6 +1538,63 @@ html.js .reveal.reveal-in { opacity: 1; transform: none; will-change: auto; }
   .student-ring-btns .btn { flex: 1 1 calc(50% - 3px); }
 }
 .msg-ok { background: #e7f6ec; color: #14532d; border: 1px solid #bfe6c8; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+
+/* ---- Admission one-time fee heads (2026-12-13, approved mockups) ----
+   Head rows: pale row, white amount box on the right; navy total bar
+   in setup, green total bar on the student form, gold-outline add
+   button. Grid tracks use minmax(0,…) so nothing overflows at 360px. */
+.adm-heads { display: grid; gap: 8px; }
+.adm-head-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 10px; background: #eef3f9; border: 1px solid #c9d4e2; border-radius: 10px; padding: 8px 10px; }
+.adm-head-row .adm-head-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.adm-head-row input[type='number'] { text-align: right; background: #fff; }
+.adm-setup-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 140px auto; }
+.adm-setup-row label { margin: 0 0 4px; }
+.adm-setup-actions { display: flex; gap: 4px; align-items: center; }
+.adm-icon-btn { width: 36px; height: 36px; flex: none; border: 1px solid #c9d4e2; border-radius: 8px; background: #fff; color: #1e3a5f; font-size: 15px; line-height: 1; cursor: pointer; font-family: inherit; }
+.adm-icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.adm-icon-btn.danger { color: #a83232; }
+.adm-total-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-radius: 10px; padding: 12px 14px; color: #fff; font-weight: 700; font-size: 16px; margin-top: 10px; }
+.adm-total-bar.navy { background: #0b3d5c; }
+.adm-total-bar.green { background: #149353; }
+.adm-add-btn { display: block; width: 100%; margin-top: 10px; padding: 12px; background: transparent; border: 2px solid #d9a400; border-radius: 10px; color: #b45309; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.adm-monthly-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid #d7dee8; margin-top: 12px; padding-top: 10px; font-weight: 600; }
+.adm-summary-rows { display: grid; gap: 4px; margin-top: 8px; }
+.adm-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.adm-summary-row .adm-head-name { min-width: 0; overflow-wrap: anywhere; }
+.adm-paid { color: #149353; font-weight: 700; }
+.adm-due { color: #d32f2f; font-weight: 700; }
+/* Selectable admission-fee card in the student pay UI (2026-12-13):
+   same card/checkbox language as .student-due-month; flex rows wrap
+   and the amount box is capped so nothing overflows at 360px. */
+.adm-pay { background: #fff; border: 1.5px solid #d7dee8; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; min-width: 0; }
+.adm-pay.selected { border-color: #087868; background: #eef8f4; }
+.adm-pay.compact { margin: 8px 0 0; padding: 10px 12px; }
+.adm-pay-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-pay-head b { font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.adm-pay-check { width: 20px; height: 20px; flex: none; accent-color: #087868; margin: 0; }
+.adm-pay-check-spacer { width: 20px; flex: none; }
+.adm-pay-due { margin-left: auto; color: #d32f2f; font-weight: 700; white-space: nowrap; }
+.adm-pay-amount { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.adm-pay-amount label { font-weight: 600; margin: 0; }
+.adm-pay-amount input[type='number'] { width: 150px; max-width: 100%; min-width: 0; text-align: right; background: #fff; }
+.adm-pay-note { margin: 8px 0 0; font-size: 13px; color: #64748b; overflow-wrap: anywhere; }
+.adm-pay-error { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: #d32f2f; overflow-wrap: anywhere; }
+html[data-theme='dark'] .adm-pay { background: var(--nv-700); border-color: var(--nv-line); }
+html[data-theme='dark'] .adm-pay.selected { border-color: #087868; }
+html[data-theme='dark'] .adm-pay-amount input[type='number'] { background: var(--nv-900); }
+@media (max-width: 640px) {
+  .adm-head-row { grid-template-columns: minmax(0, 1fr) 118px; }
+  .adm-setup-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .adm-setup-row .adm-amount-cell { min-width: 0; }
+  .adm-setup-actions { justify-content: flex-end; }
+}
+html[data-theme='dark'] .adm-head-row { background: var(--nv-700); border-color: var(--nv-line); }
+html[data-theme='dark'] .adm-head-row input[type='number'] { background: var(--nv-900); }
+html[data-theme='dark'] .adm-icon-btn { background: var(--nv-900); border-color: var(--nv-line); color: #dbe4f0; }
+html[data-theme='dark'] .adm-icon-btn.danger { color: #ffb4b4; }
+html[data-theme='dark'] .adm-add-btn { color: var(--amber); }
+html[data-theme='dark'] .adm-monthly-line { border-top-color: var(--nv-line); }
+html[data-theme='dark'] .msg-ok { background: #12351f; color: #a8e6b8; border-color: #2a6b3f; }
 
 /* ---- Student class chat (2026-12-07) ---- */
 .chat-list { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 2px; }

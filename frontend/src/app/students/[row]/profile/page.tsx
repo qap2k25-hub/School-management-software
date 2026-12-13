@@ -15,6 +15,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { useLang, useFmt } from '@/lib/i18n';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
 import Ledger from '@/components/Ledger';
+import { AdmissionSummaryRows, admissionSummaryOf } from '@/components/AdmissionFee';
 import CollectForm from '@/components/CollectForm';
 import Receipt from '@/components/Receipt';
 import { EmptyState } from '@/components/graphics';
@@ -448,6 +449,19 @@ export default function StudentProfilePage({ params }: { params: { row: string }
             setReceipt(null);
           }}
         />
+        {/* Admission one-time fee (2026-12-13): snapshot heads +
+            total/paid/due, when the student has a charge. Collecting
+            it happens in the collect form below / ফি আদায় page. */}
+        {(() => {
+          const admission = admissionSummaryOf(ledger, d);
+          if (!admission) return null;
+          return (
+            <div className="panel" style={{ marginTop: 14, marginBottom: 0 }}>
+              <h3 style={{ margin: '0 0 4px' }}>{t('ভর্তির এককালীন ফি')}</h3>
+              <AdmissionSummaryRows summary={admission} />
+            </div>
+          );
+        })()}
       </section>)}
       {openSection === 'fee' && collectMonth && (
         <CollectForm

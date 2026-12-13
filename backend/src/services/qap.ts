@@ -20,7 +20,7 @@ import {
   s, num, intNum, pad2, pad4, toBn, todayDhaka, nowDhaka, currentMonthStr,
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
-  isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
+  isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, ADMISSION_HEAD, isAdmissionHead, methodEn, methodBn,
   transliterateBn, amountInWords, MONTHS_BN, divisionKeyForProgram,
 } from '../lib/helpers';
 import { siteSettingsFromMap, type ProrationConfig, type SiteSettings } from '../lib/siteSettings';
@@ -257,6 +257,101 @@ export function paidByMonth(payments: PaymentLike[], studentName: string, roll: 
   return map;
 }
 
+// ---- One-time admission charge (2026-12-13) ----
+// Heads snapshot stored on StudentAdmissionCharge.heads (JSON text).
+export type AdmissionHeadSnapshot = { nameBn: string; nameEn: string; amount: number };
+export type AdmissionChargeLike = {
+  id?: number; division?: string; className?: string;
+  heads: string | AdmissionHeadSnapshot[]; total: number;
+};
+export type AdmissionSummary = {
+  total: number; paid: number; due: number; heads: AdmissionHeadSnapshot[];
+};
+
+export function parseAdmissionHeads(raw: unknown): AdmissionHeadSnapshot[] {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw || '[]'); } catch { return []; }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((h) => {
+      const o = (h || {}) as Record<string, unknown>;
+      return { nameBn: s(o.nameBn), nameEn: s(o.nameEn), amount: Math.max(0, Math.round(num(o.amount))) };
+    })
+    .filter((h) => h.nameBn || h.nameEn || h.amount > 0);
+}
+
+// Validate/sanitise heads coming from the admin (setup PUT, student
+// create admissionHeads, charge PUT). Fully-empty rows are dropped; a
+// kept row must have a Bengali name and a non-negative integer amount.
+export function sanitizeAdmissionHeads(input: unknown): AdmissionHeadSnapshot[] {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input)) throw new Error('ভর্তির ফি-র খাতগুলো সঠিকভাবে দিন।');
+  if (input.length > 30) throw new Error('ভর্তির ফি-র খাত অনেক বেশি হয়ে গেছে।');
+  const out: AdmissionHeadSnapshot[] = [];
+  for (const raw of input) {
+    const o = (raw || {}) as Record<string, unknown>;
+    const nameBn = s(o.nameBn);
+    const nameEn = s(o.nameEn);
+    const amountRaw = o.amount;
+    const amountEmpty = amountRaw === undefined || amountRaw === null || amountRaw === '';
+    if (!nameBn && !nameEn && (amountEmpty || num(amountRaw) === 0)) continue; // fully-empty row
+    if (!nameBn) throw new Error('প্রতিটি খাতের বাংলা নাম দিন।');
+    const amount = amountEmpty ? 0 : num(amountRaw);
+    if (!Number.isFinite(amount) || amount < 0) throw new Error('খাতের টাকার পরিমাণ সঠিক নয় (' + nameBn + ')।');
+    out.push({ nameBn: nameBn.slice(0, 120), nameEn: nameEn.slice(0, 120), amount: Math.round(amount) });
+  }
+  return out;
+}
+
+// What a student has paid toward the one-time admission charge:
+// non-void Payment rows with head ADMISSION_HEAD. Matching follows the
+// receipt-ownership rule (payments.ts): by studentId when the row has
+// one, else the legacy name+roll key the monthly ledger uses. When the
+// student's id is unknown (receipt fallback for a deleted student),
+// name+roll is the only key available.
+export function admissionPaidAmount(
+  payments: PaymentLike[],
+  student: { id?: number; name: string; roll: string },
+): number {
+  let paid = 0;
+  (payments || []).forEach((p) => {
+    if (p.status === 'বাতিল' || p.void) return;
+    if (!isAdmissionHead(p.head)) return;
+    const own = student.id !== undefined && student.id !== null
+      ? (p.studentId === student.id
+        || (p.studentId === null || p.studentId === undefined)
+          && s(p.studentName) === s(student.name) && s(p.roll) === s(student.roll))
+      : (s(p.studentName) === s(student.name) && s(p.roll) === s(student.roll));
+    if (own) paid += p.amount;
+  });
+  return paid;
+}
+
+// Null-safe summary: no charge = all zeros, empty heads.
+export function admissionSummary(
+  charge: AdmissionChargeLike | null | undefined,
+  payments: PaymentLike[],
+  student: { id?: number; name: string; roll: string },
+): AdmissionSummary {
+  if (!charge) return { total: 0, paid: 0, due: 0, heads: [] };
+  const heads = parseAdmissionHeads(charge.heads);
+  const total = Math.max(0, Math.round(num(charge.total)));
+  const paid = admissionPaidAmount(payments, student);
+  return { total, paid, due: Math.max(0, total - paid), heads };
+}
+
+// Fetch one student's charge (or all charges keyed by studentId, for
+// list/dashboard callers that build many ledgers at once).
+export async function getAdmissionCharge(prisma: PrismaClient, studentId: number) {
+  return prisma.studentAdmissionCharge.findUnique({ where: { studentId } });
+}
+export async function getAdmissionChargeMap(prisma: PrismaClient): Promise<Map<number, AdmissionChargeLike>> {
+  const rows = await prisma.studentAdmissionCharge.findMany();
+  return new Map(rows.map((r) => [r.studentId, r]));
+}
+
 export type LedgerMonth = {
   month: string; labelBn: string; labelEn: string; paid: number;
   due: number; status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
@@ -274,6 +369,10 @@ export type LedgerMonth = {
 export type Ledger = {
   admissionMonth: string; monthlyFee: number; months: LedgerMonth[];
   paidThrough: string; totalDue: number;
+  // totalDue = monthlyDue + admission.due (2026-12-13). monthlyDue is
+  // the old month-by-month due alone; admission is the one-time charge
+  // summary (zeros when the student has none).
+  monthlyDue: number; admission: AdmissionSummary;
   isCoaching: boolean; examFee: number; sheetFee: number;
 };
 
@@ -288,6 +387,7 @@ export function buildLedger(
   payments: PaymentLike[],
   feeSetupRows: FeeSetupRowLike[],
   discounts: DiscountLike[] = [],
+  admissionCharge: AdmissionChargeLike | null = null,
 ): Ledger {
   const year = currentYearStr();
   const curMonth = currentMonthStr();
@@ -342,7 +442,17 @@ export function buildLedger(
     if (months[i].status === 'paid') through = months[i].month;
     else if (months[i].month >= admissionMonth && months[i].month <= curMonth) break;
   }
-  return { admissionMonth, monthlyFee, months, paidThrough: through, totalDue, isCoaching, examFee: classFees.examFee, sheetFee: classFees.sheetFee };
+  // One-time admission charge: its unpaid balance is part of what the
+  // student owes, so every totalDue consumer (dues list, dashboard,
+  // student panel, receipt totalDueAfter) includes it exactly once.
+  // Admission payments never enter the monthly components above (their
+  // head is not a fee-component head), so there is no double count.
+  const admission = admissionSummary(admissionCharge, payments, student);
+  return {
+    admissionMonth, monthlyFee, months, paidThrough: through,
+    monthlyDue: totalDue, admission, totalDue: totalDue + admission.due,
+    isCoaching, examFee: classFees.examFee, sheetFee: classFees.sheetFee,
+  };
 }
 
 export type ReceiptLine = { month: string; head: string; amount: number };
@@ -394,9 +504,14 @@ export function buildReceiptObject(
       description: isTuitionHead(l.head) ? 'Monthly Tuition Fee'
         : l.head === EXAM_HEAD ? 'Exam Fee'
         : l.head === SHEET_HEAD ? 'Sheet Fee'
+        : isAdmissionHead(l.head) ? 'Admission Fee (One-time)'
         : l.head,
       amount: num(l.amount),
     })),
+    // One-time admission breakdown (2026-12-13): present only when this
+    // receipt contains an admission line — the head snapshot plus
+    // paid/due AFTER this receipt (ledger is built post-payment).
+    admission: lines.some((l) => isAdmissionHead(l.head)) ? ledger.admission : null,
     total,
     totalInWords: amountInWords(total),
     method: methodEn(method),
@@ -653,21 +768,34 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     return st.monthlyFee || (feesByDivision.get(div) as Record<string, number>)[st.className] || 0;
   };
   let expected = 0, collected = 0, paidCount = 0, dueCount = 0, totalDueAmount = 0;
+  let admissionCollected = 0, admissionDueAmount = 0;
   const discounts = await prisma.monthlyDiscount.findMany({ where: { active: true } });
+  const chargeMap = await getAdmissionChargeMap(prisma);
   const paidStudentsThisMonth: Record<string, boolean> = {};
   payments.forEach((p) => {
-    if (p.month === m && isTuitionHead(p.head)) { collected += p.amount; paidStudentsThisMonth[p.studentName + '|' + p.roll] = true; }
+    if (p.month !== m) return;
+    // Collection = money in this month: tuition + one-time admission
+    // payments (2026-12-13). Exam/sheet/other heads keep the old
+    // behaviour (not in `collected`). paidStudentsThisMonth stays
+    // tuition-only: paying the admission lump sum is not paying the
+    // month's tuition.
+    if (isTuitionHead(p.head)) { collected += p.amount; paidStudentsThisMonth[p.studentName + '|' + p.roll] = true; }
+    else if (isAdmissionHead(p.head)) { collected += p.amount; admissionCollected += p.amount; }
   });
-  const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; paidThrough: string }[] = [];
+  const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; admissionDue: number; paidThrough: string }[] = [];
   for (const st of active) {
     const fee = feeForStudent(st);
-    const ledger = buildLedger(st, payments, feeSetupRows, discounts);
+    const ledger = buildLedger(st, payments, feeSetupRows, discounts, chargeMap.get(st.id) || null);
     expected += fee;
     totalDueAmount += ledger.totalDue;
+    admissionDueAmount += ledger.admission.due;
     if (paidStudentsThisMonth[st.name + '|' + st.roll]) paidCount++;
-    else {
+    // Dues list: unpaid this month's tuition OR any outstanding due —
+    // a student who paid tuition but still owes the one-time admission
+    // balance must appear here (2026-12-13).
+    if (!paidStudentsThisMonth[st.name + '|' + st.roll] || ledger.totalDue > 0) {
       dueCount++;
-      pendingFees.push({ row: st.id, name: st.name, className: st.className, roll: st.roll, mobile: st.mobile, monthlyFee: fee, due: ledger.totalDue, paidThrough: ledger.paidThrough });
+      pendingFees.push({ row: st.id, name: st.name, className: st.className, roll: st.roll, mobile: st.mobile, monthlyFee: fee, due: ledger.totalDue, admissionDue: ledger.admission.due, paidThrough: ledger.paidThrough });
     }
   }
   const expenses = (await prisma.expense.findMany()).filter((e) => s(e.date).substring(0, 7) === m);
@@ -683,7 +811,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   const feeByMonth = [];
   for (let mm = 1; mm <= 12; mm++) {
     const ym = year + '-' + pad2(mm);
-    const coll = payments.filter((p) => p.month === ym && isTuitionHead(p.head)).reduce((a, p) => a + p.amount, 0);
+    const coll = payments.filter((p) => p.month === ym && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
     let pend = 0;
     for (const st of active) {
       const adm = s(st.admissionDate) ? String(st.admissionDate).substring(0, 7) : year + '-01';
@@ -709,13 +837,13 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   );
   const classPerformance = classNames.map((cls) => {
     const clsStudents = active.filter((st) => st.className === cls);
-    const collCls = payments.filter((p) => p.className === cls && p.month === m && isTuitionHead(p.head)).reduce((a, p) => a + p.amount, 0);
+    const collCls = payments.filter((p) => p.className === cls && p.month === m && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
     return { className: cls, students: clsStudents.length, collected: collCls };
   });
   return {
     division: divisionKey,
     activeStudents: active.length, totalStudents: students.length, totalTeachers: teachers.length,
-    expected, collected, dueCount, paidCount, totalDueAmount, totalExpenses,
+    expected, collected, dueCount, paidCount, totalDueAmount, admissionCollected, admissionDueAmount, totalExpenses,
     teacherSalaryForMonth: teacherSalary, net, recentPayments, feeByMonth,
     classPerformance, pendingFees: pendingFees.slice(0, 50),
   };

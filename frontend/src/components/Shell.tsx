@@ -130,9 +130,10 @@ const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
 // absent: it is also the অ্যাডমিন section's সেটিংস page, so a direct load
 // there must not steal focus into the fee group (opening the group by
 // hand and tapping মাসিক ফি সেটআপ still keeps it open, as state persists).
-const FEE_GROUP_HREFS = ['/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
+const FEE_GROUP_HREFS = ['/admission-fee-setup', '/fee-discounts', '/collect', '/dues', '/payments', '/student-payments'];
 const FEE_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
   { label: 'মাসিক ফি সেটআপ', href: '/settings', icon: '/settings' },
+  { label: 'ভর্তির এককালীন ফি', href: '/admission-fee-setup', icon: '/settings' },
   { label: 'মাসিক ছাড়', href: '/fee-discounts', icon: '/fee-discounts' },
   { label: 'ফি আদায়', href: '/collect', icon: '/collect' },
   { label: 'বকেয়া তালিকা', href: '/dues', icon: '/dues' },
@@ -165,7 +166,7 @@ const EXAM_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
 // selected division's DB class list, so they need ?division= too.
 const DIVISION_SCOPED_HREFS = [
   '/students', '/collect', '/dues', '/payments', '/teachers', '/dashboard',
-  '/subjects', '/routine', '/sheets', '/fee-discounts',
+  '/subjects', '/routine', '/sheets', '/fee-discounts', '/admission-fee-setup',
   '/attendance/teachers', '/attendance/cards', '/attendance/view',
   '/exams', '/exams/weekly', '/exams/marks',
 ];
@@ -184,6 +185,7 @@ const NAV_LABELS: Record<string, string> = {
   '/chats': 'ছাত্র চ্যাট',
   '/sheets': 'শীট',
   '/fee-discounts': 'মাসিক ছাড়',
+  '/admission-fee-setup': 'ভর্তির এককালীন ফি',
   '/expenses': 'ব্যয়ের হিসাব',
   '/teachers': 'শিক্ষক',
   '/routine': 'রুটিন',

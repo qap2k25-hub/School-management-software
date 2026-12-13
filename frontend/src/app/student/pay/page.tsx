@@ -10,7 +10,7 @@
 // admin approval). A direct load / refresh with no (or no longer valid)
 // selection shows the empty state with a way back — never a crash or
 // an empty submit.
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type StudentLedgerData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
@@ -18,9 +18,10 @@ import { monthLabelBn, phoneDigits, phoneDisplayBn, telHref, toBn } from '@/lib/
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import {
   COMP_ORDER, compLabel, compRem, clearPaySelection, PAY_RETURN_KEY,
-  readPaySelection, type PaySelection,
+  readPaySelection, savePaySelection, type PaySelection,
 } from '@/lib/feeComponents';
 import { NAGAD_LOGO_DATA_URI } from '@/lib/paymentLogos';
+import { AdmissionPaySelect, admissionSummaryOf, parseAdmissionPayAmount, pendingAdmissionPayment } from '@/components/AdmissionFee';
 import styles from './pay.module.css';
 
 // Send-money numbers come from DB settings (publicInfo).
@@ -38,15 +39,31 @@ export default function StudentPayPage() {
   const [payErr, setPayErr] = useState('');
   const [copiedNum, setCopiedNum] = useState(false);
   const [done, setDone] = useState(false);
+  // Admission one-time fee in this payment (2026-12-13): tick + amount
+  // from the dashboard handoff, still editable here before sending.
+  const [admChecked, setAdmChecked] = useState(false);
+  const [admAmountStr, setAdmAmountStr] = useState('');
 
   useEffect(() => {
-    setStored(readPaySelection());
+    const sel = readPaySelection();
+    setStored(sel);
+    if (sel?.admissionAmount) {
+      setAdmChecked(true);
+      setAdmAmountStr(String(sel.admissionAmount));
+    }
     let alive = true;
     api.studentLedger().then((r) => {
       if (!alive) return;
       if (!r.ok) {
         router.replace('/student/login');
         return;
+      }
+      // Clamp a handed-over admission amount to the fresh due (part of
+      // it may have been paid at the office in the meantime).
+      const adm = admissionSummaryOf(r.data.ledger, r.data);
+      if (adm && adm.due > 0 && (!sel?.admissionAmount || sel.admissionAmount > adm.due)) {
+        // Prefill with the full due (unticked unless handed over).
+        setAdmAmountStr(String(adm.due));
       }
       setData(r.data);
       setLoading(false);
@@ -63,7 +80,10 @@ export default function StudentPayPage() {
   // until the request is approved or rejected.
   const pendingPairs = new Set<string>();
   (data?.pendingPayments || []).forEach((p) => {
-    const months = p.months && p.months.length ? p.months : [p.month];
+    // Admission-only request: covers no monthly components, whatever
+    // month value the backend stored on it.
+    if (Number(p.admissionAmount) > 0 && !p.components && !(p.months && p.months.length)) return;
+    const months = (p.months && p.months.length ? p.months : [p.month]).filter(Boolean);
     months.forEach((ym) => {
       const keys = p.components && p.components[ym] ? p.components[ym] : COMP_ORDER;
       keys.forEach((c) => pendingPairs.add(ym + '|' + c));
@@ -90,24 +110,50 @@ export default function StudentPayPage() {
     }
   });
   validMonths.sort();
-  const selectedCount = validMonths.reduce((a, ym) => a + (validComps[ym] || []).length, 0);
   const monthTotal = (ym: string): number => {
     const m = monthOf(ym);
     if (!m) return 0;
     return (validComps[ym] || []).reduce((a, c) => a + compRem(m, c), 0);
   };
-  const selectedTotal = validMonths.reduce((sum, ym) => sum + monthTotal(ym), 0);
+  const monthlyTotal = validMonths.reduce((sum, ym) => sum + monthTotal(ym), 0);
+  // Admission one-time fee (2026-12-13), re-validated against the
+  // fresh ledger like the monthly selection: no due (older backend /
+  // already paid) or a payment already pending → not payable here.
+  const admission = admissionSummaryOf(ledger, data);
+  const admDue = admission && admission.due > 0 ? admission.due : 0;
+  const admPending = admDue > 0 ? pendingAdmissionPayment(data?.pendingPayments) : null;
+  const admPayAmount =
+    admDue > 0 && admChecked && !admPending ? parseAdmissionPayAmount(admAmountStr, admDue) : null;
+  const admInvalid = admDue > 0 && admChecked && !admPending && admPayAmount === null;
+  const selectedTotal = monthlyTotal + (admPayAmount || 0);
+  const selectedCount =
+    validMonths.reduce((a, ym) => a + (validComps[ym] || []).length, 0) + (admPayAmount ? 1 : 0);
+  // A handed-over admission selection keeps the wizard open even while
+  // unticked/invalid/pending, so the student can fix it here instead
+  // of being bounced to the empty state mid-edit.
+  const hasSelection = validMonths.length > 0 || (admDue > 0 && (!!stored?.admissionAmount || admChecked));
 
-  const goBack = useCallback(() => {
-    // Going back re-opens the dashboard's pay section (selection is
-    // still in sessionStorage, so the ticks are kept).
+  const goBack = () => {
+    // Going back re-opens the dashboard's pay section with the ticks
+    // kept — including an admission amount edited on this page.
+    if (!done) {
+      savePaySelection({
+        months: validMonths,
+        components: validComps,
+        ...(admPayAmount
+          ? { admissionAmount: admPayAmount }
+          : admInvalid && stored?.admissionAmount
+            ? { admissionAmount: stored.admissionAmount }
+            : {}),
+      });
+    }
     try {
       sessionStorage.setItem(PAY_RETURN_KEY, '1');
     } catch {
       // Ignore — the dashboard simply opens on its default section.
     }
     router.push('/student');
-  }, [router]);
+  };
 
   const sendNumber = payMethod === 'নগদ' ? info?.nagadNumber || '' : info?.bkashNumber || '';
 
@@ -122,18 +168,28 @@ export default function StudentPayPage() {
   };
 
   const submitPay = async () => {
-    if (!validMonths.length || selectedTotal <= 0) return;
+    if (admInvalid) {
+      setPayErr(t('ভর্তি ফির পরিমাণ ১ থেকে বকেয়া {amount} টাকার মধ্যে হতে হবে।', { amount: toBn(admDue) }));
+      return;
+    }
+    if (selectedTotal <= 0) {
+      setPayErr(t('অন্তত একটি ফি নির্বাচন করুন।'));
+      return;
+    }
     if (!payTrx.trim()) {
       setPayErr(t('ট্রানজেকশন আইডি (TrxID) দিন।'));
       return;
     }
     setPayBusy(true);
     setPayErr('');
-    // Identical request to the old inline pay form.
+    // Monthly components and/or the admission fee in one request, one
+    // TrxID; amount = component due + admissionAmount. An
+    // admission-only payment sends no month/months/components.
     const r = await api.studentPay({
-      month: validMonths[0],
-      months: validMonths,
-      components: validComps,
+      ...(validMonths.length
+        ? { month: validMonths[0], months: validMonths, components: validComps }
+        : {}),
+      ...(admPayAmount ? { admissionAmount: admPayAmount } : {}),
       amount: selectedTotal,
       method: payMethod,
       trxId: payTrx.trim(),
@@ -159,7 +215,7 @@ export default function StudentPayPage() {
 
   // No (or no longer valid) selection — direct load, refresh after the
   // dashboard cleared it, or everything selected is now paid/pending.
-  if (!done && validMonths.length === 0) {
+  if (!done && !hasSelection) {
     return (
       <div className={styles.wrap}>
         <div className={styles.inner}>
@@ -223,6 +279,17 @@ export default function StudentPayPage() {
               <span className={styles.amt}>৳{toBn(monthTotal(ym))}</span>
             </div>
           ))}
+          {admDue > 0 && (
+            <AdmissionPaySelect
+              compact
+              due={admDue}
+              checked={admChecked}
+              amount={admAmountStr}
+              pendingAmount={admPending ? Number(admPending.admissionAmount) : undefined}
+              onToggle={setAdmChecked}
+              onAmount={setAdmAmountStr}
+            />
+          )}
           <div className={styles.summaryTotal}>
             <span>{t('মোট')}</span>
             <span className={styles.total}>৳{toBn(selectedTotal)}</span>

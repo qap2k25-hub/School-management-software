@@ -5,7 +5,7 @@ import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
-import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts } from '../services/qap';
+import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts, getAdmissionCharge, sanitizeAdmissionHeads, admissionSummary } from '../services/qap';
 import { guardianPasswordHash } from './student';
 
 export const studentsRouter = Router();
@@ -37,9 +37,9 @@ studentsRouter.get('/api/students/:row', asyncHandler(async (req, res) => {
   payments.sort((a, b) => s(b.date).localeCompare(s(a.date)));
   const feeSetupRows = await prisma.feeSetup.findMany();
   const allPayments = await prisma.payment.findMany();
-  const ledger = buildLedger(st, allPayments, feeSetupRows, await getActiveDiscounts(prisma));
+  const ledger = buildLedger(st, allPayments, feeSetupRows, await getActiveDiscounts(prisma), await getAdmissionCharge(prisma, st.id));
   const totalPaid = payments.filter((p) => p.status !== 'বাতিল' && !p.void).reduce((a, p) => a + p.amount, 0);
-  res.json(ok({ student: studentOut(st), payments: payments.map(paymentOut), ledger, totalPaid, totalDue: ledger.totalDue }));
+  res.json(ok({ student: studentOut(st), payments: payments.map(paymentOut), ledger, admission: ledger.admission, totalPaid, totalDue: ledger.totalDue }));
 }));
 
 studentsRouter.get('/api/ledger/:studentRow', asyncHandler(async (req, res) => {
@@ -47,7 +47,7 @@ studentsRouter.get('/api/ledger/:studentRow', asyncHandler(async (req, res) => {
   if (Number.isNaN(row)) throw new Error('ছাত্র পাওয়া যায়নি।');
   const st = await prisma.student.findUnique({ where: { id: row } });
   if (!st) throw new Error('ছাত্র পাওয়া যায়নি।');
-  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma));
+  const ledger = buildLedger(st, await prisma.payment.findMany(), await prisma.feeSetup.findMany(), await getActiveDiscounts(prisma), await getAdmissionCharge(prisma, st.id));
   res.json(ok(ledger));
 }));
 
@@ -61,7 +61,14 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
   const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKeyForProgram(d.program));
   const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || 0);
   const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }));
-  const created = await prisma.student.create({
+  // One-time admission charge snapshot (2026-12-13): optional
+  // admissionHeads [{nameBn,nameEn,amount}] from the add-student form.
+  // Validated BEFORE creating the student; a non-empty set (even ৳0)
+  // is snapshotted in the same transaction. PUT update never touches it.
+  const admissionHeads = d.admissionHeads === undefined ? [] : sanitizeAdmissionHeads(d.admissionHeads);
+  const passwordHash = await guardianPasswordHash(s(d.mobile));
+  const created = await prisma.$transaction(async (tx) => {
+    const student = await tx.student.create({
     data: {
       name: s(d.name), className, roll: s(d.roll), mobile: s(d.mobile), monthlyFee,
       admissionDate: s(d.admissionDate) || todayDhaka(), status: s(d.status) || 'সক্রিয়',
@@ -100,10 +107,27 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       sheetFeeWaived: !!d.sheetFeeWaived,
       // Student login: the password is the guardian mobile, hashed at
       // creation so the new student can log in immediately.
-      passwordHash: await guardianPasswordHash(s(d.mobile)),
+      passwordHash,
     },
+    });
+    if (admissionHeads.length) {
+      await tx.studentAdmissionCharge.create({
+        data: {
+          studentId: student.id,
+          division: divisionKeyForProgram(d.program),
+          className,
+          heads: JSON.stringify(admissionHeads),
+          total: admissionHeads.reduce((a, h) => a + h.amount, 0),
+        },
+      });
+    }
+    return student;
   });
-  res.json(ok({ row: created.id, uniqueId }));
+  const charge = await getAdmissionCharge(prisma, created.id);
+  res.json(ok({
+    row: created.id, uniqueId,
+    admission: charge ? admissionSummary(charge, [], created) : null,
+  }));
 }));
 
 studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
