@@ -376,6 +376,25 @@ model TeacherSalary {
   @@index([month])
 }
 
+// Non-teaching staff (কর্মচারী, 2026-12-13): office/support employees
+// under the Faculty & Staff menu. divisions is the same JSON-text
+// array of division keys as Teacher.divisions — a staff member may
+// belong to several divisions at once. status follows the student
+// convention ('সক্রিয়' | 'নিষ্ক্রিয়').
+model Staff {
+  id            Int      @id @default(autoincrement())
+  name          String
+  nameEn        String   @default("")
+  designation   String   @default("")
+  mobile        String   @default("")
+  joiningDate   String   @default("")
+  monthlySalary Int      @default(0)
+  divisions     String   @default("[\"madrasa\"]")
+  status        String   @default("সক্রিয়")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 model Expense {
   id          Int      @id @default(autoincrement())
   date        String   @default("") // "YYYY-MM-DD"
