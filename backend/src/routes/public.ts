@@ -7,7 +7,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, DEFAULT_FEES, todayDhaka } from '../lib/helpers';
+import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, DEFAULT_FEES, todayDhaka, teacherInDivision } from '../lib/helpers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { FORM_FEE, KEY_TO_CLASS, classNameForKey, isSscClass } from './admissions';
 
@@ -64,10 +64,13 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
       monthlyFee: fees[cls] || 0,
       admissionFee: admissionByClass[cls] || 0,
     })),
-    // Public teachers section: photo, qualifications and mobile (the mobile
-    // is shown with a WhatsApp link when the name is tapped). No salary or
-    // other private fields.
-    teachers: teachers.map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
+    // Public teachers section (coaching division page): only teachers
+    // whose division set includes coaching. Photo, qualifications and
+    // mobile (the mobile is shown with a WhatsApp link when the name
+    // is tapped). No salary or other private fields.
+    teachers: teachers
+      .filter((t) => teacherInDivision(t.divisions, 'coaching', t.department))
+      .map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
     rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
     rangeStart: meta['rangeStart'] || '2026-12-15',
   }));

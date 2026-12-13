@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { api, type SalaryRecord, type Teacher } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { ADMIN_PROGRAMS, adminDivisionByKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, adminDivisionByKey } from '@/lib/divisions';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
@@ -21,6 +21,7 @@ interface TeacherForm {
   address: string;
   photo: string;
   qualifications: string;
+  divisions: string[];
 }
 
 const empty: TeacherForm = {
@@ -36,12 +37,23 @@ const empty: TeacherForm = {
   address: '',
   photo: '',
   qualifications: '',
+  divisions: [],
 };
+
+// A teacher may belong to several divisions at once (divisions = array
+// of division keys). Legacy rows from an older backend have no
+// divisions field: fall back to the old department program value,
+// else coaching only — same rule as the backend.
+function effectiveDivisions(tc: Teacher): string[] {
+  if (tc.divisions && tc.divisions.length) return tc.divisions;
+  const legacy = ADMIN_DIVISIONS.find((d) => d.program === tc.department);
+  return [legacy ? legacy.key : 'coaching'];
+}
 
 function TeachersPageInner() {
   const { t } = useLang();
-  // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
-  // division's teachers (department === the division's program value).
+  // Division scope: ?division=<key> shows only that division's
+  // teachers (a teacher in several divisions appears in each).
   // Without the param, behaves exactly as before (all teachers).
   const division = adminDivisionByKey(useSearchParams().get('division'));
   const [list, setList] = useState<Teacher[]>([]);
@@ -54,7 +66,7 @@ function TeachersPageInner() {
   const [hMonth, setHMonth] = useState(monthInput());
 
   const load = async () => {
-    const r = await api.get<Teacher[]>('/api/teachers');
+    const r = await api.get<Teacher[]>('/api/teachers' + (division ? '?division=' + division.key : ''));
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
@@ -68,7 +80,7 @@ function TeachersPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hMonth]);
 
-  const shown = division ? list.filter((tc) => tc.department === division.program) : list;
+  const shown = division ? list.filter((tc) => effectiveDivisions(tc).includes(division.key)) : list;
   // The salary history on this page follows the same scope (by teacher name).
   const shownHist = division
     ? hist.filter((h) => shown.some((tc) => tc.name === h.teacherName))
@@ -76,6 +88,10 @@ function TeachersPageInner() {
 
   const save = async () => {
     if (!form) return;
+    if (!form.divisions.length) {
+      setErr(t('অন্তত একটি বিভাগ বেছে নিন।'));
+      return;
+    }
     const body = { ...form, monthlySalary: Number(form.monthlySalary) };
     const r = editRow
       ? await api.put<{ row: number; employeeId?: string }>('/api/teachers/' + editRow, body)
@@ -128,7 +144,7 @@ function TeachersPageInner() {
       <button
         className="btn"
         onClick={() => {
-          setForm({ ...empty, department: division ? division.program : empty.department });
+          setForm({ ...empty, divisions: [division ? division.key : 'coaching'] });
           setEditRow(null);
         }}
       >
@@ -162,13 +178,25 @@ function TeachersPageInner() {
             </div>
             <div>
               <label>{t('বিভাগ')}</label>
-              <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })}>
-                {ADMIN_PROGRAMS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', paddingTop: 8 }}>
+                {ADMIN_DIVISIONS.map((d) => (
+                  <label key={d.key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400 }}>
+                    <input
+                      type="checkbox"
+                      checked={form.divisions.includes(d.key)}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          divisions: e.target.checked
+                            ? [...form.divisions, d.key]
+                            : form.divisions.filter((k) => k !== d.key),
+                        })
+                      }
+                    />
+                    {t(d.label)}
+                  </label>
                 ))}
-              </select>
+              </div>
             </div>
           </div>
           <div className="row">
@@ -276,7 +304,7 @@ function TeachersPageInner() {
                     <button
                       className="btn small secondary"
                       onClick={() => {
-                        setForm({ ...empty, ...tc, monthlySalary: String(tc.monthlySalary || '') });
+                        setForm({ ...empty, ...tc, monthlySalary: String(tc.monthlySalary || ''), divisions: effectiveDivisions(tc) });
                         setEditRow(tc.row);
                       }}
                     >

@@ -552,6 +552,7 @@ export interface Teacher {
   address: string;
   photo: string;
   qualifications: string;
+  divisions: string[];
 }
 
 // ---- Attendance (2026-12-09, Phase 1 PR #37) ----

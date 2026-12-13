@@ -2,13 +2,18 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, pad2, todayDhaka, currentMonthStr } from '../lib/helpers';
+import { s, num, pad2, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
 import { teacherOut, teacherSalaryOut } from '../lib/serializers';
 
 export const teachersRouter = Router();
 
-teachersRouter.get('/api/teachers', asyncHandler(async (_req, res) => {
-  const list = await prisma.teacher.findMany({ orderBy: { id: 'asc' } });
+teachersRouter.get('/api/teachers', asyncHandler(async (req, res) => {
+  // ?division=<key> lists only that division's teachers; a teacher in
+  // several divisions appears in each of them. No/invalid param = all
+  // (routine page and other existing callers unchanged).
+  const divisionKey = normalizeDivisionKey(req.query?.division);
+  let list = await prisma.teacher.findMany({ orderBy: { id: 'asc' } });
+  if (divisionKey) list = list.filter((t) => teacherInDivision(t.divisions, divisionKey, t.department));
   res.json(ok(list.map(teacherOut)));
 }));
 
@@ -28,6 +33,9 @@ teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
       email: s(d.email), designation: s(d.designation), department: s(d.department),
       joiningDate: s(d.joiningDate) || todayDhaka(), gender: s(d.gender), bloodGroup: s(d.bloodGroup),
       address: s(d.address), photo: s(d.photo), qualifications: s(d.qualifications),
+      // Division set from the form's checkboxes; not sent = coaching
+      // only (schema default), matching legacy behaviour.
+      divisions: sanitizeTeacherDivisions(d.divisions) ?? '["coaching"]',
     },
   });
   res.json(ok({ row: created.id, employeeId: empId }));
@@ -43,6 +51,10 @@ teachersRouter.put('/api/teachers/:row', asyncHandler(async (req, res) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);
+  // Division set: only patched when the form sends it, so editing from
+  // one division never silently drops the teacher's other divisions.
+  const divisions = sanitizeTeacherDivisions(d.divisions);
+  if (divisions !== null) patch.divisions = divisions;
   await prisma.teacher.update({ where: { id: row }, data: patch });
   res.json(ok({ row }));
 }));
