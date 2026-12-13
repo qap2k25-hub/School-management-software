@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
@@ -113,14 +113,30 @@ const ADMIN_NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/settings' },
 ];
 // 'Student Management' group (Rakibul, 2026-12-13): the old standalone
-// 'ছাত্রছাত্রী' menu moved inside as its only sub-menu, 'Student List',
-// for now — more sub-menus will be added later on his word. Same
+// 'ছাত্রছাত্রী' menu moved inside as 'Student List'; 'Add New Student'
+// added the same day on his word — it opens the existing add form on
+// the students page via ?add=1 (the page removes the param when the
+// form closes, so the highlight returns to Student List). Same
 // sub-menu focus behaviour as every group; auto-opens on student routes.
-// Labels stay English in both languages, exactly as he named them.
+// Labels follow the admin language (ছাত্র তালিকা / নতুন ছাত্র যোগ করুন
+// in Bengali, Student List / Add New Student in English).
 const STUDENT_GROUP_HREFS = ['/students'];
-const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string; add?: boolean }[] = [
   { label: 'ছাত্র তালিকা', href: '/students', icon: '/students' },
+  { label: 'নতুন ছাত্র যোগ করুন', href: '/students', icon: '/students/add', add: true },
 ];
+
+// Reports whether the URL carries ?add=1 (the Add New Student sub-menu
+// target) so the sidebar can highlight that sub-menu while the form is
+// open. Kept in its own tiny component behind Suspense so the rest of
+// the Shell never needs a Suspense boundary for useSearchParams.
+function AddParamWatcher({ onChange }: { onChange: (add: boolean) => void }) {
+  const add = useSearchParams().get('add') === '1';
+  useEffect(() => {
+    onChange(add);
+  }, [add, onChange]);
+  return null;
+}
 // 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
 // lives under one expandable menu, with sub-menu focus like every group
 // (2026-12-12): opening it hides all other menus. The group
@@ -224,6 +240,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { t, lang } = useLang();
   const fmt = useFmt();
   const [navOpen, setNavOpen] = useState(false);
+  // ?add=1 in the URL = the new-student form was opened from the
+  // 'Add New Student' sub-menu; drives that sub-menu's highlight.
+  const [addStudentActive, setAddStudentActive] = useState(false);
   // Expandable menu groups share one openGroup state (exactly one open at
   // a time) with sub-menu focus (Rakibul, 2026-12-12): opening a group
   // hides ALL other menus — only the open group's header + sub-menus show
@@ -275,10 +294,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (!authLoading && !user) router.replace('/login');
   }, [authLoading, user, router]);
 
-  // Close the mobile drawer whenever the route changes.
+  // Close the mobile drawer whenever the route changes. The
+  // addStudentActive dependency covers tapping 'Add New Student' while
+  // already on /students (pathname unchanged, only ?add=1 appears) —
+  // the drawer must not stay open over the form.
   useEffect(() => {
     setNavOpen(false);
-  }, [pathname]);
+  }, [pathname, addStudentActive]);
 
   // Lock background scroll while the mobile drawer is open.
   useEffect(() => {
@@ -523,6 +545,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="layout">
+      <Suspense fallback={null}>
+        <AddParamWatcher onChange={setAddStudentActive} />
+      </Suspense>
       {navOpen && <div className="nav-overlay" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <aside className={`sidebar no-print${navOpen ? ' open' : ''}`}>
         <button type="button" className="nav-close" onClick={() => setNavOpen(false)} aria-label={t('মেনু বন্ধ করুন')}>
@@ -659,11 +684,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   {isOpen && (
                     <div className="nav-sub">
                       {STUDENT_GROUP_SUBS.map((s) => {
-                        const href = DIVISION_SCOPED_HREFS.includes(s.href)
-                          ? `${s.href}?division=${effectiveDivision}`
-                          : s.href;
+                        const href = `${s.href}?division=${effectiveDivision}${s.add ? '&add=1' : ''}`;
+                        // Add New Student highlights while its form is
+                        // open (?add=1); Student List highlights on the
+                        // list/profile otherwise.
+                        const active = s.add
+                          ? pathname === '/students' && addStudentActive
+                          : isActive(s.href) && !addStudentActive;
                         return (
-                          <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
+                          <Link key={s.label} href={href} className={active ? 'active' : ''}>
                             <span className="nav-ic" aria-hidden="true">
                               {NavIcons[s.icon]}
                             </span>

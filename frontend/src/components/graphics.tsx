@@ -48,6 +48,13 @@ export const NavIcons: Record<string, ReactNode> = {
       <path d="M15.8 14.3c2.2.4 3.8 1.9 4.2 4.7" />
     </Svg>
   ),
+  '/students/add': (
+    <Svg>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M4.5 19c.6-3.2 2.8-5 5.5-5 1.4 0 2.6.5 3.5 1.4" />
+      <path d="M18.5 14v6M15.5 17h6" />
+    </Svg>
+  ),
   '/collect': (
     <Svg>
       <rect x="2.5" y="7" width="19" height="10" rx="2" />

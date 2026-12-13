@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
@@ -171,7 +171,13 @@ function StudentsPageInner() {
   // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
   // division's students (program === the division's program value). Without
   // the param, the page behaves exactly as before (all students).
-  const division = adminDivisionByKey(useSearchParams().get('division'));
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const division = adminDivisionByKey(searchParams.get('division'));
+  // 'Add New Student' sub-menu (Rakibul, 2026-12-13) links here with
+  // ?add=1: the add form opens directly. The param stays while the
+  // form is open (sidebar highlight) and is removed when it closes.
+  const addParam = searchParams.get('add') === '1';
   // DB class list of the selected division (2026-12-13).
   const { names: classNames, labelBn } = useDivisionClasses(division?.key);
   const [list, setList] = useState<Student[]>([]);
@@ -205,6 +211,7 @@ function StudentsPageInner() {
   const [admCharge, setAdmCharge] = useState<AdmissionSummary | null>(null);
   const [admOriginal, setAdmOriginal] = useState('');
   const admSeq = useRef(0);
+  const formPanelRef = useRef<HTMLDivElement | null>(null);
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -354,6 +361,17 @@ function StudentsPageInner() {
     (!sessionF || (s.sessionYear || '') === sessionF),
   );
 
+  // Close the form; if it was opened via the 'Add New Student'
+  // sub-menu (?add=1), drop that param so the URL is the plain list
+  // again and the sidebar highlight returns to Student List.
+  const closeForm = () => {
+    setForm(null);
+    setEditRow(null);
+    if (addParam) {
+      router.replace(division ? `/students?division=${division.key}` : '/students', { scroll: false });
+    }
+  };
+
   const save = async () => {
     if (!form) return;
     setErr('');
@@ -404,8 +422,7 @@ function StudentsPageInner() {
       }
     }
     setMsg(editRow ? t('আপডেট হয়েছে।') : t('ছাত্র যোগ হয়েছে। Unique ID: {id}', { id: r.data.uniqueId || '' }));
-    setForm(null);
-    setEditRow(null);
+    closeForm();
     load();
   };
 
@@ -439,6 +456,23 @@ function StudentsPageInner() {
     });
     setEditRow(null);
   };
+
+  // ?add=1 (Add New Student sub-menu): open the add form directly for
+  // the selected division, and scroll it into view (on a phone it sits
+  // below the filters). Runs when the param appears — direct load,
+  // refresh, or tapping the sub-menu from another page / while editing
+  // (the edit form is replaced by a fresh add form). An already-open
+  // add form is left untouched so typed data is never wiped.
+  useEffect(() => {
+    if (!addParam) return;
+    if (!form || editRow) openNewForm();
+    const id = setTimeout(() => {
+      formPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam]);
+
   const statusBadge = (s: Student) => (
     <span className={'student-status-badge ' + (s.status === 'নিষ্ক্রিয়' ? 'inactive' : 'active')}>
       {t(s.status === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়')}
@@ -585,7 +619,7 @@ function StudentsPageInner() {
         </button>
       </div>
       {form && (
-        <div className="panel">
+        <div className="panel" ref={formPanelRef}>
           <h2>{editRow ? t('ছাত্র সম্পাদনা') : t('নতুন ছাত্র')}</h2>
           <div className="row">
             <div>
@@ -1046,7 +1080,7 @@ function StudentsPageInner() {
             <button className="btn" onClick={save}>
               {t('সংরক্ষণ')}
             </button>{' '}
-            <button className="btn secondary" onClick={() => setForm(null)}>
+            <button className="btn secondary" onClick={closeForm}>
               {t('বাতিল')}
             </button>
           </div>
