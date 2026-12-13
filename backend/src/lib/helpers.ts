@@ -43,6 +43,39 @@ export function studentInDivision(program: unknown, divisionKey: string): boolea
   if (divisionKey === 'coaching') return isCoachingProgram(program);
   return s(program) === DIVISION_PROGRAMS[divisionKey];
 }
+// Teacher division set (2026-12-13): a teacher may belong to several
+// divisions at once. Teacher.divisions is a JSON array of division
+// keys stored as text. Legacy/blank data = coaching only, consistent
+// with students; the old teachers form stored the division program
+// value in department, so a known program value there is honoured
+// when divisions itself is blank.
+export function parseTeacherDivisions(raw: unknown, department?: unknown): string[] {
+  let keys: string[] = [];
+  if (Array.isArray(raw)) {
+    keys = raw.map((k) => s(k));
+  } else if (s(raw)) {
+    try {
+      const parsed = JSON.parse(s(raw));
+      if (Array.isArray(parsed)) keys = parsed.map((k) => s(k));
+    } catch { keys = []; }
+  }
+  keys = keys.filter((k, i) => normalizeDivisionKey(k) !== null && keys.indexOf(k) === i);
+  if (keys.length) return keys;
+  const deptKey = Object.keys(DIVISION_PROGRAMS).find((k) => DIVISION_PROGRAMS[k] === s(department));
+  return [deptKey || 'coaching'];
+}
+export function teacherInDivision(divisions: unknown, divisionKey: string, department?: unknown): boolean {
+  return parseTeacherDivisions(divisions, department).includes(divisionKey);
+}
+// Sanitise a divisions value coming from the admin form. Returns the
+// JSON text to store, or null when the field was not sent at all
+// (caller keeps the existing value / applies its own default). A sent
+// but empty/invalid set falls back to coaching only — a teacher always
+// belongs to at least one division.
+export function sanitizeTeacherDivisions(input: unknown): string | null {
+  if (input === undefined || input === null) return null;
+  return JSON.stringify(parseTeacherDivisions(input));
+}
 export function isExamHead(head: unknown): boolean {
   return s(head) === EXAM_HEAD;
 }

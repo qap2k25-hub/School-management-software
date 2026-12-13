@@ -140,6 +140,12 @@ model Teacher {
   email         String          @default("")
   designation   String          @default("")
   department    String          @default("")
+  // Divisions this teacher belongs to (2026-12-13): JSON array of
+  // division keys (["coaching","madrasa"]) stored as text, same
+  // convention as Institution.divisions. A teacher may belong to
+  // several divisions at once and then counts/appears in each.
+  // Legacy rows default to coaching only.
+  divisions     String          @default("[\"coaching\"]")
   joiningDate   String          @default("")
   gender        String          @default("")
   bloodGroup    String          @default("")

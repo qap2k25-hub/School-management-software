@@ -2,7 +2,7 @@
 // (AI Studio) server returned. The Prisma auto-increment `id` is exposed
 // as `row`, matching the reference's Sheet row numbers.
 import type { Student, Payment, Teacher, TeacherSalary, Expense, FeeSetup, Subject } from '@prisma/client';
-import { s } from './helpers';
+import { s, parseTeacherDivisions } from './helpers';
 
 export function studentOut(st: Student) {
   return {
@@ -54,6 +54,7 @@ export function teacherOut(t: Teacher) {
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,
     qualifications: t.qualifications,
+    divisions: parseTeacherDivisions(t.divisions, t.department),
   };
 }
 

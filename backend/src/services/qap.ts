@@ -20,7 +20,7 @@ import {
   s, num, intNum, pad2, pad4, toBn, todayDhaka, nowDhaka, currentMonthStr,
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
-  isCoachingProgram, normalizeDivisionKey, studentInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
+  isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
   transliterateBn, amountInWords, GLOBAL_PERIOD_TIMES, DEFAULT_FEES, MONTHS_BN, CLASS_ORDER,
 } from '../lib/helpers';
 import type { PaymentLike, StudentLike } from '../lib/serializers';
@@ -520,10 +520,12 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
 // students (Student.program; empty program = legacy coaching).
 // Payments link to a division through their student — by studentId
 // when present, else by the name+roll key the ledger already uses.
-// Teachers, expenses and teacher salary have no division field in the
-// schema, so totalTeachers / totalExpenses / teacherSalaryForMonth /
-// net stay institution-wide. Missing/invalid division = the old
-// combined behaviour (fail-open, page never breaks).
+// totalTeachers counts teachers whose division set includes the
+// division (a teacher in two divisions counts in both; legacy rows
+// are coaching only). Expenses and teacher salary still have no
+// division field, so totalExpenses / teacherSalaryForMonth / net stay
+// institution-wide. Missing/invalid division = the old combined
+// behaviour (fail-open, page never breaks).
 export async function getDashboard(prisma: PrismaClient, month?: string, division?: string) {
   const m = s(month) || currentMonthStr();
   const divisionKey = normalizeDivisionKey(division);
@@ -532,7 +534,10 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
     ? allStudents.filter((st) => studentInDivision(st.program, divisionKey))
     : allStudents;
   const active = students.filter((st) => st.status !== 'নিষ্ক্রিয়');
-  const teachers = await prisma.teacher.findMany();
+  const allTeachers = await prisma.teacher.findMany();
+  const teachers = divisionKey
+    ? allTeachers.filter((t) => teacherInDivision(t.divisions, divisionKey, t.department))
+    : allTeachers;
   const allPayments = (await prisma.payment.findMany()).filter((p) => p.status !== 'বাতিল' && !p.void);
   let payments = allPayments;
   if (divisionKey) {
