@@ -105,7 +105,9 @@ function translateError(error: string): string {
       path.startsWith('/teacher') || path.startsWith('/receipt') ||
       path.startsWith('/owner');
     if (bare) return error;
-    if (localStorage.getItem('qap-lang') !== 'en') return error;
+    // Admin default language is English on a new device (no stored
+    // preference); only a stored Bengali choice keeps errors in Bengali.
+    if (localStorage.getItem('qap-lang') === 'bn') return error;
     return ERROR_EN[error] || error;
   } catch {
     return error;

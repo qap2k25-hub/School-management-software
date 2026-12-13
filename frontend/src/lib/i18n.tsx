@@ -1177,7 +1177,7 @@ interface LangCtx {
   t: (s: string, vars?: Record<string, string | number>) => string;
 }
 
-const Ctx = createContext<LangCtx>({ lang: 'bn', setLang: () => {}, t: (s) => s });
+const Ctx = createContext<LangCtx>({ lang: 'en', setLang: () => {}, t: (s) => translate(s, 'en') });
 
 export function useLang() {
   return useContext(Ctx);
@@ -1212,14 +1212,19 @@ export function useFmt() {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>('bn');
+  // Admin language rule (user, 2026-12-13): a new device (no stored
+  // preference) opens in English; once the user picks a language on a
+  // device, that device keeps showing it (localStorage) until changed.
+  const [lang, setLangState] = useState<Lang>('en');
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(LANG_KEY);
       if (saved === 'en' || saved === 'bn') {
         setLangState(saved);
-        document.documentElement.lang = saved === 'en' ? 'en' : 'bn';
+        document.documentElement.lang = saved;
+      } else {
+        document.documentElement.lang = 'en';
       }
     } catch {
       /* storage unavailable */
