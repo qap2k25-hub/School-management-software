@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { api, type ClassInfo, type ClassTemplate, type FeeSetupRow, type Settings } from '@/lib/api';
-import { ADMIN_DIVISIONS } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
 import { useBootstrap } from '@/components/BootstrapProvider';
@@ -25,6 +26,18 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!divisionTouched) setDivisionKey(paramDivision);
   }, [paramDivision, divisionTouched]);
+  // Only divisions switched ON in the owner panel are offered here
+  // (Rakibul, 2026-12-13); fail-open all-ON until switches load.
+  // If the selected division is OFF, fall back to an active one.
+  const { switches: divisionSwitches, loaded: switchesLoaded } = useDivisionSwitches();
+  const activeDivisions = ADMIN_DIVISIONS.filter((d) => divisionSwitches[d.key]);
+  useEffect(() => {
+    if (!switchesLoaded) return;
+    if (!divisionSwitches[divisionKey as DivisionKey]) {
+      const fb = fallbackDivision(divisionSwitches, ADMIN_DIVISIONS.map((d) => d.key));
+      if (fb) setDivisionKey(fb);
+    }
+  }, [switchesLoaded, divisionSwitches, divisionKey]);
   const [newClassLabel, setNewClassLabel] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -362,7 +375,7 @@ export default function SettingsPage() {
         <h2>{t('বিভাগ')}</h2>
         <p className="muted">{t('শ্রেণি তালিকা ও ফি সেটআপ বিভাগ অনুযায়ী আলাদা — যে বিভাগেরটা বদলাবেন, সেটি বেছে নিন।')}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {ADMIN_DIVISIONS.map((d) => (
+          {activeDivisions.map((d) => (
             <button
               key={d.key}
               type="button"

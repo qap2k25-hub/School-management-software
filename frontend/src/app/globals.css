@@ -123,6 +123,10 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e6ebf2; text-align: left; vertical-align: top; }
 th { background: #e3ecf5; color: var(--nv-700); }
 input, select, textarea { font-family: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid #c9d4e2; border-radius: 8px; background: #fff; width: 100%; }
+/* Checkboxes/radios must not inherit the full-width text-input box —
+   that rendered them huge with the label pushed far right (teacher
+   form screenshot, 2026-12-13). Normal inline size everywhere. */
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--green); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--amber); outline-offset: 1px; border-color: var(--amber-600); }
 label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; color: #33465f; }
 .btn { background: var(--green); color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font-size: 15px; font-weight: 600; }
