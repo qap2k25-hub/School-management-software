@@ -1027,6 +1027,7 @@ const EN: Record<string, string> = {
   '✓ অনুমোদন করুন — ছাত্র যোগ + পেমেন্ট পরিশোধিত': '✓ Approve — add student + payment paid',
   'ছাত্র ব্যবস্থাপনা': 'Student Management',
   'ছাত্র তালিকা': 'Student List',
+  'নতুন ছাত্র যোগ করুন': 'Add New Student',
   'বাতিল হয়েছে': 'Rejected',
   'কার্ড': 'Cards',
   'বৈশিষ্ট্যটি': 'the feature',
