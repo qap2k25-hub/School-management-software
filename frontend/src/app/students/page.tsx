@@ -9,7 +9,8 @@ import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
-import { CLASS_ORDER, classBn, toBn, todayStr } from '@/lib/utils';
+import { toBn, todayStr } from '@/lib/utils';
+import { useDivisionClasses } from '@/lib/useClasses';
 
 interface StudentForm {
   name: string;
@@ -169,6 +170,8 @@ function StudentsPageInner() {
   // division's students (program === the division's program value). Without
   // the param, the page behaves exactly as before (all students).
   const division = adminDivisionByKey(useSearchParams().get('division'));
+  // DB class list of the selected division (2026-12-13).
+  const { names: classNames, labelBn } = useDivisionClasses(division?.key);
   const [list, setList] = useState<Student[]>([]);
   const [q, setQ] = useState('');
   const [cls, setCls] = useState('');
@@ -217,7 +220,8 @@ function StudentsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, cls, sectionF, shiftF, groupF, statusF, sessionF]);
 
-  const feeFor = (c: string) => (bootstrap?.feeSetup || {})[c] ?? 500;
+  const feeFor = (c: string) =>
+    (bootstrap?.feeSetupByDivision?.[division?.key || 'coaching'] || bootstrap?.feeSetup || {})[c] ?? 0;
 
   // Division scope + the new list filters. The server filters too;
   // filtering again here keeps the page correct on a preview whose
@@ -266,9 +270,11 @@ function StudentsPageInner() {
   };
 
   const openNewForm = () => {
-    const fee = feeFor('Five');
+    const firstClass = classNames[0] || 'Five';
+    const fee = feeFor(firstClass);
     setForm({
       ...empty,
+      className: firstClass,
       monthlyFee: fee,
       admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
       program: division ? division.program : empty.program,
@@ -322,9 +328,9 @@ function StudentsPageInner() {
             <label>{t('শ্রেণি')}</label>
             <select value={cls} onChange={(e) => setCls(e.target.value)}>
               <option value="">{t('সব শ্রেণি')}</option>
-              {CLASS_ORDER.map((c) => (
+              {classNames.map((c) => (
                 <option key={c} value={c}>
-                  {c} ({classBn(c)})
+                  {c} ({labelBn(c)})
                 </option>
               ))}
             </select>
@@ -395,7 +401,7 @@ function StudentsPageInner() {
                 value={form.className}
                 onChange={(e) => {
                   const fee = feeFor(e.target.value);
-                  const isJunior = ['Five', 'Six', 'Seven', 'Eight'].includes(e.target.value);
+                  const isJunior = !['Nine', 'Ten'].includes(e.target.value);
                   setForm({
                     ...form,
                     className: e.target.value,
@@ -406,7 +412,7 @@ function StudentsPageInner() {
                   });
                 }}
               >
-                {CLASS_ORDER.map((c) => (
+                {classNames.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -803,7 +809,7 @@ function StudentsPageInner() {
                     {s.name} <span aria-hidden="true">›</span>
                   </Link>
                 </td>
-                <td>{classBn(s.className)}</td>
+                <td>{labelBn(s.className)}</td>
                 <td>{s.section || '—'}</td>
                 <td>{shiftCell(s)}</td>
                 <td>{toBn(s.roll) || '—'}</td>
@@ -849,7 +855,7 @@ function StudentsPageInner() {
               {statusBadge(s)}
             </div>
             <div className="student-card-chips">
-              <span className="student-chip">{classBn(s.className)} {t('শ্রেণি')}</span>
+              <span className="student-chip">{labelBn(s.className)} {t('শ্রেণি')}</span>
               {s.section && <span className="student-chip">{t('সেকশন')} {s.section}</span>}
               {s.shift && (
                 <span className="student-chip">

@@ -3,10 +3,10 @@
 // Pure functions only: Bengali numerals, transliteration, amount-in-words,
 // Asia/Dhaka dates, class/fee-head rules.
 
-export const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-export const DEFAULT_FEES: Record<string, number> = {
-  Five: 500, Six: 600, Seven: 700, Eight: 800, Nine: 1000, Ten: 1000,
-};
+// Class lists and fees live in the DB (ClassList / FeeSetup tables,
+// admin-editable) since 2026-12-13 — never hardcode them here. The
+// migration seeds coaching Five–Ten + fees 500/600/700/800/1000/1000
+// and madrasa Play–Ten (fees ৳0 until the admin sets them).
 export const GLOBAL_PERIOD_TIMES = [
   { period: 1, start: '07:10', end: '07:50' },
   { period: 2, start: '07:51', end: '08:30' },
@@ -42,6 +42,14 @@ export function studentInDivision(program: unknown, divisionKey: string): boolea
   // Legacy empty-program students are coaching students (see above).
   if (divisionKey === 'coaching') return isCoachingProgram(program);
   return s(program) === DIVISION_PROGRAMS[divisionKey];
+}
+// Student.program → division key, for division-aware fee/class lookup.
+// Empty or unknown program = coaching (legacy students; same rule as
+// isCoachingProgram), so existing coaching behaviour never changes.
+export function divisionKeyForProgram(program: unknown): string {
+  const p = s(program);
+  const key = Object.keys(DIVISION_PROGRAMS).find((k) => DIVISION_PROGRAMS[k] === p);
+  return key || 'coaching';
 }
 // Teacher division set (2026-12-13): a teacher may belong to several
 // divisions at once. Teacher.divisions is a JSON array of division
@@ -155,15 +163,24 @@ export function monthLabelEn(ym: string): string {
 export function dayNameFromIndex(i: number): string {
   return DAY_NAMES[((parseInt(String(i), 10) % 7) + 7) % 7];
 }
+// Bengali class label. The DB label (ClassList.labelBn) is the source
+// of truth; this map is only a fallback for places that have no class
+// row at hand (e.g. a receipt for a since-deleted class).
 export function classLabelBn(cls: string): string {
-  const m: Record<string, string> = { Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম' };
+  const m: Record<string, string> = {
+    Play: 'প্লে', Nursery: 'নার্সারি', One: 'প্রথম', Two: 'দ্বিতীয়', Three: 'তৃতীয়', Four: 'চতুর্থ',
+    Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম',
+  };
   return m[cls] || cls;
 }
 export function normalizeClass(cls: unknown): string {
   const c = s(cls);
   const map: Record<string, string> = {
+    '1': 'One', '2': 'Two', '3': 'Three', '4': 'Four',
     '9': 'Nine', '10': 'Ten', '5': 'Five', '6': 'Six', '7': 'Seven', '8': 'Eight',
+    'প্রথম': 'One', 'দ্বিতীয়': 'Two', 'তৃতীয়': 'Three', 'চতুর্থ': 'Four',
     'নবম': 'Nine', 'দশম': 'Ten', 'পঞ্চম': 'Five', 'ষষ্ঠ': 'Six', 'সপ্তম': 'Seven', 'অষ্টম': 'Eight',
+    'প্লে': 'Play', 'নার্সারি': 'Nursery',
   };
   return map[c] || c;
 }

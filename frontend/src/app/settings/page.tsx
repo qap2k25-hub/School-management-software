@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type FeeSetupRow, type Settings } from '@/lib/api';
+import { api, type ClassInfo, type FeeSetupRow, type Settings } from '@/lib/api';
+import { ADMIN_DIVISIONS } from '@/lib/divisions';
+import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -12,7 +14,17 @@ export default function SettingsPage() {
   const { t, lang, setLang } = useLang();
   const [s, setS] = useState<Settings | null>(null);
   const [fees, setFees] = useState<FeeSetupRow[]>([]);
-  const [classes, setClasses] = useState<string[]>([]);
+  const [classes, setClasses] = useState<ClassInfo[]>([]);
+  // Class list + fee setup are per division (2026-12-13). Settings is
+  // a shared admin page, so it carries its own division selector;
+  // ?division= (when present) is the starting selection.
+  const paramDivision = useSelectedDivisionKey();
+  const [divisionKey, setDivisionKey] = useState('coaching');
+  const [divisionTouched, setDivisionTouched] = useState(false);
+  useEffect(() => {
+    if (!divisionTouched) setDivisionKey(paramDivision);
+  }, [paramDivision, divisionTouched]);
+  const [newClassLabel, setNewClassLabel] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [newClass, setNewClass] = useState('');
@@ -21,17 +33,24 @@ export default function SettingsPage() {
     const r = await api.get<Settings>('/api/settings');
     if (r.ok) setS(r.data);
     else setErr(r.error);
-    const f = await api.get<FeeSetupRow[]>('/api/fee-setup');
+    const f = await api.get<FeeSetupRow[]>('/api/fee-setup?division=' + encodeURIComponent(divisionKey));
     if (f.ok) setFees(f.data);
-    const c = await api.get<string[]>('/api/classes');
-    if (c.ok) setClasses(c.data);
+    const c = await api.get<ClassInfo[] | string[]>('/api/classes?division=' + encodeURIComponent(divisionKey));
+    if (c.ok) {
+      // Legacy backend answers plain names — normalise to rows.
+      setClasses((c.data as unknown[]).map((x, i) =>
+        typeof x === 'string'
+          ? { division: divisionKey, name: x, labelBn: x, sortOrder: i + 1 }
+          : (x as ClassInfo),
+      ));
+    }
   };
   useEffect(() => {
     // Settings are Super Admin only (the backend also returns 403 for
     // Admins) — do not even load the form data for anyone else.
     if (!authLoading && user?.role === 'SUPER_ADMIN') load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user]);
+  }, [authLoading, user, divisionKey]);
 
   const save = async () => {
     if (!s) return;
@@ -46,6 +65,7 @@ export default function SettingsPage() {
 
   const saveFee = async (row: FeeSetupRow) => {
     const r = await api.post<{ className: string; monthlyFee: number }>('/api/fee-setup', {
+      division: divisionKey,
       className: row.className,
       monthlyFee: Number(row.monthlyFee),
       admissionFee: Number(row.admissionFee || 0),
@@ -63,23 +83,34 @@ export default function SettingsPage() {
 
   const addClass = async () => {
     if (!newClass.trim()) return;
-    const r = await api.post<{ className: string }>('/api/classes', { name: newClass.trim() });
+    const r = await api.post<{ className: string }>('/api/classes', {
+      name: newClass.trim(),
+      labelBn: newClassLabel.trim(),
+      division: divisionKey,
+    });
     if (!r.ok) {
       setErr(r.error);
       return;
     }
     setNewClass('');
+    setNewClassLabel('');
+    clearClassCache();
     load();
+    reload();
   };
 
   const delClass = async (n: string) => {
     if (!confirm(n + ' ' + t('শ্রেণি মুছবেন?'))) return;
-    const r = await api.del<{ deleted: boolean }>('/api/classes/' + encodeURIComponent(n));
+    const r = await api.del<{ deleted: boolean }>(
+      '/api/classes/' + encodeURIComponent(n) + '?division=' + encodeURIComponent(divisionKey),
+    );
     if (!r.ok) {
       setErr(r.error);
       return;
     }
+    clearClassCache();
     load();
+    reload();
   };
 
   if (authLoading) return <p>{t('লোড হচ্ছে…')}</p>;
@@ -155,6 +186,22 @@ export default function SettingsPage() {
         </button>
       </div>
       <div className="panel">
+        <h2>{t('বিভাগ')}</h2>
+        <p className="muted">{t('শ্রেণি তালিকা ও ফি সেটআপ বিভাগ অনুযায়ী আলাদা — যে বিভাগেরটা বদলাবেন, সেটি বেছে নিন।')}</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {ADMIN_DIVISIONS.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              className={divisionKey === d.key ? 'btn small' : 'btn small secondary'}
+              onClick={() => { setDivisionTouched(true); setDivisionKey(d.key); }}
+            >
+              {t(d.label)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="panel">
         <h2>{t('ফি সেটআপ (মাসিক টিউশন ফি)')}</h2>
         <p className="muted">{t('পরীক্ষার ফি ও শীট ফি শুধুমাত্র আদর্শ কোচিং বিভাগের ছাত্রদের জন্য প্রতি মাসে যোগ হয়। ৳০ থাকলে ওই ফি ধরা হয় না।')}</p>
         <div style={{ overflowX: 'auto' }}>
@@ -172,8 +219,8 @@ export default function SettingsPage() {
           </thead>
           <tbody>
             {fees.map((f) => (
-              <tr key={f.className}>
-                <td>{f.className}</td>
+              <tr key={(f.division || divisionKey) + '|' + f.className}>
+                <td>{f.className}{classes.find((c) => c.name === f.className)?.labelBn ? ` (${classes.find((c) => c.name === f.className)?.labelBn})` : ''}</td>
                 <td>
                   <input
                     type="number"
@@ -222,17 +269,21 @@ export default function SettingsPage() {
       </div>
       <div className="panel">
         <h2>{t('শ্রেণি তালিকা')}</h2>
+        {classes.length === 0 && <p className="muted">{t('এই বিভাগে এখনো কোনো শ্রেণি নেই — নিচে যোগ করুন।')}</p>}
         {classes.map((c) => (
-          <span key={c} className="tag" style={{ margin: 3 }}>
-            {c}{' '}
-            <button onClick={() => delClass(c)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
+          <span key={c.name} className="tag" style={{ margin: 3 }}>
+            {c.name}{c.labelBn && c.labelBn !== c.name ? ` (${c.labelBn})` : ''}{' '}
+            <button onClick={() => delClass(c.name)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
               ✕
             </button>
           </span>
         ))}
         <div className="row" style={{ marginTop: 10 }}>
           <div>
-            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম')} />
+            <input value={newClass} onChange={(e) => setNewClass(e.target.value)} placeholder={t('নতুন শ্রেণির নাম (ইংরেজিতে, যেমন: Eleven)')} />
+          </div>
+          <div>
+            <input value={newClassLabel} onChange={(e) => setNewClassLabel(e.target.value)} placeholder={t('বাংলা নাম (যেমন: একাদশ)')} />
           </div>
           <div style={{ flex: '0 0 auto' }}>
             <button className="btn" onClick={addClass}>

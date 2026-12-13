@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import { money, monthLabelBn } from '@/lib/utils';
+import { useDivisionClasses } from '@/lib/useClasses';
 
 function PaymentsPageInner() {
   const { bootstrap } = useBootstrap();
@@ -19,6 +20,7 @@ function PaymentsPageInner() {
   // first, falling back to (name, roll) for students promoted since the
   // payment (class changed). Without the param, behaves exactly as before.
   const division = adminDivisionByKey(useSearchParams().get('division'));
+  const { names: classNames, labelBn } = useDivisionClasses(division?.key);
   const [month, setMonth] = useState('');
   const [cls, setCls] = useState('');
   const [head, setHead] = useState('');
@@ -116,9 +118,9 @@ function PaymentsPageInner() {
           <label>{t('শ্রেণি')}</label>
           <select value={cls} onChange={(e) => setCls(e.target.value)}>
             <option value="">{t('সব')}</option>
-            {(bootstrap?.classes || []).map((c) => (
+            {classNames.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {c} ({labelBn(c)})
               </option>
             ))}
           </select>

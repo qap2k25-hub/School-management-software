@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, type AttendanceRecordOut, type AttendanceMonthSummary, type AttendanceStatus, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, fmtDateBn, monthInput, monthLabelBn, toBn, todayStr } from '@/lib/utils';
+import { fmtDateBn, monthInput, monthLabelBn, toBn, todayStr } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // Attendance view (2026-12-09, Phase 2): day view and month summary for a
 // class, plus a mark/correct mode where the admin can set Present / Absent /
@@ -19,6 +20,8 @@ const byBn = (markedByType: string): string =>
 
 export default function AttendanceViewPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [mode, setMode] = useState<'day' | 'month'>('day');
   const [className, setClassName] = useState<string>('Nine');
   const [date, setDate] = useState(todayStr());
@@ -146,7 +149,7 @@ export default function AttendanceViewPage() {
         <div style={{ marginBottom: 10 }}>
           <label>{t('শ্রেণি')}</label>
           <div>
-            {CLASS_ORDER.map((c) => chip(className === c, () => setClassName(c), classBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
           </div>
         </div>
         {mode === 'day' ? (
@@ -166,7 +169,7 @@ export default function AttendanceViewPage() {
         <div className="panel">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
             <h2 style={{ margin: 0, marginRight: 'auto' }}>
-              {classBn(className)} — {fmtDateBn(date)}
+              {labelBn(className)} — {fmtDateBn(date)}
             </h2>
             {!markMode ? (
               <button type="button" className="btn small secondary" onClick={() => setMarkMode(true)}>
@@ -230,7 +233,7 @@ export default function AttendanceViewPage() {
       ) : (
         <div className="panel">
           <h2>
-            {classBn(className)} — {monthLabelBn(month)}
+            {labelBn(className)} — {monthLabelBn(month)}
           </h2>
           {loading ? (
             <p className="muted">{t('লোড হচ্ছে…')}</p>

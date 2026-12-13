@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, fail } from './common';
-import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, DEFAULT_FEES } from '../lib/helpers';
+import { s, num, nowDhaka, monthLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead, TUITION_HEAD, EXAM_HEAD, SHEET_HEAD, divisionKeyForProgram } from '../lib/helpers';
 import { getSessionUser } from '../lib/auth';
 import { getStudentSession } from './student';
 import { paymentOut } from '../lib/serializers';
@@ -35,8 +35,8 @@ paymentsRouter.post('/api/payments', asyncHandler(async (req, res) => {
   const method = s(d.method) || 'নগদ';
   const note = s(d.note);
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const fees = feeSetupMap(feeSetupRows);
-  const monthlyFee = student.monthlyFee || fees[student.className] || DEFAULT_FEES[student.className] || 0;
+  const fees = feeSetupMap(feeSetupRows, divisionKeyForProgram(student.program));
+  const monthlyFee = student.monthlyFee || fees[student.className] || 0;
   const allPayments = await prisma.payment.findMany();
   const paidMap = paidByMonth(allPayments, student.name, student.roll);
   const ledger = buildLedger(student, allPayments, feeSetupRows, await getActiveDiscounts(prisma));

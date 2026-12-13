@@ -398,8 +398,9 @@ export const api = {
     call<{ payment: StudentPayment }>(`/api/admin/student-payments/${id}/reject`, { method: 'POST', body: '{}' }),
 
   // ---- Monthly fee discounts (admin, Super Admin only) ----
-  listFeeDiscounts: () => call<MonthlyDiscount[]>('/api/fee-discounts'),
-  saveFeeDiscount: (body: { month: string; className: string; feeType: string; percent: number }) =>
+  listFeeDiscounts: (division?: string) =>
+    call<MonthlyDiscount[]>(`/api/fee-discounts${division ? `?division=${encodeURIComponent(division)}` : ''}`),
+  saveFeeDiscount: (body: { division?: string; month: string; className: string; feeType: string; percent: number }) =>
     call<MonthlyDiscount>('/api/fee-discounts', { method: 'POST', body: JSON.stringify(body) }),
   deleteFeeDiscount: (id: number) =>
     call<{ deleted: boolean }>(`/api/fee-discounts/${id}`, { method: 'DELETE' }),
@@ -770,6 +771,7 @@ export interface ExamMarkInput {
 export interface Subject {
   id: number;
   row: number;
+  division?: string;
   name: string;
   code: string;
   className: string;
@@ -818,8 +820,20 @@ export interface AuthUser {
 
 export interface PublicClassInfo {
   className: string;
+  labelBn?: string;
+  sortOrder?: number;
   monthlyFee: number;
   admissionFee?: number;
+}
+
+// One DB class-list row (2026-12-13): division-wise, admin-editable.
+export interface ClassInfo {
+  id?: number;
+  division: string;
+  name: string;
+  labelBn: string;
+  sortOrder: number;
+  active?: boolean;
 }
 
 export interface PublicTeacherInfo {
@@ -1488,7 +1502,9 @@ export interface Bootstrap {
   mode: string;
   settings: Settings;
   classes: string[];
+  classesByDivision?: Record<string, ClassInfo[]>;
   feeSetup: Record<string, number>;
+  feeSetupByDivision?: Record<string, Record<string, number>>;
   feeCategories: Category[];
   expenseCategories: Category[];
   subjects: Subject[];
@@ -1686,6 +1702,7 @@ export interface ChatMessagesData {
 // Admin moderation list: one row per class that has students.
 export interface ChatClassSummary {
   classKey: string;
+  labelBn?: string;
   messageCount: number;
   latestText: string;
   latestSenderName: string;
@@ -1778,6 +1795,7 @@ export interface SalaryRecord {
 
 export interface FeeSetupRow {
   row: number;
+  division?: string;
   className: string;
   monthlyFee: number;
   admissionFee: number;
@@ -1792,6 +1810,7 @@ export interface FeeSetupRow {
 // ('ALL' = every class) + one fee type + a percent. That month only.
 export interface MonthlyDiscount {
   id: number;
+  division?: string;
   month: string;
   className: string;
   feeType: 'tuition' | 'exam' | 'sheet' | 'all';

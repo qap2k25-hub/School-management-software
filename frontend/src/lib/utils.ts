@@ -11,10 +11,18 @@ export const MONTHS_BN = [
   'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
 ];
 
+// Emergency fallback ONLY (2026-12-13): the real class list lives in
+// the DB (ClassList, admin-editable per division) and pages read it
+// via useDivisionClasses / publicInfo. This list is used while that
+// fetch is in flight or if it fails, so the UI never renders empty —
+// it is never the source of truth.
 export const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'] as const;
 export type ClassName = (typeof CLASS_ORDER)[number];
 
+// Fallback Bengali labels when no DB label is at hand (the DB
+// labelBn wins wherever a class row was fetched).
 export const CLASS_BN: Record<string, string> = {
+  Play: 'প্লে', Nursery: 'নার্সারি', One: 'প্রথম', Two: 'দ্বিতীয়', Three: 'তৃতীয়', Four: 'চতুর্থ',
   Five: 'পঞ্চম', Six: 'ষষ্ঠ', Seven: 'সপ্তম', Eight: 'অষ্টম', Nine: 'নবম', Ten: 'দশম',
 };
 export const classBn = (c: string): string => CLASS_BN[c] || c;

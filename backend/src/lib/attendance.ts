@@ -3,7 +3,7 @@
 // Status values are lowercase English in the DB/API ('present' |
 // 'absent' | 'late'); the UI renders the Bengali label.
 import type { AttendanceRecord, Prisma } from '@prisma/client';
-import { s, todayDhaka, fmtDhaka, CLASS_ORDER } from './helpers';
+import { s, todayDhaka, fmtDhaka } from './helpers';
 
 export const ATTENDANCE_STATUSES = ['present', 'absent', 'late'] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
@@ -12,9 +12,9 @@ export function isAttendanceStatus(v: unknown): v is AttendanceStatus {
   return v === 'present' || v === 'absent' || v === 'late';
 }
 
-export function isValidClassName(v: unknown): boolean {
-  return CLASS_ORDER.includes(s(v));
-}
+// Class-name validation is DB-backed since 2026-12-13: use
+// isKnownClassName(prisma, name) from lib/classes (any active class
+// in any division), never a hardcoded list.
 
 // Strict "YYYY-MM-DD" with a real calendar date.
 export function isValidDateString(v: unknown): boolean {

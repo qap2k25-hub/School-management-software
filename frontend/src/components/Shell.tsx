@@ -160,7 +160,14 @@ const EXAM_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
 ];
 // Pages scoped to the selected division (their hrefs carry ?division=<key>);
 // the rest are shared and link plainly.
-const DIVISION_SCOPED_HREFS = ['/students', '/collect', '/dues', '/payments', '/teachers'];
+// Class-list pages joined 2026-12-13: their class picker reads the
+// selected division's DB class list, so they need ?division= too.
+const DIVISION_SCOPED_HREFS = [
+  '/students', '/collect', '/dues', '/payments', '/teachers', '/dashboard',
+  '/subjects', '/routine', '/sheets', '/fee-discounts',
+  '/attendance/teachers', '/attendance/cards', '/attendance/view',
+  '/exams', '/exams/weekly', '/exams/marks',
+];
 // 'হোমপেজ কাস্টমাইজ' group (approved 2026-12-04): the five homepage pages
 // that used to sit scattered in the sidebar now live under one expandable
 // menu. The group auto-opens on its own pages.

@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, normalizeClass, DEFAULT_FEES } from '../lib/helpers';
+import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts } from '../services/qap';
@@ -56,8 +56,10 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
   if (!s(d.name)) throw new Error('ছাত্রের নাম দিন।');
   if (!s(d.className)) throw new Error('শ্রেণি নির্বাচন করুন।');
   const className = normalizeClass(d.className);
-  const fees = feeSetupMap(await prisma.feeSetup.findMany());
-  const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || DEFAULT_FEES[className] || 0);
+  // Default fee from the student's own division (program), so a new
+  // madrasa Five student is not priced at coaching Five's fee.
+  const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKeyForProgram(d.program));
+  const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || 0);
   const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }));
   const created = await prisma.student.create({
     data: {

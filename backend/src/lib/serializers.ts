@@ -79,21 +79,21 @@ export function expenseOut(e: Expense) {
 
 export function feeSetupOut(f: FeeSetup) {
   return {
-    row: f.id, className: f.className, monthlyFee: f.monthlyFee,
+    row: f.id, division: f.division, className: f.className, monthlyFee: f.monthlyFee,
     admissionFee: f.admissionFee, otherFee: f.otherFee, note: f.note,
     examFee: f.examFee, sheetFee: f.sheetFee,
   };
 }
 
-export function discountOut(d: { id: number; month: string; className: string; feeType: string; percent: number; active: boolean }) {
+export function discountOut(d: { id: number; division?: string; month: string; className: string; feeType: string; percent: number; active: boolean }) {
   return {
-    id: d.id, month: s(d.month), className: s(d.className),
+    id: d.id, division: s(d.division) || 'coaching', month: s(d.month), className: s(d.className),
     feeType: s(d.feeType), percent: d.percent, active: !!d.active,
   };
 }
 
 export function subjectOut(x: Subject) {
-  return { id: x.id, row: x.id, name: x.name, code: x.code, className: x.className, type: x.type };
+  return { id: x.id, row: x.id, division: x.division, name: x.name, code: x.code, className: x.className, type: x.type };
 }
 
 export function routineCellOut(r: { id: number; className: string; day: string; dayIndex: number; period: number; start: string; end: string; subject: string; teacher: string }) {

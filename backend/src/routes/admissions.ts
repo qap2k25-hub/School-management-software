@@ -18,7 +18,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, nowDhaka, currentMonthStr, DEFAULT_FEES, TUITION_HEAD } from '../lib/helpers';
+import { s, num, todayDhaka, nowDhaka, currentMonthStr, TUITION_HEAD } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { nextReceiptNo, nextUniqueId } from '../services/qap';
 import { guardianPasswordHash } from './student';
@@ -49,7 +49,12 @@ export function isSscClass(key: string, group: string): boolean {
 export async function monthlyFeeForKey(key: string): Promise<number> {
   const detail = await prisma.classDetail.findUnique({ where: { key: s(key).toLowerCase() } });
   if (detail) return num(detail.fee);
-  return DEFAULT_FEES[classNameForKey(key)] || 0;
+  // Coaching admission form: fall back to the coaching FeeSetup row
+  // (DB, admin-editable) — never a hardcoded amount.
+  const row = await prisma.feeSetup.findFirst({
+    where: { division: 'coaching', className: classNameForKey(key) },
+  });
+  return row ? num(row.monthlyFee) : 0;
 }
 
 // Admission method (Bengali label from the form) → the Payment method

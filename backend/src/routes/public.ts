@@ -7,9 +7,10 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, DEFAULT_FEES, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { s, num, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
-import { FORM_FEE, KEY_TO_CLASS, classNameForKey, isSscClass } from './admissions';
+import { FORM_FEE, KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 
 export const publicRouter = Router();
 
@@ -46,11 +47,12 @@ publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
 publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
-  const [feeSetupRows, teachers] = await Promise.all([
-    prisma.feeSetup.findMany(),
+  const [feeSetupRows, teachers, coachingClasses] = await Promise.all([
+    prisma.feeSetup.findMany({ where: { division: 'coaching' } }),
     prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
+    getDivisionClasses(prisma, 'coaching'),
   ]);
-  const fees = feeSetupMap(feeSetupRows);
+  const fees = feeSetupMap(feeSetupRows, 'coaching');
   const admissionByClass: Record<string, number> = {};
   feeSetupRows.forEach((r) => { admissionByClass[r.className] = num(r.admissionFee); });
   res.json(ok({
@@ -59,10 +61,14 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
     phone: OFFICE_PHONE,
     email: INSTITUTE_EMAIL,
     session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
-    classes: CLASS_ORDER.map((cls) => ({
-      className: cls,
-      monthlyFee: fees[cls] || 0,
-      admissionFee: admissionByClass[cls] || 0,
+    // Coaching classes from the DB class list, in admin order, with
+    // the Bengali label the homepage/footer/routine render.
+    classes: coachingClasses.map((c) => ({
+      className: c.name,
+      labelBn: c.labelBn,
+      sortOrder: c.sortOrder,
+      monthlyFee: fees[c.name] || 0,
+      admissionFee: admissionByClass[c.name] || 0,
     })),
     // Public teachers section (coaching division page): only teachers
     // whose division set includes coaching. Photo, qualifications and
@@ -447,7 +453,7 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   }
   if (passportPhotoDoc.length > 2800000) throw new Error('পাসপোর্ট সাইজ ছবি ২ MB-এর বেশি হতে পারবে না।');
 
-  const monthlyFeeFull = detail ? num(detail.fee) : (DEFAULT_FEES[classNameForKey(classKey)] || 0);
+  const monthlyFeeFull = await monthlyFeeForKey(classKey);
   // Pro-rated admission-month fee (user rule, 2026-12-07): the amount is
   // fixed by the SUBMISSION date — 1st–10th full, 11th–20th 70%, 21st+
   // decided by the office at approval (monthlyFee 0 until then; only the
