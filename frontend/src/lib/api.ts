@@ -732,6 +732,8 @@ export interface Teacher {
   bloodGroup: string;
   address: string;
   photo: string;
+  biometricId: string;
+  hasPassword: boolean;
   qualifications: string;
   divisions: string[];
 }
@@ -745,6 +747,10 @@ export interface Staff {
   mobile: string;
   joiningDate: string;
   monthlySalary: number;
+  employeeId: string;
+  biometricId: string;
+  address: string;
+  photo: string;
   divisions: string[];
   status: string; // 'সক্রিয়' | 'নিষ্ক্রিয়'
 }

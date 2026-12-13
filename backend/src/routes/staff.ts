@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
+import { s, num, pad2, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
 import { staffOut, salaryPaymentOut, staffAttendanceOut } from '../lib/serializers';
 
 export const staffRouter = Router();
@@ -17,21 +17,41 @@ staffRouter.get('/api/staff', asyncHandler(async (req, res) => {
   res.json(ok(list.map(staffOut)));
 }));
 
+// Employee ID (2026-12-13, same pattern as teachers): admin-entered,
+// auto-suggested as the next QAP-S serial when blank, unique.
+async function resolveStaffEmployeeId(raw: unknown, excludeId?: number): Promise<string> {
+  const wanted = s(raw).trim();
+  const staff = await prisma.staff.findMany();
+  if (wanted) {
+    const clash = staff.some((st) => st.id !== excludeId && s(st.employeeId) === wanted);
+    if (clash) throw new Error('এই Employee ID অন্য কর্মচারীর আছে।');
+    return wanted;
+  }
+  let maxN = 0;
+  staff.forEach((st) => {
+    const n = parseInt(s(st.employeeId).replace(/[^\d]/g, ''), 10);
+    if (!Number.isNaN(n) && n > maxN) maxN = n;
+  });
+  return 'QAP-S-' + pad2(maxN + 1);
+}
+
 staffRouter.post('/api/staff', asyncHandler(async (req, res) => {
   const d = req.body || {};
   if (!s(d.name)) throw new Error('কর্মচারীর নাম দিন।');
+  const empId = await resolveStaffEmployeeId(d.employeeId);
   const created = await prisma.staff.create({
     data: {
       name: s(d.name), nameEn: s(d.nameEn), designation: s(d.designation),
       mobile: s(d.mobile), joiningDate: s(d.joiningDate) || todayDhaka(),
-      monthlySalary: num(d.monthlySalary),
+      monthlySalary: num(d.monthlySalary), employeeId: empId,
+      biometricId: s(d.biometricId), address: s(d.address), photo: s(d.photo),
       // Division set from the form's checkboxes; not sent = madrasa
       // (core division) only.
       divisions: sanitizeTeacherDivisions(d.divisions) ?? '["madrasa"]',
       status: s(d.status) === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়',
     },
   });
-  res.json(ok({ row: created.id }));
+  res.json(ok({ row: created.id, employeeId: empId }));
 }));
 
 staffRouter.put('/api/staff/:row', asyncHandler(async (req, res) => {
@@ -40,9 +60,12 @@ staffRouter.put('/api/staff/:row', asyncHandler(async (req, res) => {
   const cur = await prisma.staff.findUnique({ where: { id: row } });
   if (!cur) throw new Error('কর্মচারী পাওয়া যায়নি।');
   const patch: Record<string, string | number> = {};
-  ['name', 'nameEn', 'designation', 'mobile', 'joiningDate'].forEach((f) => {
+  ['name', 'nameEn', 'designation', 'mobile', 'joiningDate', 'biometricId', 'address', 'photo'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
+  if (d.employeeId !== undefined && s(d.employeeId).trim() && s(d.employeeId).trim() !== s(cur.employeeId)) {
+    patch.employeeId = await resolveStaffEmployeeId(d.employeeId, row);
+  }
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);
   if (d.status !== undefined) patch.status = s(d.status) === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়';
   // Division set: only patched when sent, so editing from one division

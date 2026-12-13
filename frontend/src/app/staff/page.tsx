@@ -20,6 +20,10 @@ interface StaffForm {
   mobile: string;
   joiningDate: string;
   monthlySalary: string;
+  employeeId: string;
+  biometricId: string;
+  address: string;
+  photo: string;
   divisions: string[];
   status: string;
 }
@@ -31,9 +35,22 @@ const empty: StaffForm = {
   mobile: '',
   joiningDate: todayStr(),
   monthlySalary: '',
+  employeeId: '',
+  biometricId: '',
+  address: '',
+  photo: '',
   divisions: [],
   status: 'সক্রিয়',
 };
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('photo'));
+    reader.readAsDataURL(file);
+  });
+}
 
 function StaffPageInner() {
   const { t } = useLang();
@@ -67,13 +84,13 @@ function StaffPageInner() {
     }
     const body = { ...form, monthlySalary: Number(form.monthlySalary) || 0 };
     const r = editRow
-      ? await api.put<{ row: number }>('/api/staff/' + editRow, body)
-      : await api.post<{ row: number }>('/api/staff', body);
+      ? await api.put<{ row: number; employeeId?: string }>('/api/staff/' + editRow, body)
+      : await api.post<{ row: number; employeeId?: string }>('/api/staff', body);
     if (!r.ok) {
       setErr(r.error);
       return;
     }
-    setMsg(editRow ? t('আপডেট হয়েছে।') : t('কর্মচারী যোগ হয়েছে।'));
+    setMsg(editRow ? t('আপডেট হয়েছে।') : t('কর্মচারী যোগ হয়েছে। Employee ID: {id}', { id: (r.data as { employeeId?: string }).employeeId || '' }));
     setForm(null);
     setEditRow(null);
     load();
@@ -89,6 +106,21 @@ function StaffPageInner() {
     load();
   };
 
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setErr(t('ছবি ১ MB-এর বেশি হতে পারবে না।'));
+      return;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setForm((f) => (f ? { ...f, photo: dataUrl } : f));
+      setErr('');
+    } catch {
+      setErr(t('ছবিটি পড়া যায়নি।'));
+    }
+  };
+
   const startEdit = (st: Staff) => {
     setForm({
       name: st.name,
@@ -97,6 +129,10 @@ function StaffPageInner() {
       mobile: st.mobile || '',
       joiningDate: st.joiningDate || todayStr(),
       monthlySalary: String(st.monthlySalary || ''),
+      employeeId: st.employeeId || '',
+      biometricId: st.biometricId || '',
+      address: st.address || '',
+      photo: st.photo || '',
       divisions: st.divisions && st.divisions.length ? st.divisions : [division ? division.key : 'madrasa'],
       status: st.status || 'সক্রিয়',
     });
@@ -167,6 +203,45 @@ function StaffPageInner() {
               </select>
             </div>
           </div>
+          <div className="row">
+            <div>
+              <label>{t('Employee ID (ফাঁকা রাখলে নিজে থেকে বসবে)')}</label>
+              <input
+                value={form.employeeId}
+                onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+                placeholder="QAP-S-01"
+              />
+            </div>
+            <div>
+              <label>{t('বায়োমেট্রিক / RFID আইডি')}</label>
+              <input
+                value={form.biometricId}
+                onChange={(e) => setForm({ ...form, biometricId: e.target.value })}
+                placeholder={t('যেমন: ১০১')}
+              />
+            </div>
+          </div>
+          <div>
+            <label>{t('বর্তমান/স্থায়ী ঠিকানা')}</label>
+            <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('কর্মচারীর ছবি')}</label>
+            <input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+            {form.photo ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                <img
+                  src={form.photo}
+                  alt=""
+                  style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+                <button type="button" className="btn small secondary" onClick={() => setForm({ ...form, photo: '' })}>
+                  {t('ছবি মুছুন')}
+                </button>
+              </div>
+            ) : null}
+          </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button className="btn" onClick={save}>
               {t('সংরক্ষণ করুন')}
@@ -203,8 +278,21 @@ function StaffPageInner() {
               {shown.map((st) => (
                 <tr key={st.row}>
                   <td>
-                    {st.name}
-                    {st.nameEn ? <div style={{ fontSize: 12, opacity: 0.7 }}>{st.nameEn}</div> : null}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {st.photo ? (
+                        <img
+                          src={st.photo}
+                          alt=""
+                          style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      ) : null}
+                      <div>
+                        {st.name}
+                        {st.nameEn ? <div style={{ fontSize: 12, opacity: 0.7 }}>{st.nameEn}</div> : null}
+                        {st.employeeId ? <div style={{ fontSize: 12, opacity: 0.7 }}>{st.employeeId}</div> : null}
+                      </div>
+                    </div>
                   </td>
                   <td>{st.designation || '—'}</td>
                   <td>{fmt.phone(st.mobile) || '—'}</td>
