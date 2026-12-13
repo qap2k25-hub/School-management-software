@@ -92,13 +92,13 @@ function DashboardInner() {
           <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
             <div className="dash-hero-name">
-              {bootstrap?.settings?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা')}
+              {bootstrap?.settings?.instituteName || '—'}
             </div>
             <div className="dash-hero-sub">
-              {t('শিবপুর, আটঘরিয়া, পাবনা')}
+              {bootstrap?.settings?.address || '—'}
               {divisionLabel ? ` · ${t(divisionLabel)}` : ''}
             </div>
-            <div className="dash-hero-en">Quest Academy Pabna (QAP)</div>
+            <div className="dash-hero-en">{bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + ' (QAP)' : ''}</div>
           </div>
         </div>
         <div className="dash-hero-decor" aria-hidden="true">

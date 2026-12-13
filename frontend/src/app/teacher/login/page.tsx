@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 import styles from '../teacher.module.css';
 
 // Teacher login — mobile number + password (set by the admin). Same
@@ -14,6 +15,7 @@ import styles from '../teacher.module.css';
 export default function TeacherLoginPage() {
   const router = useRouter();
   const { t } = useLang();
+  const info = usePublicInfo();
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
@@ -54,7 +56,7 @@ export default function TeacherLoginPage() {
         <div className={styles.header}>
           <img src="/qap-logo.webp" alt="QAP logo" />
           <div>
-            <div className={styles.headerName}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+            <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
             <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>
           </div>
         </div>

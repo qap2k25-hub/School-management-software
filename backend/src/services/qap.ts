@@ -21,8 +21,9 @@ import {
   currentYearStr, monthLabelBn, monthLabelEn, dayNameFromIndex,
   classLabelBn, normalizeClass, isTuitionHead, isExamHead, isSheetHead, isFeeComponentHead,
   isCoachingProgram, normalizeDivisionKey, studentInDivision, teacherInDivision, EXAM_HEAD, SHEET_HEAD, methodEn, methodBn,
-  transliterateBn, amountInWords, GLOBAL_PERIOD_TIMES, MONTHS_BN, divisionKeyForProgram,
+  transliterateBn, amountInWords, MONTHS_BN, divisionKeyForProgram,
 } from '../lib/helpers';
+import { siteSettingsFromMap, type ProrationConfig, type SiteSettings } from '../lib/siteSettings';
 import { sortClassNames, classRowOut } from '../lib/classes';
 import type { PaymentLike, StudentLike } from '../lib/serializers';
 
@@ -31,6 +32,12 @@ export async function getSettingsMap(prisma: PrismaClient): Promise<Record<strin
   const map: Record<string, string> = {};
   rows.forEach((r) => { map[r.key] = r.value; });
   return map;
+}
+
+// Typed institution settings from the Setting table (name/contact/
+// slogan/social/form fee/proration) — see lib/siteSettings.ts.
+export async function getSiteSettings(prisma: PrismaClient): Promise<SiteSettings> {
+  return siteSettingsFromMap(await getSettingsMap(prisma));
 }
 
 // Active monthly discounts (2026-12-08) — the rows buildLedger needs.
@@ -192,15 +199,24 @@ export function paidComponentsByMonth(payments: PaymentLike[], studentName: stri
 }
 
 // ---- Pro-rated admission-month fee (user rule, 2026-12-07) ----
-// Admitted 1st–10th of the month → full monthly fee. 11th–20th → 30%
-// less (pay 70%); full fee from the next month onward. 21st or later →
-// no fixed rule: the office decides the amount at confirmation (rule
-// 'office', fee 0 until the admin sets it). The ৳100 form fee is always
-// added on top of this. `day` is the day of the admission/submission date.
+// The thresholds/percent are admin settings (Setting table, seeded
+// 11 / 21 / 70 — the original rule): admitted before `reducedFromDay`
+// → full monthly fee; from `reducedFromDay` → `percent`% of it (full
+// fee from the next month onward); from `officeFromDay` → no fixed
+// rule, the office decides the amount at confirmation (rule 'office',
+// fee 0 until the admin sets it). The admission form fee (also a
+// setting) is added on top by the caller. `day` is the day of the
+// admission/submission date. A 0 threshold disables that band.
 export type ProrationRule = 'full' | 'reduced' | 'office';
-export function proratedAdmissionFee(monthlyFee: number, day: number): { fee: number; rule: ProrationRule } {
-  if (day >= 21) return { fee: 0, rule: 'office' };
-  if (day >= 11) return { fee: Math.round(monthlyFee * 0.7), rule: 'reduced' };
+export function proratedAdmissionFee(
+  monthlyFee: number,
+  day: number,
+  cfg: ProrationConfig,
+): { fee: number; rule: ProrationRule } {
+  if (cfg.officeFromDay > 0 && day >= cfg.officeFromDay) return { fee: 0, rule: 'office' };
+  if (cfg.reducedFromDay > 0 && day >= cfg.reducedFromDay) {
+    return { fee: Math.round(monthlyFee * (cfg.percent / 100)), rule: 'reduced' };
+  }
   return { fee: monthlyFee, rule: 'full' };
 }
 
@@ -331,23 +347,35 @@ export function buildLedger(
 
 export type ReceiptLine = { month: string; head: string; amount: number };
 
+// Division display names for the receipt dept line — the structural
+// division registry (mirrors ADMIN_DIVISIONS in
+// frontend/src/lib/divisions.ts); the student's own program decides
+// which line prints. Empty/legacy program = coaching.
+const DIVISION_LABELS_BN: Record<string, string> = {
+  coaching: 'আদর্শ কোচিং বিভাগ',
+  madrasa: 'আধুনিক মাদ্রাসা বিভাগ',
+  quran: 'নূরানী কোরআন শিক্ষা',
+  computer: 'কম্পিউটার ট্রেনিং',
+};
+
 export function buildReceiptObject(
   receiptNo: string | number, dateStr: string, student: StudentLike,
   lines: ReceiptLine[], method: string, note: string, ledger: Ledger,
+  settings: SiteSettings,
 ) {
   const total = lines.reduce((a, l) => a + num(l.amount), 0);
   return {
     receiptNo: String(receiptNo),
     date: dateStr,
-    instituteNameBn: 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    instituteDeptBn: 'আদর্শ কোচিং বিভাগ',
-    addressBn: 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: '০১৭৭৬-৯৯৭৬৮৮',
-    sessionBn: 'শিক্ষাবর্ষ: ২০২৬',
-    instituteNameEn: 'Quest Academy Pabna',
-    addressEn: 'Shibpur, Atgharia, Pabna',
-    email: 'qap2k25@gmail.com',
-    sessionEn: 'Academic Session: 2026',
+    instituteNameBn: settings.instituteName,
+    instituteDeptBn: DIVISION_LABELS_BN[divisionKeyForProgram(student.program)] || '',
+    addressBn: settings.address,
+    phone: settings.phone,
+    sessionBn: settings.session ? 'শিক্ষাবর্ষ: ' + toBn(settings.session) : '',
+    instituteNameEn: settings.instituteNameEn,
+    addressEn: settings.addressEn,
+    email: settings.email,
+    sessionEn: settings.session ? 'Academic Session: ' + settings.session : '',
     studentNameEn: transliterateBn(student.name),
     studentNameBn: student.name,
     uniqueId: student.uniqueId || '',
@@ -409,12 +437,31 @@ export type RoutineCellLike = {
   start: string; end: string; subject: string; teacher: string;
 };
 
+// Global routine period times live in RoutineMeta key 'periodTimes'
+// (JSON array, seeded by migration, edited via the routine save) —
+// no times in code. Malformed/missing JSON reads as no times.
+export function parsePeriodTimes(meta: Record<string, string>): { period: number; start: string; end: string }[] {
+  try {
+    const parsed = JSON.parse(meta['periodTimes'] || '[]') as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((t) => {
+        const o = (t || {}) as Record<string, unknown>;
+        return { period: parseInt(String(o.period), 10), start: s(o.start), end: s(o.end) };
+      })
+      .filter((t) => !Number.isNaN(t.period) && t.period > 0)
+      .sort((a, b) => a.period - b.period);
+  } catch {
+    return [];
+  }
+}
+
 export function buildRoutineData(
   routineRows: RoutineCellLike[],
   meta: Record<string, string>,
 ) {
   const periodTimes: Record<number, { period: number; start: string; end: string }> = {};
-  GLOBAL_PERIOD_TIMES.forEach((t) => { periodTimes[t.period] = { period: t.period, start: t.start, end: t.end }; });
+  parsePeriodTimes(meta).forEach((t) => { periodTimes[t.period] = t; });
   (routineRows || []).forEach((r) => {
     if (r.start) periodTimes[r.period] = { period: r.period, start: r.start, end: r.end || '' };
   });
@@ -426,8 +473,9 @@ export function buildRoutineData(
   return {
     savedCells,
     periodTimes: ptList,
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    // Seeded in RoutineMeta by migration; 0/'' when unset (no code value).
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
   };
 }
 
@@ -488,9 +536,12 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
     });
   }
 
+  // Stored global period times (RoutineMeta) — the fallback for a cell
+  // whose period time was not part of this diff.
+  const storedTimes = parsePeriodTimes(await getRoutineMeta(prisma));
   function timeFor(period: number): { start: string; end: string } {
     for (const pt of periodTimes) if (parseInt(String(pt.period), 10) === parseInt(String(period), 10)) return { start: s(pt.start), end: s(pt.end) };
-    for (const t of GLOBAL_PERIOD_TIMES) if (t.period === parseInt(String(period), 10)) return t;
+    for (const t of storedTimes) if (t.period === parseInt(String(period), 10)) return t;
     return { start: '', end: '' };
   }
 
@@ -516,11 +567,24 @@ export async function saveRoutine(prisma: PrismaClient, diff: RoutineDiff) {
       create: vals,
     });
   }
-  // (4) Period times apply to ALL classes for that period number.
+  // (4) Period times apply to ALL classes for that period number, and
+  // are stored back into RoutineMeta (merged over the stored set) so
+  // they survive with no routine cells at all.
   for (const pt of periodTimes) {
     await prisma.routineCell.updateMany({
       where: { period: parseInt(String(pt.period), 10) },
       data: { start: s(pt.start), end: s(pt.end) },
+    });
+  }
+  if (periodTimes.length) {
+    const merged = new Map(storedTimes.map((t) => [t.period, t]));
+    periodTimes.forEach((pt) => {
+      const period = parseInt(String(pt.period), 10);
+      if (!Number.isNaN(period) && period > 0) merged.set(period, { period, start: s(pt.start), end: s(pt.end) });
+    });
+    const value = JSON.stringify(Array.from(merged.values()).sort((a, b) => a.period - b.period));
+    await prisma.routineMeta.upsert({
+      where: { key: 'periodTimes' }, update: { value }, create: { key: 'periodTimes', value },
     });
   }
   // (5) Range settings.

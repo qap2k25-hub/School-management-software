@@ -1,10 +1,10 @@
 // HTML admission banner text settings — the red strip's text (lines,
 // badge, button labels, phone) is edited from the banner-settings panel
 // (/banner-settings) and read by the homepage from the public
-// /api/public/banner-settings route. A single row (id=1); with no row the
-// API returns the built-in defaults below, so the banner keeps working
-// before the admin ever saves. SUPER_ADMIN or ADMIN only for the admin
-// routes (the global /api guard already requires login).
+// /api/public/banner-settings route. A single row (id=1), seeded by
+// migration with the live banner text — no banner values in code; with
+// no row the API returns blanks. SUPER_ADMIN or ADMIN only for the
+// admin routes (the global /api guard already requires login).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
@@ -13,21 +13,20 @@ import { requireRole } from '../lib/auth';
 
 export const bannerSettingsRouter = Router();
 
-// Built-in defaults — these are the live banner values. The public and
-// admin GETs return these when no BannerSettings row exists yet.
-const DEFAULTS = {
-  isActive: true,
-  line1: 'আদর্শ কোচিং বিভাগে',
-  badge: 'ভর্তি চলছে!',
-  line3: 'পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত',
-  greenLabel: 'ভর্তি হতে',
-  greenText: 'ভর্তি হতে যোগাযোগ করুন',
-  redLabel: 'কল করুন',
-  phone: '০১৭৭৬-৯৯৭৬৮৮',
-  showPhoto: true,
+// Blank shape returned only when the seeded row is missing.
+const EMPTY = {
+  isActive: false,
+  line1: '',
+  badge: '',
+  line3: '',
+  greenLabel: '',
+  greenText: '',
+  redLabel: '',
+  phone: '',
+  showPhoto: false,
 };
 
-type SettingsShape = typeof DEFAULTS;
+type SettingsShape = typeof EMPTY;
 
 const settingsOut = (r: SettingsShape) => ({
   id: 1,
@@ -44,7 +43,7 @@ const settingsOut = (r: SettingsShape) => ({
 
 async function loadSettings(): Promise<SettingsShape> {
   const row = await prisma.bannerSettings.findUnique({ where: { id: 1 } });
-  if (!row) return DEFAULTS;
+  if (!row) return EMPTY;
   return {
     isActive: row.isActive,
     line1: row.line1,
@@ -58,15 +57,15 @@ async function loadSettings(): Promise<SettingsShape> {
   };
 }
 
-// Public: the homepage reads this (no login). Returns the saved row, or
-// the built-in defaults when the admin has never saved.
+// Public: the homepage reads this (no login). Returns the saved row
+// (seeded by migration), or blanks when no row exists.
 bannerSettingsRouter.get('/api/public/banner-settings', asyncHandler(async (_req, res) => {
   res.json(ok(settingsOut(await loadSettings())));
 }));
 
 const guard = requireRole('SUPER_ADMIN', 'ADMIN');
 
-// Admin: current settings (saved row, or the defaults when never saved).
+// Admin: current settings (the saved/seeded row, or blanks).
 bannerSettingsRouter.get('/api/admin/banner-settings', guard, asyncHandler(async (_req, res) => {
   res.json(ok(settingsOut(await loadSettings())));
 }));
@@ -87,7 +86,7 @@ bannerSettingsRouter.put('/api/admin/banner-settings', guard, asyncHandler(async
   if (d.showPhoto !== undefined) patch.showPhoto = !!d.showPhoto;
   const saved = await prisma.bannerSettings.upsert({
     where: { id: 1 },
-    create: { id: 1, ...DEFAULTS, ...patch },
+    create: { id: 1, ...EMPTY, ...patch },
     update: patch,
   });
   res.json(ok(settingsOut({

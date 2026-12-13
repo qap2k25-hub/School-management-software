@@ -7,10 +7,11 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { s, num, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { siteSettingsFromMap } from '../lib/siteSettings';
 import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
-import { FORM_FEE, KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
+import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 
 export const publicRouter = Router();
 
@@ -56,11 +57,9 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const admissionByClass: Record<string, number> = {};
   feeSetupRows.forEach((r) => { admissionByClass[r.className] = num(r.admissionFee); });
   res.json(ok({
-    instituteName: settings['প্রতিষ্ঠানের নাম'] || 'অনুসন্ধানী শিক্ষালয় পাবনা',
-    address: settings['ঠিকানা'] || 'শিবপুর, আটঘরিয়া, পাবনা',
-    phone: OFFICE_PHONE,
-    email: INSTITUTE_EMAIL,
-    session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
+    // Institution identity/contact/slogan/goal/social/send-money
+    // numbers/form fee/proration — Setting table, admin-editable.
+    ...siteSettingsFromMap(settings),
     // Coaching classes from the DB class list, in admin order, with
     // the Bengali label the homepage/footer/routine render.
     classes: coachingClasses.map((c) => ({
@@ -77,8 +76,8 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
     teachers: teachers
       .filter((t) => teacherInDivision(t.divisions, 'coaching', t.department))
       .map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
-    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 17,
-    rangeStart: meta['rangeStart'] || '2026-12-15',
+    rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
+    rangeStart: meta['rangeStart'] || '',
   }));
 }));
 
@@ -455,14 +454,16 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
 
   const monthlyFeeFull = await monthlyFeeForKey(classKey);
   // Pro-rated admission-month fee (user rule, 2026-12-07): the amount is
-  // fixed by the SUBMISSION date — 1st–10th full, 11th–20th 70%, 21st+
-  // decided by the office at approval (monthlyFee 0 until then; only the
-  // ৳100 form fee is charged at submission). The ৳100 form fee is always
-  // added on top.
+  // fixed by the SUBMISSION date under the admin's proration settings
+  // (seeded 11th–20th at 70%, 21st+ decided by the office at approval —
+  // monthlyFee 0 until then; only the form fee is charged at
+  // submission). The admission form fee is the 'ভর্তি ফরম ফি' setting
+  // (seeded ৳100; 0 = free), added on top.
+  const site = siteSettingsFromMap(await getSettingsMap(prisma));
   const submitDay = parseInt(todayDhaka().slice(8, 10), 10) || 1;
-  const prorated = proratedAdmissionFee(monthlyFeeFull, submitDay);
+  const prorated = proratedAdmissionFee(monthlyFeeFull, submitDay, site.proration);
   const monthlyFee = prorated.fee;
-  const formFee = FORM_FEE;
+  const formFee = site.admissionFormFee;
   const created = await prisma.admission.create({
     data: {
       classKey,

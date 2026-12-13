@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, type PublicClassDetail, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { money } from '@/lib/utils';
+import { money, telHref } from '@/lib/utils';
 import { DIVISION_DETAILS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
@@ -140,10 +140,10 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     };
   }, []);
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
-  const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
-  const email = info?.email || 'qap2k25@gmail.com';
+  const instituteName = info?.instituteName || '—';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
 
   const key = params.key as DivisionKey;
   const d = DIVISION_DETAILS[key];
@@ -414,7 +414,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
-          <a className="pub-hero-cta-call" href="tel:01776997688">
+          <a className="pub-hero-cta-call" href={telHref(info?.phone)}>
             {t('কল করুন')} — {phone}
           </a>
           <p className="muted">

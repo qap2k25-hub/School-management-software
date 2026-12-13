@@ -62,7 +62,7 @@ const emptyDetail = (key: string): ClassDetailInput => {
     subjects: d?.subjects ?? '',
     description: d?.description ?? '',
     fee: d?.fee ?? 0,
-    group: d?.group ?? 'ক্লাস ৫-৮',
+    group: d?.group ?? '',
     paymentInfo: d?.paymentInfo ?? DEFAULT_PAYMENT_INFO,
     active: true,
   };
@@ -104,7 +104,7 @@ export default function ClassCustomizePage() {
   const [showAddClass, setShowAddClass] = useState(false);
   const [newClass, setNewClass] = useState<ClassDetailInput>({
     key: '', name: '', subjects: '', description: '', fee: 0,
-    group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+    group: '', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
   });
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -238,7 +238,7 @@ export default function ClassCustomizePage() {
       name: newClass.name.trim(),
       subjects: newClass.subjects.trim(),
       description: newClass.description.trim(),
-      group: newClass.group.trim() || 'ক্লাস ৫-৮',
+      group: newClass.group.trim(),
       paymentInfo: newClass.paymentInfo.trim(),
       fee: Number(newClass.fee) || 0,
     });
@@ -250,7 +250,7 @@ export default function ClassCustomizePage() {
     setShowAddClass(false);
     setNewClass({
       key: '', name: '', subjects: '', description: '', fee: 0,
-      group: 'ক্লাস ৫-৮', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
+      group: '', paymentInfo: DEFAULT_PAYMENT_INFO, active: true,
     });
     await loadClasses();
     pickClass(key);
@@ -561,6 +561,7 @@ export default function ClassCustomizePage() {
           <input
             value={newClass.group}
             onChange={(e) => setNewClass((v) => ({ ...v, group: e.target.value }))}
+            placeholder={t('ব্যাচের নাম লিখুন')}
             style={fieldStyle}
           />
           <div style={{ marginTop: 12 }}>
@@ -593,7 +594,7 @@ export default function ClassCustomizePage() {
         />
         <div style={{ height: 10 }} />
         <label>{t('ব্যাচ (কোচিং পেজের কার্ড — যেমন: ক্লাস ৫-৮ বা এসএসসি)')}</label>
-        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} style={fieldStyle} />
+        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} placeholder={t('ব্যাচের নাম লিখুন')} style={fieldStyle} />
         <div style={{ height: 10 }} />
         <label>{t('যেভাবে পেমেন্ট করবেন (পেজের নিচের লেখা)')}</label>
         <textarea value={detail.paymentInfo} onChange={(e) => setDetail((v) => ({ ...v, paymentInfo: e.target.value }))} rows={2} style={fieldStyle} />

@@ -182,7 +182,7 @@ export default function AdmissionStepsPage() {
         <textarea
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
-          placeholder={t('যেমন: যোগাযোগ — অফিসে এসে অথবা ফোনে (০১৭৭৬-৯৯৭৬৮৮) যোগাযোগ করুন।')}
+          placeholder={t('যেমন: যোগাযোগ — অফিসে এসে অথবা ফোনে যোগাযোগ করুন।')}
           rows={2}
           style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' }}
         />

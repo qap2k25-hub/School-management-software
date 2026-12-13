@@ -13,7 +13,7 @@ import {
   subjectsToSyllabus,
   type ClassKey,
 } from '@/lib/classes';
-import { money } from '@/lib/utils';
+import { money, telHref } from '@/lib/utils';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicRoutine from '@/components/PublicRoutine';
@@ -156,10 +156,10 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [expandedTesti, setExpandedTesti] = useState<Record<number, boolean>>({});
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
-  const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
-  const email = info?.email || 'qap2k25@gmail.com';
+  const instituteName = info?.instituteName || '—';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
 
   const key = params.key;
   const fallback = CLASS_DETAILS[key as ClassKey];
@@ -266,7 +266,7 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
           <Link className="cls-cta-enroll" href={`/admission?class=${key}`}>
             {t('ভর্তি হোন')}
           </Link>
-          <a className="cls-cta-call" href="tel:01776997688">
+          <a className="cls-cta-call" href={telHref(info?.phone)}>
             {t('কল করুন')} {phone}
           </a>
         </div>
@@ -412,7 +412,7 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
 
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
-          <a className="pub-hero-cta-call" href="tel:01776997688">
+          <a className="pub-hero-cta-call" href={telHref(info?.phone)}>
             {t('কল করুন')} — {phone}
           </a>
           <p className="muted">

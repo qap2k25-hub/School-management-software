@@ -74,3 +74,37 @@ export const STATUS_BN: Record<string, string> = {
   upcoming: 'আসন্ন',
   'not-admitted': 'ভর্তি হয়নি',
 };
+
+// ---- Phone helpers (numbers themselves live in DB settings) ----
+const BN_DIGIT_MAP: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+export const phoneDigits = (phone: string | null | undefined): string =>
+  String(phone || '').replace(/[০-৯]/g, (c) => BN_DIGIT_MAP[c] || c).replace(/\D/g, '');
+
+// tel: link for a Bangladeshi number (01XXXXXXXXX → tel:+8801XXXXXXXXX).
+export const telHref = (phone: string | null | undefined): string => {
+  const raw = String(phone || '').trim();
+  const d = phoneDigits(raw);
+  if (!d) return '';
+  if (raw.startsWith('+')) return 'tel:+' + d;
+  if (d.startsWith('880')) return 'tel:+' + d;
+  if (d.startsWith('0')) return 'tel:+880' + d.slice(1);
+  return 'tel:+880' + d;
+};
+
+// WhatsApp link for a Bangladeshi mobile.
+export const waHref = (phone: string | null | undefined): string => {
+  const d = phoneDigits(phone);
+  if (!d) return '';
+  const intl = d.startsWith('880') ? d : d.startsWith('0') ? '880' + d.slice(1) : '880' + d;
+  return 'https://wa.me/' + intl;
+};
+
+// Display form: an 11-digit 01… number shows in Bengali digits with
+// the familiar hyphen after 5 digits; anything else
+// shows exactly as stored in settings.
+export const phoneDisplayBn = (phone: string | null | undefined): string => {
+  const raw = String(phone || '').trim();
+  const d = phoneDigits(raw);
+  if (/^01\d{9}$/.test(d)) return toBn(d.slice(0, 5)) + '-' + toBn(d.slice(5));
+  return raw;
+};

@@ -31,10 +31,10 @@ export default function NoticePrintPage({ params }: { params: { id: string } }) 
     });
   }, [noticeId]);
 
-  const instituteName = info?.instituteName || t('অনুসন্ধানী শিক্ষালয় পাবনা');
-  const address = info?.address || t('শিবপুর, আটঘরিয়া, পাবনা');
-  const phone = info?.phone || '০১৭৭৬-৯৯৭৬৮৮';
-  const email = info?.email || 'qap2k25@gmail.com';
+  const instituteName = info?.instituteName || '—';
+  const address = info?.address || '—';
+  const phone = info?.phone || '—';
+  const email = info?.email || '—';
 
   return (
     <div style={{ padding: 20, background: 'var(--page)' }}>

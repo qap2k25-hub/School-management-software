@@ -207,8 +207,8 @@ model TeacherSession {
 // a tap/mark after startTime + lateAfterMinutes counts as late.
 model AttendanceSetting {
   id               Int      @id @default(1)
-  lateAfterMinutes Int      @default(15)
-  startTime        String   @default("07:00") // "HH:mm"
+  lateAfterMinutes Int      @default(0) // seeded row id=1 holds the live value
+  startTime        String   @default("") // "HH:mm"; seeded row id=1 holds the live value
   updatedAt        DateTime @updatedAt
 }
 
@@ -479,7 +479,7 @@ model RoutineCell {
 
 model RoutineMeta {
   id        Int      @id @default(autoincrement())
-  key       String   @unique // "rangeDays" | "rangeStart"
+  key       String   @unique // "rangeDays" | "rangeStart" | "periodTimes" (JSON)
   value     String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -573,16 +573,18 @@ model Banner {
 // (id=1). No row is seeded — with no row the API returns the built-in
 // defaults below, so the banner keeps working before the admin ever saves.
 model BannerSettings {
+  // Single row id=1, seeded by migration with the live banner text —
+  // column defaults stay blank (no institution values in code/schema).
   id         Int      @id @default(1)
-  isActive   Boolean  @default(true) // show/hide the whole HTML banner
-  line1      String   @default("আদর্শ কোচিং বিভাগে")
-  badge      String   @default("ভর্তি চলছে!")
-  line3      String   @default("পঞ্চম শ্রেণী থেকে দশম শ্রেণী পর্যন্ত")
-  greenLabel String   @default("ভর্তি হতে")
-  greenText  String   @default("ভর্তি হতে যোগাযোগ করুন")
-  redLabel   String   @default("কল করুন")
-  phone      String   @default("০১৭৭৬-৯৯৭৬৮৮") // display text (Bengali digits OK)
-  showPhoto  Boolean  @default(true) // desktop photo on/off (mobile photo is already off via CSS)
+  isActive   Boolean  @default(false) // show/hide the whole HTML banner
+  line1      String   @default("")
+  badge      String   @default("")
+  line3      String   @default("")
+  greenLabel String   @default("")
+  greenText  String   @default("")
+  redLabel   String   @default("")
+  phone      String   @default("") // display text (Bengali digits OK)
+  showPhoto  Boolean  @default(false) // desktop photo on/off (mobile photo is already off via CSS)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
@@ -861,7 +863,7 @@ model Admission {
   photo            String   @default("") // base64 data URL (passport photo, ≤1MB)
   paymentMethod    String   @default("") // 'বিকাশ' | 'নগদ' | 'অফিসে নগদ'
   trxId            String   @default("")
-  formFee          Int      @default(100)
+  formFee          Int      @default(0) // charged amount stored at submission (Setting ভর্তি ফরম ফি)
   monthlyFee       Int      @default(0) // the ADMISSION MONTH's fee after pro-rating (see proration), not the class's full monthly fee
   proration        String   @default("full") // 'full' (admitted 1st–10th) | 'reduced' (11th–20th, 70%) | 'office' (21st+, admin decides at approval)
   amount           Int      @default(0) // formFee + monthlyFee

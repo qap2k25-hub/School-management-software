@@ -5,6 +5,7 @@ import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject,
 import { useLang } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 // Used to measure the routine sheet before paint so it never flashes unscaled.
@@ -32,15 +33,17 @@ interface DatedRow {
 
 export default function RoutinePage() {
   const { t } = useLang();
+  const info = usePublicInfo();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [saved, setSaved] = useState<RoutineCell[] | null>(null);
   const [draft, setDraft] = useState<Record<string, DraftCell>>({});
   const [savedTimes, setSavedTimes] = useState<PeriodTime[]>([]);
   const [times, setTimes] = useState<PeriodTime[]>([]);
-  const [rangeDays, setRangeDays] = useState(17);
-  const [rangeStart, setRangeStart] = useState('2026-12-15');
-  const [savedRange, setSavedRange] = useState({ rangeDays: 17, rangeStart: '2026-12-15' });
+  // Range comes from DB (RoutineMeta via bootstrap/routine API).
+  const [rangeDays, setRangeDays] = useState(0);
+  const [rangeStart, setRangeStart] = useState('');
+  const [savedRange, setSavedRange] = useState({ rangeDays: 0, rangeStart: '' });
   const [cls, setCls] = useState('Eight');
   const [view, setView] = useState<'weekly' | 'dated'>('dated');
   const [periodCounts, setPeriodCounts] = useState<Record<string, number>>({});
@@ -414,10 +417,10 @@ export default function RoutinePage() {
             <img src="/qap-logo.webp" alt="" />
           </div>
           <div className="routine-head">
-            <div className="en">QUEST ACADEMY, PABNA (QAP)</div>
-            <div style={{ fontWeight: 700 }}>{t('অনুসন্ধানী শিক্ষালয় পাবনা')}</div>
+            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+            <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
             <div>{t('আদর্শ কোচিং বিভাগ')}</div>
-            <div>{t('শিবপুর, আটঘরিয়া, পাবনা')}</div>
+            <div>{info?.address || '—'}</div>
           </div>
           <div className="routine-classline">
             {t('শ্রেণীঃ')} {cls}
