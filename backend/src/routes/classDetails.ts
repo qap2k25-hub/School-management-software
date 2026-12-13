@@ -6,14 +6,21 @@
 // 'four' is added, no code or deploy needed) and seeds its default
 // sections; DELETE removes the class and all its section rows. The
 // public class page reads them from /api/public/class-details?class=
-// and falls back to the hardcoded defaults in frontend/src/lib/classes.ts
-// when a class has no row. SUPER_ADMIN or ADMIN only (the global /api
+// (the DB is the only source — no code fallback). SUPER_ADMIN or ADMIN only (the global /api
 // guard already requires login).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
+import { getSettingsMap } from '../services/qap';
+import {
+  classTemplateFromMap,
+  fillTemplateTokens,
+  siteSettingsFromMap,
+  type ClassTemplate,
+  type SiteSettings,
+} from '../lib/siteSettings';
 
 export const classDetailsRouter = Router();
 
@@ -36,63 +43,53 @@ const detailOut = (r: {
 const guard = requireRole('SUPER_ADMIN', 'ADMIN');
 
 // ---- Default sections seeded for a newly added class ----
-// (The same defaults the migration seeded for the 6 known classes, so a
-// new class's page is complete immediately; the admin edits them from
-// /class-customize afterwards.)
-const STD_FEATURES = [
-  'সকল মূল বিষয়ে নিয়মিত ক্লাস',
-  'সাপ্তাহিক পরীক্ষা ও মূল্যায়ন',
-  'অভিজ্ঞ শিক্ষকবৃন্দের তত্ত্বাবধান',
-  'নিয়মিত হোমওয়ার্ক ও অনুশীলন',
-  'মডেল টেস্ট ও বার্ষিক পরীক্ষার প্রস্তুতি',
-];
-const STD_FEATURES_SSC = [
-  'সকল মূল বিষয়ে নিয়মিত ক্লাস',
-  'সাপ্তাহিক পরীক্ষা ও মূল্যায়ন',
-  'অভিজ্ঞ শিক্ষকবৃন্দের তত্ত্বাবধান',
-  'নিয়মিত হোমওয়ার্ক ও অনুশীলন',
-  'মডেল টেস্ট ও এসএসসি পরীক্ষার প্রস্তুতি',
-];
-const STD_ACCORDION: [string, string][] = [
-  ['ক্লাসের পড়া ক্লাসেই শেষ', 'প্রতিটি বিষয়ের পড়া ক্লাসেই বুঝিয়ে দেওয়া হয়, যাতে বাড়িতে শুধু অনুশীলন করলেই চলে।'],
-  ['পুরো সিলেবাসের উপর পরীক্ষা প্রস্তুতি', 'পুরো সিলেবাস ধরে ধাপে ধাপে পড়ানো হয় এবং নিয়মিত পরীক্ষার মাধ্যমে প্রস্তুতি যাচাই করা হয়।'],
-  ['বছরজুড়ে সাপোর্ট ও গাইডলাইন', 'বছরজুড়ে শিক্ষকদের তত্ত্বাবধানে পড়াশোনার পাশাপাশি পরীক্ষার সাজেশন ও গাইডলাইন দেওয়া হয়।'],
-  ['এক্সপার্ট টিচার প্যানেল', 'অভিজ্ঞ শিক্ষকবৃন্দ প্রতিটি বিষয় সহজভাবে বুঝিয়ে দেন এবং শিক্ষার্থীদের প্রশ্নের উত্তর দেন।'],
-  ['সাফল্যের ধারাবাহিকতা', 'নিয়মিত ক্লাস, পরীক্ষা ও মডেল টেস্টের মাধ্যমে শিক্ষার্থীরা ধারাবাহিকভাবে ভালো ফল করে আসছে।'],
-];
-const STD_EXCLUSIVE: [string, string][] = [
-  ['সাপ্তাহিক মডেল টেস্ট', 'প্রতি সপ্তাহে মডেল টেস্ট ও মূল্যায়নের মাধ্যমে পরীক্ষার প্রস্তুতি যাচাই করা হয়।'],
-  ['বিশেষ সাজেশন', 'পরীক্ষার আগে গুরুত্বপূর্ণ সাজেশন ও নোট দেওয়া হয়।'],
-];
-const STD_FAQ: [string, string][] = [
-  ['ক্লাস কখন শুরু হবে?', 'সকাল ৭:১০ মিনিটে প্রথম পিরিয়ড শুরু হয়। ক্লাস সকাল ৭:১০ থেকে ৯:১০ পর্যন্ত হয়।'],
-  ['কোথায় ক্লাস করতে হবে?', 'অনুসন্ধানী শিক্ষালয় পাবনা (QAP), শিবপুর বাজার, আটঘরিয়া, পাবনা — ক্যাম্পাসে এসে ক্লাস করতে হবে।'],
-  ['বেতন কীভাবে দেব?', 'অফিসে এসে নগদে, অথবা বিকাশ/নগদে বেতন পরিশোধ করা যাবে।'],
-  ['ভর্তি কীভাবে হব?', 'অফিসে এসে ভর্তি ফরম পূরণ করে ভর্তি হতে হবে। বিস্তারিত জানতে কল করুন ০১৭৭৬-৯৯৭৬৮৮।'],
-];
-const STD_SYLLABUS_TOPICS = 'এই বিষয়ের সম্পূর্ণ সিলেবাস ধরে ক্লাস ও পরীক্ষা নেওয়া হয়।';
+// The template texts live in the Setting table (JSON, seeded by the
+// 20261213130000 migration; edited from admin -> সেটিংস -> নতুন
+// শ্রেণির ডিফল্ট লেখা) — no institution values in code. {instituteName}
+// / {address} / {phone} in a template text are filled from the site
+// settings at insert time. With no template row a new class simply
+// starts with no section rows.
+async function loadClassTemplate(): Promise<{ template: ClassTemplate; site: SiteSettings }> {
+  const settings = await getSettingsMap(prisma);
+  return { template: classTemplateFromMap(settings), site: siteSettingsFromMap(settings) };
+}
+
+// The payment-info text for a new class when the admin left it blank:
+// the template's paymentInfo with its tokens filled.
+export async function templatePaymentInfo(): Promise<string> {
+  const { template, site } = await loadClassTemplate();
+  return fillTemplateTokens(template.paymentInfo, site);
+}
 
 // Insert the default section rows for a class, only where that class has
 // none yet (idempotent — safe to call on every save).
 export async function seedClassSections(classKey: string, subjects: string, group: string) {
+  const { template, site } = await loadClassTemplate();
+  const fill = (text: string) => fillTemplateTokens(text, site);
   const isSsc = group.trim() === 'এসএসসি';
   const featureCount = await prisma.classFeature.count({ where: { classKey } });
   if (featureCount === 0) {
-    const list = isSsc ? STD_FEATURES_SSC : STD_FEATURES;
-    await prisma.classFeature.createMany({
-      data: list.map((text, i) => ({ classKey, text, sortOrder: i })),
-    });
+    const list = isSsc && template.featuresSsc.length ? template.featuresSsc : template.features;
+    if (list.length) {
+      await prisma.classFeature.createMany({
+        data: list.map((text, i) => ({ classKey, text: fill(text), sortOrder: i })),
+      });
+    }
   }
   const accCount = await prisma.classAccordion.count({ where: { classKey } });
-  if (accCount === 0) {
+  if (accCount === 0 && template.accordion.length) {
     await prisma.classAccordion.createMany({
-      data: STD_ACCORDION.map(([title, description], i) => ({ classKey, title, description, sortOrder: i })),
+      data: template.accordion.map((a, i) => ({
+        classKey, title: fill(a.title), description: fill(a.description), sortOrder: i,
+      })),
     });
   }
   const excCount = await prisma.classExclusive.count({ where: { classKey } });
-  if (excCount === 0) {
+  if (excCount === 0 && template.exclusive.length) {
     await prisma.classExclusive.createMany({
-      data: STD_EXCLUSIVE.map(([title, description], i) => ({ classKey, title, description, sortOrder: i })),
+      data: template.exclusive.map((e, i) => ({
+        classKey, title: fill(e.title), description: fill(e.description), sortOrder: i,
+      })),
     });
   }
   const sylCount = await prisma.classSyllabus.count({ where: { classKey } });
@@ -100,14 +97,18 @@ export async function seedClassSections(classKey: string, subjects: string, grou
     const subs = subjects.replace(/ ও /g, ',').split(',').map((x) => x.trim()).filter(Boolean);
     if (subs.length) {
       await prisma.classSyllabus.createMany({
-        data: subs.map((subject, i) => ({ classKey, subject, topics: STD_SYLLABUS_TOPICS, sortOrder: i })),
+        data: subs.map((subject, i) => ({
+          classKey, subject, topics: fill(template.syllabusTopics), sortOrder: i,
+        })),
       });
     }
   }
   const faqCount = await prisma.classFaq.count({ where: { classKey } });
-  if (faqCount === 0) {
+  if (faqCount === 0 && template.faq.length) {
     await prisma.classFaq.createMany({
-      data: STD_FAQ.map(([question, answer], i) => ({ classKey, question, answer, sortOrder: i })),
+      data: template.faq.map((q, i) => ({
+        classKey, question: fill(q.question), answer: fill(q.answer), sortOrder: i,
+      })),
     });
   }
 }
@@ -143,7 +144,9 @@ classDetailsRouter.post('/api/class-details', guard, asyncHandler(async (req, re
       description: s(d.description),
       fee: num(d.fee),
       group: s(d.group),
-      paymentInfo: s(d.paymentInfo),
+      // Blank payment info on a new class takes the template text
+      // (Setting JSON, tokens filled) — never a hardcoded string.
+      paymentInfo: s(d.paymentInfo) || (await templatePaymentInfo()),
       active: d.active === undefined ? true : !!d.active,
       sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (maxOrder._max.sortOrder ?? -1) + 1,
     },
@@ -169,7 +172,7 @@ classDetailsRouter.put('/api/class-details', guard, asyncHandler(async (req, res
     description: s(d.description),
     fee: num(d.fee),
     group: s(d.group),
-    paymentInfo: s(d.paymentInfo),
+    paymentInfo: s(d.paymentInfo) || (!existed ? await templatePaymentInfo() : ''),
     active: d.active === undefined ? true : !!d.active,
     sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (existed?.sortOrder ?? 0),
   };

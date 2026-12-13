@@ -1,8 +1,7 @@
 // Class features (admin) — "এই ক্লাসে যা থাকছে", one item per row per
 // class (classKey 'five' .. 'ten'). List / create / update / delete /
 // reorder. The public class page reads the active ones from
-// /api/public/class-details?class= and falls back to the hardcoded
-// features in frontend/src/lib/classes.ts when a class has no rows.
+// /api/public/class-details?class= (the DB is the only source).
 // SUPER_ADMIN or ADMIN only (the global /api guard already requires
 // login).
 import { Router } from 'express';

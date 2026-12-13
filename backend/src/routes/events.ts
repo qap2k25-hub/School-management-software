@@ -5,8 +5,9 @@
 // photos here (title, date, photo); the public homepage reads the active
 // ones from /api/public/events. SUPER_ADMIN or ADMIN only (the global /api
 // guard already requires login). The photo is a base64 data URL (uploaded,
-// ≤1MB); an event with no photo is never shown publicly — the homepage
-// falls back to placeholder images when no active events exist at all.
+// ≤1MB) or a site image path; an event with no photo is never shown
+// publicly, and with no active events the homepage hides the section
+// (the DB is the only source).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';

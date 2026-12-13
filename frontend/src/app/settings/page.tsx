@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, type ClassInfo, type FeeSetupRow, type Settings } from '@/lib/api';
+import { api, type ClassInfo, type ClassTemplate, type FeeSetupRow, type Settings } from '@/lib/api';
 import { ADMIN_DIVISIONS } from '@/lib/divisions';
 import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
@@ -102,6 +102,52 @@ export default function SettingsPage() {
         [field]: value,
       },
     });
+  };
+
+  // New-class section template (Setting JSON): edited as plain lines —
+  // one item per line; pair sections use "শিরোনাম | বিবরণ" per line.
+  // The raw text lives here so typing a trailing newline is not eaten
+  // by the parse; every change also updates s.classTemplate, which the
+  // normal save() posts.
+  const [tplText, setTplText] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (!s || tplText) return;
+    const tpl = s.classTemplate;
+    const pairs = (list?: { title: string; description: string }[]) =>
+      (list || []).map((x) => `${x.title} | ${x.description}`).join('\n');
+    setTplText({
+      features: (tpl?.features || []).join('\n'),
+      featuresSsc: (tpl?.featuresSsc || []).join('\n'),
+      accordion: pairs(tpl?.accordion),
+      exclusive: pairs(tpl?.exclusive),
+      faq: (tpl?.faq || []).map((x) => `${x.question} | ${x.answer}`).join('\n'),
+      syllabusTopics: tpl?.syllabusTopics || '',
+      paymentInfo: tpl?.paymentInfo || '',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
+  const setTplField = (field: string, value: string) => {
+    if (!s) return;
+    const nextText = { ...(tplText || {}), [field]: value };
+    setTplText(nextText);
+    const lines = (v: string) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+    const pairLines = (v: string) =>
+      lines(v).map((line) => {
+        const i = line.indexOf('|');
+        return i < 0
+          ? { title: line, description: '' }
+          : { title: line.slice(0, i).trim(), description: line.slice(i + 1).trim() };
+      });
+    const classTemplate: ClassTemplate = {
+      features: lines(nextText.features || ''),
+      featuresSsc: lines(nextText.featuresSsc || ''),
+      accordion: pairLines(nextText.accordion || ''),
+      exclusive: pairLines(nextText.exclusive || ''),
+      faq: pairLines(nextText.faq || '').map((x) => ({ question: x.title, answer: x.description })),
+      syllabusTopics: (nextText.syllabusTopics || '').trim(),
+      paymentInfo: (nextText.paymentInfo || '').trim(),
+    };
+    setS({ ...s, classTemplate });
   };
 
   const addClass = async () => {
@@ -483,6 +529,29 @@ export default function SettingsPage() {
             </label>
           </div>
         </div>
+        <button className="btn" onClick={save}>
+          {t('সংরক্ষণ')}
+        </button>
+      </div>
+      <div className="panel">
+        <h2>{t('নতুন শ্রেণির ডিফল্ট লেখা')}</h2>
+        <p className="muted">
+          {t('নতুন শ্রেণি যোগ করলে তার পেজে এই লেখাগুলোই প্রথমে বসে — পরে শ্রেণি কাস্টমাইজ পেজ থেকে বদলানো যায়। প্রতিটা আইটেম এক লাইনে লিখুন; জোড়া অংশে "শিরোনাম | বিবরণ" আকারে লিখুন। লেখার ভিতরে {instituteName}, {address}, {phone} লিখলে নতুন শ্রেণি তৈরির সময় প্রতিষ্ঠানের নাম, ঠিকানা ও মোবাইল নম্বর বসে যাবে।')}
+        </p>
+        <label>{t('বৈশিষ্ট্য (প্রতি লাইনে একটি)')}</label>
+        <textarea rows={5} value={tplText?.features || ''} onChange={(e) => setTplField('features', e.target.value)} />
+        <label>{t('বৈশিষ্ট্য — এসএসসি শ্রেণির জন্য (প্রতি লাইনে একটি)')}</label>
+        <textarea rows={5} value={tplText?.featuresSsc || ''} onChange={(e) => setTplField('featuresSsc', e.target.value)} />
+        <label>{t('কী কী থাকছে (প্রতি লাইনে: শিরোনাম | বিবরণ)')}</label>
+        <textarea rows={5} value={tplText?.accordion || ''} onChange={(e) => setTplField('accordion', e.target.value)} />
+        <label>{t('কোর্স এক্সক্লুসিভ ফিচার (প্রতি লাইনে: শিরোনাম | বিবরণ)')}</label>
+        <textarea rows={3} value={tplText?.exclusive || ''} onChange={(e) => setTplField('exclusive', e.target.value)} />
+        <label>{t('সচরাচর জিজ্ঞাসা (প্রতি লাইনে: প্রশ্ন | উত্তর)')}</label>
+        <textarea rows={4} value={tplText?.faq || ''} onChange={(e) => setTplField('faq', e.target.value)} />
+        <label>{t('সিলেবাসের বিষয়ের ডিফল্ট টপিক')}</label>
+        <textarea rows={2} value={tplText?.syllabusTopics || ''} onChange={(e) => setTplField('syllabusTopics', e.target.value)} />
+        <label>{t('পেমেন্টের তথ্য (নতুন শ্রেণিতে খালি রাখলে এটাই বসবে)')}</label>
+        <textarea rows={2} value={tplText?.paymentInfo || ''} onChange={(e) => setTplField('paymentInfo', e.target.value)} />
         <button className="btn" onClick={save}>
           {t('সংরক্ষণ')}
         </button>

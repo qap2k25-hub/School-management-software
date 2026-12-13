@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { api, type AdmissionAdmin, type AdmissionDetail, type PublicClassDetail } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { CLASS_DETAILS, type ClassKey } from '@/lib/classes';
 import { fmtDateBn, money, toBn } from '@/lib/utils';
 
 // Admin inbox for online admission applications (ভর্তির আবেদন ফরম).
@@ -15,8 +14,6 @@ import { fmtDateBn, money, toBn } from '@/lib/utils';
 // (see backend routes/admissions.ts) — the admin never re-types the
 // student. The created student's Unique ID and receipt number are shown
 // right here, with links to the student and the receipt.
-const classNameOf = (key: string) => CLASS_DETAILS[key as ClassKey]?.name || key;
-
 function streamLabel(a: AdmissionAdmin): string {
   if (a.section) return `${a.institution} — ${a.section}`;
   return a.stream || a.institution || '';
@@ -48,9 +45,10 @@ export default function AdmissionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);
 
-  // The class's full monthly fee (for the office-decided amount's default).
-  const fullFeeOf = (key: string) =>
-    classes.find((c) => c.key === key)?.fee ?? CLASS_DETAILS[key as ClassKey]?.fee ?? 0;
+  // Class name + full monthly fee from the DB class list only (no code
+  // fallback; the key itself / 0 when the class has no DB row).
+  const classNameOf = (key: string) => classes.find((c) => c.key === key)?.name || key;
+  const fullFeeOf = (key: string) => classes.find((c) => c.key === key)?.fee ?? 0;
 
   const prorationLabel = (a: AdmissionAdmin) =>
     a.proration === 'reduced'

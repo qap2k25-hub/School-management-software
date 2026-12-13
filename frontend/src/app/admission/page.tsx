@@ -7,7 +7,6 @@ import { api, type AdmissionInput, type PublicClassDetail, type PublicInfo } fro
 import { isValidUpazila } from '@/lib/bd-districts';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { useLang } from '@/lib/i18n';
-import { CLASS_DETAILS, type ClassKey } from '@/lib/classes';
 import { money, phoneDigits, phoneDisplayBn, toBn } from '@/lib/utils';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 
@@ -275,15 +274,17 @@ function AdmissionPageInner() {
   }, [searchParams]);
 
   const detail = classes.find((c) => c.key === form.classKey);
-  const fallback = CLASS_DETAILS[form.classKey as ClassKey];
-  const className = detail?.name || fallback?.name || form.classKey;
+  // Class name/fee/group come only from the DB (publicClassDetails +
+  // publicInfo fee setup) — no code fallback; blank/0 until they load
+  // or when the class has no DB row.
+  const className = detail?.name || form.classKey;
   // Canonical monthly fee: coaching FeeSetup via publicInfo (same
   // source the server charges from); class-detail fee only when the
   // class has no FeeSetup row in the response.
   const feeClassName = form.classKey ? form.classKey.charAt(0).toUpperCase() + form.classKey.slice(1) : '';
   const setupFee = info?.classes?.find((c) => c.className === feeClassName)?.monthlyFee;
-  const monthlyFeeFull = setupFee !== undefined ? setupFee : detail ? detail.fee : fallback?.fee ?? 0;
-  const group = detail?.group || fallback?.group || '';
+  const monthlyFeeFull = setupFee !== undefined ? setupFee : detail ? detail.fee : 0;
+  const group = detail?.group || '';
   const ssc = form.classKey === 'nine' || form.classKey === 'ten' || group === 'এসএসসি';
   const formFee = info?.admissionFormFee ?? 0;
   const prorationCfg = info?.proration ?? { reducedFromDay: 0, officeFromDay: 0, percent: 0 };

@@ -476,8 +476,23 @@ export interface ProrationConfig {
   officeFromDay: number;
   percent: number;
 }
+// New-class section template (Setting JSON, admin Settings page): the
+// default sections a newly added class gets. {instituteName} /
+// {address} / {phone} in a text are filled from the site settings when
+// the rows are inserted for a new class.
+export interface ClassTemplate {
+  features: string[];
+  featuresSsc: string[];
+  accordion: { title: string; description: string }[];
+  exclusive: { title: string; description: string }[];
+  faq: { question: string; answer: string }[];
+  syllabusTopics: string;
+  paymentInfo: string;
+}
+
 export interface Settings {
   instituteName: string;
+  classTemplate?: ClassTemplate;
   instituteNameEn?: string;
   address: string;
   addressEn?: string;
@@ -984,8 +999,8 @@ export interface DirectorInput {
 // opposite directions, like Ten Minute School's gallery wall). The public
 // version is what the homepage renders; the marquee shows the photos only
 // (title/date are the admin's labels for managing the list). The image is
-// a base64 data URL (uploaded, ≤1MB). With no active events the homepage
-// shows its placeholder images instead.
+// a base64 data URL (uploaded, ≤1MB) or a site image path. With no active
+// events the homepage hides the section (the DB is the only source).
 export interface PublicEvent {
   id: number;
   title: string;
@@ -1057,6 +1072,9 @@ export interface PublicDivisionInfo {
   dates: string;
   schedule: string;
   img: string;
+  // Division-page banner photo; '' = use img. Optional so a preview
+  // against an older backend still type-checks.
+  bannerImg?: string;
 }
 
 export interface PublicDivisionDoc {
@@ -1088,6 +1106,10 @@ export interface PublicDivisionFeature {
 
 export interface PublicDivisionContent {
   info: PublicDivisionInfo | null;
+  // Every division's info row (name/sub/img) — the homepage cards and
+  // the "অন্যান্য বিভাগ" cards render from these. Optional so a preview
+  // against an older backend still type-checks.
+  infos?: PublicDivisionInfo[];
   docs: PublicDivisionDoc[];
   courses: PublicDivisionCourse[];
   features: PublicDivisionFeature[];
@@ -1104,6 +1126,7 @@ export interface DivisionInfoAdmin {
   dates: string;
   schedule: string;
   img: string;
+  bannerImg?: string;
 }
 
 export interface DivisionInfoInput {
@@ -1115,6 +1138,7 @@ export interface DivisionInfoInput {
   dates: string;
   schedule: string;
   img: string;
+  bannerImg: string;
 }
 
 export interface DivisionDocAdmin {

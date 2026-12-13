@@ -1,8 +1,8 @@
 // Division features (admin) — আমাদের বৈশিষ্ট্য, one feature per row
 // per division (title is optional; shown as "title — text"). List /
 // create / update / delete / reorder. The public division page reads the
-// active ones from /api/public/division-content?division= and falls back
-// to the hardcoded features in divisions.ts when a division has no rows.
+// active ones from /api/public/division-content?division= (the DB is
+// the only source; no rows = the section is hidden).
 // SUPER_ADMIN or ADMIN only (the global /api guard already requires
 // login).
 import { Router } from 'express';

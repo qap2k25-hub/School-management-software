@@ -615,11 +615,10 @@ model Director {
 // division page (coaching, madrasa, quran, computer). The steps are the
 // 10 Minute School checklist card (white card, green circled checkmarks);
 // the admin edits the text and adds new steps from /admission-steps. The
-// text is one flowing line per step ("title — description"). Seeded from
-// the hardcoded steps in frontend/src/lib/divisions.ts (STD_STEPS for
-// madrasa/quran/coaching, its own 4 for computer). The public division
-// page loads the active ones from /api/public/admission-steps?division=;
-// with no rows for a division it falls back to the hardcoded steps.
+// text is one flowing line per step ("title — description"). The public
+// division page loads the active ones from
+// /api/public/admission-steps?division=; with no rows for a division
+// the section is hidden (the DB is the only source).
 model AdmissionStep {
   id        Int      @id @default(autoincrement())
   division  String   // 'coaching' | 'madrasa' | 'quran' | 'computer'
@@ -632,12 +631,12 @@ model AdmissionStep {
 
 // Per-division public-page content (admin-customizable from
 // /division-customize, one row / list per division). The public division
-// page reads these from /api/public/division-content?division= and falls
-// back to the hardcoded values in frontend/src/lib/divisions.ts when a
-// division has no rows. Seeded from divisions.ts. The admission steps
-// live in their own model (AdmissionStep) and are NOT duplicated here.
-// DivisionInfo.img is either a /divisions/*.webp path or a base64 data URL
-// (uploaded photo, ≤1MB, same approach as Banner/Event images).
+// page reads these from /api/public/division-content?division= (the DB
+// is the only source; a section with no rows is hidden). The admission
+// steps live in their own model (AdmissionStep) and are NOT duplicated
+// here. DivisionInfo.img / bannerImg are either a /divisions/* path or a
+// base64 data URL (uploaded photo, ≤1MB, same approach as Banner/Event
+// images).
 model DivisionInfo {
   id        Int      @id @default(autoincrement())
   division  String   @unique // 'coaching' | 'madrasa' | 'quran' | 'computer'
@@ -647,7 +646,8 @@ model DivisionInfo {
   about     String   @default("")
   dates     String   @default("") // ভর্তির তারিখ
   schedule  String   @default("") // ক্লাসের সময়
-  img       String   @default("")
+  img       String   @default("") // card photo (homepage + অন্যান্য বিভাগ)
+  bannerImg String   @default("") // division-page banner photo; '' = use img; both '' = no banner
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -694,9 +694,8 @@ model DivisionFeature {
 // The admin edits each class's name, subjects, description and monthly
 // fee from /class-customize, and its "এই ক্লাসে যা থাকছে" features from
 // the same page (ClassFeature rows). The public class page reads them
-// from /api/public/class-details?class= and falls back to the hardcoded
-// defaults in frontend/src/lib/classes.ts when a class has no rows.
-// Seeded by the migration with all 6 classes and 5 features each.
+// from /api/public/class-details?class= (the DB is the only source; a
+// class with no row has no page).
 model ClassDetail {
   id          Int      @id @default(autoincrement())
   key         String   @unique // 'five' | 'six' | ... — any lowercase key; the admin can add new classes (e.g. 'four') from /class-customize, no code needed
@@ -788,9 +787,10 @@ model ClassFaq {
 // board, above the testimonials). Two rows of photos scroll forever in
 // opposite directions, like Ten Minute School's gallery wall. The admin
 // adds / changes / reorders the photos from the events panel (/events).
-// The image is a base64 data URL (uploaded, ≤1MB). The public homepage
-// loads the active ones from /api/public/events; with no active events it
-// falls back to the site's own images as placeholders. No rows are seeded.
+// The image is a base64 data URL (uploaded, ≤1MB) or a site image path.
+// The public homepage loads the active ones from /api/public/events;
+// with no active events the section is hidden (the DB is the only
+// source).
 // Tapping a photo opens a popup with the title, date and description —
 // the description is the admin's free text from the /events form.
 model Event {
