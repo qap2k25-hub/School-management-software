@@ -97,6 +97,7 @@ export const STATUS_BN: Record<string, string> = {
   due: 'বকেয়া',
   upcoming: 'আসন্ন',
   'not-admitted': 'ভর্তি হয়নি',
+  waived: 'মাফ',
 };
 
 // ---- Phone helpers (numbers themselves live in DB settings) ----

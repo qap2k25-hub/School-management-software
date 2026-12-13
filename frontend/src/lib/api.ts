@@ -715,6 +715,7 @@ export interface Student {
   examFeeWaived: boolean;
   sheetFeeOverride: number | null;
   sheetFeeWaived: boolean;
+  waivedMonths?: string[]; // principal-waived tuition months ["2026-01", …]
 }
 
 export interface Teacher {
@@ -1753,8 +1754,9 @@ export interface LedgerMonth {
   labelEn: string;
   paid: number;
   due: number;
-  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due';
+  status: 'not-admitted' | 'upcoming' | 'paid' | 'partly' | 'due' | 'waived';
   hasCollect: boolean;
+  waived?: boolean;
   // Three-component breakdown (2026-12-08 exam+sheet fee feature):
   // expected amounts after discounts, and what was paid per component.
   // Older backends omit these — the UI falls back to tuition-only.
@@ -1773,6 +1775,8 @@ export interface LedgerMonth {
 
 export interface LedgerData {
   admissionMonth: string;
+  billableStart?: string; // session January (madrasa/core) / admission month (coaching)
+  waivedMonths?: string[];
   monthlyFee: number;
   paidThrough: string;
   totalDue: number;

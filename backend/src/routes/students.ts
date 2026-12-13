@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram, normalizeDivisionKey, DIVISION_PROGRAMS } from '../lib/helpers';
+import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram, normalizeDivisionKey, DIVISION_PROGRAMS, sanitizeWaivedMonths } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts, getAdmissionCharge, sanitizeAdmissionHeads, admissionSummary } from '../services/qap';
@@ -113,6 +113,9 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
         ? null
         : Math.max(0, Math.round(num(d.sheetFeeOverride))),
       sheetFeeWaived: !!d.sheetFeeWaived,
+      // Principal-waived tuition months (madrasa/core session rule);
+      // coaching stores none.
+      waivedMonths: divisionKey === 'coaching' ? '[]' : sanitizeWaivedMonths(d.waivedMonths),
       // Student login: the password is the guardian mobile, hashed at
       // creation so the new student can log in immediately.
       passwordHash,
@@ -180,6 +183,10 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
         : Math.max(0, Math.round(num(d.sheetFeeOverride)));
   }
   if (d.sheetFeeWaived !== undefined) patch.sheetFeeWaived = !!d.sheetFeeWaived;
+  // Waived months: madrasa/core only; omission preserves the stored list.
+  if (d.waivedMonths !== undefined && divisionKeyForProgram(s(d.program) || st.program) !== 'coaching') {
+    patch.waivedMonths = sanitizeWaivedMonths(d.waivedMonths);
+  }
   if (d.className !== undefined) patch.className = normalizeClass(d.className);
   if (d.monthlyFee !== undefined && d.monthlyFee !== '') patch.monthlyFee = num(d.monthlyFee);
   // The guardian mobile IS the login password: if the admin changes it,

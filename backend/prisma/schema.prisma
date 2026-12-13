@@ -91,6 +91,10 @@ model Student {
   examFeeWaived    Boolean @default(false)
   sheetFeeOverride Int?
   sheetFeeWaived   Boolean @default(false)
+  // Waived tuition months (2026-12-13): JSON ["2026-01", …]. Madrasa/
+  // core tuition is billed from January of the session year regardless
+  // of admission month; the principal may waive specific months.
+  waivedMonths     String  @default("[]")
   // Student-login password hash (2026-12-07): the login password is the
   // guardian's mobile (Student.mobile). Empty for students created before
   // this feature — the login route backfills it on the first successful
