@@ -38,8 +38,17 @@ async function resolveEmployeeId(raw: unknown, excludeId?: number): Promise<stri
 }
 
 // Login password from the form (2026-12-13): optional on add, reset
-// on edit. Blank = no change. Teacher login is mobile + password
-// (routes/teacher.ts); only the bcrypt hash is stored.
+// on edit. Blank = no change. Teacher login is email + password
+// (routes/teacher.ts); only the bcrypt hash is stored. Email must be
+// unique across teachers (case-insensitive) and is required whenever
+// a login password is set.
+async function assertEmailFree(email: string, excludeId?: number): Promise<void> {
+  const norm = email.trim().toLowerCase();
+  if (!norm) return;
+  const teachers = await prisma.teacher.findMany({ select: { id: true, email: true } });
+  const clash = teachers.some((t) => t.id !== excludeId && s(t.email).trim().toLowerCase() === norm);
+  if (clash) throw new Error('এই ইমেইল অন্য শিক্ষকের আছে।');
+}
 async function passwordPatch(raw: unknown): Promise<{ passwordHash?: string }> {
   const pw = typeof raw === 'string' ? raw : '';
   if (!pw) return {};
@@ -50,6 +59,10 @@ async function passwordPatch(raw: unknown): Promise<{ passwordHash?: string }> {
 teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
   const d = req.body || {};
   if (!s(d.name)) throw new Error('শিক্ষকের নাম দিন।');
+  if (typeof d.password === 'string' && d.password && !s(d.email).trim()) {
+    throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
+  }
+  await assertEmailFree(s(d.email));
   const empId = await resolveEmployeeId(d.employeeId);
   const created = await prisma.teacher.create({
     data: {
@@ -80,6 +93,11 @@ teachersRouter.put('/api/teachers/:row', asyncHandler(async (req, res) => {
   if (d.employeeId !== undefined && s(d.employeeId).trim() && s(d.employeeId).trim() !== s(cur.employeeId)) {
     patch.employeeId = await resolveEmployeeId(d.employeeId, row);
   }
+  const nextEmail = d.email !== undefined ? s(d.email) : s(cur.email);
+  if (typeof d.password === 'string' && d.password && !nextEmail.trim()) {
+    throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
+  }
+  if (d.email !== undefined) await assertEmailFree(nextEmail, row);
   Object.assign(patch, await passwordPatch(d.password));
   // Division set: only patched when the form sends it, so editing from
   // one division never silently drops the teacher's other divisions.

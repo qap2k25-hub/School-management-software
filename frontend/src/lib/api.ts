@@ -385,7 +385,7 @@ export const api = {
   // Contract: backend/API.md. The preview frontend proxies to the
   // PRODUCTION backend, which lacks these endpoints until main deploys —
   // the UI must show a plain error until then, not a crash.
-  teacherLogin: (body: { mobile: string; password: string }) =>
+  teacherLogin: (body: { email: string; password: string }) =>
     call<{ teacher: TeacherLoginOut }>('/api/public/teacher/login', { method: 'POST', body: JSON.stringify(body) }),
   teacherLogout: () => call<{ ok: boolean }>('/api/public/teacher/logout', { method: 'POST', body: '{}' }),
   teacherMe: () => call<{ teacher: TeacherLoginOut }>('/api/teacher/me'),
@@ -415,9 +415,9 @@ export const api = {
 
   // ---- Attendance (admin) ----
   listAttendanceTeachers: () => call<AttendanceTeacher[]>('/api/attendance/teachers'),
-  createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile: string; designation?: string; password: string; classes: string[] }) =>
+  createAttendanceTeacher: (body: { teacherId?: number; name?: string; mobile?: string; email: string; designation?: string; password: string; classes: string[] }) =>
     call<{ teacher: AttendanceTeacher }>('/api/attendance/teachers', { method: 'POST', body: JSON.stringify(body) }),
-  updateAttendanceTeacher: (id: number, body: { name?: string; mobile?: string; designation?: string; active?: boolean; classes?: string[]; password?: string }) =>
+  updateAttendanceTeacher: (id: number, body: { name?: string; mobile?: string; email?: string; designation?: string; active?: boolean; classes?: string[]; password?: string }) =>
     call<{ teacher: AttendanceTeacher }>(`/api/attendance/teachers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   resetAttendanceTeacherPassword: (id: number) =>
     call<{ ok: boolean }>(`/api/attendance/teachers/${id}/reset-password`, { method: 'POST', body: '{}' }),
@@ -786,6 +786,7 @@ export interface AttendanceTeacher {
   id: number;
   name: string;
   mobile: string;
+  email: string;
   employeeId: string;
   designation: string;
   active: boolean;
