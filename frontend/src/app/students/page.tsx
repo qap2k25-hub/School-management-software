@@ -385,7 +385,11 @@ function StudentsPageInner() {
     // saving never wipes a stored override (backend patches only
     // fields that are present; create defaults them to null/false).
     const showFeeExceptions = divisionKeyForProgram(form.program) === 'coaching';
-    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, ...formRest } = form;
+    // Admission Month Fee (pro-rated first month) is coaching-only too
+    // (Rakibul, 2026-12-13): hidden for madrasa/quran/computer and
+    // OMITTED from the payload there — create stores null (= full
+    // monthly fee in the ledger), edit preserves any stored value.
+    const { examFeeOverride, examFeeWaived, sheetFeeOverride, sheetFeeWaived, admissionMonthFee, ...formRest } = form;
     const body = {
       ...formRest,
       ...(showFeeExceptions
@@ -394,6 +398,7 @@ function StudentsPageInner() {
             examFeeWaived,
             sheetFeeOverride: sheetFeeOverride === '' ? null : Number(sheetFeeOverride),
             sheetFeeWaived,
+            admissionMonthFee: admissionMonthFee === '' ? null : Number(admissionMonthFee),
           }
         : {}),
       // Division context for the backend auto-set of program /
@@ -401,7 +406,6 @@ function StudentsPageInner() {
       divisionKey: division?.key || '',
       monthlyFee: Number(form.monthlyFee),
       roll: String(form.roll),
-      admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
       // New student: snapshot the (possibly discounted) admission
       // heads; the backend stores a charge only when the sum is > 0.
       ...(editRow
@@ -814,6 +818,10 @@ function StudentsPageInner() {
               />
             </div>
           </div>
+          {/* Admission Month Fee + proration note: coaching division
+              ONLY (Rakibul, 2026-12-13) — madrasa/quran/computer pay
+              the full monthly fee from the admission month. */}
+          {divisionKeyForProgram(form.program) === 'coaching' && (
           <div className="row">
             <div>
               <label>{t('ভর্তির মাসের বেতন')}</label>
@@ -828,6 +836,7 @@ function StudentsPageInner() {
               </div>
             </div>
           </div>
+          )}
           {/* Admission one-time fee heads (2026-12-13, mockup 02): new
               student auto-loads the setup heads for division+class,
               amounts editable for a discount; edit shows the student's
