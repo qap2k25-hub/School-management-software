@@ -736,6 +736,19 @@ export interface Teacher {
   divisions: string[];
 }
 
+// Non-teaching staff (কর্মচারী, 2026-12-13) — Faculty & Staff menu.
+export interface Staff {
+  row: number;
+  name: string;
+  nameEn: string;
+  designation: string;
+  mobile: string;
+  joiningDate: string;
+  monthlySalary: number;
+  divisions: string[];
+  status: string; // 'সক্রিয়' | 'নিষ্ক্রিয়'
+}
+
 // ---- Attendance (2026-12-09, Phase 1 PR #37) ----
 export type AttendanceStatus = 'present' | 'absent' | 'late';
 
