@@ -12,7 +12,7 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, DIVISION_DETAILS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 
 // Per-division customization — every division's public page, item by
 // item, from the admin panel (the pattern the user praised on
@@ -20,9 +20,10 @@ import { ADMIN_DIVISIONS, DIVISION_DETAILS, type DivisionKey } from '@/lib/divis
 // with reorder / add / delete / active). Pick a division above, then edit
 // its info, documents, courses and features below. The admission steps
 // live on their own page (/admission-steps) and teachers/routine on
-// theirs — this page links to them instead of duplicating them. With no
-// rows for a division the public page shows the hardcoded values from
-// divisions.ts instead.
+// theirs — this page links to them instead of duplicating them. The DB
+// is the only source (2026-12-13): the form prefills from the
+// division's DB row only, and a section with no rows is hidden on the
+// public page.
 const MAX_IMAGE_B64_CHARS = 1450000;
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -34,19 +35,18 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-const emptyInfo = (key: DivisionKey): DivisionInfoInput => {
-  const d = DIVISION_DETAILS[key];
-  return {
-    division: key,
-    name: d.name,
-    sub: d.sub,
-    tagline: d.tagline,
-    about: d.about,
-    dates: d.dates,
-    schedule: d.schedule,
-    img: d.img,
-  };
-};
+// Blank form — prefill comes from the DB row only (load() below).
+const emptyInfo = (key: DivisionKey): DivisionInfoInput => ({
+  division: key,
+  name: '',
+  sub: '',
+  tagline: '',
+  about: '',
+  dates: '',
+  schedule: '',
+  img: '',
+  bannerImg: '',
+});
 
 export default function DivisionCustomizePage() {
   const { t } = useLang();
@@ -78,6 +78,7 @@ export default function DivisionCustomizePage() {
       setInfo({
         division: key, name: d.name, sub: d.sub, tagline: d.tagline,
         about: d.about, dates: d.dates, schedule: d.schedule, img: d.img,
+        bannerImg: d.bannerImg || '',
       });
       setInfoSaved(true);
     } else {
@@ -332,7 +333,7 @@ export default function DivisionCustomizePage() {
       <p className="muted">
         {t('যে বিভাগে ঢুকবেন, সেই বিভাগের পেজের সবকিছু এখান থেকে বদলানো যায় — উপর থেকে নিচ পর্যন্ত, একটার পর একটা। ভর্তি প্রক্রিয়ার ধাপগুলো ')}
         <Link href="/admission-steps">{t('ভর্তি প্রক্রিয়া')}</Link>
-        {t(' পেজে, আর শিক্ষক ও রুটিন তাদের নিজের পেজে বদলাতে হয়। কোনো বিভাগে কিছু না থাকলে সাইটে আগের লেখাগুলোই দেখাবে।')}
+        {t(' পেজে, আর শিক্ষক ও রুটিন তাদের নিজের পেজে বদলাতে হয়। কোনো অংশে কিছু না থাকলে সাইটে সেই অংশটি দেখাবে না।')}
       </p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
@@ -395,16 +396,25 @@ export default function DivisionCustomizePage() {
         <div style={{ height: 10 }} />
         <label>{t('অথবা ছবির পথ (যেমন: /divisions/coaching.webp)')}</label>
         <input value={info.img.startsWith('data:') ? '' : info.img} placeholder="/divisions/coaching.webp" onChange={(e) => setInfo((v) => ({ ...v, img: e.target.value }))} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('বিভাগ পেজের ব্যানার ছবির পথ (খালি রাখলে বিভাগের ছবিটাই ব্যানারে দেখাবে)')}</label>
+        {info.bannerImg && !info.bannerImg.startsWith('data:') ? (
+          <div style={{ margin: '6px 0' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={info.bannerImg} alt="" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 10, border: '1px solid #c9d4e2' }} />
+          </div>
+        ) : null}
+        <input value={info.bannerImg.startsWith('data:') ? '' : info.bannerImg} placeholder="/divisions/coaching-banner-desktop.png" onChange={(e) => setInfo((v) => ({ ...v, bannerImg: e.target.value }))} style={fieldStyle} />
         <div style={{ marginTop: 12 }}>
           <button type="button" className="btn" onClick={saveInfo}>{t('তথ্য সংরক্ষণ করুন')}</button>
-          {!infoSaved ? <span className="muted" style={{ marginLeft: 10, fontSize: 13 }}>{t('এখনো সংরক্ষিত হয়নি — সাইটে আগের লেখাগুলো দেখাচ্ছে।')}</span> : null}
+          {!infoSaved ? <span className="muted" style={{ marginLeft: 10, fontSize: 13 }}>{t('এখনো সংরক্ষিত হয়নি — সংরক্ষণ না করা পর্যন্ত সাইটে এই বিভাগের কার্ড দেখাবে না।')}</span> : null}
         </div>
       </div>
 
       {/* ---- প্রয়োজনীয় কাগজপত্র ---- */}
       <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t('প্রয়োজনীয় কাগজপত্র')}</h2>
       {docs.length === 0 ? (
-        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো কাগজপত্র যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।')}</EmptyState>
+        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো কাগজপত্র যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।')}</EmptyState>
       ) : (
         <div className="notice-list">
           {docs.map((x, i) => (
@@ -441,7 +451,7 @@ export default function DivisionCustomizePage() {
       <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t('কোর্স ও শ্রেণি')}</h2>
       <p className="muted">{t('কোচিং বিভাগের ক্ষেত্রে এখানকার বেতনই ব্যাচ কার্ডে দেখায়।')}</p>
       {courses.length === 0 ? (
-        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো কোর্স যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।')}</EmptyState>
+        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো কোর্স যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।')}</EmptyState>
       ) : (
         <div className="notice-list">
           {courses.map((x, i) => {
@@ -503,7 +513,7 @@ export default function DivisionCustomizePage() {
       {/* ---- আমাদের বৈশিষ্ট্য ---- */}
       <h2 style={{ fontSize: 16, margin: '22px 0 10px' }}>{t('আমাদের বৈশিষ্ট্য')}</h2>
       {features.length === 0 ? (
-        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো বৈশিষ্ট্য যোগ করা হয়নি — সাইটে আগের তালিকাই দেখাচ্ছে।')}</EmptyState>
+        <EmptyState kind="generic">{t('এই বিভাগে এখনো কোনো বৈশিষ্ট্য যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।')}</EmptyState>
       ) : (
         <div className="notice-list">
           {features.map((x, i) => {

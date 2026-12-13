@@ -6,8 +6,8 @@
 // from /admission-steps; the public division page reads the active ones
 // from /api/public/admission-steps?division=. SUPER_ADMIN or ADMIN only
 // (the global /api guard already requires login). The text is one flowing
-// line per step ("title — description"); with no rows for a division the
-// public page falls back to the hardcoded steps in divisions.ts.
+// line per step ("title — description"); with no rows for a division
+// the section is hidden on the public page (the DB is the only source).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';

@@ -126,8 +126,8 @@ publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
 // Only active ones with a photo, in admin order. The title/date/description
 // are the admin's labels; the marquee shows the photos only, like Ten Minute
 // School's gallery wall, and tapping a photo opens a popup with the title,
-// date and description. An empty list means the homepage shows its
-// placeholder images instead.
+// date and description. An empty list hides the homepage events section
+// (the DB is the only source — no placeholder images in code).
 publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
   const rows = await prisma.event.findMany({
     where: { active: true },
@@ -144,8 +144,8 @@ publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
 
 // Public admission steps for a division's "ভর্তি প্রক্রিয়া" section
 // (Ten Minute School checklist card: white card, green circled checkmarks).
-// Only active ones, in admin order. With no rows for a division the public
-// page falls back to the hardcoded steps in divisions.ts.
+// Only active ones, in admin order. With no rows for a division the
+// section is hidden (the DB is the only source).
 publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) => {
   const division = s(req.query.division);
   const rows = await prisma.admissionStep.findMany({
@@ -159,35 +159,45 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
 
 // Public division content for a division's public page — one combined
 // call: the division's info row (or null), active docs, active courses
-// and active features, all in admin order. Edited from
-// /division-customize. With no rows for a division the public page falls
-// back to the hardcoded values in divisions.ts. (The admission steps have
-// their own endpoint above; teachers and routine are separate too.)
+// and active features, all in admin order. `infos` carries every
+// division's info row (name/sub/img) so the homepage cards and the
+// "অন্যান্য বিভাগ" cards render from the DB too. Edited from
+// /division-customize. With no rows for a division its sections are
+// hidden (the DB is the only source). (The admission steps have their
+// own endpoint above; teachers and routine are separate too.)
 publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
   const division = s(req.query.division);
-  const [info, docs, courses, features] = await Promise.all([
+  const [info, allInfos, docs, courses, features] = await Promise.all([
     division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
-    prisma.divisionDoc.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
-    prisma.divisionCourse.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
-    prisma.divisionFeature.findMany({
-      where: { active: true, ...(division ? { division } : {}) },
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    }),
+    prisma.divisionInfo.findMany({ orderBy: { id: 'asc' } }),
+    // No division param = the homepage asking for `infos` only.
+    division
+      ? prisma.divisionDoc.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
+    division
+      ? prisma.divisionCourse.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
+    division
+      ? prisma.divisionFeature.findMany({
+          where: { active: true, division },
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        })
+      : Promise.resolve([]),
   ]);
+  const infoOut = (r: (typeof allInfos)[number]) => ({
+    id: r.id, division: s(r.division), name: s(r.name), sub: s(r.sub),
+    tagline: s(r.tagline), about: s(r.about), dates: s(r.dates),
+    schedule: s(r.schedule), img: s(r.img), bannerImg: s(r.bannerImg),
+  });
   res.json(ok({
-    info: info
-      ? {
-          id: info.id, division: s(info.division), name: s(info.name), sub: s(info.sub),
-          tagline: s(info.tagline), about: s(info.about), dates: s(info.dates),
-          schedule: s(info.schedule), img: s(info.img),
-        }
-      : null,
+    info: info ? infoOut(info) : null,
+    infos: allInfos.map(infoOut),
     docs: docs.map((r) => ({ id: r.id, division: s(r.division), text: s(r.text), sortOrder: r.sortOrder, active: r.active })),
     courses: courses.map((r) => ({
       id: r.id, division: s(r.division), name: s(r.name), detail: s(r.detail),
@@ -207,8 +217,8 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
 // all classes (each with its sections) — the coaching page renders its
 // batch cards from this list, grouped by `group`, so a class added from
 // /class-customize appears there automatically. Edited from
-// /class-customize. With no rows for a class the public page falls back
-// to the hardcoded defaults in frontend/src/lib/classes.ts.
+// /class-customize. With no row for a class its page shows "not found"
+// (the DB is the only source).
 publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
   const classKey = s(req.query.class);
   const where = classKey ? { key: classKey } : {};

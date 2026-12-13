@@ -28,7 +28,7 @@ const icChevron = (
 );
 
 // Bengali digits → ASCII, then a wa.me link for a Bangladeshi mobile
-// (০১৩০০-৯৪৯২৫১ → https://wa.me/8801300949251).
+// (Bengali digits are converted first).
 const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
 const waLink = (mobile: string) => {
   const d = mobile.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/\D/g, '');

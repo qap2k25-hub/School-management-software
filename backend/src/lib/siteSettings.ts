@@ -100,3 +100,89 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     },
   };
 }
+
+// ---- New-class section template ----
+// The default sections a newly added class gets (features, accordion,
+// exclusive, FAQ, syllabus topics, payment info) live in this Setting
+// row as JSON, seeded by the 20261213130000 migration with the texts
+// that used to be hardcoded in routes/classDetails.ts. Edited from
+// admin -> সেটিংস -> নতুন শ্রেণির ডিফল্ট লেখা. {instituteName} /
+// {address} / {phone} inside a template text are filled from the site
+// settings above when the rows are inserted for a new class, so the
+// template itself carries no institution values. A missing/blank/
+// malformed row parses to empty lists — a new class then simply starts
+// with no section rows (the admin adds them from /class-customize).
+export const CLASS_TEMPLATE_KEY = 'নতুন শ্রেণির ডিফল্ট লেখা';
+
+export interface ClassTemplatePair {
+  title: string;
+  description: string;
+}
+
+export interface ClassTemplate {
+  features: string[];
+  featuresSsc: string[];
+  accordion: ClassTemplatePair[];
+  exclusive: ClassTemplatePair[];
+  faq: { question: string; answer: string }[];
+  syllabusTopics: string;
+  paymentInfo: string;
+}
+
+export const EMPTY_CLASS_TEMPLATE: ClassTemplate = {
+  features: [],
+  featuresSsc: [],
+  accordion: [],
+  exclusive: [],
+  faq: [],
+  syllabusTopics: '',
+  paymentInfo: '',
+};
+
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map((x) => s(x)).filter(Boolean) : [];
+
+const pairList = (v: unknown): ClassTemplatePair[] =>
+  Array.isArray(v)
+    ? v
+        .map((x) => {
+          const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+          return { title: s(o.title), description: s(o.description) };
+        })
+        .filter((p) => p.title)
+    : [];
+
+export function classTemplateFromMap(m: Record<string, string>): ClassTemplate {
+  const raw = s(m[CLASS_TEMPLATE_KEY]);
+  if (!raw) return { ...EMPTY_CLASS_TEMPLATE };
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return { ...EMPTY_CLASS_TEMPLATE };
+    return {
+      features: strList(parsed.features),
+      featuresSsc: strList(parsed.featuresSsc),
+      accordion: pairList(parsed.accordion),
+      exclusive: pairList(parsed.exclusive),
+      faq: Array.isArray(parsed.faq)
+        ? parsed.faq
+            .map((x) => {
+              const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+              return { question: s(o.question), answer: s(o.answer) };
+            })
+            .filter((p) => p.question)
+        : [],
+      syllabusTopics: s(parsed.syllabusTopics),
+      paymentInfo: s(parsed.paymentInfo),
+    };
+  } catch {
+    return { ...EMPTY_CLASS_TEMPLATE };
+  }
+}
+
+// Fill {instituteName} / {address} / {phone} from the site settings.
+export function fillTemplateTokens(text: string, site: SiteSettings): string {
+  return text
+    .replace(/\{instituteName\}/g, site.instituteName)
+    .replace(/\{address\}/g, site.address)
+    .replace(/\{phone\}/g, site.phone);
+}

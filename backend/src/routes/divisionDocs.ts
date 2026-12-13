@@ -1,8 +1,8 @@
 // Division documents (admin) — প্রয়োজনীয় কাগজপত্র, one item per row
 // per division. List / create / update / delete / reorder. The public
 // division page reads the active ones from
-// /api/public/division-content?division= and falls back to the hardcoded
-// docs in divisions.ts when a division has no rows. SUPER_ADMIN or ADMIN
+// /api/public/division-content?division= (the DB is the only source;
+// no rows = the section is hidden). SUPER_ADMIN or ADMIN
 // only (the global /api guard already requires login).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';

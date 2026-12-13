@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
 import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, normalizeDivisionKey, studentInDivision, divisionKeyForProgram } from '../lib/helpers';
-import { SETTING_KEYS, siteSettingsFromMap } from '../lib/siteSettings';
+import { CLASS_TEMPLATE_KEY, SETTING_KEYS, classTemplateFromMap, siteSettingsFromMap } from '../lib/siteSettings';
 import { getClassesByDivision, sortClassNames, classRowOut } from '../lib/classes';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts } from '../services/qap';
@@ -62,6 +62,9 @@ metaRouter.get('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async (
   const meta = await getRoutineMeta(prisma);
   res.json(ok({
     ...siteSettingsFromMap(m),
+    // New-class section template (Setting JSON) — edited from the
+    // settings page; routes/classDetails.ts reads the same row.
+    classTemplate: classTemplateFromMap(m),
     admissionFee: num(m['ভর্তি ফি']),
     smsSenderId: m['SMS সেন্ডার আইডি'] || '',
     smsTokenSaved: false,
@@ -113,6 +116,16 @@ metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async 
     if (social[field] !== undefined) {
       await prisma.setting.upsert({ where: { key }, update: { value: String(social[field]) }, create: { key, value: String(social[field]) } });
     }
+  }
+  // New-class section template: stored as one JSON Setting row. Only an
+  // object is accepted, so a stray string can never wipe the template.
+  if (d.classTemplate && typeof d.classTemplate === 'object' && !Array.isArray(d.classTemplate)) {
+    const value = JSON.stringify(d.classTemplate);
+    await prisma.setting.upsert({
+      where: { key: CLASS_TEMPLATE_KEY },
+      update: { value },
+      create: { key: CLASS_TEMPLATE_KEY, value },
+    });
   }
   const proration = (d.proration && typeof d.proration === 'object') ? d.proration : {};
   const prorationMap: Record<string, string> = {
