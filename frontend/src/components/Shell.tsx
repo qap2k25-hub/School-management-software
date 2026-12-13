@@ -82,15 +82,15 @@ function ThemeToggle() {
 
 // Sidebar structure (approved mockup, 2026-12-12): division switcher at
 // the top, the selected division's menus in the middle (DIVISION_NAV_ENTRIES
-// below, with three expandable groups: 'ফি সেটআপ', 'অ্যাটেনডেন্স ম্যানেজমেন্ট'
-// and 'পরীক্ষা ব্যবস্থাপনা'), and at the bottom a separate bordered 'অ্যাডমিন'
-// section holding everything common to all divisions — the Homepage
+// below, with expandable groups: 'Student Management', 'ফি সেটআপ',
+// 'অ্যাটেনডেন্স ম্যানেজমেন্ট' and 'পরীক্ষা ব্যবস্থাপনা'), and at the bottom a
+// separate bordered 'অ্যাডমিন' section holding everything common to all divisions — the Homepage
 // Customize group, Users and Settings. The admin section is identical
 // whichever division is selected.
-type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'homepage' | 'fees' | 'attendance' | 'exams' };
+type NavEntry = { type: 'link'; href: string } | { type: 'group'; key: 'students' | 'homepage' | 'fees' | 'attendance' | 'exams' };
 const DIVISION_NAV_ENTRIES: NavEntry[] = [
   { type: 'link', href: '/dashboard' },
-  { type: 'link', href: '/students' },
+  { type: 'group', key: 'students' },
   { type: 'link', href: '/admissions' },
   { type: 'group', key: 'fees' },
   { type: 'group', key: 'attendance' },
@@ -110,6 +110,15 @@ const ADMIN_NAV_ENTRIES: NavEntry[] = [
   { type: 'group', key: 'homepage' },
   { type: 'link', href: '/users' },
   { type: 'link', href: '/settings' },
+];
+// 'Student Management' group (Rakibul, 2026-12-13): the old standalone
+// 'ছাত্রছাত্রী' menu moved inside as its only sub-menu, 'Student List',
+// for now — more sub-menus will be added later on his word. Same
+// sub-menu focus behaviour as every group; auto-opens on student routes.
+// Labels stay English in both languages, exactly as he named them.
+const STUDENT_GROUP_HREFS = ['/students'];
+const STUDENT_GROUP_SUBS: { label: string; href: string; icon: string }[] = [
+  { label: 'Student List', href: '/students', icon: '/students' },
 ];
 // 'ফি সেটআপ' group (approved mockup v1, 2026-12-08): every fee-related page
 // lives under one expandable menu, with sub-menu focus like every group
@@ -212,7 +221,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // header again closes it and restores every menu. A division group open
   // hides the bordered 'অ্যাডমিন' box too; the Homepage Customize group
   // open inside that box hides the division menus.
-  const [openGroup, setOpenGroup] = useState<'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
+  const [openGroup, setOpenGroup] = useState<'students' | 'homepage' | 'fees' | 'attendance' | 'exams' | null>(null);
   // Current division (each division is treated as a "branch"): picked by
   // long-pressing the current division above the menu for five seconds
   // (Rakibul, 2026-12-12; a normal short tap does nothing), default
@@ -286,6 +295,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (homeActive) setOpenGroup('homepage');
   }, [homeActive]);
+
+  // Same auto-open for the Student Management group on student routes
+  // (list and profile pages).
+  const studentsActive = STUDENT_GROUP_HREFS.some((h) => isActive(h));
+  useEffect(() => {
+    if (studentsActive) setOpenGroup('students');
+  }, [studentsActive]);
 
   // Same auto-open for the ফি সেটআপ group on its sub-pages.
   const feeActive = FEE_GROUP_HREFS.some((h) => isActive(h));
@@ -617,6 +633,46 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             };
+            const renderStudentGroup = () => {
+              const isOpen = openGroup === 'students';
+              return (
+                <div className="nav-group" key="students">
+                  <button
+                    type="button"
+                    className={`nav-group-btn${studentsActive ? ' active' : ''}`}
+                    onClick={() => setOpenGroup(isOpen ? null : 'students')}
+                    aria-expanded={isOpen}
+                  >
+                    <span className="nav-ic" aria-hidden="true">
+                      {NavIcons['/students']}
+                    </span>
+                    {t('Student Management')}
+                    <span className={`nav-chev${isOpen ? ' open' : ''}`} aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M6 9l6 6 6-6" />
+                      </svg>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="nav-sub">
+                      {STUDENT_GROUP_SUBS.map((s) => {
+                        const href = DIVISION_SCOPED_HREFS.includes(s.href)
+                          ? `${s.href}?division=${effectiveDivision}`
+                          : s.href;
+                        return (
+                          <Link key={s.href} href={href} className={isActive(s.href) ? 'active' : ''}>
+                            <span className="nav-ic" aria-hidden="true">
+                              {NavIcons[s.icon]}
+                            </span>
+                            {t(s.label)}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            };
             const renderFeeGroup = () => {
               const isOpen = openGroup === 'fees';
               // Role rules, as today: মাসিক ছাড় is Super Admin only;
@@ -736,7 +792,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             };
             const renderEntry = (e: NavEntry) => {
               if (e.type === 'group')
-                return e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
+                return e.key === 'students' ? renderStudentGroup() : e.key === 'fees' ? renderFeeGroup() : e.key === 'attendance' ? renderAttendanceGroup() : e.key === 'exams' ? renderExamsGroup() : renderHomepageGroup();
               const href = DIVISION_SCOPED_HREFS.includes(e.href)
                 ? `${e.href}?division=${effectiveDivision}`
                 : e.href;
@@ -754,6 +810,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             // 'অ্যাডমিন' box when a division group is open, and the
             // division menus when Homepage Customize is open. Tapping the
             // open group's header closes it and restores all menus.
+            if (openGroup === 'students') return renderStudentGroup();
             if (openGroup === 'fees') return renderFeeGroup();
             if (openGroup === 'attendance') return renderAttendanceGroup();
             if (openGroup === 'exams') return renderExamsGroup();
