@@ -2061,6 +2061,26 @@ export interface SalaryRecord {
   teacherRow: number | null;
 }
 
+// Staff salary payment (2026-12-13); teachers use SalaryRecord above.
+export interface SalaryPaymentRecord {
+  row: number;
+  personType: string;
+  staffRow: number | null;
+  personName: string;
+  month: string;
+  amount: number;
+  paidAt: string;
+  method: string;
+  note: string;
+}
+
+export interface StaffAttendanceRecord {
+  row: number;
+  staffRow: number;
+  date: string;
+  status: string; // 'present' | 'absent' | 'late'
+}
+
 export interface FeeSetupRow {
   row: number;
   division?: string;
