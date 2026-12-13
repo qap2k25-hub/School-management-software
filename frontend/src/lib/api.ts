@@ -654,13 +654,10 @@ export interface Student {
   // Admission-form fields (see backend Student model) — the manual
   // add/edit form uses these; older students have ''.
   nameEn: string;
-  nameAr: string;
   fatherName: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherName: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -1551,13 +1548,10 @@ export interface AdmissionInput {
   section: string;
   studentNameBn: string;
   studentNameEn: string;
-  studentNameAr: string;
   fatherNameBn: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherNameBn: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -1603,13 +1597,10 @@ export interface AdmissionAdmin {
   section: string;
   studentNameBn: string;
   studentNameEn: string;
-  studentNameAr: string;
   fatherNameBn: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherNameBn: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;

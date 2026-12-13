@@ -38,13 +38,10 @@ interface StudentForm {
   // Admission-form fields (paper ভর্তির আবেদন ফরম) — the manual add uses
   // the same fields as the online form.
   nameEn: string;
-  nameAr: string;
   fatherName: string;
   fatherNameEn: string;
-  fatherNameAr: string;
   motherName: string;
   motherNameEn: string;
-  motherNameAr: string;
   guardianName: string;
   guardianRelation: string;
   permVillage: string;
@@ -88,13 +85,10 @@ const empty: StudentForm = {
   institution: 'Madrasa',
   dob: '',
   nameEn: '',
-  nameAr: '',
   fatherName: '',
   fatherNameEn: '',
-  fatherNameAr: '',
   motherName: '',
   motherNameEn: '',
-  motherNameAr: '',
   guardianName: '',
   guardianRelation: '',
   permVillage: '',
@@ -401,9 +395,19 @@ function StudentsPageInner() {
           <h2>{editRow ? t('ছাত্র সম্পাদনা') : t('নতুন ছাত্র')}</h2>
           <div className="row">
             <div>
-              <label>{t('নাম *')}</label>
+              <label>{t('নাম (বাংলা)')} *</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
+            <div>
+              <label>{t('নাম (ইংরেজিতে)')}</label>
+              <input
+                value={form.nameEn}
+                onChange={(e) => setForm({ ...form, nameEn: e.target.value.toUpperCase() })}
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+          </div>
+          <div className="row">
             <div>
               <label>{t('শ্রেণি')}</label>
               <select
@@ -473,20 +477,6 @@ function StudentsPageInner() {
           </div>
           <div className="row">
             <div>
-              <label>{t('নাম (ইংরেজিতে)')}</label>
-              <input
-                value={form.nameEn}
-                onChange={(e) => setForm({ ...form, nameEn: e.target.value.toUpperCase() })}
-                style={{ textTransform: 'uppercase' }}
-              />
-            </div>
-            <div>
-              <label>{t('নাম (আরবীতে)')}</label>
-              <input value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} />
-            </div>
-          </div>
-          <div className="row">
-            <div>
               <label>{t('পিতার নাম (বাংলায়)')}</label>
               <input value={form.fatherName} onChange={(e) => setForm({ ...form, fatherName: e.target.value })} />
             </div>
@@ -497,10 +487,6 @@ function StudentsPageInner() {
                 onChange={(e) => setForm({ ...form, fatherNameEn: e.target.value.toUpperCase() })}
                 style={{ textTransform: 'uppercase' }}
               />
-            </div>
-            <div>
-              <label>{t('পিতার নাম (আরবীতে)')}</label>
-              <input value={form.fatherNameAr} onChange={(e) => setForm({ ...form, fatherNameAr: e.target.value })} />
             </div>
           </div>
           <div className="row">
@@ -515,10 +501,6 @@ function StudentsPageInner() {
                 onChange={(e) => setForm({ ...form, motherNameEn: e.target.value.toUpperCase() })}
                 style={{ textTransform: 'uppercase' }}
               />
-            </div>
-            <div>
-              <label>{t('মাতার নাম (আরবীতে)')}</label>
-              <input value={form.motherNameAr} onChange={(e) => setForm({ ...form, motherNameAr: e.target.value })} />
             </div>
           </div>
           <div className="row">
