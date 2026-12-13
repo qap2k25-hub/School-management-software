@@ -809,14 +809,22 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   const chargeMap = await getAdmissionChargeMap(prisma);
   const paidStudentsThisMonth: Record<string, boolean> = {};
   payments.forEach((p) => {
-    if (p.month !== m) return;
-    // Collection = money in this month: tuition + one-time admission
-    // payments (2026-12-13). Exam/sheet/other heads keep the old
-    // behaviour (not in `collected`). paidStudentsThisMonth stays
-    // tuition-only: paying the admission lump sum is not paying the
-    // month's tuition.
-    if (isTuitionHead(p.head)) { collected += p.amount; paidStudentsThisMonth[p.studentName + '|' + p.roll] = true; }
-    else if (isAdmissionHead(p.head)) { collected += p.amount; admissionCollected += p.amount; }
+    // Collected = CASH basis by PAYMENT DATE (Rakibul, 2026-12-13):
+    // January/February fees collected in December count as December
+    // collection — the card shows money actually received in the
+    // selected month, whatever fee month it was for. Tuition +
+    // one-time admission payments; exam/sheet/other heads keep the
+    // old behaviour (not in `collected`).
+    if (s(p.date).substring(0, 7) === m) {
+      if (isTuitionHead(p.head)) collected += p.amount;
+      else if (isAdmissionHead(p.head)) { collected += p.amount; admissionCollected += p.amount; }
+    }
+    // paidStudentsThisMonth stays FEE-month based and tuition-only:
+    // it answers "who has paid the selected month's tuition", and
+    // paying the admission lump sum is not paying the month's tuition.
+    if (p.month === m && isTuitionHead(p.head)) {
+      paidStudentsThisMonth[p.studentName + '|' + p.roll] = true;
+    }
   });
   const pendingFees: { row: number; name: string; className: string; roll: string; mobile: string; monthlyFee: number; due: number; admissionDue: number; paidThrough: string }[] = [];
   const ledgerByStudent = new Map<number, Ledger>();
@@ -853,7 +861,9 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   const feeByMonth = [];
   for (let mm = 1; mm <= 12; mm++) {
     const ym = year + '-' + pad2(mm);
-    const coll = payments.filter((p) => p.month === ym && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
+    // Chart Collected bars: cash basis by payment date, like the card.
+    // Pending stays fee-month dues from the ledger (below).
+    const coll = payments.filter((p) => s(p.date).substring(0, 7) === ym && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
     let pend = 0;
     for (const st of active) {
       // Pending from the student's ledger month (session-January
@@ -877,7 +887,7 @@ export async function getDashboard(prisma: PrismaClient, month?: string, divisio
   );
   const classPerformance = classNames.map((cls) => {
     const clsStudents = active.filter((st) => st.className === cls);
-    const collCls = payments.filter((p) => p.className === cls && p.month === m && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
+    const collCls = payments.filter((p) => p.className === cls && s(p.date).substring(0, 7) === m && (isTuitionHead(p.head) || isAdmissionHead(p.head))).reduce((a, p) => a + p.amount, 0);
     return { className: cls, students: clsStudents.length, collected: collCls };
   });
   return {
