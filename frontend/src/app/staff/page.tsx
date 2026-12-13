@@ -262,7 +262,7 @@ function StaffPageInner() {
         {shown.length === 0 ? (
           <EmptyState>{t('এখনো কোনো কর্মচারী যোগ করা হয়নি।')}</EmptyState>
         ) : (
-          <table>
+          <table className="fit-table">
             <thead>
               <tr>
                 <th>{t('নাম (বাংলা)')}</th>
