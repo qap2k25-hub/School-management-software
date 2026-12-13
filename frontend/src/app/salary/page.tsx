@@ -149,7 +149,7 @@ function SalaryPageInner() {
         {people.length === 0 ? (
           <EmptyState>{t('এই বিভাগে কোনো শিক্ষক বা কর্মচারী নেই।')}</EmptyState>
         ) : (
-          <table>
+          <table className="fit-table">
             <thead>
               <tr>
                 <th>{t('নাম (বাংলা)')}</th>
@@ -175,14 +175,14 @@ function SalaryPageInner() {
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <input
                           type="number"
-                          style={{ width: 110 }}
+                          style={{ width: 110, maxWidth: '100%' }}
                           placeholder={String(due || p.monthlySalary)}
                           value={s.amount || ''}
                           onChange={(e) => setPay({ ...pay, [p.key]: { ...s, amount: e.target.value } })}
                         />
                         <input
                           type="date"
-                          style={{ width: 150 }}
+                          style={{ width: 150, maxWidth: '100%' }}
                           value={s.date || todayStr()}
                           onChange={(e) => setPay({ ...pay, [p.key]: { ...s, date: e.target.value } })}
                         />

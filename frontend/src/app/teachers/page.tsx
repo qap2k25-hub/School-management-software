@@ -321,7 +321,7 @@ function TeachersPageInner() {
         </div>
       )}
       <div className="panel" style={{ marginTop: 14 }}>
-        <table>
+        <table className="fit-table">
           <thead>
             <tr>
               <th>{t('নাম')}</th>
@@ -362,16 +362,16 @@ function TeachersPageInner() {
                   <td>{tc.email}</td>
                   <td>{fmt.money(tc.monthlySalary)}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       <input
                         type="month"
-                        style={{ width: 130 }}
+                        style={{ width: 130, maxWidth: '100%' }}
                         value={s.month || monthInput()}
                         onChange={(e) => setSal({ ...sal, [tc.row]: { ...s, month: e.target.value } })}
                       />
                       <input
                         type="number"
-                        style={{ width: 100 }}
+                        style={{ width: 100, maxWidth: '100%' }}
                         placeholder={t('টাকা')}
                         value={s.amount ?? tc.monthlySalary}
                         onChange={(e) => setSal({ ...sal, [tc.row]: { ...s, amount: e.target.value } })}
@@ -411,7 +411,7 @@ function TeachersPageInner() {
             <input type="month" value={hMonth} onChange={(e) => setHMonth(e.target.value)} />
           </div>
         </div>
-        <table>
+        <table className="fit-table">
           <thead>
             <tr>
               <th>{t('তারিখ')}</th>
