@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PaymentResult, type Student } from '@/lib/api';
 import { useLang, useFmt } from '@/lib/i18n';
-import { monthLabelBn, toBn } from '@/lib/utils';
+import { monthInput, monthLabelBn, toBn } from '@/lib/utils';
+import { admissionSummaryOf } from '@/components/AdmissionFee';
+
+// Collect line head for the admission one-time fee (backend contract).
+export const ADMISSION_HEAD = 'ভর্তির এককালীন ফি';
 
 interface Line {
   month: string;
@@ -59,6 +63,20 @@ export default function CollectForm({
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Admission one-time fee due (2026-12-13): selectable line, amount
+  // defaults to the full due and may be partial. Combined with the
+  // monthly lines in ONE receipt. Absent on older backends / no charge.
+  const admission = admissionSummaryOf(ledger);
+  const admissionDue = admission && admission.due > 0 ? admission.due : 0;
+  const [admOn, setAdmOn] = useState(false);
+  const [admAmt, setAdmAmt] = useState<number | string>('');
+  useEffect(() => {
+    setAdmOn(false);
+    setAdmAmt(admissionDue || '');
+    // Reset per student and whenever the due itself changes (e.g.
+    // after a payment refreshes the ledger).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [student.row, admissionDue]);
 
   const collectable = (ledger?.months || []).filter((m) => m.hasCollect);
   // Two-level selection (2026-12-08, same as the student dues view): a
@@ -115,16 +133,28 @@ export default function CollectForm({
     }
     return opts;
   };
-  const total = lines.reduce((a, l) => a + Number(l.amount || 0), 0);
+  const admAmount = admOn ? Number(admAmt) || 0 : 0;
+  const total = lines.reduce((a, l) => a + Number(l.amount || 0), 0) + admAmount;
 
   const submit = async () => {
-    if (!lines.length) {
-      setErr(t('অন্তত একটি মাস নির্বাচন করুন।'));
+    if (!lines.length && !admOn) {
+      setErr(t('অন্তত একটি ফি নির্বাচন করুন।'));
       return;
     }
+    if (admOn && !(admAmount > 0)) {
+      setErr(t('সঠিক অঙ্ক দিন।'));
+      return;
+    }
+    if (admOn && admAmount > admissionDue) {
+      setErr(t('ভর্তির ফির অঙ্ক বকেয়ার বেশি হতে পারবে না।'));
+      return;
+    }
+    const allLines = admOn
+      ? [...lines, { month: monthInput(), head: ADMISSION_HEAD, amount: admAmount }]
+      : lines;
     setBusy(true);
     setErr('');
-    const r = await api.post<PaymentResult>('/api/payments', { studentRow: student.row, lines, method, note });
+    const r = await api.post<PaymentResult>('/api/payments', { studentRow: student.row, lines: allLines, method, note });
     setBusy(false);
     if (!r.ok) {
       setErr(r.error);
@@ -185,6 +215,39 @@ export default function CollectForm({
           );
         })}
       </div>
+      {admissionDue > 0 && (
+        <div className="student-due-months">
+          <div className={`student-due-month${admOn ? ' selected' : ''}`}>
+            <div className="student-due-month-label" style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  type="checkbox"
+                  checked={admOn}
+                  onChange={(e) => setAdmOn(e.target.checked)}
+                  aria-label={t('ভর্তির এককালীন ফি')}
+                  style={{ width: 20, height: 20, flex: 'none', accentColor: '#087868' }}
+                />
+                <b>{t('ভর্তির এককালীন ফি')}</b>
+                <span style={{ color: '#d32f2f' }}>
+                  {t('বকেয়া')} ৳{fmt.num(admissionDue)}
+                </span>
+              </div>
+            </div>
+            <div style={{ flex: 'none', width: 130, maxWidth: '40vw' }}>
+              <label>{t('টাকা')}</label>
+              <input
+                type="number"
+                min={0}
+                max={admissionDue}
+                value={admAmt}
+                disabled={!admOn}
+                onChange={(e) => setAdmAmt(e.target.value)}
+                aria-label={t('ভর্তির এককালীন ফি')}
+              />
+            </div>
+          </div>
+        </div>
+      )}
       {lines.map((l, i) => (
         <div className="row" key={i}>
           <div>
@@ -269,7 +332,7 @@ export default function CollectForm({
           {t('মোট:')} ৳{fmt.num(total.toLocaleString('en-US'))}
         </b>
       </p>
-      <button className="btn" disabled={busy || !lines.length} onClick={submit}>
+      <button className="btn" disabled={busy || (!lines.length && !admOn)} onClick={submit}>
         {busy ? t('সংরক্ষণ হচ্ছে…') : t('আদায় করুন ও রশিদ দেখুন')}
       </button>
     </div>

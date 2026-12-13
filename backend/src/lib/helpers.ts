@@ -13,6 +13,14 @@
 export const TUITION_HEAD = 'Tuition Fee';
 export const EXAM_HEAD = 'পরীক্ষার ফি';
 export const SHEET_HEAD = 'শীট ফি';
+// One-time admission lump sum (2026-12-13): itemised into heads in
+// AdmissionFeeHead / StudentAdmissionCharge, collected as ONE Payment
+// head. Distinct from 'ভর্তি ফি' (the online admission form fee line)
+// and from the pro-rated admission-month tuition.
+export const ADMISSION_HEAD = 'ভর্তির এককালীন ফি';
+export function isAdmissionHead(head: unknown): boolean {
+  return s(head) === ADMISSION_HEAD;
+}
 // The coaching division's stored program value (see
 // frontend/src/lib/divisions.ts ADMIN_DIVISIONS). Exam + sheet fees
 // apply ONLY to these students. Students with an empty program are

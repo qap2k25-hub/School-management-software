@@ -363,7 +363,11 @@ export const api = {
   studentLogout: () => call<{ ok: boolean }>('/api/public/student/logout', { method: 'POST', body: '{}' }),
   studentMe: () => call<{ student: Student }>('/api/student/me'),
   studentLedger: () => call<StudentLedgerData>('/api/student/ledger'),
-  studentPay: (body: { month: string; months?: string[]; components?: Record<string, FeeComponentKey[]>; amount: number; method: string; trxId: string }) =>
+  // admissionAmount (2026-12-13): optional one-time admission fee paid
+  // in the same request (partial allowed, ≤ admission due) — alone
+  // (no month/months/components) or together with monthly components,
+  // one TrxID; `amount` must equal component due + admissionAmount.
+  studentPay: (body: { month?: string; months?: string[]; components?: Record<string, FeeComponentKey[]>; admissionAmount?: number; amount: number; method: string; trxId: string }) =>
     call<{ payment: StudentPayment }>('/api/student/payments', { method: 'POST', body: JSON.stringify(body) }),
   studentProfile: (body: { photo?: string; mobile?: string }) =>
     call<{ student: Student; passwordChanged: boolean }>('/api/student/profile', { method: 'POST', body: JSON.stringify(body) }),
@@ -509,6 +513,30 @@ export const api = {
     call<MonthlyDiscount>('/api/fee-discounts', { method: 'POST', body: JSON.stringify(body) }),
   deleteFeeDiscount: (id: number) =>
     call<{ deleted: boolean }>(`/api/fee-discounts/${id}`, { method: 'DELETE' }),
+
+  // ---- Admission one-time fee heads (2026-12-13) ----
+  // Per division+class head list (ভর্তি ফি / সেশন চার্জ / …) edited in
+  // /admission-fee-setup; a new student's charge snapshots these heads
+  // (amounts editable per student for a discount). The preview proxies
+  // to the production backend, which lacks these endpoints until main
+  // deploys — every caller degrades gracefully on error (empty state /
+  // note, never a crash, never blocking admission).
+  getAdmissionFeeHeads: (division: string, className: string) =>
+    call<AdmissionFeeHeadsData>(
+      `/api/admission-fee-heads?division=${encodeURIComponent(division)}&className=${encodeURIComponent(className)}`,
+    ),
+  saveAdmissionFeeHeads: (body: {
+    division: string;
+    className: string;
+    heads: { nameBn: string; nameEn: string; amount: number; active?: boolean }[];
+  }) => call<AdmissionFeeHeadsData>('/api/admission-fee-heads', { method: 'PUT', body: JSON.stringify(body) }),
+  getStudentAdmissionCharge: (id: number) =>
+    call<AdmissionChargeData>(`/api/students/${id}/admission-charge`),
+  saveStudentAdmissionCharge: (id: number, heads: AdmissionChargeHead[]) =>
+    call<AdmissionChargeData>(`/api/students/${id}/admission-charge`, {
+      method: 'PUT',
+      body: JSON.stringify({ heads }),
+    }),
 
   // ---- Student class chat + push notifications ----
   // Per-class group chat (room = the student's own className). Polling is
@@ -1750,6 +1778,9 @@ export interface LedgerData {
   isCoaching?: boolean;
   examFee?: number;
   sheetFee?: number;
+  // Admission one-time fee summary (2026-12-13); absent/null on older
+  // backends or when the student has no admission charge.
+  admission?: AdmissionSummary | null;
 }
 
 export interface StudentDetailData {
@@ -1758,6 +1789,55 @@ export interface StudentDetailData {
   ledger: LedgerData;
   totalPaid: number;
   totalDue: number;
+  admission?: AdmissionSummary | null;
+}
+
+// ---- Admission one-time fee heads (2026-12-13) ----
+// Setup head (per division+class, admin-editable). `active: false`
+// heads stay stored but are not offered on the admission form.
+export interface AdmissionFeeHead {
+  id?: number;
+  nameBn: string;
+  nameEn: string;
+  amount: number;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface AdmissionFeeHeadsData {
+  division: string;
+  className: string;
+  heads: AdmissionFeeHead[];
+  total: number;
+}
+
+// One head of a student's admission-charge snapshot.
+export interface AdmissionChargeHead {
+  nameBn: string;
+  nameEn: string;
+  amount: number;
+}
+
+export interface AdmissionCharge {
+  id: number;
+  division: string;
+  className: string;
+  heads: AdmissionChargeHead[];
+  total: number;
+}
+
+export interface AdmissionChargeData {
+  charge: AdmissionCharge | null;
+  paid: number;
+  due: number;
+}
+
+// Ledger-embedded summary (admin profile, collect, student panel).
+export interface AdmissionSummary {
+  total: number;
+  paid: number;
+  due: number;
+  heads: AdmissionChargeHead[];
 }
 
 // ---- Student login + dashboard (2026-12-07) ----
@@ -1773,6 +1853,9 @@ export interface StudentPayment {
   month: string;
   months?: string[];
   components?: Record<string, FeeComponentKey[]> | null;
+  // One-time admission fee included in this request (2026-12-13);
+  // absent/0 on older backends and monthly-only payments.
+  admissionAmount?: number;
   amount: number;
   method: string;
   trxId: string;
@@ -1805,6 +1888,7 @@ export interface StudentLedgerData {
   ledger: LedgerData;
   payments: PaymentRow[];
   pendingPayments: StudentPayment[];
+  admission?: AdmissionSummary | null;
 }
 
 // ---- Student class chat (2026-12-07) ----
@@ -1910,6 +1994,14 @@ export interface ReceiptData {
       both copies, 'student' sees ONLY the Student Copy. Absent (e.g. the
       receipt returned by admin payment approval) means admin — both copies. */
   viewer?: 'admin' | 'student';
+  // Admission one-time fee snapshot (2026-12-13), present when the
+  // receipt has an admission line. All optional/defensive: older
+  // backends omit them and the receipt falls back to the single line.
+  admission?: AdmissionSummary | null;
+  admissionHeads?: AdmissionChargeHead[];
+  admissionTotal?: number;
+  admissionPaid?: number;
+  admissionDue?: number;
 }
 
 export interface PaymentResult {

@@ -27,9 +27,27 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
     return order.map((m) => map.get(m)!);
   })();
   const isMulti = monthGroups.length > 1;
+  // Admission one-time fee (2026-12-13, mockup 03): snapshot heads +
+  // মোট/পরিশোধিত/বকেয়া under the fee table when the receipt carries
+  // an admission line and the backend sent the snapshot. Defensive
+  // about the exact field shape; no snapshot → the single admission
+  // line in the table above is the fallback.
+  const isAdmissionLine = (l: ReceiptLine) =>
+    l.head === 'ভর্তির এককালীন ফি' || l.description === 'ভর্তির এককালীন ফি';
+  const hasAdmissionLine = (r.lines || []).some(isAdmissionLine);
+  const admHeads = r.admission?.heads?.length ? r.admission.heads : r.admissionHeads || [];
+  const admTotal =
+    r.admission?.total ?? r.admissionTotal ?? admHeads.reduce((a, h) => a + (Number(h.amount) || 0), 0);
+  const admPaid = r.admission?.paid ?? r.admissionPaid;
+  const admDue =
+    r.admission?.due ?? r.admissionDue ?? (admPaid !== undefined ? Math.max(0, admTotal - admPaid) : undefined);
+  const showAdmission = hasAdmissionLine && admHeads.length > 0;
   const bandText = (() => {
-    if (!isMulti) return '';
-    const labels = monthGroups.map((g) => {
+    // The band counts monthly-fee months only — an admission line in
+    // another month must not turn it into "২ মাসের ফি".
+    const monthlyGroups = monthGroups.filter((g) => g.lines.some((l) => !isAdmissionLine(l)));
+    if (monthlyGroups.length <= 1) return '';
+    const labels = monthlyGroups.map((g) => {
       const l = g.lines[0];
       return l.monthBn || l.monthEn || l.month;
     });
@@ -70,7 +88,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
         <div>{label}</div>
         <div>Fee Receipt</div>
       </div>
-      {isMulti && <div className="rc-band">{bandText}</div>}
+      {bandText && <div className="rc-band">{bandText}</div>}
       <table className="rc-details">
         <tbody>
           <tr>
@@ -150,6 +168,55 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
               ))}
         </tbody>
       </table>
+      {showAdmission && (
+        <table className="rc-table" style={{ marginTop: 8 }}>
+          <thead>
+            <tr>
+              <th colSpan={2}>ভর্তির এককালীন ফি (Admission Fee — One-time)</th>
+              <th style={{ textAlign: 'right' }}>Amount (৳)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {admHeads.map((h, i) => (
+              <tr key={i}>
+                <td colSpan={2}>
+                  {h.nameBn || h.nameEn}
+                  {h.nameBn && h.nameEn && h.nameEn !== h.nameBn ? ` (${h.nameEn})` : ''}
+                </td>
+                <td style={{ textAlign: 'right' }}>{Number(h.amount || 0).toLocaleString('en-US')}</td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2}>
+                <b>মোট (Total)</b>
+              </td>
+              <td style={{ textAlign: 'right' }}>
+                <b>{Number(admTotal || 0).toLocaleString('en-US')}</b>
+              </td>
+            </tr>
+            {admPaid !== undefined && (
+              <tr>
+                <td colSpan={2} style={{ color: '#149353', fontWeight: 700 }}>
+                  পরিশোধিত (Paid)
+                </td>
+                <td style={{ textAlign: 'right', color: '#149353', fontWeight: 700 }}>
+                  {Number(admPaid || 0).toLocaleString('en-US')}
+                </td>
+              </tr>
+            )}
+            {admDue !== undefined && (
+              <tr>
+                <td colSpan={2} style={{ color: '#d32f2f', fontWeight: 700 }}>
+                  বকেয়া (Due)
+                </td>
+                <td style={{ textAlign: 'right', color: '#d32f2f', fontWeight: 700 }}>
+                  {Number(admDue || 0).toLocaleString('en-US')}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
       <div className="rc-total">
         <span>Total</span>
         <span>{Number(r.total || 0).toLocaleString('en-US')}</span>
