@@ -24,6 +24,14 @@ model Student {
   division      String    @default("")
   program       String    @default("")
   course        String    @default("")
+  // Student-list fields (2026-12-13, approved mockup): shift 'সকাল' |
+  // 'বিকেল', section 'ক' | 'খ' | 'গ' | 'ঘ', sessionYear '2026' style.
+  // Group reuses `division` ('Science' | 'Arts' | 'Commerce') and
+  // অবস্থা reuses `status` ('সক্রিয়' | 'নিষ্ক্রিয়'). Empty = not set yet
+  // (all students from before this feature).
+  shift         String    @default("")
+  section       String    @default("")
+  sessionYear   String    @default("")
   uniqueId      String    @unique @default("")
   institution   String    @default("")
   dob           String    @default("")
