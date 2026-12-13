@@ -5,12 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type PendingFee, type Student } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import { monthInput, money, toBn } from '@/lib/utils';
 
 function DuesPageInner() {
   const { t } = useLang();
+  const fmt = useFmt();
   // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
   // division's dues. PendingFee carries the student row, so the program is
   // joined from the students list. Without the param, behaves as before.
@@ -76,11 +77,11 @@ function DuesPageInner() {
                 {shown.map((p) => (
                   <tr key={p.row}>
                     <td>{p.name}</td>
-                    <td>{p.className}</td>
-                    <td>{toBn(p.roll)}</td>
+                    <td>{fmt.className(p.className)}</td>
+                    <td>{fmt.num(p.roll)}</td>
                     <td>{p.mobile}</td>
-                    <td>{money(p.monthlyFee)}</td>
-                    <td>{money(p.due)}</td>
+                    <td>{fmt.money(p.monthlyFee)}</td>
+                    <td>{fmt.money(p.due)}</td>
                     <td>{p.paidThrough || '-'}</td>
                     <td>
                       <Link
@@ -107,6 +108,7 @@ function DuesPageInner() {
 
 export default function DuesPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <DuesPageInner />

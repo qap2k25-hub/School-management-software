@@ -530,7 +530,7 @@ export default function ClassCustomizePage() {
           <input
             value={newClass.name}
             onChange={(e) => setNewClass((v) => ({ ...v, name: e.target.value }))}
-            placeholder="চতুর্থ শ্রেণি"
+            placeholder={t('চতুর্থ শ্রেণি')}
             style={fieldStyle}
           />
           <div style={{ height: 10 }} />
@@ -538,7 +538,7 @@ export default function ClassCustomizePage() {
           <input
             value={newClass.subjects}
             onChange={(e) => setNewClass((v) => ({ ...v, subjects: e.target.value }))}
-            placeholder="বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
+            placeholder={t('বাংলা, ইংরেজি, গণিত ও বিজ্ঞান')}
             style={fieldStyle}
           />
           <div style={{ height: 10 }} />

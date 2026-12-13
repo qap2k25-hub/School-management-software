@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, type MonthlyDiscount } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { monthInput, monthLabelBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
@@ -24,6 +24,7 @@ const feeTypeBn = (k: string) =>
 export default function FeeDiscountsPage() {
   const { user, loading: authLoading } = useAuth();
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<MonthlyDiscount[]>([]);
@@ -56,7 +57,7 @@ export default function FeeDiscountsPage() {
       setErr(r.error);
       return;
     }
-    setMsg(t('ছাড় সংরক্ষিত হয়েছে — {month} মাসের জন্য।', { month: monthLabelBn(month) }));
+    setMsg(t('ছাড় সংরক্ষিত হয়েছে — {month} মাসের জন্য।', { month: fmt.month(month) }));
     load();
   };
 
@@ -111,7 +112,7 @@ export default function FeeDiscountsPage() {
           <label>{t('শ্রেণি')}</label>
           <div>
             {chip(className === 'ALL', () => setClassName('ALL'), t('সব শ্রেণি'))}
-            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), fmt.classLabel(c, labelBn(c))))}
           </div>
         </div>
         <div style={{ marginTop: 10 }}>
@@ -155,11 +156,11 @@ export default function FeeDiscountsPage() {
             <tbody>
               {list.map((d) => (
                 <tr key={d.id}>
-                  <td>{monthLabelBn(d.month)}</td>
-                  <td>{d.className === 'ALL' ? t('সব শ্রেণি') : labelBn(d.className)}</td>
-                  <td>{feeTypeBn(d.feeType)}</td>
+                  <td>{fmt.month(d.month)}</td>
+                  <td>{d.className === 'ALL' ? t('সব শ্রেণি') : fmt.classLabel(d.className, labelBn(d.className))}</td>
+                  <td>{t(feeTypeBn(d.feeType))}</td>
                   <td>
-                    <b>{toBn(d.percent)}%</b>
+                    <b>{fmt.num(d.percent)}%</b>
                   </td>
                   <td>
                     <button type="button" className="btn small secondary" onClick={() => close(d)}>

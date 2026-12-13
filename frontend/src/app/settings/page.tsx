@@ -6,12 +6,13 @@ import { ADMIN_DIVISIONS } from '@/lib/divisions';
 import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
 import { useBootstrap } from '@/components/BootstrapProvider';
-import { useLang, type Lang } from '@/lib/i18n';
+import { useLang, useFmt, type Lang } from '@/lib/i18n';
 
 export default function SettingsPage() {
   const { bootstrap, reload } = useBootstrap();
   const { user, loading: authLoading } = useAuth();
   const { t, lang, setLang } = useLang();
+  const fmt = useFmt();
   const [s, setS] = useState<Settings | null>(null);
   const [fees, setFees] = useState<FeeSetupRow[]>([]);
   const [classes, setClasses] = useState<ClassInfo[]>([]);
@@ -392,7 +393,7 @@ export default function SettingsPage() {
           <tbody>
             {fees.map((f) => (
               <tr key={(f.division || divisionKey) + '|' + f.className}>
-                <td>{f.className}{classes.find((c) => c.name === f.className)?.labelBn ? ` (${classes.find((c) => c.name === f.className)?.labelBn})` : ''}</td>
+                <td>{fmt.classLabel(f.className, classes.find((c) => c.name === f.className)?.labelBn)}</td>
                 <td>
                   <input
                     type="number"
@@ -444,7 +445,7 @@ export default function SettingsPage() {
         {classes.length === 0 && <p className="muted">{t('এই বিভাগে এখনো কোনো শ্রেণি নেই — নিচে যোগ করুন।')}</p>}
         {classes.map((c) => (
           <span key={c.name} className="tag" style={{ margin: 3 }}>
-            {c.name}{c.labelBn && c.labelBn !== c.name ? ` (${c.labelBn})` : ''}{' '}
+            {fmt.classLabel(c.name, c.labelBn)}{' '}
             <button onClick={() => delClass(c.name)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>
               ✕
             </button>

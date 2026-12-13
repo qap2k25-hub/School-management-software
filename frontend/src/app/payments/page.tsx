@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { api, type PaymentRow, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import { money, monthLabelBn } from '@/lib/utils';
 import { useDivisionClasses } from '@/lib/useClasses';
@@ -14,6 +14,7 @@ import { useDivisionClasses } from '@/lib/useClasses';
 function PaymentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t, lang } = useLang();
+  const fmt = useFmt();
   // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
   // division's payments. PaymentRow carries no program, so the student's
   // program is joined from the students list — exact (name, class, roll)
@@ -120,7 +121,7 @@ function PaymentsPageInner() {
             <option value="">{t('সব')}</option>
             {classNames.map((c) => (
               <option key={c} value={c}>
-                {c} ({labelBn(c)})
+                {fmt.classLabel(c, labelBn(c))}
               </option>
             ))}
           </select>
@@ -161,13 +162,13 @@ function PaymentsPageInner() {
                 {groups.map((g) => (
               <tr key={g.receiptNo}>
                 <td>{g.receiptNo}</td>
-                <td>{g.date}</td>
+                <td>{fmt.date(g.date)}</td>
                 <td>{g.studentName}</td>
-                <td>{g.className}</td>
-                <td>{g.months.map((m) => monthLabelBn(m)).join(', ')}</td>
-                <td>{g.heads.join(' + ')}</td>
-                <td>{money(g.total)}</td>
-                <td>{g.method}</td>
+                <td>{fmt.className(g.className)}</td>
+                <td>{g.months.map((m) => fmt.month(m)).join(', ')}</td>
+                <td>{g.heads.map((h) => fmt.feeHead(h)).join(' + ')}</td>
+                <td>{fmt.money(g.total)}</td>
+                <td>{fmt.method(g.method)}</td>
                 <td>{lang === 'en' ? (g.voided ? 'Void' : 'Active') : g.voided ? 'বাতিল' : 'সক্রিয়'}</td>
                 <td>
                   <Link className="btn small secondary" href={`/receipt/${g.receiptNo}`}>
@@ -193,6 +194,7 @@ function PaymentsPageInner() {
 
 export default function PaymentsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <PaymentsPageInner />

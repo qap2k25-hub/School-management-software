@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type ChatClassSummary, type ChatMessage } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { classBn, toBn } from '@/lib/utils';
 
 // Admin moderation for the student class chats (/chats): every class's
@@ -11,6 +11,7 @@ import { classBn, toBn } from '@/lib/utils';
 // message; the deleter is written to the server log by the backend.
 export default function ChatsAdminPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [classes, setClasses] = useState<ChatClassSummary[]>([]);
   const [selected, setSelected] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -106,9 +107,9 @@ export default function ChatsAdminPage() {
               {classes.map((c) => (
                 <tr key={c.classKey} style={selected === c.classKey ? { background: '#eef4ff' } : undefined}>
                   <td>
-                    <b>{c.labelBn || classBn(c.classKey)}</b>
+                    <b>{fmt.classLabel(c.classKey, c.labelBn)}</b>
                   </td>
-                  <td>{toBn(c.messageCount)}</td>
+                  <td>{fmt.num(c.messageCount)}</td>
                   <td>
                     {c.latestText ? (
                       <>
@@ -134,7 +135,7 @@ export default function ChatsAdminPage() {
       {selected && (
         <div className="panel">
           <h2>
-            {classes.find((c) => c.classKey === selected)?.labelBn || classBn(selected)} {t('শ্রেণির চ্যাট')}
+            {fmt.classLabel(selected, classes.find((c) => c.classKey === selected)?.labelBn)} {t('শ্রেণির চ্যাট')}
           </h2>
           {hasMore && (
             <div style={{ textAlign: 'center', marginBottom: 10 }}>

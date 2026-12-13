@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api, type Exam, type ExamMarksData } from '@/lib/api';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { examStatusBn, examTitle, fmtPublishAtBn, isoToDatetimeLocal, publishStatusBn } from '@/lib/exams';
@@ -17,6 +17,7 @@ const cellKey = (studentId: number, subject: string) => `${studentId}|${subject}
 
 export default function ExamMarksPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [className, setClassName] = useState<string>('Nine');
@@ -129,7 +130,7 @@ export default function ExamMarksPage() {
         if (!Number.isFinite(n) || n < 0 || n > sub.fullMarks) {
           setErr(
             t('ভুল নম্বর: ') +
-              `${s.name} — ${sub.subject} (${t('পূর্ণমান')} ${toBn(sub.fullMarks)})`,
+              `${s.name} — ${sub.subject} (${t('পূর্ণমান')} ${fmt.num(sub.fullMarks)})`,
           );
           return;
         }
@@ -228,7 +229,7 @@ export default function ExamMarksPage() {
         <div style={{ marginBottom: 10 }}>
           <label>{t('শ্রেণি')}</label>
           <div>
-            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), fmt.classLabel(c, labelBn(c))))}
           </div>
         </div>
         <div>
@@ -241,8 +242,8 @@ export default function ExamMarksPage() {
             <select value={examId ?? ''} onChange={(e) => setExamId(Number(e.target.value))} style={{ maxWidth: 420 }}>
               {exams.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {examTitle(e)}
-                  {e.examDate ? ` — ${fmtDateBn(e.examDate)}` : ''}
+                  {examTitle(e, fmt.lang)}
+                  {e.examDate ? ` — ${fmt.date(e.examDate)}` : ''}
                 </option>
               ))}
             </select>
@@ -253,11 +254,11 @@ export default function ExamMarksPage() {
       {exam && (
         <div className="panel">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-            <h2 style={{ margin: 0, marginRight: 'auto', fontSize: 16 }}>{examTitle(exam)}</h2>
-            <span className="badge">{examStatusBn(exam.status)}</span>
-            <span className="badge">{publishStatusBn(exam.publishStatus)}</span>
+            <h2 style={{ margin: 0, marginRight: 'auto', fontSize: 16 }}>{examTitle(exam, fmt.lang)}</h2>
+            <span className="badge">{examStatusBn(exam.status, fmt.lang)}</span>
+            <span className="badge">{publishStatusBn(exam.publishStatus, fmt.lang)}</span>
             {exam.publishStatus === 'scheduled' && exam.publishAt && (
-              <span className="muted">{fmtPublishAtBn(exam.publishAt)}</span>
+              <span className="muted">{fmtPublishAtBn(exam.publishAt, fmt.lang)}</span>
             )}
           </div>
           {isDisabled && (
@@ -266,12 +267,12 @@ export default function ExamMarksPage() {
           <p className="muted" style={{ margin: '0 0 12px' }}>
             {t('সম্পূর্ণ হয়েছে: ')}
             <b>
-              {toBn(comp.done)} / {toBn(comp.total)} {t('জন ছাত্র')}
+              {fmt.num(comp.done)} / {fmt.num(comp.total)} {t('জন ছাত্র')}
             </b>
             {comp.missing > 0 && (
               <>
                 {' — '}
-                {toBn(comp.missing)} {t('টি বিষয়ের নম্বর বাকি আছে')}
+                {fmt.num(comp.missing)} {t('টি বিষয়ের নম্বর বাকি আছে')}
               </>
             )}
           </p>
@@ -291,7 +292,7 @@ export default function ExamMarksPage() {
                         {s.subject}
                         <br />
                         <span className="muted">
-                          {t('পূর্ণমান')} {toBn(s.fullMarks)}
+                          {t('পূর্ণমান')} {fmt.num(s.fullMarks)}
                         </span>
                       </th>
                     ))}
@@ -301,7 +302,7 @@ export default function ExamMarksPage() {
                   {data.students.map((s) => (
                     <tr key={s.studentId}>
                       <td>{s.name}</td>
-                      <td>{toBn(s.roll)}</td>
+                      <td>{fmt.num(s.roll)}</td>
                       {data.exam.subjects.map((sub) => (
                         <td key={sub.subject}>
                           <input

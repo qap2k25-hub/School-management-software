@@ -8,6 +8,111 @@ const BASE = '';
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
+// Backend error messages are Bengali. In the admin panel with English
+// selected, translate the common ones client-side (2026-12-13 sweep);
+// unknown errors show as-is. Public/student/teacher/owner areas stay
+// Bengali (BnLangProvider), so translation only applies on admin
+// routes when the stored admin language is English.
+const ERROR_EN: Record<string, string> = {
+  'লগইন করুন।': 'Please log in.',
+  'মালিক হিসেবে লগইন করুন।': 'Please log in as the owner.',
+  'পরীক্ষা পাওয়া যায়নি।': 'Exam not found.',
+  'ছাত্র পাওয়া যায়নি।': 'Student not found.',
+  'শ্রেণি নির্বাচন করুন।': 'Please select a class.',
+  'সঠিক শ্রেণি দিন।': 'Please give a valid class.',
+  'বিভাগ নির্বাচন করুন।': 'Please select a division.',
+  'সঠিক তারিখ দিন (YYYY-MM-DD)।': 'Please give a valid date (YYYY-MM-DD).',
+  'সঠিক নম্বর দিন।': 'Please give valid marks.',
+  'শিক্ষক পাওয়া যায়নি।': 'Teacher not found.',
+  'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।': 'The password must be at least 6 characters.',
+  'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।': 'The new password must be at least 6 characters.',
+  'শ্রেণি নির্ধারিত নয় — অফিসে যোগাযোগ করুন।': 'Class is not set — please contact the office.',
+  'এই শ্রেণির অনুমতি নেই।': 'You do not have permission for this class.',
+  'টাকার পরিমাণ সঠিক নয়।': 'The amount is not valid.',
+  'আপলোড আইডি সঠিক নয়।': 'The upload ID is not valid.',
+  'শিক্ষকের নাম দিন।': 'Please enter the teacher’s name.',
+  'শুধু PNG বা JPEG ছবি দেওয়া যাবে।': 'Only PNG or JPEG photos are allowed.',
+  'বিষয়ের নাম দিন।': 'Please enter the subject name.',
+  'শ্রেণির নাম দিন।': 'Please enter the class name.',
+  'ইউজারনেম কমপক্ষে ৩ অক্ষরের হতে হবে।': 'The username must be at least 3 characters.',
+  'মোবাইল নম্বর দিন।': 'Please enter the mobile number.',
+  'শ্রেণি পাওয়া যায়নি।': 'Class not found.',
+  'মেসেজ পাওয়া যায়নি।': 'Message not found.',
+  'ছবিটি JPG, PNG বা WebP হতে হবে।': 'The photo must be JPG, PNG or WebP.',
+  'শ্রেণির কী ইংরেজি ছোট হাতের অক্ষরে দিন (যেমন: four)।': 'Please enter the class key in English lowercase letters (e.g. four).',
+  'আবেদন পাওয়া যায়নি।': 'Application not found.',
+  'সঠিক মাস দিন (YYYY-MM)।': 'Please give a valid month (YYYY-MM).',
+  'সঠিক মোবাইল নম্বর দিন (১১ ডিজিট)।': 'Please give a valid mobile number (11 digits).',
+  'বর্তমান পাসওয়ার্ড ভুল।': 'The current password is wrong.',
+  'ভয়েস মেসেজ পাওয়া যায়নি।': 'Voice message not found.',
+  'সঠিক ছাত্র নির্বাচন করুন।': 'Please select a valid student.',
+  'প্রতিষ্ঠান পাওয়া যায়নি।': 'Institution not found.',
+  'একটি সমস্যা হয়েছে।': 'Something went wrong.',
+  'একটি সমস্যা হয়েছে। আবার চেষ্টা করুন।': 'Something went wrong. Please try again.',
+  'ক্যাটাগরির নাম দিন।': 'Please enter the category name.',
+  'ক্যাটাগরি পাওয়া যায়নি।': 'Category not found.',
+  'নাম দিন।': 'Please enter the name.',
+  'নোটিশ পাওয়া যায়নি।': 'Notice not found.',
+  'মেসেজ লিখুন।': 'Please write a message.',
+  'ট্রানজেকশন আইডি (TrxID) দিন।': 'Please enter the Transaction ID (TrxID).',
+  'এই ট্রানজেকশন আইডিটি ইতিমধ্যে ব্যবহার করা হয়েছে। অনুগ্রহ করে সঠিক ট্রানজেকশন আইডি দিন।': 'This Transaction ID has already been used. Please enter the correct Transaction ID.',
+  'ছবিটি সঠিক নয়।': 'The photo is not valid.',
+  'ব্যানার পাওয়া যায়নি।': 'Banner not found.',
+  'ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।': 'The photo is larger than 1 MB — upload a smaller photo.',
+  'বৈশিষ্ট্যের লেখা দিন।': 'Please enter the feature text.',
+  'বৈশিষ্ট্য পাওয়া যায়নি।': 'Feature not found.',
+  'পেমেন্ট পাওয়া যায়নি।': 'Payment not found.',
+  'এই পেমেন্টটি ইতিমধ্যে নিষ্পত্তি হয়েছে।': 'This payment has already been settled.',
+  'বিষয় দিন।': 'Please enter the subject.',
+  'শীটের শিরোনাম দিন।': 'Please enter the sheet title.',
+  'ফাইলটি PDF নয়।': 'The file is not a PDF.',
+  'শীট পাওয়া যায়নি।': 'Sheet not found.',
+  'শিক্ষকের মোবাইল নম্বর দিন।': 'Please enter the teacher’s mobile number.',
+  'ভবিষ্যতের তারিখে হাজিরা দেওয়া যাবে না।': 'Attendance cannot be given for a future date.',
+  'সব ছাত্রকে এই শ্রেণির সক্রিয় ছাত্র হতে হবে।': 'All students must be active students of this class.',
+  'এই পরীক্ষাটি বন্ধ আছে — নম্বর দেওয়া যাবে না।': 'This exam is turned off — marks cannot be entered.',
+  'পরীক্ষার ধরন সঠিক নয় (weekly / monthly / model)।': 'The exam type is not valid (weekly / monthly / model).',
+  'ফলাফল ইতিমধ্যে প্রকাশ হয়েছে — প্রকাশের সময় আর বদলানো যাবে না।': 'The results have already been published — the publish time can no longer be changed.',
+  'প্রতিষ্ঠানের নাম দিন।': 'Please enter the institution name.',
+  'প্রকাশের সময় সঠিক নয়।': 'The publish time is not valid.',
+  'পাওয়া যায়নি।': 'Not found.',
+  'ছাত্রের নাম দিন।': 'Please enter the student’s name.',
+  'ছাত্র নির্বাচন করুন।': 'Please select a student.',
+  'কমপক্ষে একটি মাস নির্বাচন করুন।': 'Please select at least one month.',
+  'বিবরণ দিন।': 'Please enter the description.',
+  'ব্যয় পাওয়া যায়নি।': 'Expense not found.',
+  'ছবি পাওয়া যায়নি।': 'Photo not found.',
+  'বিষয় পাওয়া যায়নি।': 'Subject not found.',
+  'সেটআপ ইতিমধ্যে সম্পন্ন হয়েছে।': 'Setup has already been completed.',
+  'ভুল ইউজারনেম বা পাসওয়ার্ড।': 'Wrong username or password.',
+  'এই ইউজারনেম ইতিমধ্যে ব্যবহৃত হচ্ছে।': 'This username is already in use.',
+  'নিজের অ্যাকাউন্ট বন্ধ করা যাবে না।': 'You cannot disable your own account.',
+  'আপনার নাম দিন।': 'Please enter your name.',
+  'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।': 'Cannot connect to the server. Please check whether the backend (port 4000) is running.',
+  'সার্ভার থেকে ভুল উত্তর এসেছে।': 'The server sent an invalid response.',
+  'অজানা ত্রুটি।': 'Unknown error.',
+};
+
+function translateError(error: string): string {
+  try {
+    if (typeof window === 'undefined') return error;
+    const path = window.location.pathname;
+    const bare =
+      path === '/' || path === '/login' || path.startsWith('/notice') ||
+      path.startsWith('/division') || path.startsWith('/class') ||
+      path.startsWith('/admission') && !path.startsWith('/admissions') ||
+      path.startsWith('/student') && !path.startsWith('/student-payments') ||
+      path.startsWith('/teacher') || path.startsWith('/receipt') ||
+      path.startsWith('/owner');
+    if (bare) return error;
+    if (localStorage.getItem('qap-lang') !== 'en') return error;
+    return ERROR_EN[error] || error;
+  } catch {
+    return error;
+  }
+}
+
+
 async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   let res: Response;
   try {
@@ -17,16 +122,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
     });
   } catch {
-    return { ok: false, error: 'সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।' };
+    return { ok: false, error: translateError('সার্ভারের সাথে সংযোগ করা যাচ্ছে না। ব্যাকএন্ড (পোর্ট ৪০০০) চালু আছে কি না দেখুন।') };
   }
   let json: { ok?: boolean; data?: T; error?: string } = {};
   try {
     json = await res.json();
   } catch {
-    return { ok: false, error: 'সার্ভার থেকে ভুল উত্তর এসেছে।' };
+    return { ok: false, error: translateError('সার্ভার থেকে ভুল উত্তর এসেছে।') };
   }
   if (json.ok) return { ok: true, data: json.data as T };
-  return { ok: false, error: json.error || 'অজানা ত্রুটি।' };
+  return { ok: false, error: translateError(json.error || 'অজানা ত্রুটি।') };
 }
 
 export const api = {

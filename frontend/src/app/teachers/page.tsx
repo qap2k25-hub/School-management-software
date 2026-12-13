@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, type SalaryRecord, type Teacher } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, adminDivisionByKey } from '@/lib/divisions';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
@@ -52,6 +52,7 @@ function effectiveDivisions(tc: Teacher): string[] {
 
 function TeachersPageInner() {
   const { t } = useLang();
+  const fmt = useFmt();
   // Division scope: ?division=<key> shows only that division's
   // teachers (a teacher in several divisions appears in each).
   // Without the param, behaves exactly as before (all teachers).
@@ -279,7 +280,7 @@ function TeachersPageInner() {
                   <td>{tc.designation}</td>
                   <td>{tc.mobile}</td>
                   <td>{tc.email}</td>
-                  <td>{money(tc.monthlySalary)}</td>
+                  <td>{fmt.money(tc.monthlySalary)}</td>
                   <td>
                     <div style={{ display: 'flex', gap: 4 }}>
                       <input
@@ -342,11 +343,11 @@ function TeachersPageInner() {
           <tbody>
             {shownHist.map((h) => (
               <tr key={h.row}>
-                <td>{h.date}</td>
+                <td>{fmt.date(h.date)}</td>
                 <td>{h.teacherName}</td>
-                <td>{h.month}</td>
-                <td>{money(h.amount)}</td>
-                <td>{t(h.method)}</td>
+                <td>{fmt.month(h.month)}</td>
+                <td>{fmt.money(h.amount)}</td>
+                <td>{fmt.method(h.method)}</td>
               </tr>
             ))}
           </tbody>
@@ -358,6 +359,7 @@ function TeachersPageInner() {
 
 export default function TeachersPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <TeachersPageInner />

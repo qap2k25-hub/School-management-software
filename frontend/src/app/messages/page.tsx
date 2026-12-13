@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { api, type MessageAdmin } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { fmtDateBn, toBn } from '@/lib/utils';
 
 export default function MessagesPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   const [list, setList] = useState<MessageAdmin[]>([]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [err, setErr] = useState('');
@@ -54,8 +55,8 @@ export default function MessagesPage() {
   };
 
   const when = (m: MessageAdmin) => {
-    const date = fmtDateBn(m.createdAt) || '';
-    const time = m.createdAt ? toBn(m.createdAt.slice(11, 16)) : '';
+    const date = fmt.date(m.createdAt) || '';
+    const time = m.createdAt ? fmt.num(m.createdAt.slice(11, 16)) : '';
     return time ? `${date} ${time}` : date;
   };
 
@@ -63,7 +64,7 @@ export default function MessagesPage() {
     <div>
       <h1 style={{ fontSize: 19 }}>{t('মেসেজ ইনবক্স')}</h1>
       <p className="muted">
-        {t('মোট {total}টি মেসেজ | {unread}টি নতুন', { total: toBn(list.length), unread: toBn(unread) })}
+        {t('মোট {total}টি মেসেজ | {unread}টি নতুন', { total: fmt.num(list.length), unread: fmt.num(unread) })}
       </p>
       {err && <div className="err">{err}</div>}
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}

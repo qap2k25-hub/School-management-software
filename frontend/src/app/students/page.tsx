@@ -1,12 +1,12 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type Student } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState } from '@/components/graphics';
-import { useLang } from '@/lib/i18n';
+import { useLang, useFmt } from '@/lib/i18n';
 import { adminDivisionByKey } from '@/lib/divisions';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { toBn, todayStr } from '@/lib/utils';
@@ -166,6 +166,7 @@ const sessionOptions = () => {
 function StudentsPageInner() {
   const { bootstrap } = useBootstrap();
   const { t } = useLang();
+  const fmt = useFmt();
   // Division scope (Phase 1, 2026-12-04): ?division=<key> shows only that
   // division's students (program === the division's program value). Without
   // the param, the page behaves exactly as before (all students).
@@ -206,12 +207,20 @@ function StudentsPageInner() {
     }
   };
 
+  // Request-sequence guard + status-unfiltered fetch (2026-12-13 bug:
+  // "সব অবস্থা" showed 34 instead of 36). Status is filtered client-side
+  // in `shown` below, so the fetch must not pre-filter by status — and
+  // a slower earlier response must never overwrite a newer filter's
+  // list, or the total disagrees with the selected filters.
+  const loadSeq = useRef(0);
   const load = async () => {
+    const seq = ++loadSeq.current;
     const params = new URLSearchParams({
       q, className: cls, section: sectionF, shift: shiftF,
-      group: groupF, status: statusF, sessionYear: sessionF,
+      group: groupF, status: '', sessionYear: sessionF,
     });
     const r = await api.get<Student[]>('/api/students?' + params.toString());
+    if (seq !== loadSeq.current) return;
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
@@ -330,7 +339,7 @@ function StudentsPageInner() {
               <option value="">{t('সব শ্রেণি')}</option>
               {classNames.map((c) => (
                 <option key={c} value={c}>
-                  {c} ({labelBn(c)})
+                  {fmt.classLabel(c, labelBn(c))}
                 </option>
               ))}
             </select>
@@ -340,7 +349,7 @@ function StudentsPageInner() {
             <select value={sectionF} onChange={(e) => setSectionF(e.target.value)}>
               <option value="">{t('সব সেকশন')}</option>
               {SECTION_OPTIONS.map((v) => (
-                <option key={v} value={v}>{v}</option>
+                <option key={v} value={v}>{fmt.section(v)}</option>
               ))}
             </select>
           </div>
@@ -375,12 +384,12 @@ function StudentsPageInner() {
             <select value={sessionF} onChange={(e) => setSessionF(e.target.value)}>
               <option value="">{t('সব সেশন')}</option>
               {sessionOptions().map((y) => (
-                <option key={y} value={y}>{toBn(y)}</option>
+                <option key={y} value={y}>{fmt.num(y)}</option>
               ))}
             </select>
           </div>
           <div className="student-filters-total">
-            {t('মোট {n} জন ছাত্র', { n: toBn(shown.length) })}
+            {t('মোট {n} জন ছাত্র', { n: fmt.num(shown.length) })}
           </div>
         </div>
         <button className="btn student-new-btn-mobile" onClick={openNewForm}>
@@ -430,7 +439,7 @@ function StudentsPageInner() {
               <select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })}>
                 <option value="">{t('— (সেট করা নেই)')}</option>
                 {SECTION_OPTIONS.map((v) => (
-                  <option key={v} value={v}>{v}</option>
+                  <option key={v} value={v}>{fmt.section(v)}</option>
                 ))}
               </select>
             </div>
@@ -457,7 +466,7 @@ function StudentsPageInner() {
               <select value={form.sessionYear} onChange={(e) => setForm({ ...form, sessionYear: e.target.value })}>
                 <option value="">{t('— (সেট করা নেই)')}</option>
                 {sessionOptions().map((y) => (
-                  <option key={y} value={y}>{toBn(y)}</option>
+                  <option key={y} value={y}>{fmt.num(y)}</option>
                 ))}
               </select>
             </div>
@@ -626,19 +635,19 @@ function StudentsPageInner() {
             <div>
               <label>{t('প্রতিষ্ঠানের ধরন')}</label>
               <select value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })}>
-                <option value="Madrasa">Madrasa</option>
-                <option value="School">School</option>
-                <option value="College">College</option>
+                <option value="Madrasa">{fmt.institution('Madrasa')}</option>
+                <option value="School">{fmt.institution('School')}</option>
+                <option value="College">{fmt.institution('College')}</option>
                 <option value="অন্যান্য">{t('অন্যান্য')}</option>
               </select>
             </div>
             <div>
               <label>{t('প্রোগ্রাম')}</label>
               <select value={form.program} onChange={(e) => setForm({ ...form, program: e.target.value })}>
-                <option>Adarsha Coaching</option>
-                <option>Computer Training</option>
-                <option>Modern Madrasa</option>
-                <option>Quran Training</option>
+                <option value="Adarsha Coaching">{fmt.program('Adarsha Coaching')}</option>
+                <option value="Computer Training">{fmt.program('Computer Training')}</option>
+                <option value="Modern Madrasa">{fmt.program('Modern Madrasa')}</option>
+                <option value="Quran Training">{fmt.program('Quran Training')}</option>
               </select>
             </div>
           </div>
@@ -809,13 +818,13 @@ function StudentsPageInner() {
                     {s.name} <span aria-hidden="true">›</span>
                   </Link>
                 </td>
-                <td>{labelBn(s.className)}</td>
-                <td>{s.section || '—'}</td>
+                <td>{fmt.classLabel(s.className, labelBn(s.className))}</td>
+                <td>{s.section ? fmt.section(s.section) : '—'}</td>
                 <td>{shiftCell(s)}</td>
-                <td>{toBn(s.roll) || '—'}</td>
+                <td>{fmt.num(s.roll) || '—'}</td>
                 <td>{groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</td>
                 <td>{s.mobile || '—'}</td>
-                <td>৳{toBn(s.monthlyFee)}</td>
+                <td>৳{fmt.num(s.monthlyFee)}</td>
                 <td>{statusBadge(s)}</td>
                 <td>
                   <Link className="btn small" href={`/students/${s.row}`}>
@@ -855,22 +864,22 @@ function StudentsPageInner() {
               {statusBadge(s)}
             </div>
             <div className="student-card-chips">
-              <span className="student-chip">{labelBn(s.className)} {t('শ্রেণি')}</span>
-              {s.section && <span className="student-chip">{t('সেকশন')} {s.section}</span>}
+              <span className="student-chip">{fmt.classLabel(s.className, labelBn(s.className))} {t('শ্রেণি')}</span>
+              {s.section && <span className="student-chip">{t('সেকশন')} {fmt.section(s.section)}</span>}
               {s.shift && (
                 <span className="student-chip">
                   <span className={'student-shift-dot ' + (s.shift === 'বিকেল' ? 'afternoon' : 'morning')} />
                   {t(s.shift === 'বিকেল' ? 'বিকেল শিফট' : 'সকাল শিফট')}
                 </span>
               )}
-              {s.roll && <span className="student-chip">{t('রোল')} {toBn(s.roll)}</span>}
+              {s.roll && <span className="student-chip">{t('রোল')} {fmt.num(s.roll)}</span>}
             </div>
             <div className="student-card-meta">
               <span>{t('গ্রুপ')}: {groupLabel(s.division) ? t(groupLabel(s.division)) : '—'}</span>
               <span aria-hidden="true">|</span>
               <span>{t('মোবাইল')}: {s.mobile || '—'}</span>
               <span aria-hidden="true">|</span>
-              <span>{t('ফি')}: ৳{toBn(s.monthlyFee)}</span>
+              <span>{t('ফি')}: ৳{fmt.num(s.monthlyFee)}</span>
             </div>
             <div className="student-card-actions">
               <Link className="btn small" href={`/students/${s.row}`}>
@@ -897,6 +906,7 @@ function StudentsPageInner() {
 
 export default function StudentsPage() {
   const { t } = useLang();
+  const fmt = useFmt();
   return (
     <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
       <StudentsPageInner />
