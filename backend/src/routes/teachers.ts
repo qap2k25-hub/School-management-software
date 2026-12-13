@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, pad2, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
 import { teacherOut, teacherSalaryOut } from '../lib/serializers';
+import { hashPassword } from '../lib/auth';
 
 export const teachersRouter = Router();
 
@@ -17,22 +18,47 @@ teachersRouter.get('/api/teachers', asyncHandler(async (req, res) => {
   res.json(ok(list.map(teacherOut)));
 }));
 
-teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
-  const d = req.body || {};
-  if (!s(d.name)) throw new Error('শিক্ষকের নাম দিন।');
+// Employee ID (2026-12-13): admin-entered from the form (reference
+// staff form), auto-suggested as the next QAP-T serial when blank.
+// Must stay unique across teachers.
+async function resolveEmployeeId(raw: unknown, excludeId?: number): Promise<string> {
+  const wanted = s(raw).trim();
   const teachers = await prisma.teacher.findMany();
+  if (wanted) {
+    const clash = teachers.some((t) => t.id !== excludeId && s(t.employeeId) === wanted);
+    if (clash) throw new Error('এই Employee ID অন্য শিক্ষকের আছে।');
+    return wanted;
+  }
   let maxN = 0;
   teachers.forEach((t) => {
     const n = parseInt(s(t.employeeId).replace(/[^\d]/g, ''), 10);
     if (!Number.isNaN(n) && n > maxN) maxN = n;
   });
-  const empId = 'QAP-T-' + pad2(maxN + 1);
+  return 'QAP-T-' + pad2(maxN + 1);
+}
+
+// Login password from the form (2026-12-13): optional on add, reset
+// on edit. Blank = no change. Teacher login is mobile + password
+// (routes/teacher.ts); only the bcrypt hash is stored.
+async function passwordPatch(raw: unknown): Promise<{ passwordHash?: string }> {
+  const pw = typeof raw === 'string' ? raw : '';
+  if (!pw) return {};
+  if (pw.length < 4) throw new Error('পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।');
+  return { passwordHash: await hashPassword(pw) };
+}
+
+teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
+  const d = req.body || {};
+  if (!s(d.name)) throw new Error('শিক্ষকের নাম দিন।');
+  const empId = await resolveEmployeeId(d.employeeId);
   const created = await prisma.teacher.create({
     data: {
       name: s(d.name), mobile: s(d.mobile), monthlySalary: num(d.monthlySalary), employeeId: empId,
       email: s(d.email), designation: s(d.designation), department: s(d.department),
       joiningDate: s(d.joiningDate) || todayDhaka(), gender: s(d.gender), bloodGroup: s(d.bloodGroup),
-      address: s(d.address), photo: s(d.photo), qualifications: s(d.qualifications),
+      address: s(d.address), photo: s(d.photo), biometricId: s(d.biometricId),
+      qualifications: s(d.qualifications),
+      ...(await passwordPatch(d.password)),
       // Division set from the form's checkboxes; not sent = coaching
       // only (schema default), matching legacy behaviour.
       divisions: sanitizeTeacherDivisions(d.divisions) ?? '["coaching"]',
@@ -47,10 +73,14 @@ teachersRouter.put('/api/teachers/:row', asyncHandler(async (req, res) => {
   const cur = await prisma.teacher.findUnique({ where: { id: row } });
   if (!cur) throw new Error('শিক্ষক পাওয়া যায়নি।');
   const patch: Record<string, string | number> = {};
-  ['name', 'mobile', 'email', 'designation', 'department', 'joiningDate', 'gender', 'bloodGroup', 'address', 'photo', 'qualifications'].forEach((f) => {
+  ['name', 'mobile', 'email', 'designation', 'department', 'joiningDate', 'gender', 'bloodGroup', 'address', 'photo', 'biometricId', 'qualifications'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);
+  if (d.employeeId !== undefined && s(d.employeeId).trim() && s(d.employeeId).trim() !== s(cur.employeeId)) {
+    patch.employeeId = await resolveEmployeeId(d.employeeId, row);
+  }
+  Object.assign(patch, await passwordPatch(d.password));
   // Division set: only patched when the form sends it, so editing from
   // one division never silently drops the teacher's other divisions.
   const divisions = sanitizeTeacherDivisions(d.divisions);

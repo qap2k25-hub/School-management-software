@@ -21,6 +21,9 @@ interface TeacherForm {
   bloodGroup: string;
   address: string;
   photo: string;
+  employeeId: string;
+  biometricId: string;
+  password: string;
   qualifications: string;
   divisions: string[];
 }
@@ -37,9 +40,21 @@ const empty: TeacherForm = {
   bloodGroup: '',
   address: '',
   photo: '',
+  employeeId: '',
+  biometricId: '',
+  password: '',
   qualifications: '',
   divisions: [],
 };
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('photo'));
+    reader.readAsDataURL(file);
+  });
+}
 
 // A teacher may belong to several divisions at once (divisions = array
 // of division keys). Legacy rows from an older backend have no
@@ -61,6 +76,7 @@ function TeachersPageInner() {
   const [list, setList] = useState<Teacher[]>([]);
   const [form, setForm] = useState<TeacherForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
+  const [loginActive, setLoginActive] = useState(false);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [sal, setSal] = useState<Record<number, { month?: string; amount?: string; date?: string; method?: string; note?: string }>>({});
@@ -81,6 +97,21 @@ function TeachersPageInner() {
     loadHist(hMonth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hMonth]);
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      setErr(t('ছবি ১ MB-এর বেশি হতে পারবে না।'));
+      return;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setForm((f) => (f ? { ...f, photo: dataUrl } : f));
+      setErr('');
+    } catch {
+      setErr(t('ছবিটি পড়া যায়নি।'));
+    }
+  };
 
   const shown = division ? list.filter((tc) => effectiveDivisions(tc).includes(division.key)) : list;
   // The salary history on this page follows the same scope (by teacher name).
@@ -148,6 +179,7 @@ function TeachersPageInner() {
         onClick={() => {
           setForm({ ...empty, divisions: [division ? division.key : 'coaching'] });
           setEditRow(null);
+          setLoginActive(false);
         }}
       >
         {t('＋ নতুন শিক্ষক')}
@@ -155,38 +187,58 @@ function TeachersPageInner() {
       {form && (
         <div className="panel" style={{ marginTop: 14 }}>
           <h2>{editRow ? t('শিক্ষক সম্পাদনা') : t('নতুন শিক্ষক')}</h2>
+          <h3 style={{ marginTop: 14 }}>{t('লগইন অ্যাকাউন্টের তথ্য')}</h3>
           <div className="row">
             <div>
               <label>{t('নাম *')}</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div>
-              <label>{t('পদবি')}</label>
-              <input value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
-            </div>
-            <div>
-              <label>{t('মোবাইল')}</label>
-              <input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-            </div>
-          </div>
-          <div className="row">
-            <div>
               <label>{t('ইমেইল')}</label>
               <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </div>
             <div>
-              <label>{t('মাসিক বেতন')}</label>
-              <input type="number" value={form.monthlySalary} onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })} />
+              <label>{t('লগইন পাসওয়ার্ড (ঐচ্ছিক)')}</label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="muted">
+            {editRow ? (loginActive ? t('লগইন চালু আছে') : t('লগইন তৈরি হয়নি')) + ' — ' : ''}
+            {t('মোবাইল নম্বর দিয়েই শিক্ষক লগইন করবেন। পাসওয়ার্ড ফাঁকা রাখলে লগইন তৈরি হবে না, আগের পাসওয়ার্ডও বদলাবে না।')}
+          </p>
+          <h3 style={{ marginTop: 14 }}>{t('পেশাগত ও ব্যক্তিগত তথ্য')}</h3>
+          <div className="row">
+            <div>
+              <label>{t('Employee ID (ফাঁকা রাখলে নিজে থেকে বসবে)')}</label>
+              <input
+                value={form.employeeId}
+                onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+                placeholder="QAP-T-01"
+              />
             </div>
             <div>
-              <label>{t('বিভাগ')}</label>
-              <DivisionCheckboxes
-                value={form.divisions}
-                onChange={(divisions) => setForm({ ...form, divisions })}
+              <label>{t('পদবি')}</label>
+              <input value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('বিষয়/বিভাগ')}</label>
+              <input
+                value={form.department}
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+                placeholder={t('যেমন: বিজ্ঞান, গণিত')}
               />
             </div>
           </div>
           <div className="row">
+            <div>
+              <label>{t('মোবাইল')}</label>
+              <input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
+            </div>
             <div>
               <label>{t('যোগদানের তারিখ')}</label>
               <input type="date" value={form.joiningDate} onChange={(e) => setForm({ ...form, joiningDate: e.target.value })} />
@@ -195,30 +247,57 @@ function TeachersPageInner() {
               <label>{t('লিঙ্গ')}</label>
               <input value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} />
             </div>
+          </div>
+          <div className="row">
             <div>
               <label>{t('রক্তের গ্রুপ')}</label>
               <input value={form.bloodGroup} onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })} />
             </div>
+            <div>
+              <label>{t('বায়োমেট্রিক / RFID আইডি')}</label>
+              <input
+                value={form.biometricId}
+                onChange={(e) => setForm({ ...form, biometricId: e.target.value })}
+                placeholder={t('যেমন: ১০১')}
+              />
+            </div>
+            <div>
+              <label>{t('মাসিক বেতন')}</label>
+              <input type="number" value={form.monthlySalary} onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })} />
+            </div>
+          </div>
+          <div className="row">
+            <div>
+              <label>{t('বিভাগ')}</label>
+              <DivisionCheckboxes
+                value={form.divisions}
+                onChange={(divisions) => setForm({ ...form, divisions })}
+              />
+            </div>
           </div>
           <div>
-            <label>{t('ঠিকানা')}</label>
+            <label>{t('বর্তমান/স্থায়ী ঠিকানা')}</label>
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
           <div>
-            <label>{t('ফটো URL')}</label>
+            <label>{t('শিক্ষকের ছবি')}</label>
             <input
-              value={form.photo}
-              onChange={(e) => setForm({ ...form, photo: e.target.value })}
-              placeholder="https://…"
-              inputMode="url"
+              type="file"
+              accept="image/*"
+              onChange={(e) => pickPhoto(e.target.files?.[0])}
             />
             {form.photo ? (
-              <img
-                src={form.photo}
-                alt=""
-                style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', marginTop: 8 }}
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                <img
+                  src={form.photo}
+                  alt=""
+                  style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover' }}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+                <button type="button" className="btn small secondary" onClick={() => setForm({ ...form, photo: '' })}>
+                  {t('ছবি মুছুন')}
+                </button>
+              </div>
             ) : null}
           </div>
           <div>
@@ -260,10 +339,25 @@ function TeachersPageInner() {
               return (
                 <tr key={tc.row}>
                   <td>
-                    {tc.name}
-                    <div className="muted">{tc.employeeId || ''}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {tc.photo ? (
+                        <img
+                          src={tc.photo}
+                          alt=""
+                          style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      ) : null}
+                      <div>
+                        {tc.name}
+                        <div className="muted">{tc.employeeId || ''}</div>
+                      </div>
+                    </div>
                   </td>
-                  <td>{tc.designation}</td>
+                  <td>
+                    {tc.designation}
+                    {tc.department ? <div className="muted">{tc.department}</div> : null}
+                  </td>
                   <td>{tc.mobile}</td>
                   <td>{tc.email}</td>
                   <td>{fmt.money(tc.monthlySalary)}</td>
@@ -291,8 +385,9 @@ function TeachersPageInner() {
                     <button
                       className="btn small secondary"
                       onClick={() => {
-                        setForm({ ...empty, ...tc, monthlySalary: String(tc.monthlySalary || ''), divisions: effectiveDivisions(tc) });
+                        setForm({ ...empty, ...tc, password: '', monthlySalary: String(tc.monthlySalary || ''), divisions: effectiveDivisions(tc) });
                         setEditRow(tc.row);
+                        setLoginActive(!!tc.hasPassword);
                       }}
                     >
                       {t('সম্পাদনা')}

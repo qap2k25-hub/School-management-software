@@ -58,6 +58,9 @@ export function teacherOut(t: Teacher) {
     employeeId: t.employeeId ?? '', email: t.email, designation: t.designation,
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,
+    biometricId: s(t.biometricId),
+    // Login state for the form (never the hash itself).
+    hasPassword: !!s(t.passwordHash),
     qualifications: t.qualifications,
     divisions: parseTeacherDivisions(t.divisions, t.department),
   };
@@ -67,6 +70,8 @@ export function staffOut(st: Staff) {
   return {
     row: st.id, name: st.name, nameEn: st.nameEn, designation: st.designation,
     mobile: st.mobile, joiningDate: st.joiningDate, monthlySalary: st.monthlySalary,
+    employeeId: st.employeeId ?? '', biometricId: s(st.biometricId),
+    address: s(st.address), photo: s(st.photo),
     divisions: parseTeacherDivisions(st.divisions), status: st.status,
   };
 }

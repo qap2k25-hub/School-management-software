@@ -203,6 +203,10 @@ model Teacher {
   bloodGroup    String          @default("")
   address       String          @default("")
   photo         String          @default("")
+  // Biometric / RFID card id (2026-12-13, reference staff form).
+  // Student RFID taps use RfidCard (student-only); a teacher/staff
+  // card id is recorded here for the future machine, not yet tapped.
+  biometricId   String          @default("")
   qualifications String         @default("") // শিক্ষাগত যোগ্যতা — shown on the public teachers section, edited from the teacher panel
   salaries      TeacherSalary[]
   // Teacher login + attendance (2026-12-09, Phase 1): a teacher logs in
@@ -389,6 +393,12 @@ model Staff {
   mobile        String   @default("")
   joiningDate   String   @default("")
   monthlySalary Int      @default(0)
+  // Same extra fields as Teacher (2026-12-13): employee id,
+  // biometric/RFID card id, address, photo (data URL or URL).
+  employeeId    String?  @unique
+  biometricId   String   @default("")
+  address       String   @default("")
+  photo         String   @default("")
   divisions     String   @default("[\"madrasa\"]")
   status        String   @default("সক্রিয়")
   attendance    StaffAttendance[]
