@@ -97,10 +97,11 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       mobile2: s(d.mobile2), mobile2Relation: s(d.mobile2Relation),
       mobile3: s(d.mobile3), mobile3Relation: s(d.mobile3Relation),
       photo: s(d.photo),
-      // Pro-rated admission-month fee (null = full monthly fee). The manual
-      // form computes the suggestion from the admission date; the admin
-      // can override it (e.g. office-decided amount for 21st+ admissions).
-      admissionMonthFee: d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
+      // Pro-rated admission-month fee (null = full monthly fee) —
+      // COACHING ONLY (Rakibul, 2026-12-13). Other divisions always
+      // store null so the ledger charges the full monthly fee from
+      // the admission month, whatever the payload carried.
+      admissionMonthFee: divisionKey !== 'coaching' || d.admissionMonthFee === undefined || d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null
         : Math.max(0, Math.round(num(d.admissionMonthFee))),
       // Per-student fee overrides (2026-12-08): null = class default.
@@ -155,7 +156,10 @@ studentsRouter.put('/api/students/:row', asyncHandler(async (req, res) => {
    'mobile2', 'mobile2Relation', 'mobile3', 'mobile3Relation', 'photo'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
-  if (d.admissionMonthFee !== undefined) {
+  // Admission-month proration is coaching-only: for other divisions
+  // the stored value is left exactly as-is (payload omission or a
+  // stray value never wipes/changes it; the ledger ignores it there).
+  if (d.admissionMonthFee !== undefined && divisionKeyForProgram(s(d.program) || st.program) === 'coaching') {
     patch.admissionMonthFee =
       d.admissionMonthFee === '' || d.admissionMonthFee === null
         ? null

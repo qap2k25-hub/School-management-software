@@ -157,7 +157,10 @@ export function resolveMonthFees(
   const isCoaching = isCoachingProgram(student.program);
   const admissionMonth = s(student.admissionDate) ? String(student.admissionDate).substring(0, 7) : '';
   const monthlyFee = student.monthlyFee || classFees.monthlyFee || 0;
-  const tuitionBase = month === admissionMonth && student.admissionMonthFee != null
+  // Admission-month proration is coaching-only (Rakibul, 2026-12-13):
+  // madrasa/quran/computer students owe the full monthly fee for the
+  // admission month even if a pro-rated value was stored earlier.
+  const tuitionBase = isCoaching && month === admissionMonth && student.admissionMonthFee != null
     ? (student.admissionMonthFee as number)
     : monthlyFee;
   const divKey = divisionKeyForProgram(student.program);
@@ -424,7 +427,7 @@ export function buildLedger(
       // explicitly set 0 (office decided no fee for that month) is also
       // paid. Other months, and students without a set value, behave
       // exactly as before.
-      const prorated = ym === admissionMonth && student.admissionMonthFee != null;
+      const prorated = isCoaching && ym === admissionMonth && student.admissionMonthFee != null;
       const expected = f.total;
       // Per-component remainders: an overpayment on one component (e.g.
       // an old ad-hoc exam-fee payment) never cancels another's due.
