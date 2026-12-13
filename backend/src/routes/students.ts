@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram } from '../lib/helpers';
+import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram, normalizeDivisionKey, DIVISION_PROGRAMS } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { studentOut, paymentOut } from '../lib/serializers';
 import { feeSetupMap, nextUniqueId, buildLedger, getActiveDiscounts, getAdmissionCharge, sanitizeAdmissionHeads, admissionSummary } from '../services/qap';
@@ -56,9 +56,16 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
   if (!s(d.name)) throw new Error('ছাত্রের নাম দিন।');
   if (!s(d.className)) throw new Error('শ্রেণি নির্বাচন করুন।');
   const className = normalizeClass(d.className);
+  // Institution Type + Program dropdowns removed from the admin form
+  // (2026-12-13): auto-set from the division context. An explicit
+  // program in the payload still wins; otherwise divisionKey (sent by
+  // the form) decides, falling back to legacy coaching.
+  const divisionKey = normalizeDivisionKey(d.divisionKey) || divisionKeyForProgram(d.program);
+  const program = s(d.program) || DIVISION_PROGRAMS[divisionKey];
+  const institution = s(d.institution) || 'Madrasa';
   // Default fee from the student's own division (program), so a new
   // madrasa Five student is not priced at coaching Five's fee.
-  const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKeyForProgram(d.program));
+  const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKey);
   const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || 0);
   const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }));
   // One-time admission charge snapshot (2026-12-13): optional
@@ -72,9 +79,9 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
     data: {
       name: s(d.name), className, roll: s(d.roll), mobile: s(d.mobile), monthlyFee,
       admissionDate: s(d.admissionDate) || todayDhaka(), status: s(d.status) || 'সক্রিয়',
-      division: s(d.division), program: s(d.program), course: s(d.course),
+      division: s(d.division), program, course: s(d.course),
       shift: s(d.shift), section: s(d.section), sessionYear: s(d.sessionYear),
-      uniqueId, institution: s(d.institution), dob: s(d.dob),
+      uniqueId, institution, dob: s(d.dob),
       // Admission-form fields (manual add uses the same fields as the
       // online form; see the Student model).
       nameEn: s(d.nameEn), nameAr: s(d.nameAr),
@@ -114,7 +121,7 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
       await tx.studentAdmissionCharge.create({
         data: {
           studentId: student.id,
-          division: divisionKeyForProgram(d.program),
+          division: divisionKey,
           className,
           heads: JSON.stringify(admissionHeads),
           total: admissionHeads.reduce((a, h) => a + h.amount, 0),

@@ -252,8 +252,8 @@ function StudentsPageInner() {
   }, [q, cls, sectionF, shiftF, groupF, statusF, sessionF]);
 
   // Fee Setup amount for a division+class (DB data via bootstrap).
-  // Keyed by the FORM's program (division), not just the URL division,
-  // so changing প্রোগ্রাম in the form re-fills from that division.
+  // Keyed by the form's program, which is auto-set from the selected
+  // division (no Program dropdown in the form since 2026-12-13).
   const divisionKeyForProgram = (program: string) =>
     ADMIN_DIVISIONS.find((d) => d.program === program)?.key || division?.key || 'coaching';
   const feeFor = (c: string, program?: string) => {
@@ -378,6 +378,9 @@ function StudentsPageInner() {
     setMsg('');
     const body = {
       ...form,
+      // Division context for the backend auto-set of program /
+      // institution on create (the form no longer asks for them).
+      divisionKey: division?.key || '',
       monthlyFee: Number(form.monthlyFee),
       roll: String(form.roll),
       admissionMonthFee: form.admissionMonthFee === '' ? null : Number(form.admissionMonthFee),
@@ -453,6 +456,11 @@ function StudentsPageInner() {
       monthlyFee: fee,
       admissionMonthFee: suggestedAdmissionFee(todayStr(), fee),
       program,
+      // Institution Type dropdown removed (2026-12-13): auto-set from
+      // the division — madrasa/quran students are Madrasa; other
+      // divisions keep the previous form default.
+      institution:
+        division?.key === 'madrasa' || division?.key === 'quran' ? 'Madrasa' : empty.institution,
     });
     setEditRow(null);
   };
@@ -915,45 +923,6 @@ function StudentsPageInner() {
                   />
                 )}
               </div>
-            </div>
-          </div>
-          <div className="row">
-            <div>
-              <label>{t('প্রতিষ্ঠানের ধরন')}</label>
-              <select value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })}>
-                <option value="Madrasa">{fmt.institution('Madrasa')}</option>
-                <option value="School">{fmt.institution('School')}</option>
-                <option value="College">{fmt.institution('College')}</option>
-                <option value="অন্যান্য">{t('অন্যান্য')}</option>
-              </select>
-            </div>
-            <div>
-              <label>{t('প্রোগ্রাম')}</label>
-              <select
-                value={form.program}
-                onChange={(e) => {
-                  // Division change re-fills the monthly fee from that
-                  // division's Fee Setup + proration (new student; an
-                  // existing student's own fee is left alone).
-                  if (editRow) {
-                    setForm({ ...form, program: e.target.value });
-                    return;
-                  }
-                  const fee = feeFor(form.className, e.target.value);
-                  feeTouchedRef.current = false;
-                  setForm({
-                    ...form,
-                    program: e.target.value,
-                    monthlyFee: fee,
-                    admissionMonthFee: suggestedAdmissionFee(form.admissionDate, fee),
-                  });
-                }}
-              >
-                <option value="Adarsha Coaching">{fmt.program('Adarsha Coaching')}</option>
-                <option value="Computer Training">{fmt.program('Computer Training')}</option>
-                <option value="Modern Madrasa">{fmt.program('Modern Madrasa')}</option>
-                <option value="Quran Training">{fmt.program('Quran Training')}</option>
-              </select>
             </div>
           </div>
           <div className="row">
