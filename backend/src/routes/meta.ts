@@ -2,7 +2,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, CLASS_ORDER, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR } from '../lib/helpers';
+import { s, num, currentMonthStr, isTuitionHead, monthLabelBn, OFFICE_PHONE, INSTITUTE_EMAIL, SESSION_YEAR, normalizeDivisionKey, studentInDivision, divisionKeyForProgram } from '../lib/helpers';
+import { getClassesByDivision, sortClassNames, classRowOut } from '../lib/classes';
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts } from '../services/qap';
 import { requireRole } from '../lib/auth';
@@ -20,7 +21,7 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
     prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
     prisma.student.findMany({ orderBy: { id: 'asc' } }),
     prisma.routineCell.findMany(),
-    prisma.classList.findMany({ orderBy: { id: 'asc' } }),
+    getClassesByDivision(prisma),
   ]);
   res.json(ok({
     pinLockOn: false,
@@ -32,8 +33,17 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
       email: INSTITUTE_EMAIL,
       session: settings['শিক্ষাবর্ষ'] || SESSION_YEAR,
     },
-    classes: classes.length ? classes.map((c) => c.name) : CLASS_ORDER.slice(),
+    // Legacy shape: coaching class names. New clients use
+    // classesByDivision (name + Bengali label + order per division).
+    classes: classes.coaching.map((c) => c.name),
+    classesByDivision: classes,
     feeSetup: feeSetupMap(feeSetupRows),
+    feeSetupByDivision: {
+      coaching: feeSetupMap(feeSetupRows, 'coaching'),
+      madrasa: feeSetupMap(feeSetupRows, 'madrasa'),
+      quran: feeSetupMap(feeSetupRows, 'quran'),
+      computer: feeSetupMap(feeSetupRows, 'computer'),
+    },
     feeCategories: feeCategories.map((c) => ({ row: c.id, name: c.name, status: c.status, description: c.description })),
     expenseCategories: expenseCategories.map((c) => ({ row: c.id, name: c.name, status: c.status, description: c.description })),
     subjects: subjects.map(subjectOut),
@@ -125,14 +135,33 @@ metaRouter.get('/api/reports', asyncHandler(async (req, res) => {
   expenses.forEach((e) => dayBook.push({ date: s(e.date), type: 'ব্যয়', description: e.description + ' (' + e.head + ')', amount: -e.amount }));
   dayBook.sort((a, b) => s(a.date).localeCompare(s(b.date)));
   const feeSetupRows = await prisma.feeSetup.findMany();
-  const fees = feeSetupMap(feeSetupRows);
-  const classReport = CLASS_ORDER.map((cls) => ({ className: cls, students: 0, expected: 0, collected: 0, due: 0 }));
-  const students = (await prisma.student.findMany()).filter((st) => st.status !== 'নিষ্ক্রিয়');
-  CLASS_ORDER.forEach((cls, i) => {
+  // Class rows from the DB class list (2026-12-13): ?division=<key>
+  // reports that division only; without it, every division's classes
+  // (unique names) plus any legacy class a student still sits in.
+  const divisionKey = normalizeDivisionKey(req.query.division);
+  const classRows = (await prisma.classList.findMany({
+    where: { active: true, ...(divisionKey ? { division: divisionKey } : {}) },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  })).map(classRowOut);
+  const allStudents = (await prisma.student.findMany()).filter((st) => st.status !== 'নিষ্ক্রিয়');
+  const students = divisionKey
+    ? allStudents.filter((st) => studentInDivision(st.program, divisionKey))
+    : allStudents;
+  const feesByDivision = new Map<string, Record<string, number>>();
+  const feeFor = (st: { program: string; className: string; monthlyFee: number }) => {
+    const div = divisionKeyForProgram(st.program);
+    if (!feesByDivision.has(div)) feesByDivision.set(div, feeSetupMap(feeSetupRows, div));
+    return st.monthlyFee || (feesByDivision.get(div) as Record<string, number>)[st.className] || 0;
+  };
+  const classNames = sortClassNames(
+    Array.from(new Set([...classRows.map((c) => c.name), ...students.map((st) => st.className)])),
+    classRows,
+  );
+  const classReport = classNames.map((cls) => {
     const clsStudents = students.filter((st) => st.className === cls);
     const collected = payments.filter((p) => p.className === cls && isTuitionHead(p.head)).reduce((a, p) => a + p.amount, 0);
-    const expected = clsStudents.reduce((a, st) => a + (st.monthlyFee || fees[cls] || 0), 0);
-    classReport[i] = { className: cls, students: clsStudents.length, expected, collected, due: Math.max(0, expected - collected) };
+    const expected = clsStudents.reduce((a, st) => a + feeFor(st), 0);
+    return { className: cls, students: clsStudents.length, expected, collected, due: Math.max(0, expected - collected) };
   });
   const allPayments = await prisma.payment.findMany();
   const defaulters: { row: number; name: string; className: string; roll: string; mobile: string; due: number; paidThrough: string }[] = [];

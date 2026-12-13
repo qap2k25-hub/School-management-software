@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type Exam, type ExamMarksData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, fmtDateBn, toBn } from '@/lib/utils';
+import { fmtDateBn, toBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { examStatusBn, examTitle, fmtPublishAtBn, isoToDatetimeLocal, publishStatusBn } from '@/lib/exams';
 
 // Admin marks entry + review + publish (Result system Phase 2, 2026-12-09).
@@ -16,6 +17,8 @@ const cellKey = (studentId: number, subject: string) => `${studentId}|${subject}
 
 export default function ExamMarksPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [className, setClassName] = useState<string>('Nine');
   const [exams, setExams] = useState<Exam[]>([]);
   const [examId, setExamId] = useState<number | null>(null);
@@ -225,7 +228,7 @@ export default function ExamMarksPage() {
         <div style={{ marginBottom: 10 }}>
           <label>{t('শ্রেণি')}</label>
           <div>
-            {CLASS_ORDER.map((c) => chip(className === c, () => setClassName(c), classBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
           </div>
         </div>
         <div>

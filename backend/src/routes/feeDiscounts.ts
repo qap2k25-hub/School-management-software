@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok } from './common';
-import { s, num, normalizeClass } from '../lib/helpers';
+import { s, num, normalizeClass, normalizeDivisionKey } from '../lib/helpers';
 import { discountOut } from '../lib/serializers';
 import { requireRole } from '../lib/auth';
 
@@ -15,8 +15,14 @@ const adminGuard = requireRole('SUPER_ADMIN');
 
 const FEE_TYPES = ['tuition', 'exam', 'sheet', 'all'];
 
-feeDiscountsRouter.get('/api/fee-discounts', adminGuard, asyncHandler(async (_req, res) => {
-  const rows = await prisma.monthlyDiscount.findMany({ orderBy: [{ month: 'desc' }, { className: 'asc' }, { feeType: 'asc' }] });
+feeDiscountsRouter.get('/api/fee-discounts', adminGuard, asyncHandler(async (req, res) => {
+  // ?division=<key> lists only that division's discounts; without it
+  // every division's rows come back (each row carries its division).
+  const division = normalizeDivisionKey(req.query.division);
+  const rows = await prisma.monthlyDiscount.findMany({
+    where: division ? { division } : {},
+    orderBy: [{ month: 'desc' }, { className: 'asc' }, { feeType: 'asc' }],
+  });
   res.json(ok(rows.map(discountOut)));
 }));
 
@@ -31,11 +37,12 @@ feeDiscountsRouter.post('/api/fee-discounts', adminGuard, asyncHandler(async (re
   const percent = Math.max(0, Math.min(100, Math.round(num(d.percent))));
   if (percent <= 0) throw new Error('ছাড়ের শতাংশ ১–১০০ এর মধ্যে দিন।');
   const active = d.active === undefined ? true : !!d.active;
-  // One row per (month, class, feeType) — saving again updates it.
+  const division = normalizeDivisionKey(d.division) || 'coaching';
+  // One row per (division, month, class, feeType) — saving again updates it.
   const row = await prisma.monthlyDiscount.upsert({
-    where: { month_className_feeType: { month, className, feeType } },
+    where: { division_month_className_feeType: { division, month, className, feeType } },
     update: { percent, active },
-    create: { month, className, feeType, percent, active },
+    create: { division, month, className, feeType, percent, active },
   });
   res.json(ok(discountOut(row)));
 }));

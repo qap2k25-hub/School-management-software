@@ -24,23 +24,27 @@ import type { RequestHandler } from 'express';
 import type { ChatMessage } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
-import { s, num } from '../lib/helpers';
+import { s, num, classLabelBn, divisionKeyForProgram } from '../lib/helpers';
+import { getClassesByDivision, sortClassNames, classLabelMap } from '../lib/classes';
 import { getSessionUser, requireRole, type SessionUser } from '../lib/auth';
 import { getStudentSession, requireStudentAuth, sessionStudent, type StudentSessionInfo } from './student';
 import { getVapidPublicKey, sendChatPush, type PushTarget } from '../lib/push';
 
 export const chatRouter = Router();
 
-const CLASS_ORDER = ['Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-const CLASS_BN: Record<string, string> = {
-  Five: 'পঞ্চম',
-  Six: 'ষষ্ঠ',
-  Seven: 'সপ্তম',
-  Eight: 'অষ্টম',
-  Nine: 'নবম',
-  Ten: 'দশম',
-};
-const classBn = (classKey: string): string => CLASS_BN[classKey] || classKey;
+// Class order/labels come from the DB class list (2026-12-13). The
+// push title uses the student's own division label when available,
+// falling back to the built-in label map, then the raw name.
+async function classBnForStudent(classKey: string, program?: string): Promise<string> {
+  try {
+    const byDivision = await getClassesByDivision(prisma);
+    const div = divisionKeyForProgram(program);
+    const row = (byDivision[div] || []).find((c) => c.name === classKey)
+      || Object.values(byDivision).flat().find((c) => c.name === classKey);
+    if (row && row.labelBn) return row.labelBn;
+  } catch { /* label is cosmetic — never fail a send for it */ }
+  return classLabelBn(classKey);
+}
 
 const MESSAGE_LIMIT = 100;
 const MAX_TEXT_LEN = 1000;
@@ -117,7 +121,7 @@ async function pushToClassmates(st: StudentSessionInfo, snippet: string): Promis
       }
     }
     await sendChatPush(targets, {
-      title: `ক্লাস চ্যাট — ${classBn(st.className)} শ্রেণি`,
+      title: `ক্লাস চ্যাট — ${await classBnForStudent(st.className, (st as { program?: string }).program)} শ্রেণি`,
       body: `${st.name}: ${snippet}`,
       url: '/student/chat',
     });
@@ -752,11 +756,12 @@ chatRouter.get('/api/admin/chats', adminGuard, asyncHandler(async (_req, res) =>
       latestCreatedAt: latest ? latest.createdAt.toISOString() : '',
     });
   }
-  const orderIndex = (k: string) => {
-    const i = CLASS_ORDER.indexOf(k);
-    return i === -1 ? 99 : i;
-  };
-  out.sort((a, b) => orderIndex(a.classKey) - orderIndex(b.classKey));
+  const byDivision = await getClassesByDivision(prisma);
+  const rows = Object.values(byDivision).flat();
+  const ordered = sortClassNames(out.map((o) => o.classKey), rows);
+  const labelFor = classLabelMap(rows);
+  out.forEach((o) => { (o as { labelBn?: string }).labelBn = labelFor(o.classKey); });
+  out.sort((a, b) => ordered.indexOf(a.classKey) - ordered.indexOf(b.classKey));
   res.json(ok(out));
 }));
 

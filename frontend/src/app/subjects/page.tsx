@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, type Subject } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, toBn } from '@/lib/utils';
+import { toBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 interface SubjectForm {
   name: string;
@@ -17,6 +18,8 @@ const emptyForm: SubjectForm = { name: '', code: '', className: 'Five', type: 'T
 
 export default function SubjectsPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<Subject[]>([]);
   const [cls, setCls] = useState('');
   const [err, setErr] = useState('');
@@ -25,17 +28,19 @@ export default function SubjectsPage() {
   const [editId, setEditId] = useState<number | null>(null);
 
   const load = async () => {
-    const r = await api.get<Subject[]>('/api/subjects?className=' + encodeURIComponent(cls));
+    const r = await api.get<Subject[]>(
+      '/api/subjects?division=' + encodeURIComponent(divisionKey) + '&className=' + encodeURIComponent(cls),
+    );
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cls]);
+  }, [cls, divisionKey]);
 
   const save = async () => {
-    const r = await api.post<{ id: number }>('/api/subjects', { ...(editId ? { id: editId } : {}), ...form });
+    const r = await api.post<{ id: number }>('/api/subjects', { ...(editId ? { id: editId } : {}), ...form, division: divisionKey });
     if (!r.ok) {
       setErr(r.error);
       return;
@@ -66,9 +71,9 @@ export default function SubjectsPage() {
           <label>{t('শ্রেণি দিয়ে ফিল্টার')}</label>
           <select value={cls} onChange={(e) => setCls(e.target.value)}>
             <option value="">{t('সব শ্রেণি')}</option>
-            {CLASS_ORDER.map((c) => (
+            {classNames.map((c) => (
               <option key={c} value={c}>
-                {c} ({classBn(c)})
+                {c} ({labelBn(c)})
               </option>
             ))}
           </select>
@@ -92,7 +97,7 @@ export default function SubjectsPage() {
           <div>
             <label>{t('শ্রেণি')}</label>
             <select value={form.className} onChange={(e) => setForm({ ...form, className: e.target.value })}>
-              {CLASS_ORDER.map((c) => (
+              {classNames.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

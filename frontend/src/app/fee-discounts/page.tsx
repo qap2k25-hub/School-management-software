@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, type MonthlyDiscount } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, monthInput, monthLabelBn, toBn } from '@/lib/utils';
+import { monthInput, monthLabelBn, toBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 
 // Monthly special discount (2026-12-08, approved mockup v4 part 5): e.g.
 // "এ মাসে টিউশন ফি ২০% মওকুফ সবার জন্য". One row = one month + one
@@ -23,6 +24,8 @@ const feeTypeBn = (k: string) =>
 export default function FeeDiscountsPage() {
   const { user, loading: authLoading } = useAuth();
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [list, setList] = useState<MonthlyDiscount[]>([]);
   const [month, setMonth] = useState(monthInput());
   const [className, setClassName] = useState('ALL');
@@ -33,7 +36,7 @@ export default function FeeDiscountsPage() {
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
-    const r = await api.listFeeDiscounts();
+    const r = await api.listFeeDiscounts(divisionKey);
     if (r.ok) setList(r.data);
     else setErr(r.error);
   };
@@ -41,13 +44,13 @@ export default function FeeDiscountsPage() {
   useEffect(() => {
     if (!authLoading && user?.role === 'SUPER_ADMIN') load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user]);
+  }, [authLoading, user, divisionKey]);
 
   const save = async () => {
     setErr('');
     setMsg('');
     setBusy(true);
-    const r = await api.saveFeeDiscount({ month, className, feeType, percent: Number(percent) });
+    const r = await api.saveFeeDiscount({ division: divisionKey, month, className, feeType, percent: Number(percent) });
     setBusy(false);
     if (!r.ok) {
       setErr(r.error);
@@ -108,7 +111,7 @@ export default function FeeDiscountsPage() {
           <label>{t('শ্রেণি')}</label>
           <div>
             {chip(className === 'ALL', () => setClassName('ALL'), t('সব শ্রেণি'))}
-            {CLASS_ORDER.map((c) => chip(className === c, () => setClassName(c), classBn(c)))}
+            {classNames.map((c) => chip(className === c, () => setClassName(c), labelBn(c)))}
           </div>
         </div>
         <div style={{ marginTop: 10 }}>
@@ -153,7 +156,7 @@ export default function FeeDiscountsPage() {
               {list.map((d) => (
                 <tr key={d.id}>
                   <td>{monthLabelBn(d.month)}</td>
-                  <td>{d.className === 'ALL' ? t('সব শ্রেণি') : classBn(d.className)}</td>
+                  <td>{d.className === 'ALL' ? t('সব শ্রেণি') : labelBn(d.className)}</td>
                   <td>{feeTypeBn(d.feeType)}</td>
                   <td>
                     <b>{toBn(d.percent)}%</b>

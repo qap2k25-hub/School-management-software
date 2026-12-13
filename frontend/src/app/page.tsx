@@ -24,8 +24,8 @@ const scrollToId = (id: string) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
-const classLabel = (c: string, lang: string, t: (s: string) => string) =>
-  lang === 'bn' ? classBn(c) + ' ' + t('শ্রেণি') : 'Class ' + c;
+const classLabel = (c: string, lang: string, t: (s: string) => string, label?: string) =>
+  lang === 'bn' ? (label || classBn(c)) + ' ' + t('শ্রেণি') : 'Class ' + c;
 
 const icTeacher = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -620,10 +620,13 @@ export default function PublicHomePage() {
                 </div>
               ) : hamGroup === 'classes' ? (
                 <div className="pub-ham-list">
-                  {CLASS_ORDER.map((c, i) => (
-                    <Link key={c} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
-                      <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i] }}>{toBn(i + 5)}</span>
-                      {classLabel(c, lang, t)}
+                  {(info?.classes?.length
+                    ? info.classes.map((c) => ({ name: c.className, label: c.labelBn }))
+                    : CLASS_ORDER.map((c) => ({ name: c as string, label: undefined as string | undefined }))
+                  ).map((c, i) => (
+                    <Link key={c.name} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
+                      <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i % CLASS_COLORS.length] }}>{toBn(i + 5)}</span>
+                      {classLabel(c.name, lang, t, c.label)}
                     </Link>
                   ))}
                   <hr />

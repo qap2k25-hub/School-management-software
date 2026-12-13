@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type Exam } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
-import { CLASS_ORDER, classBn, fmtDateBn, toBn } from '@/lib/utils';
+import { fmtDateBn, toBn } from '@/lib/utils';
+import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { examStatusBn, examTitle, fmtPublishAtBn, publishStatusBn } from '@/lib/exams';
 
 // Weekly exams on/off (Result system Phase 2, 2026-12-09).
@@ -12,6 +13,8 @@ import { examStatusBn, examTitle, fmtPublishAtBn, publishStatusBn } from '@/lib/
 // from students and rejects new marks; re-enabling restores it.
 export default function WeeklyExamsPage() {
   const { t } = useLang();
+  const divisionKey = useSelectedDivisionKey();
+  const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -79,7 +82,7 @@ export default function WeeklyExamsPage() {
         <label>{t('শ্রেণি')}</label>
         <div>
           {chip(fClass === '', () => setFClass(''), t('সব শ্রেণি'))}
-          {CLASS_ORDER.map((c) => chip(fClass === c, () => setFClass(c), classBn(c)))}
+          {classNames.map((c) => chip(fClass === c, () => setFClass(c), labelBn(c)))}
         </div>
       </div>
 

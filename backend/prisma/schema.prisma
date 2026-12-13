@@ -371,7 +371,11 @@ model FeeCategory {
 
 model FeeSetup {
   id           Int      @id @default(autoincrement())
-  className    String   @unique
+  // Division key (coaching | madrasa | quran | computer), 2026-12-13:
+  // the same className (e.g. Five) exists in several divisions with
+  // possibly different fees, so uniqueness is per division.
+  division     String   @default("coaching")
+  className    String
   monthlyFee   Int      @default(0)
   admissionFee Int      @default(0)
   otherFee     Int      @default(0)
@@ -383,6 +387,9 @@ model FeeSetup {
   note         String   @default("")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@unique([division, className])
+  @@index([division])
 }
 
 // Monthly special discount (2026-12-08, exam+sheet fee feature): e.g.
@@ -393,6 +400,9 @@ model FeeSetup {
 // /fee-discounts; inactive rows are kept for history, not applied.
 model MonthlyDiscount {
   id        Int      @id @default(autoincrement())
+  // Division key (2026-12-13): a discount for madrasa Five must not
+  // touch coaching Five. Existing rows are coaching.
+  division  String   @default("coaching")
   month     String // "YYYY-MM"
   className String // 'Five' .. 'Ten' | 'ALL'
   feeType   String // 'tuition' | 'exam' | 'sheet' | 'all'
@@ -401,12 +411,15 @@ model MonthlyDiscount {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([month, className, feeType])
+  @@unique([division, month, className, feeType])
   @@index([month])
 }
 
 model Subject {
   id        Int      @id @default(autoincrement())
+  // Division key (2026-12-13): madrasa Five subjects may differ from
+  // coaching Five subjects. Existing rows are coaching.
+  division  String   @default("coaching")
   name      String
   code      String   @default("")
   className String   @default("")
@@ -415,14 +428,28 @@ model Subject {
   updatedAt DateTime @updatedAt
 
   @@index([className])
+  @@index([division, className])
 }
 
+// Division-wise class list (2026-12-13): the class list lives in the
+// DB, editable from admin Settings — never hardcoded. One row per
+// (division, name): coaching Five–Ten, madrasa Play–Ten, quran/computer
+// start empty (admin adds). labelBn is the Bengali label shown in the
+// UI (e.g. পঞ্চম); sortOrder orders the division's list; active=false
+// hides a class without deleting it.
 model ClassList {
   id        Int      @id @default(autoincrement())
-  name      String   @unique
+  division  String   @default("coaching")
+  name      String
+  labelBn   String   @default("")
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
   note      String   @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([division, name])
+  @@index([division, sortOrder])
 }
 
 model Setting {
