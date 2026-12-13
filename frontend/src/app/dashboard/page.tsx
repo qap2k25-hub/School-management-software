@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { api, type DashboardData } from '@/lib/api';
 import { useBootstrap } from '@/components/BootstrapProvider';
 import { EmptyState, HeroDecor } from '@/components/graphics';
+import { ADMIN_DIVISIONS, adminDivisionByKey, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { useLang } from '@/lib/i18n';
 import { monthInput, money, toBn } from '@/lib/utils';
 
@@ -42,17 +45,41 @@ const icDue = (
 
 export default function DashboardPage() {
   const { t } = useLang();
+  return (
+    <Suspense fallback={<p>{t('লোড হচ্ছে…')}</p>}>
+      <DashboardInner />
+    </Suspense>
+  );
+}
+
+function DashboardInner() {
+  const { t } = useLang();
   const { bootstrap } = useBootstrap();
   const [month, setMonth] = useState(monthInput());
   const [d, setD] = useState<DashboardData | null>(null);
   const [err, setErr] = useState('');
+  // Per-division dashboard (2026-12-13): the selected division comes
+  // from ?division= exactly like the sidebar (Shell.tsx); if that
+  // division is switched OFF in the owner panel, fall back the same
+  // way Shell does (madrasa/core first). Numbers refetch whenever the
+  // effective division changes.
+  const paramDivision = adminDivisionByKey(useSearchParams().get('division'));
+  const { switches: divisionSwitches } = useDivisionSwitches();
+  const currentDivision: DivisionKey = paramDivision?.key ?? 'coaching';
+  const effectiveDivision: DivisionKey = divisionSwitches[currentDivision]
+    ? currentDivision
+    : fallbackDivision(divisionSwitches, ADMIN_DIVISIONS.map((x) => x.key)) ?? currentDivision;
+  const divisionLabel = ADMIN_DIVISIONS.find((x) => x.key === effectiveDivision)?.label ?? '';
 
   useEffect(() => {
-    api.dashboard(month).then((r) => {
+    let cancelled = false;
+    api.dashboard(month, effectiveDivision).then((r) => {
+      if (cancelled) return;
       if (r.ok) setD(r.data);
       else setErr(r.error);
     });
-  }, [month]);
+    return () => { cancelled = true; };
+  }, [month, effectiveDivision]);
 
   if (!d) return <p>{t('লোড হচ্ছে…')}</p>;
   const max = Math.max(1, ...(d.feeByMonth || []).map((x) => x.collected + x.pending));
@@ -69,6 +96,7 @@ export default function DashboardPage() {
             </div>
             <div className="dash-hero-sub">
               {t('শিবপুর, আটঘরিয়া, পাবনা')}
+              {divisionLabel ? ` · ${t(divisionLabel)}` : ''}
             </div>
             <div className="dash-hero-en">Quest Academy Pabna (QAP)</div>
           </div>
