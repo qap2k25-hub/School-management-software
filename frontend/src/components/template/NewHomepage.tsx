@@ -193,31 +193,56 @@ export default function NewHomepage() {
         </div>
       </section>
 
-      {/* Principal's message */}
-      {principalMessage && (
+      {/* Founder card + principal's message — design from the approved
+          v76 preview: big card with a green shape behind, headline,
+          principal's photo on a green panel, name plate bottom-left,
+          slogan badge bottom-right; the message joins directly below
+          in one shape. Photo/name/role/slogan/message all from DB. */}
+      {(principal || principalMessage) && (
         <section className="nt-sec nt-sec-tight">
-          <div className="nt-headmsg">
-            <div className="nt-headmsg-top">
-              {principal?.photo ? (
-                <img src={principal.photo} alt={principal.name} className="nt-headmsg-photo" />
-              ) : principal ? (
-                <span className="nt-headmsg-photo nt-avatar-fallback" aria-hidden="true">
-                  {principal.name.trim().charAt(0)}
-                </span>
-              ) : null}
-              <div>
-                <div className="nt-headmsg-eyebrow">প্রতিষ্ঠান প্রধানের বাণী</div>
+          <div className="nt-founder-wrap">
+            <div className="nt-founder-card">
+              <h2 className="nt-founder-head">
+                শিক্ষা এবার
+                <span>নিজের জীবনে</span>
+              </h2>
+              <div className="nt-founder-photo-wrap">
+                <span className="nt-founder-panel" aria-hidden="true" />
+                {principal?.photo ? (
+                  <img src={principal.photo} alt={principal.name} className="nt-founder-photo" />
+                ) : principal ? (
+                  <span className="nt-founder-photo nt-founder-fallback" aria-hidden="true">
+                    {principal.name.trim().charAt(0)}
+                  </span>
+                ) : null}
+              </div>
+              {principal && (
+                <div className="nt-founder-plate">
+                  {principal.role ? <small>{principal.role} /</small> : null}
+                  <b>{principal.name} /</b>
+                  {info?.instituteName ? <small>{info.instituteName}</small> : null}
+                </div>
+              )}
+              {info?.slogan ? <div className="nt-founder-badge">{info.slogan}</div> : null}
+            </div>
+            {principalMessage && (
+              <div className="nt-headmsg">
+                <h3 className="nt-headmsg-title">প্রতিষ্ঠান প্রধানের বাণী</h3>
+                {principalMessage.split(/\n+/).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
                 {principal && (
-                  <>
-                    <div className="nt-headmsg-name">{principal.name}</div>
-                    {principal.role ? <div className="nt-headmsg-role">{principal.role}</div> : null}
-                  </>
+                  <div className="nt-headmsg-sign">
+                    {principal.name}
+                    {principal.role || info?.instituteName ? (
+                      <small>
+                        {[principal.role, info?.instituteName].filter(Boolean).join(', ')}
+                      </small>
+                    ) : null}
+                  </div>
                 )}
               </div>
-            </div>
-            {principalMessage.split(/\n+/).map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
+            )}
           </div>
         </section>
       )}
