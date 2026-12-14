@@ -121,6 +121,9 @@ export default function NewHeader({ active }: { active?: string }) {
             {icPhone}
           </a>
         ) : null}
+        <Link href="/student/login" className="nt-student-login">
+          শিক্ষার্থী লগইন
+        </Link>
         <Link href="/login" className="nt-login">
           লগইন
         </Link>

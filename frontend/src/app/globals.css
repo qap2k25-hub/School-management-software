@@ -2071,7 +2071,8 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-eng { font-size: 11px; color: #8a927f; line-height: 1.5; letter-spacing: .02em; }
 .nt-callbtn { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; background: #dcfce7; color: #14532d; display: grid; place-items: center; flex: none; box-shadow: 0 6px 14px rgba(20,83,45,.18); text-decoration: none; }
 .nt-callbtn svg { width: 19px; height: 19px; }
-.nt-login { background: #14532d; color: #fff; border-radius: 999px; padding: 8px 18px; font-weight: 700; font-size: 13.5px; text-decoration: none; flex: none; line-height: 1.5; }
+.nt-login { background: #14532d; color: #fff; border-radius: 999px; padding: 8px 18px; font-weight: 700; font-size: 13.5px; text-decoration: none; flex: none; line-height: 1.5; white-space: nowrap; }
+.nt-student-login { background: #f5d76e; color: #14532d; border: 1.5px solid #d99a16; border-radius: 999px; padding: 7px 16px; font-weight: 800; font-size: 13.5px; text-decoration: none; flex: none; line-height: 1.5; white-space: nowrap; box-shadow: 0 6px 14px rgba(217,154,22,.25); }
 
 /* Thin green nav, tight gaps */
 .nt-navbar { display: flex; gap: 2px; overflow-x: auto; padding: 5px 6px; background: #14532d; scrollbar-width: none; }
@@ -2316,7 +2317,8 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-inst { font-size: 14px; }
   .nt-eng { font-size: 10px; }
   .nt-callbtn { width: 38px; height: 38px; }
-  .nt-login { padding: 7px 14px; font-size: 12.5px; }
+  .nt-login { padding: 7px 12px; font-size: 12.5px; }
+  .nt-student-login { padding: 6px 11px; font-size: 12.5px; }
   .nt-sec { padding: 30px 16px; }
   .nt-hero { padding: 40px 16px 36px; background-position: center 45%; }
   .nt-headmsg { padding: 20px 18px; }
@@ -2333,8 +2335,14 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-islamic-box { padding: 24px 18px; }
 }
 @media (max-width: 380px) {
-  .nt-inst { font-size: 13px; }
-  .nt-login { padding: 6px 11px; }
+  .nt-head { gap: 6px; padding-left: 10px; padding-right: 10px; }
+  .nt-brand { gap: 7px; }
+  .nt-logo { width: 34px; height: 34px; }
+  .nt-inst { font-size: 12.5px; }
+  .nt-eng { display: none; }
+  .nt-callbtn { width: 34px; height: 34px; }
+  .nt-login { padding: 6px 10px; font-size: 12px; }
+  .nt-student-login { padding: 5px 9px; font-size: 12px; }
   .nt-sec-title { font-size: 24px; }
   .nt-pill { padding: 10px 16px; font-size: 15px; }
 }
