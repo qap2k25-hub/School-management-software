@@ -126,9 +126,9 @@ export default function NewHomepage() {
     .filter(Boolean);
 
   const classGroups = [
-    { title: 'প্লে ও নার্সারি', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
-    { title: 'প্রথম – পঞ্চম শ্রেণি', names: ['One', 'Two', 'Three', 'Four', 'Five'], cls: 'nt-classbox nt-classbox-2' },
-    { title: 'ষষ্ঠ – দশম শ্রেণি', names: ['Six', 'Seven', 'Eight', 'Nine', 'Ten'], cls: 'nt-classbox nt-classbox-3' },
+    { title: 'প্লে ও নার্সারি', desc: 'ছোট্ট সোনামণিদের জন্য আনন্দময় শুরু', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
+    { title: 'প্রথম থেকে পঞ্চম শ্রেণি', desc: 'প্রাথমিক স্তরে মজবুত ভিত্তি গড়ে তোলা', names: ['One', 'Two', 'Three', 'Four', 'Five'], cls: 'nt-classbox nt-classbox-2' },
+    { title: 'ষষ্ঠ থেকে দশম শ্রেণি', desc: 'মাধ্যমিক স্তরে দাখিল পরীক্ষার পূর্ণ প্রস্তুতি', names: ['Six', 'Seven', 'Eight', 'Nine', 'Ten'], cls: 'nt-classbox nt-classbox-3' },
   ]
     .map((g) => ({ ...g, rows: classes.filter((c) => g.names.includes(c.className)) }))
     .filter((g) => g.rows.length > 0);
@@ -183,41 +183,64 @@ export default function NewHomepage() {
         {info?.goalText ? <p className="nt-hero-goal">{info.goalText}</p> : null}
         <div className="nt-hero-btns">
           <Link href={withTemplate('/admission')} className="nt-btn nt-btn-primary">
-            ভর্তি হোন
+            ভর্তির আবেদন করুন
           </Link>
-          {info?.phone ? (
-            <a href={telHref(info.phone)} className="nt-btn nt-btn-ghost">
-              কল করুন {info.phone}
-            </a>
-          ) : null}
+          <Link href={withTemplate('/#notices')} className="nt-btn nt-btn-ghost">
+            নোটিশ দেখুন
+          </Link>
         </div>
       </section>
 
-      {/* Principal's message */}
-      {principalMessage && (
+      {/* Founder card + principal's message — design from the approved
+          v76 preview: big card with a green shape behind, headline,
+          principal's photo on a green panel, name plate bottom-left,
+          slogan badge bottom-right; the message joins directly below
+          in one shape. Photo/name/role/slogan/message all from DB. */}
+      {(principal || principalMessage) && (
         <section className="nt-sec nt-sec-tight">
-          <div className="nt-headmsg">
-            <div className="nt-headmsg-top">
-              {principal?.photo ? (
-                <img src={principal.photo} alt={principal.name} className="nt-headmsg-photo" />
-              ) : principal ? (
-                <span className="nt-headmsg-photo nt-avatar-fallback" aria-hidden="true">
-                  {principal.name.trim().charAt(0)}
-                </span>
-              ) : null}
-              <div>
-                <div className="nt-headmsg-eyebrow">প্রতিষ্ঠান প্রধানের বাণী</div>
+          <div className="nt-founder-wrap">
+            <div className="nt-founder-card">
+              <h2 className="nt-founder-head">
+                শিক্ষা এবার
+                <span>নিজের জীবনে</span>
+              </h2>
+              <div className="nt-founder-photo-wrap">
+                <span className="nt-founder-panel" aria-hidden="true" />
+                {principal?.photo ? (
+                  <img src={principal.photo} alt={principal.name} className="nt-founder-photo" />
+                ) : principal ? (
+                  <span className="nt-founder-photo nt-founder-fallback" aria-hidden="true">
+                    {principal.name.trim().charAt(0)}
+                  </span>
+                ) : null}
+              </div>
+              {principal && (
+                <div className="nt-founder-plate">
+                  {principal.role ? <small>{principal.role} /</small> : null}
+                  <b>{principal.name} /</b>
+                  {info?.instituteName ? <small>{info.instituteName}</small> : null}
+                </div>
+              )}
+              {info?.slogan ? <div className="nt-founder-badge">{info.slogan}</div> : null}
+            </div>
+            {principalMessage && (
+              <div className="nt-headmsg">
+                <h3 className="nt-headmsg-title">প্রতিষ্ঠান প্রধানের বাণী</h3>
+                {principalMessage.split(/\n+/).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
                 {principal && (
-                  <>
-                    <div className="nt-headmsg-name">{principal.name}</div>
-                    {principal.role ? <div className="nt-headmsg-role">{principal.role}</div> : null}
-                  </>
+                  <div className="nt-headmsg-sign">
+                    {principal.name}
+                    {principal.role || info?.instituteName ? (
+                      <small>
+                        {[principal.role, info?.instituteName].filter(Boolean).join(', ')}
+                      </small>
+                    ) : null}
+                  </div>
                 )}
               </div>
-            </div>
-            {principalMessage.split(/\n+/).map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
+            )}
           </div>
         </section>
       )}
@@ -252,6 +275,7 @@ export default function NewHomepage() {
             {classGroups.map((g) => (
               <div key={g.title} className={g.cls}>
                 <h4>{g.title}</h4>
+                <p className="nt-classbox-desc">{g.desc}</p>
                 <div className="nt-pills">
                   {g.rows.map((c) => (
                     <Link
@@ -259,7 +283,7 @@ export default function NewHomepage() {
                       href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
                       className="nt-pill"
                     >
-                      {coreClassLabel(c)}
+                      {coreClassLabel(c)} →
                     </Link>
                   ))}
                 </div>
@@ -285,6 +309,21 @@ export default function NewHomepage() {
         </section>
       )}
 
+      {/* Numbered class list (v76) */}
+      {classes.length > 0 && (
+        <section className="nt-sec nt-sec-tight">
+          <SectionHead eyebrow="শ্রেণিসমূহ" title={`${coreClassLabel(classes[0])} থেকে ${coreClassLabel(classes[classes.length - 1])}`} />
+          <div className="nt-numbered">
+            {classes.map((c, i) => (
+              <Link key={c.className} href={withTemplate(`/class/${classKeyFromName(c.className)}`)}>
+                <span className="nt-num">{toBn(i + 1)}</span>
+                {coreClassLabel(c)}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Notice board */}
       {notices.length > 0 && (
         <section className="nt-sec" id="notices">
@@ -295,7 +334,7 @@ export default function NewHomepage() {
                 <span className="nt-notice-main">
                   <span className="nt-notice-date">{fmtDateBn(n.date)}</span>
                   <span className="nt-notice-title">{n.title}</span>
-                  <span className="nt-notice-more">বিস্তারিত পড়ুন →</span>
+                  <span className="nt-notice-more">বিস্তারিত দেখুন →</span>
                 </span>
                 <span className="nt-notice-icon" aria-hidden="true">{icMega}</span>
               </Link>
@@ -315,10 +354,14 @@ export default function NewHomepage() {
       )}
 
       {/* Photo gallery */}
-      {events.length > 0 && (
+      {(
         <section className="nt-sec">
-          <SectionHead eyebrow="ফটো গ্যালারি" title="আমাদের মুহূর্তগুলো" />
+          <SectionHead eyebrow="ফটো গ্যালারি" title="আমাদের ক্যাম্পাসের ছবি" />
           <div className="nt-gallery">
+            {events.length === 0 &&
+              ['শ্রেণিকক্ষের ছবি শীঘ্রই', 'খেলাধুলার ছবি শীঘ্রই', 'অনুষ্ঠানের ছবি শীঘ্রই', 'পুরস্কার বিতরণীর ছবি শীঘ্রই'].map((t) => (
+                <div key={t} className="nt-gitem nt-gallery-ph">📷<br />{t}</div>
+              ))}
             {events.map((e) => (
               <button
                 key={e.id}
@@ -338,7 +381,7 @@ export default function NewHomepage() {
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (
         <section className="nt-sec">
-          <SectionHead eyebrow="অভিভাবকদের কথা" title="অভিভাবকরা যা বলছেন" />
+          <SectionHead eyebrow="অভিভাবকদের কথা" title="যা বলছেন অভিভাবকগণ" />
           <div className="nt-cards nt-cards-3">
             {guardiansToShow.map((t) => (
               <article key={t.id} className="nt-testi">
@@ -379,7 +422,7 @@ export default function NewHomepage() {
               </article>
             ))}
           </div>
-          <div className="nt-swipe-hint">← সোয়াইপ করে আরও দেখুন →</div>
+          <div className="nt-swipe-hint">← ডানে-বামে সোয়াইপ করুন →</div>
         </section>
       )}
 
@@ -396,7 +439,7 @@ export default function NewHomepage() {
           {info?.phone ? (
             <p>
               <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
-              <a href={telHref(info.phone)}>{info.phone}</a>
+              অফিস: <a href={telHref(info.phone)}>{info.phone}</a>
             </p>
           ) : null}
           {info?.email ? (
@@ -406,6 +449,13 @@ export default function NewHomepage() {
             </p>
           ) : null}
         </div>
+        {hasMap && (
+          <p style={{ textAlign: 'center' }}>
+            <a href={`https://www.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`} target="_blank" rel="noreferrer">
+              Google Maps-এ খুলুন →
+            </a>
+          </p>
+        )}
         {hasMap && (
           <div className="nt-mapbox">
             <iframe

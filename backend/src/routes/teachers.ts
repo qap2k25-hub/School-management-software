@@ -66,7 +66,7 @@ teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
   const empId = await resolveEmployeeId(d.employeeId);
   const created = await prisma.teacher.create({
     data: {
-      name: s(d.name), mobile: s(d.mobile), monthlySalary: num(d.monthlySalary), employeeId: empId,
+      name: s(d.name), nameBn: s(d.nameBn), mobile: s(d.mobile), monthlySalary: num(d.monthlySalary), employeeId: empId,
       email: s(d.email), designation: s(d.designation), department: s(d.department),
       joiningDate: s(d.joiningDate) || todayDhaka(), gender: s(d.gender), bloodGroup: s(d.bloodGroup),
       address: s(d.address), photo: s(d.photo), biometricId: s(d.biometricId),
@@ -86,7 +86,7 @@ teachersRouter.put('/api/teachers/:row', asyncHandler(async (req, res) => {
   const cur = await prisma.teacher.findUnique({ where: { id: row } });
   if (!cur) throw new Error('শিক্ষক পাওয়া যায়নি।');
   const patch: Record<string, string | number> = {};
-  ['name', 'mobile', 'email', 'designation', 'department', 'joiningDate', 'gender', 'bloodGroup', 'address', 'photo', 'biometricId', 'qualifications'].forEach((f) => {
+  ['name', 'nameBn', 'mobile', 'email', 'designation', 'department', 'joiningDate', 'gender', 'bloodGroup', 'address', 'photo', 'biometricId', 'qualifications'].forEach((f) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);

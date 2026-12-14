@@ -54,7 +54,7 @@ export function paymentOut(p: Payment) {
 
 export function teacherOut(t: Teacher) {
   return {
-    row: t.id, name: t.name, mobile: t.mobile, monthlySalary: t.monthlySalary,
+    row: t.id, name: t.name, nameBn: t.nameBn, mobile: t.mobile, monthlySalary: t.monthlySalary,
     employeeId: t.employeeId ?? '', email: t.email, designation: t.designation,
     department: t.department, joiningDate: t.joiningDate, gender: t.gender,
     bloodGroup: t.bloodGroup, address: t.address, photo: t.photo,

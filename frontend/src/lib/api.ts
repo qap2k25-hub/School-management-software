@@ -748,6 +748,7 @@ export interface Student {
 export interface Teacher {
   row: number;
   name: string;
+  nameBn?: string;
   mobile: string;
   monthlySalary: number;
   employeeId: string;
@@ -1059,6 +1060,8 @@ export interface ClassInfo {
 
 export interface PublicTeacherInfo {
   name: string;
+  nameBn?: string;
+  classes?: string[];
   designation?: string;
   department?: string;
   photo?: string;
@@ -1396,6 +1399,7 @@ export interface PublicClassDetail {
   name: string;
   subjects: string;
   description: string;
+  bannerDescription?: string;
   fee: number;
   group: string;
   paymentInfo: string;
@@ -1454,6 +1458,7 @@ export interface ClassDetailAdmin {
   name: string;
   subjects: string;
   description: string;
+  bannerDescription?: string;
   fee: number;
   group: string;
   paymentInfo: string;
@@ -1469,6 +1474,7 @@ export interface ClassDetailInput {
   name: string;
   subjects: string;
   description: string;
+  bannerDescription?: string;
   fee: number;
   group: string;
   paymentInfo: string;

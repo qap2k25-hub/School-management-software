@@ -121,6 +121,9 @@ export default function NewHeader({ active }: { active?: string }) {
             {icPhone}
           </a>
         ) : null}
+        <Link href="/student/login" className="nt-student-login">
+          শিক্ষার্থী লগইন
+        </Link>
         <Link href="/login" className="nt-login">
           লগইন
         </Link>
@@ -156,37 +159,6 @@ export default function NewHeader({ active }: { active?: string }) {
             </span>
           )}
         </span>
-        {multi && (
-          <span className="nt-nav-item">
-            <button
-              type="button"
-              className="nt-nav-link"
-              aria-expanded={openMenu === 'divisions'}
-              onClick={(e) => toggleMenu('divisions', e)}
-            >
-              বিভাগসমূহ<span className="nt-chev" aria-hidden="true">▾</span>
-            </button>
-            {openMenu === 'divisions' && (
-              <span className="nt-dropdown" role="menu" style={{ left: dropPos.left, top: dropPos.top }}>
-                <span className="nt-dropdown-title">বিভাগসমূহ</span>
-                <span className="nt-dropdown-list">
-                  {onDivisions.map((k) =>
-                    divisionName(k) ? (
-                      <Link
-                        key={k}
-                        href={`/division/${k}`}
-                        className="nt-dropdown-link"
-                        onClick={() => setOpenMenu(null)}
-                      >
-                        {divisionName(k)}
-                      </Link>
-                    ) : null,
-                  )}
-                </span>
-              </span>
-            )}
-          </span>
-        )}
         {navLink('/faculty', 'শিক্ষকবৃন্দ', 'faculty')}
         {navLink('/#notices', 'নোটিশ', 'notices')}
         {navLink('/admission', 'ভর্তি', 'admission')}
