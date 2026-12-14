@@ -120,6 +120,9 @@ export default function NewHomepage() {
   const classes = coreClassesOf(info);
   const principal = directors[0] || null;
   const principalMessage = (info?.principalMessage || '').trim();
+  // Designed principal card picture (DB setting): when set, the card
+  // shows exactly as designed (v76 preview) instead of the CSS card.
+  const principalCardImage = (info?.principalCardImage || '').trim();
   const sloganLines = (info?.slogan || '')
     .split(/\n|–|—| - /)
     .map((s) => s.trim())
@@ -192,13 +195,23 @@ export default function NewHomepage() {
       </section>
 
       {/* Founder card + principal's message — design from the approved
-          v76 preview: big card with a green shape behind, headline,
-          principal's photo on a green panel, name plate bottom-left,
-          slogan badge bottom-right; the message joins directly below
-          in one shape. Photo/name/role/slogan/message all from DB. */}
-      {(principal || principalMessage) && (
+          v76 preview: the card is one designed picture (headline,
+          photo on a green panel, name plate, slogan badge baked in),
+          shown at max-width 560px with the message joined below in a
+          white shape. The picture comes from the DB setting
+          (প্রতিষ্ঠান প্রধানের কার্ড ছবি, admin Settings); when no card
+          picture is set, the CSS card below rebuilds the same design
+          from director photo/name/role/slogan. Message from DB. */}
+      {(principal || principalMessage || principalCardImage) && (
         <section className="nt-sec nt-sec-tight">
-          <div className="nt-founder-wrap">
+          <div className={principalCardImage ? 'nt-founder-img-wrap' : 'nt-founder-wrap'}>
+            {principalCardImage ? (
+              <img
+                src={principalCardImage}
+                alt={principal?.name || 'প্রতিষ্ঠান প্রধান'}
+                className="nt-founder-img"
+              />
+            ) : (
             <div className="nt-founder-card">
               <h2 className="nt-founder-head">
                 শিক্ষা এবার
@@ -223,6 +236,7 @@ export default function NewHomepage() {
               )}
               {info?.slogan ? <div className="nt-founder-badge">{info.slogan}</div> : null}
             </div>
+            )}
             {principalMessage && (
               <div className="nt-headmsg">
                 <h3 className="nt-headmsg-title">প্রতিষ্ঠান প্রধানের বাণী</h3>

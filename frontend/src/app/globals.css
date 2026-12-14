@@ -2140,11 +2140,17 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-founder-plate small { display: block; font-size: 11.5px; color: #334735; }
 .nt-founder-plate b { display: block; font-family: 'Noto Serif Bengali', serif; font-size: 16px; color: #14532d; line-height: 1.5; }
 .nt-founder-badge { position: absolute; z-index: 2; right: 16px; bottom: 18px; max-width: 42%; background: #14713c; color: #fff; border-radius: 10px; padding: 9px 13px; font-weight: 800; font-size: 13.5px; line-height: 1.65; text-align: center; box-shadow: 0 10px 24px rgba(20,83,45,.3); }
-.nt-headmsg { background: #fff; border: 1px solid #eee5cf; border-top: 0; border-radius: 0 0 36px 36px; padding: 26px 28px 28px; box-shadow: 0 24px 48px rgba(20,40,25,.14); text-align: left; }
-.nt-headmsg-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; color: #14532d; font-size: clamp(24px, 5.5vw, 32px); line-height: 1.5; text-align: center; margin: 0 0 16px; }
-.nt-headmsg p { color: #334155; font-size: 16.5px; line-height: 1.85; margin: 0 0 12px; }
-.nt-headmsg-sign { margin-top: 18px; font-family: 'Noto Serif Bengali', serif; font-weight: 900; color: #14532d; font-size: 19px; line-height: 1.55; }
-.nt-headmsg-sign small { display: block; font-family: inherit; font-weight: 600; color: #6b7280; font-size: 13.5px; }
+/* Designed principal card picture (DB setting) — v76 preview shows
+   the card image itself: width 100%, max-width 560px, radius 28px. */
+.nt-founder-img-wrap { max-width: 920px; margin: 0 auto; }
+.nt-founder-img-wrap .nt-founder-img { width: 100%; max-width: 560px; border-radius: 28px; display: block; margin: auto; }
+/* Principal's message white shape under the card — v76 .headmsg
+   final values (max-width 920, radius 28, left title, sign divider). */
+.nt-headmsg { max-width: 920px; margin: 14px auto 6px; background: #fff; border: 1px solid #eee5cf; border-top: 0; border-radius: 28px; padding: 16px 20px 18px; box-shadow: 0 16px 36px rgba(20,40,25,.12); text-align: left; }
+.nt-headmsg-title { font-weight: 700; color: #14532d; font-size: clamp(24px, 6vw, 30px); line-height: 1.5; text-align: left; margin: 2px 0 8px; }
+.nt-headmsg p { color: #334155; font-size: 17.5px; line-height: 1.55; text-align: left; margin: 0 0 8px; }
+.nt-headmsg-sign { margin-top: 16px; border-top: 1px solid #e5e7eb; padding-top: 16px; color: #475569; font-weight: 500; font-size: 17px; line-height: 1.55; }
+.nt-headmsg-sign small { display: block; font-weight: 500; color: #6b7280; font-size: 13.5px; }
 
 /* Class boxes */
 .nt-classboxes { margin-top: 24px; text-align: left; }
@@ -2337,7 +2343,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-founder-plate { left: 10px; bottom: 12px; max-width: 48%; padding: 7px 10px; }
   .nt-founder-plate b { font-size: 14px; }
   .nt-founder-badge { right: 10px; bottom: 12px; max-width: 44%; font-size: 12px; padding: 8px 10px; }
-  .nt-headmsg { padding: 22px 18px 24px; border-radius: 0 0 28px 28px; }
+  .nt-headmsg { padding: 16px 18px 18px; }
   .nt-classbox { padding: 22px 18px 24px; border-radius: 28px; }
   .nt-notice { padding: 20px 16px 20px 24px; border-radius: 26px 26px 26px 8px; }
   .nt-notice-icon { width: 42px; height: 42px; }

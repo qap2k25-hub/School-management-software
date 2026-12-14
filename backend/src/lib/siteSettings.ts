@@ -19,6 +19,13 @@ export const SETTING_KEYS = {
   // Institution head's message (প্রতিষ্ঠান প্রধানের বাণী) — shown on
   // the green-gold homepage template; blank hides the section.
   principalMessage: 'প্রতিষ্ঠান প্রধানের বাণী',
+  // Designed principal card image (প্রতিষ্ঠান প্রধানের কার্ড ছবি) —
+  // the whole founder card as one designed picture (photo, headline,
+  // name plate, slogan badge baked in), shown on the green-gold
+  // homepage exactly as designed. Value is a path ('/principal-card.jpg')
+  // or an uploaded data URL from admin Settings. Blank = the CSS
+  // founder card is rebuilt from director photo/name/role instead.
+  principalCardImage: 'প্রতিষ্ঠান প্রধানের কার্ড ছবি',
   // Online admission form fee (the ৳100 charged on top of the first
   // month). Distinct from the legacy 'ভর্তি ফি' setting (admissionFee),
   // which stays untouched.
@@ -57,6 +64,7 @@ export interface SiteSettings {
   slogan: string;
   goalText: string;
   principalMessage: string;
+  principalCardImage: string;
   admissionFormFee: number;
   bkashNumber: string;
   nagadNumber: string;
@@ -85,6 +93,7 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     slogan: get(SETTING_KEYS.slogan),
     goalText: get(SETTING_KEYS.goalText),
     principalMessage: get(SETTING_KEYS.principalMessage),
+    principalCardImage: get(SETTING_KEYS.principalCardImage),
     // 0 is a real value (free form) — never fall back to an amount.
     admissionFormFee: Math.max(0, Math.round(num(m[SETTING_KEYS.admissionFormFee]))),
     bkashNumber: get(SETTING_KEYS.bkashNumber),
