@@ -23,7 +23,7 @@ import { BnLangProvider } from '@/lib/i18n';
 // and gets the Shell. Management pages themselves stay where they are.
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/') || pathname === '/class' || pathname.startsWith('/class/') || pathname === '/admission' || pathname.startsWith('/admission?') || pathname === '/student' || pathname.startsWith('/student/') || pathname === '/teacher' || pathname.startsWith('/teacher/') || pathname === '/receipt' || pathname.startsWith('/receipt/') || pathname === '/owner' || pathname.startsWith('/owner/');
+  const bare = pathname === '/' || pathname === '/login' || pathname === '/notice' || pathname.startsWith('/notice/') || pathname === '/division' || pathname.startsWith('/division/') || pathname === '/class' || pathname.startsWith('/class/') || pathname === '/admission' || pathname.startsWith('/admission?') || pathname === '/student' || pathname.startsWith('/student/') || pathname === '/teacher' || pathname.startsWith('/teacher/') || pathname === '/receipt' || pathname.startsWith('/receipt/') || pathname === '/owner' || pathname.startsWith('/owner/') || pathname === '/faculty';
   // Public pages are always Bengali (user decision 2026-12-04): the
   // BnLangProvider shadows the admin's stored language for the bare subtree.
   if (bare) return <BnLangProvider>{children}</BnLangProvider>;

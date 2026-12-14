@@ -16,6 +16,9 @@ export const SETTING_KEYS = {
   session: 'শিক্ষাবর্ষ',
   slogan: 'স্লোগান',
   goalText: 'লক্ষ্য উদ্দেশ্য',
+  // Institution head's message (প্রতিষ্ঠান প্রধানের বাণী) — shown on
+  // the green-gold homepage template; blank hides the section.
+  principalMessage: 'প্রতিষ্ঠান প্রধানের বাণী',
   // Online admission form fee (the ৳100 charged on top of the first
   // month). Distinct from the legacy 'ভর্তি ফি' setting (admissionFee),
   // which stays untouched.
@@ -53,6 +56,7 @@ export interface SiteSettings {
   session: string;
   slogan: string;
   goalText: string;
+  principalMessage: string;
   admissionFormFee: number;
   bkashNumber: string;
   nagadNumber: string;
@@ -80,6 +84,7 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     session: get(SETTING_KEYS.session),
     slogan: get(SETTING_KEYS.slogan),
     goalText: get(SETTING_KEYS.goalText),
+    principalMessage: get(SETTING_KEYS.principalMessage),
     // 0 is a real value (free form) — never fall back to an amount.
     admissionFormFee: Math.max(0, Math.round(num(m[SETTING_KEYS.admissionFormFee]))),
     bkashNumber: get(SETTING_KEYS.bkashNumber),

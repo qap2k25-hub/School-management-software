@@ -146,6 +146,58 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
             ))}
           </div>
 
+          <h2 className="own-section-title">
+            হোমপেজ টেমপ্লেট <span className="hint">প্রতিষ্ঠানের ওয়েবসাইটের ডিজাইন</span>
+          </h2>
+          <div className="own-card own-mb">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
+              {[
+                { value: 'classic', label: 'মূল টেমপ্লেট (ক্লাসিক)', sub: 'বর্তমান নেভি ডিজাইন' },
+                { value: 'green-gold', label: 'নতুন টেমপ্লেট (সবুজ-সোনালি)', sub: 'ক্রিম পটভূমি, গাঢ় সবুজ ও সোনালি' },
+              ].map((opt) => {
+                const current = (inst.homepageTemplate || 'classic') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={current}
+                    onClick={() => {
+                      if (!current) {
+                        patch(
+                          { homepageTemplate: opt.value },
+                          { ...inst, homepageTemplate: opt.value },
+                        );
+                      }
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      borderRadius: 16,
+                      padding: '16px 18px',
+                      cursor: busy ? 'wait' : 'pointer',
+                      fontFamily: 'inherit',
+                      color: 'var(--own-text)',
+                      background: current ? 'rgba(232, 193, 90, 0.14)' : 'rgba(255,255,255,0.03)',
+                      border: current
+                        ? '2px solid var(--own-gold)'
+                        : '1px solid var(--own-border)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.5 }}>
+                      {opt.label} {current ? '✓' : ''}
+                    </div>
+                    <div className="own-switch-sub">{opt.sub}</div>
+                    {current ? (
+                      <div style={{ color: 'var(--own-gold2)', fontWeight: 800, fontSize: 13, marginTop: 6 }}>
+                        বর্তমানে চালু আছে
+                      </div>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <h2 className="own-section-title">ফিচারসমূহ</h2>
           <div className="own-card own-mb">
             {(Object.keys(FEATURE_BN) as FeatureKey[]).map((key) => (
