@@ -8,7 +8,8 @@
 // including শিক্ষাগত যোগ্যতা and the mobile with a WhatsApp link.
 // Shown in the new design regardless of the homepage template — it is
 // a new route with no classic counterpart.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api, type PublicDirector } from '@/lib/api';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { phoneDisplayBn, waHref } from '@/lib/utils';
 import NewHeader, { NewFooter, useOnDivisions } from '@/components/template/NewHeader';
@@ -17,7 +18,35 @@ export default function FacultyPage() {
   const info = usePublicInfo();
   const { multi } = useOnDivisions();
   const [open, setOpen] = useState<number | null>(null);
-  const teachers = info?.teachers || [];
+  const [directors, setDirectors] = useState<PublicDirector[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api.publicDirectors().then((r) => {
+      if (!cancelled && r.ok) setDirectors(r.data);
+    });
+    return () => { cancelled = true; };
+  }, []);
+  // Directors first (v76 list starts with the founder), then teachers;
+  // a person in both lists appears once, with merged information.
+  const rawTeachers = info?.teachers || [];
+  const teachers = [
+    ...directors.map((d) => {
+      const match = rawTeachers.find((t) => t.name.trim() === d.name.trim() || (t.nameBn || '').trim() === d.name.trim());
+      return {
+        name: d.name,
+        nameBn: match?.nameBn || '',
+        classes: match?.classes || [],
+        designation: d.role,
+        department: match?.department || '',
+        photo: d.photo || match?.photo || '',
+        qualifications: d.qualifications || match?.qualifications || '',
+        mobile: d.mobile || match?.mobile || '',
+      };
+    }),
+    ...rawTeachers
+      .filter((t) => !directors.some((d) => d.name.trim() === t.name.trim() || d.name.trim() === (t.nameBn || '').trim()))
+      .map((t) => ({ ...t, designation: t.designation || 'শিক্ষক' })),
+  ];
 
   return (
     <div className="nt-page">
@@ -25,6 +54,7 @@ export default function FacultyPage() {
       <main className="nt-sec">
         <div className="nt-eyebrow">শিক্ষকবৃন্দ</div>
         <h3 className="nt-sec-title">আমাদের শিক্ষকবৃন্দ</h3>
+        <p className="nt-detail-lead">অভিজ্ঞ ও যত্নশীল শিক্ষকমণ্ডলী শিক্ষার্থীদের পাঠদান করেন।</p>
         {info === null ? (
           <p className="nt-muted" aria-busy="true">লোড হচ্ছে…</p>
         ) : teachers.length === 0 ? (
@@ -39,6 +69,14 @@ export default function FacultyPage() {
               const dept = multi
                 ? t.department
                 : (t.department || '').replace(/\s*বিভাগ\s*/g, ' ').trim();
+              const displayName = (t.nameBn || '').trim() || t.name;
+              const CLASS_BN: Record<string, string> = {
+                Play: 'প্লে', Nursery: 'নার্সারি', One: 'প্রথম শ্রেণি', Two: 'দ্বিতীয় শ্রেণি',
+                Three: 'তৃতীয় শ্রেণি', Four: 'চতুর্থ শ্রেণি', Five: 'পঞ্চম শ্রেণি',
+                Six: 'ষষ্ঠ শ্রেণি', Seven: 'সপ্তম শ্রেণি', Eight: 'অষ্টম শ্রেণি',
+                Nine: 'নবম শ্রেণি', Ten: 'দশম শ্রেণি',
+              };
+              const classLine = (t.classes || []).map((c) => CLASS_BN[c] || c).join(', ');
               return (
                 <article
                   key={i}
@@ -47,25 +85,26 @@ export default function FacultyPage() {
                   aria-expanded={isOpen}
                 >
                   {t.photo ? (
-                    <img src={t.photo} alt={t.name} className="nt-tphoto" />
+                    <img src={t.photo} alt={displayName} className="nt-tphoto" />
                   ) : (
                     <span className="nt-tphoto nt-avatar-fallback" aria-hidden="true">
-                      {t.name.trim().charAt(0)}
+                      {displayName.trim().charAt(0)}
                     </span>
                   )}
                   <div className="nt-tinfo">
-                    <h4>{t.name}</h4>
+                    <h4>{displayName}</h4>
                     {t.designation ? <span className="nt-trole">{t.designation}</span> : null}
                     {dept ? (
                       <p className="nt-tsub">
-                        <b>বিষয় / দায়িত্ব:</b> {dept}
+                        <b>বিষয়:</b> {dept}
                       </p>
                     ) : null}
-                    {t.designation ? (
+                    {classLine ? (
                       <p className="nt-tsub">
-                        <b>পদবি:</b> {t.designation}
+                        <b>শ্রেণি:</b> {classLine}
                       </p>
                     ) : null}
+
                     {isOpen && (
                       <div className="nt-tdetails">
                         {t.qualifications ? (
