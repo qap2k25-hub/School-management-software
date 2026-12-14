@@ -21,6 +21,7 @@ export interface OwnerInstitution {
   divisions: Record<DivisionKey, boolean>;
   features: Record<FeatureKey, boolean>;
   package: string; // 'basic' | 'premium' | 'custom'
+  homepageTemplate?: string; // 'classic' | 'green-gold'
   monthlyRent: number;
   isOwn: boolean;
   status: string; // 'active' | 'suspended'

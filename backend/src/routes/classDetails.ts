@@ -32,11 +32,14 @@ const validKey = (key: string) => KEY_RE.test(key);
 const detailOut = (r: {
   id: number; key: string; name: string; subjects: string;
   description: string; fee: number; group: string; paymentInfo: string;
+  teachingSystem: string; classroomItems: string; islamicIntegration: string;
   active: boolean; sortOrder: number;
 }) => ({
   row: r.id, id: r.id, key: s(r.key), name: s(r.name), subjects: s(r.subjects),
   description: s(r.description), fee: num(r.fee), group: s(r.group),
-  paymentInfo: s(r.paymentInfo), active: r.active,
+  paymentInfo: s(r.paymentInfo),
+  teachingSystem: s(r.teachingSystem), classroomItems: s(r.classroomItems),
+  islamicIntegration: s(r.islamicIntegration), active: r.active,
   sortOrder: num(r.sortOrder),
 });
 
@@ -147,6 +150,9 @@ classDetailsRouter.post('/api/class-details', guard, asyncHandler(async (req, re
       // Blank payment info on a new class takes the template text
       // (Setting JSON, tokens filled) — never a hardcoded string.
       paymentInfo: s(d.paymentInfo) || (await templatePaymentInfo()),
+      teachingSystem: s(d.teachingSystem),
+      classroomItems: s(d.classroomItems),
+      islamicIntegration: s(d.islamicIntegration),
       active: d.active === undefined ? true : !!d.active,
       sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (maxOrder._max.sortOrder ?? -1) + 1,
     },
@@ -173,6 +179,11 @@ classDetailsRouter.put('/api/class-details', guard, asyncHandler(async (req, res
     fee: num(d.fee),
     group: s(d.group),
     paymentInfo: s(d.paymentInfo) || (!existed ? await templatePaymentInfo() : ''),
+    // Omitted = keep the stored text, so a save from a form without
+    // these fields can never wipe them.
+    teachingSystem: d.teachingSystem !== undefined ? s(d.teachingSystem) : (existed?.teachingSystem ?? ''),
+    classroomItems: d.classroomItems !== undefined ? s(d.classroomItems) : (existed?.classroomItems ?? ''),
+    islamicIntegration: d.islamicIntegration !== undefined ? s(d.islamicIntegration) : (existed?.islamicIntegration ?? ''),
     active: d.active === undefined ? true : !!d.active,
     sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (existed?.sortOrder ?? 0),
   };
@@ -202,6 +213,9 @@ classDetailsRouter.put('/api/class-details/:row', guard, asyncHandler(async (req
   if (d.fee !== undefined) patch.fee = num(d.fee);
   if (d.group !== undefined) patch.group = s(d.group);
   if (d.paymentInfo !== undefined) patch.paymentInfo = s(d.paymentInfo);
+  if (d.teachingSystem !== undefined) patch.teachingSystem = s(d.teachingSystem);
+  if (d.classroomItems !== undefined) patch.classroomItems = s(d.classroomItems);
+  if (d.islamicIntegration !== undefined) patch.islamicIntegration = s(d.islamicIntegration);
   if (d.active !== undefined) patch.active = !!d.active;
   if (d.sortOrder !== undefined) patch.sortOrder = num(d.sortOrder);
   await prisma.classDetail.update({ where: { id: row }, data: patch });

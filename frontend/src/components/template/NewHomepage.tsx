@@ -1,0 +1,441 @@
+'use client';
+
+// New homepage template (green-gold) — design from
+// preview-qap-full-v76.html: red admission banner strip, assembly-photo
+// hero with the DB slogan in a glass box, goal text, principal's
+// message card, classes in three cards (Play+Nursery / One–Five /
+// Six–Ten), notice board, photo gallery with lightbox, guardians' and
+// students' words, contact + map + social row, footer. Every value
+// comes from the DB (publicInfo / notices / testimonials / directors /
+// events) — an empty section is hidden, nothing is hardcoded.
+import { useEffect, useState } from 'react';
+import { TEMPLATE_HERO } from './templateHero';
+import Link from 'next/link';
+import {
+  api,
+  type PublicDirector,
+  type PublicDivisionInfo,
+  type PublicEvent,
+  type PublicNotice,
+  type PublicTestimonial,
+} from '@/lib/api';
+import { usePublicInfo } from '@/lib/usePublicInfo';
+import { fmtDateBn, telHref, toBn } from '@/lib/utils';
+import {
+  classKeyFromName,
+  coreClassLabel,
+  coreClassesOf,
+  withTemplate,
+} from '@/lib/homepageTemplate';
+import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
+
+const icStar = (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2.5l2.95 5.98 6.6.96-4.78 4.66 1.13 6.59L12 17.57l-5.9 3.12 1.13-6.59L2.45 9.44l6.6-.96L12 2.5z" />
+  </svg>
+);
+const icPin = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+);
+const icPhone = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z" />
+  </svg>
+);
+const icMail = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+    <path d="m3.5 6.5 8.5 6 8.5-6" />
+  </svg>
+);
+const icMega = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m3 11 18-5v12L3 13v-2z" />
+    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </svg>
+);
+
+function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <>
+      <div className="nt-eyebrow">{eyebrow}</div>
+      <h3 className="nt-sec-title">{title}</h3>
+    </>
+  );
+}
+
+export default function NewHomepage() {
+  const info = usePublicInfo();
+  const { keys: onDivisions, multi } = useOnDivisions();
+  const [notices, setNotices] = useState<PublicNotice[]>([]);
+  const [showAllNotices, setShowAllNotices] = useState(false);
+  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>([]);
+  const [directors, setDirectors] = useState<PublicDirector[]>([]);
+  const [events, setEvents] = useState<PublicEvent[]>([]);
+  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
+  const [lightbox, setLightbox] = useState<PublicEvent | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.publicNotices().then((r) => {
+      if (!cancelled && r.ok) setNotices(r.data);
+    });
+    api.publicTestimonials().then((r) => {
+      if (!cancelled && r.ok) setTestimonials(r.data);
+    });
+    api.publicDirectors().then((r) => {
+      if (!cancelled && r.ok) setDirectors(r.data);
+    });
+    api.publicEvents().then((r) => {
+      if (!cancelled && r.ok) setEvents(r.data.filter((e) => e.image));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!multi) return;
+    let cancelled = false;
+    api.publicDivisionContent('').then((r) => {
+      if (!cancelled && r.ok) setDivisionInfos(r.data.infos || []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [multi]);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
+
+  const classes = coreClassesOf(info);
+  const principal = directors[0] || null;
+  const principalMessage = (info?.principalMessage || '').trim();
+  const sloganLines = (info?.slogan || '')
+    .split(/\n|–|—| - /)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const classGroups = [
+    { title: 'প্লে ও নার্সারি', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
+    { title: 'প্রথম – পঞ্চম শ্রেণি', names: ['One', 'Two', 'Three', 'Four', 'Five'], cls: 'nt-classbox nt-classbox-2' },
+    { title: 'ষষ্ঠ – দশম শ্রেণি', names: ['Six', 'Seven', 'Eight', 'Nine', 'Ten'], cls: 'nt-classbox nt-classbox-3' },
+  ]
+    .map((g) => ({ ...g, rows: classes.filter((c) => g.names.includes(c.className)) }))
+    .filter((g) => g.rows.length > 0);
+  // Classes outside Play–Ten (added later in admin) still get pills.
+  const groupedNames = new Set(classGroups.flatMap((g) => g.rows.map((c) => c.className)));
+  const otherClasses = classes.filter((c) => !groupedNames.has(c.className));
+
+  const guardianWords = testimonials.filter((t) => /অভিভাবক/.test(t.classLabel || ''));
+  const studentWords = testimonials.filter((t) => !/অভিভাবক/.test(t.classLabel || ''));
+  const guardiansToShow = guardianWords.length
+    ? guardianWords
+    : studentWords.length > 3
+      ? studentWords.slice(0, Math.ceil(studentWords.length / 2))
+      : [];
+  const studentsToShow = guardianWords.length
+    ? studentWords
+    : studentWords.length > 3
+      ? studentWords.slice(Math.ceil(studentWords.length / 2))
+      : studentWords;
+
+  const visibleNotices = showAllNotices ? notices : notices.slice(0, 2);
+  const lat = (info?.mapLat || '').trim();
+  const lng = (info?.mapLng || '').trim();
+  const hasMap = !!lat && !!lng && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng));
+
+  return (
+    <div className="nt-page">
+      <NewHeader active="home" />
+
+      {/* Red admission banner strip */}
+      <Link href={withTemplate('/admission')} className="nt-banner">
+        <span className="nt-banner-badge">ভর্তি চলছে!</span>
+        {classes.length > 0 && (
+          <span>
+            {coreClassLabel(classes[0])} থেকে {coreClassLabel(classes[classes.length - 1])} পর্যন্ত
+          </span>
+        )}
+        {info?.session ? <span>· শিক্ষাবর্ষ {toBn(info.session)}</span> : null}
+      </Link>
+
+      {/* Hero — assembly photo + DB slogan */}
+      <section className="nt-hero" style={{ backgroundImage: `linear-gradient(rgba(255,253,245,.28), rgba(255,253,245,.40)), url(${TEMPLATE_HERO})` }}>
+        {sloganLines.length > 0 && (
+          <h1 className="nt-hero-slogan">
+            {sloganLines.map((line, i) => (
+              <span key={i} className={i === sloganLines.length - 1 && sloganLines.length > 1 ? 'nt-gold' : ''}>
+                {line}
+              </span>
+            ))}
+          </h1>
+        )}
+        {info?.goalText ? <p className="nt-hero-goal">{info.goalText}</p> : null}
+        <div className="nt-hero-btns">
+          <Link href={withTemplate('/admission')} className="nt-btn nt-btn-primary">
+            ভর্তি হোন
+          </Link>
+          {info?.phone ? (
+            <a href={telHref(info.phone)} className="nt-btn nt-btn-ghost">
+              কল করুন {info.phone}
+            </a>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Principal's message */}
+      {principalMessage && (
+        <section className="nt-sec nt-sec-tight">
+          <div className="nt-headmsg">
+            <div className="nt-headmsg-top">
+              {principal?.photo ? (
+                <img src={principal.photo} alt={principal.name} className="nt-headmsg-photo" />
+              ) : principal ? (
+                <span className="nt-headmsg-photo nt-avatar-fallback" aria-hidden="true">
+                  {principal.name.trim().charAt(0)}
+                </span>
+              ) : null}
+              <div>
+                <div className="nt-headmsg-eyebrow">প্রতিষ্ঠান প্রধানের বাণী</div>
+                {principal && (
+                  <>
+                    <div className="nt-headmsg-name">{principal.name}</div>
+                    {principal.role ? <div className="nt-headmsg-role">{principal.role}</div> : null}
+                  </>
+                )}
+              </div>
+            </div>
+            {principalMessage.split(/\n+/).map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Divisions (only when 2+ are ON — single-division sites never
+          show the word বিভাগ) */}
+      {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
+        <section className="nt-sec">
+          <SectionHead eyebrow="আমাদের বিভাগসমূহ" title="বিভাগসমূহ" />
+          <div className="nt-cards nt-cards-2">
+            {onDivisions.map((k) => {
+              const d = divisionInfos.find((x) => x.division === k);
+              if (!d?.name) return null;
+              return (
+                <Link key={k} href={`/division/${k}`} className="nt-card nt-division-card">
+                  {d.img ? <img src={d.img} alt="" className="nt-division-img" /> : null}
+                  <span className="nt-card-name">{d.name}</span>
+                  {d.sub ? <span className="nt-card-desc">{d.sub}</span> : null}
+                  <span className="nt-card-go">বিস্তারিত দেখুন →</span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Classes in three cards */}
+      {classes.length > 0 && (
+        <section className="nt-sec" id="classes">
+          <SectionHead eyebrow="শ্রেণিসমূহ" title="আমাদের শ্রেণিসমূহ" />
+          <div className="nt-classboxes">
+            {classGroups.map((g) => (
+              <div key={g.title} className={g.cls}>
+                <h4>{g.title}</h4>
+                <div className="nt-pills">
+                  {g.rows.map((c) => (
+                    <Link
+                      key={c.className}
+                      href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
+                      className="nt-pill"
+                    >
+                      {coreClassLabel(c)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {otherClasses.length > 0 && (
+              <div className="nt-classbox">
+                <h4>অন্যান্য শ্রেণি</h4>
+                <div className="nt-pills">
+                  {otherClasses.map((c) => (
+                    <Link
+                      key={c.className}
+                      href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
+                      className="nt-pill"
+                    >
+                      {coreClassLabel(c)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Notice board */}
+      {notices.length > 0 && (
+        <section className="nt-sec" id="notices">
+          <SectionHead eyebrow="নোটিশ বোর্ড" title="সর্বশেষ নোটিশ" />
+          <div className="nt-notices">
+            {visibleNotices.map((n) => (
+              <Link key={n.id} href={`/notice/${n.id}`} className="nt-notice">
+                <span className="nt-notice-main">
+                  <span className="nt-notice-date">{fmtDateBn(n.date)}</span>
+                  <span className="nt-notice-title">{n.title}</span>
+                  <span className="nt-notice-more">বিস্তারিত পড়ুন →</span>
+                </span>
+                <span className="nt-notice-icon" aria-hidden="true">{icMega}</span>
+              </Link>
+            ))}
+          </div>
+          {notices.length > 2 && (
+            <button
+              type="button"
+              className="nt-more-btn"
+              onClick={() => setShowAllNotices(!showAllNotices)}
+              aria-expanded={showAllNotices}
+            >
+              {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* Photo gallery */}
+      {events.length > 0 && (
+        <section className="nt-sec">
+          <SectionHead eyebrow="ফটো গ্যালারি" title="আমাদের মুহূর্তগুলো" />
+          <div className="nt-gallery">
+            {events.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className="nt-gitem"
+                onClick={() => setLightbox(e)}
+                aria-label={e.title || 'ছবি বড় করে দেখুন'}
+              >
+                <img src={e.image} alt={e.title || ''} loading="lazy" />
+                {e.title ? <span className="nt-gitem-title">{e.title}</span> : null}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Guardians' words */}
+      {guardiansToShow.length > 0 && (
+        <section className="nt-sec">
+          <SectionHead eyebrow="অভিভাবকদের কথা" title="অভিভাবকরা যা বলছেন" />
+          <div className="nt-cards nt-cards-3">
+            {guardiansToShow.map((t) => (
+              <article key={t.id} className="nt-testi">
+                <div className="nt-stars" aria-hidden="true">
+                  {icStar}{icStar}{icStar}{icStar}{icStar}
+                </div>
+                <p className="nt-testi-quote">{t.comment}</p>
+                <div className="nt-testi-who">
+                  <b>{t.name}</b>
+                  {t.classLabel ? <small>{t.classLabel}</small> : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Students' words — swipeable square cards */}
+      {studentsToShow.length > 0 && (
+        <section className="nt-sec nt-student-comments">
+          <SectionHead eyebrow="শিক্ষার্থীদের মতামত" title="শিক্ষার্থীরা যা বলছে" />
+          <div className="nt-student-track">
+            {studentsToShow.map((t) => (
+              <article key={t.id} className="nt-student-card">
+                <div className="nt-stars" aria-hidden="true">
+                  {icStar}{icStar}{icStar}{icStar}{icStar}
+                </div>
+                <p className="nt-student-quote">{t.comment}</p>
+                <div className="nt-student-who">
+                  <span className="nt-student-avatar" aria-hidden="true">
+                    {t.name.trim().charAt(0)}
+                  </span>
+                  <span>
+                    <b>{t.name}</b>
+                    {t.classLabel ? <small>{t.classLabel}</small> : null}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="nt-swipe-hint">← সোয়াইপ করে আরও দেখুন →</div>
+        </section>
+      )}
+
+      {/* Contact */}
+      <section className="nt-sec" id="contact">
+        <SectionHead eyebrow="যোগাযোগ" title="আমাদের ঠিকানা" />
+        <div className="nt-contact">
+          {info?.address ? (
+            <p>
+              <span className="nt-contact-icon" aria-hidden="true">{icPin}</span>
+              {info.address}
+            </p>
+          ) : null}
+          {info?.phone ? (
+            <p>
+              <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
+              <a href={telHref(info.phone)}>{info.phone}</a>
+            </p>
+          ) : null}
+          {info?.email ? (
+            <p>
+              <span className="nt-contact-icon" aria-hidden="true">{icMail}</span>
+              <a href={`mailto:${info.email}`}>{info.email}</a>
+            </p>
+          ) : null}
+        </div>
+        {hasMap && (
+          <div className="nt-mapbox">
+            <iframe
+              title="মানচিত্র"
+              src={`https://www.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+        )}
+        <NewSocialRow />
+      </section>
+
+      <NewFooter />
+
+      {lightbox && (
+        <div
+          className="nt-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.title || 'ছবি'}
+          onClick={() => setLightbox(null)}
+        >
+          <button type="button" className="nt-lightbox-x" aria-label="বন্ধ করুন">
+            ×
+          </button>
+          <img src={lightbox.image} alt={lightbox.title || ''} />
+          {lightbox.title ? <div className="nt-lightbox-title">{lightbox.title}</div> : null}
+        </div>
+      )}
+    </div>
+  );
+}

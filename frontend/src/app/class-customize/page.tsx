@@ -60,6 +60,9 @@ const emptyDetail = (key: string): ClassDetailInput => ({
   fee: 0,
   group: '',
   paymentInfo: '',
+  teachingSystem: '',
+  classroomItems: '',
+  islamicIntegration: '',
   active: true,
 });
 
@@ -128,6 +131,9 @@ export default function ClassCustomizePage() {
         key, name: d.name, subjects: d.subjects,
         description: d.description, fee: d.fee, group: d.group,
         paymentInfo: d.paymentInfo, active: d.active,
+        teachingSystem: d.teachingSystem || '',
+        classroomItems: d.classroomItems || '',
+        islamicIntegration: d.islamicIntegration || '',
       });
       setDetailSaved(true);
     } else {
@@ -197,6 +203,9 @@ export default function ClassCustomizePage() {
       description: detail.description.trim(),
       group: detail.group.trim(),
       paymentInfo: detail.paymentInfo.trim(),
+      teachingSystem: (detail.teachingSystem || '').trim(),
+      classroomItems: (detail.classroomItems || '').trim(),
+      islamicIntegration: (detail.islamicIntegration || '').trim(),
       fee: Number(detail.fee) || 0,
     });
     if (!r.ok) {
@@ -600,6 +609,15 @@ export default function ClassCustomizePage() {
         <div style={{ height: 10 }} />
         <label>{t('যেভাবে পেমেন্ট করবেন (পেজের নিচের লেখা)')}</label>
         <textarea value={detail.paymentInfo} onChange={(e) => setDetail((v) => ({ ...v, paymentInfo: e.target.value }))} rows={2} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('পাঠদানের সিস্টেম (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)')}</label>
+        <textarea value={detail.teachingSystem || ''} onChange={(e) => setDetail((v) => ({ ...v, teachingSystem: e.target.value }))} rows={4} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('শ্রেণিকক্ষে যা যা থাকছে (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)')}</label>
+        <textarea value={detail.classroomItems || ''} onChange={(e) => setDetail((v) => ({ ...v, classroomItems: e.target.value }))} rows={4} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('আধুনিক শিক্ষার পাশাপাশি ইসলামি শিক্ষার সমন্বয় (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)')}</label>
+        <textarea value={detail.islamicIntegration || ''} onChange={(e) => setDetail((v) => ({ ...v, islamicIntegration: e.target.value }))} rows={4} style={fieldStyle} />
         <div style={{ height: 10 }} />
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={detail.active} onChange={(e) => setDetail((v) => ({ ...v, active: e.target.checked }))} />
