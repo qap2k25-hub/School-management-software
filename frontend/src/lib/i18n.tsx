@@ -1279,6 +1279,8 @@ const EN: Record<string, string> = {
   'ভর্তি ফির পরিমাণ ১ থেকে বকেয়া {amount} টাকার মধ্যে হতে হবে।': 'The admission fee amount must be between 1 and the due {amount} Taka.',
   'ভর্তির ফি অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।': 'The admission fee payment is pending — it will show as paid once the admin approves it.',
   'প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)': "Principal's message (new template homepage)",
+  'প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)': "Principal's card image (new template homepage)",
+  'ডিজাইন করা পুরো কার্ডের ছবি বসালে প্রথম পাতায় হুবহু সেই ছবিটাই দেখাবে। ছবি না থাকলে পরিচালকের ছবি ও নাম দিয়ে কার্ড তৈরি হবে।': 'If you set a designed card picture, the homepage shows that exact picture. Without one, the card is built from the director photo and name.',
   'পাঠদানের সিস্টেম (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'Teaching system (new template — one item per line)',
   'শ্রেণিকক্ষে যা যা থাকছে (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'In the classroom (new template — one item per line)',
   'আধুনিক শিক্ষার পাশাপাশি ইসলামি শিক্ষার সমন্বয় (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'Islamic education alongside modern education (new template — one item per line)',

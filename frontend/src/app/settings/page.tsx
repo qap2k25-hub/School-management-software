@@ -106,6 +106,28 @@ export default function SettingsPage() {
       },
     });
   };
+  // Principal card picture upload: downscale to max 1200px wide JPEG
+  // so the data URL stored in the Setting row stays small; the card
+  // shows at max-width 560px on the homepage.
+  const onPrincipalCardFile = (file: File | null) => {
+    if (!file || !s) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1200 / img.naturalWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setS((prev) => (prev ? { ...prev, principalCardImage: canvas.toDataURL('image/jpeg', 0.88) } : prev));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
   const setProration = (field: 'reducedFromDay' | 'officeFromDay' | 'percent', value: number) => {
     if (!s) return;
     setS({
@@ -271,6 +293,32 @@ export default function SettingsPage() {
         <textarea rows={3} value={s.goalText || ''} onChange={(e) => setS({ ...s, goalText: e.target.value })} />
         <label>{t('প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
         <textarea rows={5} value={s.principalMessage || ''} onChange={(e) => setS({ ...s, principalMessage: e.target.value })} />
+        <label>{t('প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
+        <p className="muted">
+          {t('ডিজাইন করা পুরো কার্ডের ছবি বসালে প্রথম পাতায় হুবহু সেই ছবিটাই দেখাবে। ছবি না থাকলে পরিচালকের ছবি ও নাম দিয়ে কার্ড তৈরি হবে।')}
+        </p>
+        {s.principalCardImage ? (
+          <p>
+            <img
+              src={s.principalCardImage}
+              alt={t('প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)')}
+              style={{ width: '100%', maxWidth: 320, borderRadius: 16, display: 'block' }}
+            />
+          </p>
+        ) : null}
+        <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="file"
+            accept="image/*"
+            aria-label={t('প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)')}
+            onChange={(e) => onPrincipalCardFile(e.target.files?.[0] || null)}
+          />
+          {s.principalCardImage ? (
+            <button type="button" className="btn secondary" onClick={() => setS({ ...s, principalCardImage: '' })}>
+              {t('ছবি মুছুন')}
+            </button>
+          ) : null}
+        </p>
         <button className="btn" onClick={save}>
           {t('সংরক্ষণ')}
         </button>
