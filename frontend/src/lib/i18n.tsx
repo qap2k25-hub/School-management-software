@@ -1278,6 +1278,10 @@ const EN: Record<string, string> = {
   'আংশিকও দেওয়া যাবে। সর্বোচ্চ {amount} টাকা।': 'You can also pay partially. Maximum {amount} Taka.',
   'ভর্তি ফির পরিমাণ ১ থেকে বকেয়া {amount} টাকার মধ্যে হতে হবে।': 'The admission fee amount must be between 1 and the due {amount} Taka.',
   'ভর্তির ফি অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।': 'The admission fee payment is pending — it will show as paid once the admin approves it.',
+  'প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)': "Principal's message (new template homepage)",
+  'পাঠদানের সিস্টেম (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'Teaching system (new template — one item per line)',
+  'শ্রেণিকক্ষে যা যা থাকছে (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'In the classroom (new template — one item per line)',
+  'আধুনিক শিক্ষার পাশাপাশি ইসলামি শিক্ষার সমন্বয় (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)': 'Islamic education alongside modern education (new template — one item per line)',
 };
 
 export function translate(s: string, lang: Lang): string {

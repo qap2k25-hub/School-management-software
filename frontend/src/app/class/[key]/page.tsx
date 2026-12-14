@@ -9,6 +9,9 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
+import { useHomepageTemplate, coreClassByKey, withTemplate } from '@/lib/homepageTemplate';
+import NewClassPage from '@/components/template/NewClassPage';
+import NewHeader, { NewFooter } from '@/components/template/NewHeader';
 
 // Public class detail page — opened by tapping a class pill on the
 // coaching division page (or a class link anywhere else). Modelled on
@@ -65,6 +68,7 @@ const SYL_VISIBLE = 4;
 
 export default function ClassDetailPage({ params }: { params: { key: string } }) {
   const { t } = useLang();
+  const template = useHomepageTemplate();
   const [info, setInfo] = useState<PublicInfo | null>(null);
 
   useEffect(() => {
@@ -138,6 +142,41 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   // ('five'..'ten'); capitalising it also works for a class added later
   // from the admin (e.g. 'four' → 'Four').
   const routineClass = key.charAt(0).toUpperCase() + key.slice(1);
+
+  // New template (green-gold): same DB detail row, new design. Play–Ten
+  // pages also work without a ClassDetail row — label/fee come from
+  // publicInfo.coreClasses. The classic path below is unchanged.
+  if (template === 'green-gold') {
+    const coreClass = coreClassByKey(info, key);
+    if (detailState === 'loading' || (detailState === 'missing' && !info)) {
+      return (
+        <div className="nt-page">
+          <NewHeader active="classes" />
+          <main className="nt-sec" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+            <span className="skel skel-banner" />
+            <span className="skel skel-title" />
+            <span className="skel skel-line" />
+          </main>
+          <NewFooter />
+        </div>
+      );
+    }
+    if (detail || coreClass) {
+      return <NewClassPage classKey={key} detail={detail} coreClass={coreClass} />;
+    }
+    return (
+      <div className="nt-page">
+        <NewHeader active="classes" />
+        <main className="nt-sec" style={{ textAlign: 'center' }}>
+          <h3 className="nt-sec-title">{t('শ্রেণি পাওয়া যায়নি।')}</h3>
+          <p>
+            <Link href={withTemplate('/')}>{t('← প্রথম পাতা')}</Link>
+          </p>
+        </main>
+        <NewFooter />
+      </div>
+    );
+  }
 
   if (detailState === 'loading') {
     return (

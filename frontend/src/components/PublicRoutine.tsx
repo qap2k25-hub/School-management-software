@@ -21,7 +21,17 @@ const classLabel = (c: string, lang: string, t: (s: string) => string, label?: s
 // observer, and .reveal defaults to opacity: 0 (invisible).
 // fixedClass (student dashboard): lock the sheet to one class and hide the
 // class pills — the student only ever sees their own class's routine.
-export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
+export default function PublicRoutine({
+  fixedClass,
+  hideTitle,
+  hideDivisionLine,
+}: {
+  fixedClass?: string;
+  // New template class page: it already shows its own routine heading,
+  // and a single-division site must not show the word বিভাগ.
+  hideTitle?: boolean;
+  hideDivisionLine?: boolean;
+}) {
   const { t, lang } = useLang();
   const info = usePublicInfo();
   const { classes: coachingClasses } = usePublicCoachingClasses();
@@ -134,7 +144,7 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
 
   return (
     <>
-      <h2 id="routine">{t('ক্লাসের রুটিন')}</h2>
+      {!hideTitle && <h2 id="routine">{t('ক্লাসের রুটিন')}</h2>}
       {!fixedClass && (
         <div className="pub-class-pills">
           {coachingClasses.map((c) => (
@@ -170,7 +180,7 @@ export default function PublicRoutine({ fixedClass }: { fixedClass?: string }) {
             <div className="routine-head">
               <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
               <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
-              <div>{t('আদর্শ কোচিং বিভাগ')}</div>
+              {!hideDivisionLine && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
               <div>{info?.address || '—'}</div>
             </div>
             <div className="routine-classline">

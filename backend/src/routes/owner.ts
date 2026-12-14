@@ -117,6 +117,8 @@ export const DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as con
 export const FEATURE_KEYS = ['attendance', 'result', 'chat', 'sheet', 'onlineAdmission', 'sms'] as const;
 const CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
 const PACKAGES = ['basic', 'premium', 'custom'];
+// Homepage design templates assignable per institution (2026-12-14).
+const HOMEPAGE_TEMPLATES = ['classic', 'green-gold'];
 
 type SwitchMap = Record<string, boolean>;
 
@@ -186,7 +188,7 @@ async function ensureSeed(): Promise<void> {
 }
 
 type InstitutionRow = {
-  id: number; name: string; domain: string; coreDivision: string;
+  id: number; name: string; domain: string; coreDivision: string; homepageTemplate: string;
   divisions: string; features: string; package: string; monthlyRent: number;
   isOwn: boolean; status: string; createdAt: Date; updatedAt: Date;
 };
@@ -201,6 +203,7 @@ function institutionOut(inst: InstitutionRow, payment?: PaymentRow | null) {
     name: inst.name,
     domain: inst.domain,
     coreDivision: inst.coreDivision,
+    homepageTemplate: HOMEPAGE_TEMPLATES.includes(inst.homepageTemplate) ? inst.homepageTemplate : 'classic',
     divisions: parseSwitches(inst.divisions, DIVISION_KEYS, divisionDefaults),
     features: parseSwitches(inst.features, FEATURE_KEYS, featureDefaults),
     package: inst.package,
@@ -268,11 +271,19 @@ ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, 
   if (!name) throw new Error('প্রতিষ্ঠানের নাম দিন।');
   const coreDivision = CORE_DIVISIONS.includes(s(body.coreDivision)) ? s(body.coreDivision) : 'madrasa';
   const pkg = PACKAGES.includes(s(body.package)) ? s(body.package) : 'basic';
+  let homepageTemplate = 'classic';
+  if (body.homepageTemplate !== undefined) {
+    if (!HOMEPAGE_TEMPLATES.includes(s(body.homepageTemplate))) {
+      throw new Error('সঠিক হোমপেজ টেমপ্লেট দিন (classic / green-gold)।');
+    }
+    homepageTemplate = s(body.homepageTemplate);
+  }
   const created = await prisma.institution.create({
     data: {
       name,
       domain: s(body.domain),
       coreDivision,
+      homepageTemplate,
       divisions: JSON.stringify({ ...divisionDefaults }),
       features: JSON.stringify({ ...featureDefaults }),
       package: pkg,
@@ -314,6 +325,12 @@ ownerRouter.patch('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (
     data.coreDivision = s(body.coreDivision);
   }
   if (body.package !== undefined && PACKAGES.includes(s(body.package))) data.package = s(body.package);
+  if (body.homepageTemplate !== undefined) {
+    if (!HOMEPAGE_TEMPLATES.includes(s(body.homepageTemplate))) {
+      throw new Error('সঠিক হোমপেজ টেমপ্লেট দিন (classic / green-gold)।');
+    }
+    data.homepageTemplate = s(body.homepageTemplate);
+  }
   if (body.monthlyRent !== undefined) data.monthlyRent = Math.max(0, intNum(body.monthlyRent));
   if (body.divisions !== undefined && body.divisions && typeof body.divisions === 'object') {
     const current = parseSwitches(inst.divisions, DIVISION_KEYS, divisionDefaults);

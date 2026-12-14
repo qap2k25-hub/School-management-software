@@ -18,6 +18,7 @@ export const publicRouter = Router();
 
 const PUBLIC_DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
 const PUBLIC_CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
+const PUBLIC_HOMEPAGE_TEMPLATES = ['classic', 'green-gold'];
 
 // Owner-panel division switches for THIS institution (the Institution row
 // with isOwn=true), exposed without auth so the admin sidebar and the
@@ -42,21 +43,45 @@ publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
   for (const k of PUBLIC_DIVISION_KEYS) out[k] = stored[k] !== false;
   out.coreDivision =
     own && PUBLIC_CORE_DIVISIONS.includes(own.coreDivision) ? own.coreDivision : 'madrasa';
+  out.homepageTemplate =
+    own && PUBLIC_HOMEPAGE_TEMPLATES.includes(own.homepageTemplate) ? own.homepageTemplate : 'classic';
   res.setHeader('Cache-Control', 'no-store');
   res.json(ok(out));
+}));
+
+// Homepage design template for THIS institution (the Institution row
+// with isOwn=true), assigned from the owner panel (2026-12-14). The
+// public site reads this first and renders 'classic' (the current
+// homepage) or 'green-gold'. No own row yet, or an unknown stored
+// value, reports 'classic' so the site never breaks. no-store: a
+// template change in the owner panel shows on the next page load.
+publicRouter.get('/api/public/template', asyncHandler(async (_req, res) => {
+  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+  const template =
+    own && PUBLIC_HOMEPAGE_TEMPLATES.includes(own.homepageTemplate) ? own.homepageTemplate : 'classic';
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(ok({ template }));
 }));
 
 publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
-  const [feeSetupRows, teachers, coachingClasses] = await Promise.all([
+  const [feeSetupRows, coreFeeSetupRows, teachers, coachingClasses, coreClassList] = await Promise.all([
     prisma.feeSetup.findMany({ where: { division: 'coaching' } }),
+    prisma.feeSetup.findMany({ where: { division: 'madrasa' } }),
     prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
     getDivisionClasses(prisma, 'coaching'),
+    // The core division's class list: coreDivision (madrasa | school |
+    // kindergarten) is only the core division's DISPLAY name type —
+    // its classes/fees always live under the 'madrasa' division key.
+    getDivisionClasses(prisma, 'madrasa'),
   ]);
   const fees = feeSetupMap(feeSetupRows, 'coaching');
   const admissionByClass: Record<string, number> = {};
   feeSetupRows.forEach((r) => { admissionByClass[r.className] = num(r.admissionFee); });
+  const coreFees = feeSetupMap(coreFeeSetupRows, 'madrasa');
+  const coreAdmissionByClass: Record<string, number> = {};
+  coreFeeSetupRows.forEach((r) => { coreAdmissionByClass[r.className] = num(r.admissionFee); });
   res.json(ok({
     // Institution identity/contact/slogan/goal/social/send-money
     // numbers/form fee/proration — Setting table, admin-editable.
@@ -69,6 +94,16 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
       sortOrder: c.sortOrder,
       monthlyFee: fees[c.name] || 0,
       admissionFee: admissionByClass[c.name] || 0,
+    })),
+    // Core-division classes (Play–Ten) for the green-gold homepage
+    // template — same shape as `classes` above, from the 'madrasa'
+    // class list + madrasa FeeSetup rows.
+    coreClasses: coreClassList.map((c) => ({
+      className: c.name,
+      labelBn: c.labelBn,
+      sortOrder: c.sortOrder,
+      monthlyFee: coreFees[c.name] || 0,
+      admissionFee: coreAdmissionByClass[c.name] || 0,
     })),
     // Public teachers section (coaching division page): only teachers
     // whose division set includes coaching. Photo, qualifications and
@@ -272,6 +307,9 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     fee: d.fee,
     group: s(d.group),
     paymentInfo: s(d.paymentInfo),
+    teachingSystem: s(d.teachingSystem),
+    classroomItems: s(d.classroomItems),
+    islamicIntegration: s(d.islamicIntegration),
     active: d.active,
     features: (featBy[d.key] || []).map((f) => ({
       id: f.id, classKey: s(f.classKey), text: s(f.text), sortOrder: f.sortOrder, active: f.active,

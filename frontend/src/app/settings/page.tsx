@@ -269,6 +269,8 @@ export default function SettingsPage() {
         </div>
         <label>{t('লক্ষ্য উদ্দেশ্য (প্রথম পাতায়)')}</label>
         <textarea rows={3} value={s.goalText || ''} onChange={(e) => setS({ ...s, goalText: e.target.value })} />
+        <label>{t('প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
+        <textarea rows={5} value={s.principalMessage || ''} onChange={(e) => setS({ ...s, principalMessage: e.target.value })} />
         <button className="btn" onClick={save}>
           {t('সংরক্ষণ')}
         </button>

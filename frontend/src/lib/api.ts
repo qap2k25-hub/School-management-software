@@ -177,6 +177,8 @@ export const api = {
   // are ON). The admin sidebar and public site hide OFF divisions; on
   // any failure callers fall back to all divisions visible.
   publicDivisions: () => call<PublicDivisionSwitches>('/api/public/divisions'),
+  // Homepage template chosen in the owner panel ('classic' | 'green-gold').
+  publicTemplate: () => call<{ template: string }>('/api/public/template'),
   publicInfo: () => call<PublicInfo>('/api/public/info'),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
@@ -625,6 +627,9 @@ export interface SocialLinks {
   youtube: string;
   tiktok: string;
   twitter: string;
+  // Optional (new template social row); empty/missing hides the icon.
+  whatsapp?: string;
+  telegram?: string;
 }
 export interface ProrationConfig {
   reducedFromDay: number;
@@ -656,6 +661,8 @@ export interface Settings {
   session: string;
   slogan?: string;
   goalText?: string;
+  // প্রতিষ্ঠান প্রধানের বাণী (new homepage template principal card).
+  principalMessage?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1079,6 +1086,8 @@ export interface PublicInfo {
   session: string;
   slogan?: string;
   goalText?: string;
+  // প্রতিষ্ঠান প্রধানের বাণী (new homepage template); '' hides the card.
+  principalMessage?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1087,6 +1096,10 @@ export interface PublicInfo {
   mapLng?: string;
   proration?: ProrationConfig;
   classes: PublicClassInfo[];
+  // Core (madrasa) division class list Play–Ten for the new template;
+  // optional so a preview against an older backend still works (the
+  // template then falls back to `classes`).
+  coreClasses?: PublicClassInfo[];
   teachers: PublicTeacherInfo[];
   rangeDays: number;
   rangeStart: string;
@@ -1386,6 +1399,10 @@ export interface PublicClassDetail {
   fee: number;
   group: string;
   paymentInfo: string;
+  // New-template class-page sections: newline-separated items, '' hides.
+  teachingSystem?: string;
+  classroomItems?: string;
+  islamicIntegration?: string;
   active: boolean;
   features: PublicClassFeature[];
   accordion: PublicClassAccordion[];
@@ -1440,6 +1457,9 @@ export interface ClassDetailAdmin {
   fee: number;
   group: string;
   paymentInfo: string;
+  teachingSystem?: string;
+  classroomItems?: string;
+  islamicIntegration?: string;
   active: boolean;
   sortOrder: number;
 }
@@ -1452,6 +1472,9 @@ export interface ClassDetailInput {
   fee: number;
   group: string;
   paymentInfo: string;
+  teachingSystem?: string;
+  classroomItems?: string;
+  islamicIntegration?: string;
   active: boolean;
   sortOrder?: number;
 }

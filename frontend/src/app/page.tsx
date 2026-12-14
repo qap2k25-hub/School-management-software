@@ -12,6 +12,8 @@ import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import InstallApp from '@/components/InstallApp';
 import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
+import { useHomepageTemplate } from '@/lib/homepageTemplate';
+import NewHomepage from '@/components/template/NewHomepage';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -206,7 +208,16 @@ const avatarFemale = (
   </svg>
 );
 
+// Homepage template switch (owner panel): 'green-gold' renders the new
+// cream/green/gold homepage; anything else (incl. any fetch failure)
+// renders the classic homepage below, unchanged.
 export default function PublicHomePage() {
+  const template = useHomepageTemplate();
+  if (template === 'green-gold') return <NewHomepage />;
+  return <ClassicHomePage />;
+}
+
+function ClassicHomePage() {
   const { t, lang } = useLang();
   const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
