@@ -31,12 +31,12 @@ const validKey = (key: string) => KEY_RE.test(key);
 
 const detailOut = (r: {
   id: number; key: string; name: string; subjects: string;
-  description: string; fee: number; group: string; paymentInfo: string;
+  description: string; bannerDescription: string; fee: number; group: string; paymentInfo: string;
   teachingSystem: string; classroomItems: string; islamicIntegration: string;
   active: boolean; sortOrder: number;
 }) => ({
   row: r.id, id: r.id, key: s(r.key), name: s(r.name), subjects: s(r.subjects),
-  description: s(r.description), fee: num(r.fee), group: s(r.group),
+  description: s(r.description), bannerDescription: s(r.bannerDescription), fee: num(r.fee), group: s(r.group),
   paymentInfo: s(r.paymentInfo),
   teachingSystem: s(r.teachingSystem), classroomItems: s(r.classroomItems),
   islamicIntegration: s(r.islamicIntegration), active: r.active,
@@ -145,6 +145,7 @@ classDetailsRouter.post('/api/class-details', guard, asyncHandler(async (req, re
       name,
       subjects: s(d.subjects),
       description: s(d.description),
+      bannerDescription: s(d.bannerDescription),
       fee: num(d.fee),
       group: s(d.group),
       // Blank payment info on a new class takes the template text
@@ -176,6 +177,7 @@ classDetailsRouter.put('/api/class-details', guard, asyncHandler(async (req, res
     name,
     subjects: s(d.subjects),
     description: s(d.description),
+    bannerDescription: s(d.bannerDescription),
     fee: num(d.fee),
     group: s(d.group),
     paymentInfo: s(d.paymentInfo) || (!existed ? await templatePaymentInfo() : ''),
@@ -210,6 +212,7 @@ classDetailsRouter.put('/api/class-details/:row', guard, asyncHandler(async (req
   if (d.name !== undefined) patch.name = s(d.name);
   if (d.subjects !== undefined) patch.subjects = s(d.subjects);
   if (d.description !== undefined) patch.description = s(d.description);
+  if (d.bannerDescription !== undefined) patch.bannerDescription = s(d.bannerDescription);
   if (d.fee !== undefined) patch.fee = num(d.fee);
   if (d.group !== undefined) patch.group = s(d.group);
   if (d.paymentInfo !== undefined) patch.paymentInfo = s(d.paymentInfo);

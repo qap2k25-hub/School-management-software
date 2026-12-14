@@ -57,6 +57,7 @@ const emptyDetail = (key: string): ClassDetailInput => ({
   name: '',
   subjects: '',
   description: '',
+  bannerDescription: '',
   fee: 0,
   group: '',
   paymentInfo: '',
@@ -129,7 +130,7 @@ export default function ClassCustomizePage() {
       const d = rDetail.data;
       setDetail({
         key, name: d.name, subjects: d.subjects,
-        description: d.description, fee: d.fee, group: d.group,
+        description: d.description, bannerDescription: d.bannerDescription || '', fee: d.fee, group: d.group,
         paymentInfo: d.paymentInfo, active: d.active,
         teachingSystem: d.teachingSystem || '',
         classroomItems: d.classroomItems || '',
@@ -201,6 +202,7 @@ export default function ClassCustomizePage() {
       name: detail.name.trim(),
       subjects: detail.subjects.trim(),
       description: detail.description.trim(),
+      bannerDescription: (detail.bannerDescription || '').trim(),
       group: detail.group.trim(),
       paymentInfo: detail.paymentInfo.trim(),
       teachingSystem: (detail.teachingSystem || '').trim(),
@@ -592,8 +594,11 @@ export default function ClassCustomizePage() {
         <label>{t('বিষয়সমূহ (যেমন: বাংলা, ইংরেজি, গণিত ও বিজ্ঞান)')}</label>
         <input value={detail.subjects} onChange={(e) => setDetail((v) => ({ ...v, subjects: e.target.value }))} style={fieldStyle} />
         <div style={{ height: 10 }} />
-        <label>{t('বিবরণ (পেজের উপরের লেখা)')}</label>
+        <label>{t('বিবরণ (ব্যানারের নিচের লেখা)')}</label>
         <textarea value={detail.description} onChange={(e) => setDetail((v) => ({ ...v, description: e.target.value }))} rows={3} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <label>{t('ব্যানারের লেখা (নতুন টেমপ্লেট — শ্রেণির নামের নিচে এক লাইন)')}</label>
+        <textarea value={detail.bannerDescription || ''} onChange={(e) => setDetail((v) => ({ ...v, bannerDescription: e.target.value }))} rows={2} style={fieldStyle} />
         <div style={{ height: 10 }} />
         <label>{t('মাসিক বেতন (টাকা)')}</label>
         <input

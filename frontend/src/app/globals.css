@@ -2361,3 +2361,12 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-sec-title { font-size: 24px; }
   .nt-pill { padding: 10px 16px; font-size: 15px; }
 }
+.nt-classbanner-shreni { color: #86efac; }
+.nt-detail-eyebrow { color: #b8860b; font-weight: 800; font-size: 13px; letter-spacing: .04em; line-height: 1.6; text-align: center; }
+.nt-islamic-box .nt-detail-eyebrow { color: #fde68a; }
+.nt-detail-lead { color: #526452; font-size: 15.5px; line-height: 1.85; text-align: center; max-width: 720px; margin: 10px auto 0; }
+.nt-islamic-box .nt-detail-lead { color: #d7ecd9; }
+.nt-classbox-desc { color: #6b7a6b; font-size: 14px; line-height: 1.75; margin: -8px 0 16px; }
+.nt-numbered { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; text-align: left; }
+.nt-numbered a { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #eee5cf; border-radius: 16px; padding: 12px 14px; color: #173d26; font-weight: 700; text-decoration: none; line-height: 1.6; }
+.nt-gallery-ph { display: grid; place-items: center; background: linear-gradient(135deg,#fef3c7,#fde68a); color: #92400e; font-weight: 800; text-align: center; padding: 18px 10px; line-height: 1.7; }

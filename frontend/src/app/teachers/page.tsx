@@ -11,6 +11,7 @@ import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
   name: string;
+  nameBn: string;
   mobile: string;
   monthlySalary: string;
   email: string;
@@ -30,6 +31,7 @@ interface TeacherForm {
 
 const empty: TeacherForm = {
   name: '',
+  nameBn: '',
   mobile: '',
   monthlySalary: '',
   email: '',
@@ -192,6 +194,10 @@ function TeachersPageInner() {
             <div>
               <label>{t('নাম *')}</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label>{t('বাংলা নাম (ওয়েবসাইটের শিক্ষক কার্ডে দেখাবে)')}</label>
+              <input value={form.nameBn} onChange={(e) => setForm({ ...form, nameBn: e.target.value })} />
             </div>
             <div>
               <label>{t('ইমেইল')}</label>

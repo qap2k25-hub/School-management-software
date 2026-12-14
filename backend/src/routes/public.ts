@@ -69,7 +69,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   const [feeSetupRows, coreFeeSetupRows, teachers, coachingClasses, coreClassList] = await Promise.all([
     prisma.feeSetup.findMany({ where: { division: 'coaching' } }),
     prisma.feeSetup.findMany({ where: { division: 'madrasa' } }),
-    prisma.teacher.findMany({ orderBy: { id: 'asc' } }),
+    prisma.teacher.findMany({ orderBy: { id: 'asc' }, include: { classes: true } }),
     getDivisionClasses(prisma, 'coaching'),
     // The core division's class list: coreDivision (madrasa | school |
     // kindergarten) is only the core division's DISPLAY name type —
@@ -111,7 +111,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
     // is tapped). No salary or other private fields.
     teachers: teachers
       .filter((t) => teacherInDivision(t.divisions, 'coaching', t.department))
-      .map((t) => ({ name: t.name, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile })),
+      .map((t) => ({ name: t.name, nameBn: t.nameBn, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile, classes: t.classes.map((c) => c.className) })),
     rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
     rangeStart: meta['rangeStart'] || '',
   }));
@@ -304,6 +304,7 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     name: s(d.name),
     subjects: s(d.subjects),
     description: s(d.description),
+    bannerDescription: s(d.bannerDescription),
     fee: d.fee,
     group: s(d.group),
     paymentInfo: s(d.paymentInfo),

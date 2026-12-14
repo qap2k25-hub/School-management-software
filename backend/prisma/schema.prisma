@@ -186,6 +186,7 @@ model Payment {
 model Teacher {
   id            Int             @id @default(autoincrement())
   name          String
+  nameBn        String          @default("") // বাংলা নাম — public teachers card
   mobile        String          @default("")
   monthlySalary Int             @default(0)
   employeeId    String?         @unique
@@ -844,6 +845,7 @@ model ClassDetail {
   name        String   // e.g. "পঞ্চম শ্রেণি"
   subjects    String   @default("") // e.g. "বাংলা, ইংরেজি, গণিত ও বিজ্ঞান"
   description String   @default("")
+  bannerDescription String @default("") // class-page banner line (green-gold template)
   fee         Int      @default(0) // monthly fee in ৳
   group       String   @default("") // batch card on the coaching page, e.g. "ক্লাস ৫-৮" / "এসএসসি" — the coaching page groups its batch cards by this
   paymentInfo String   @default("") // "যেভাবে পেমেন্ট করবেন" text
