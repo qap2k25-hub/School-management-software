@@ -28,6 +28,7 @@ import {
   withTemplate,
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
+import Reveal from './Reveal';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -208,6 +209,7 @@ export default function NewHomepage() {
 
   return (
     <div className="nt-page">
+      <Reveal />
       <NewHeader active="home" />
 
       {/* Red admission banner strip */}
