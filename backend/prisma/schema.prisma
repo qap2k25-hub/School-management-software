@@ -1322,3 +1322,22 @@ model OwnerSession {
 
   @@index([ownerId])
 }
+
+// Daily unique visitors for the green-gold homepage "Live Visitor"
+// badge (2026-12-15): one row per visitor per Dhaka day per
+// institution. visitorKey is a sha256 hash of the browser's visitor
+// id — the raw id never reaches the database. institutionId is the
+// own Institution row id (0 before the owner panel creates it), kept
+// as a plain number so each institution's count stays separate when
+// the multi-tenant foundation lands. A new Dhaka day simply has no
+// rows yet, so the count starts again from the first visitor.
+model DailyVisitor {
+  id            Int      @id @default(autoincrement())
+  institutionId Int      @default(0)
+  date          String // Dhaka day, YYYY-MM-DD
+  visitorKey    String // sha256 hex of the browser visitor id
+  createdAt     DateTime @default(now())
+
+  @@unique([institutionId, date, visitorKey])
+  @@index([institutionId, date])
+}

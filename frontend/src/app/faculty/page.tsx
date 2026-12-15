@@ -13,6 +13,7 @@ import { api, type PublicDirector } from '@/lib/api';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { phoneDisplayBn, waHref } from '@/lib/utils';
 import NewHeader, { NewFooter, useOnDivisions } from '@/components/template/NewHeader';
+import Reveal from '@/components/template/Reveal';
 
 export default function FacultyPage() {
   const info = usePublicInfo();
@@ -50,6 +51,7 @@ export default function FacultyPage() {
 
   return (
     <div className="nt-page">
+      <Reveal />
       <NewHeader active="faculty" />
       <main className="nt-sec">
         <div className="nt-eyebrow">শিক্ষকবৃন্দ</div>

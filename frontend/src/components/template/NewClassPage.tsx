@@ -22,6 +22,7 @@ import { usePublicInfo } from '@/lib/usePublicInfo';
 import { money, telHref } from '@/lib/utils';
 import { CORE_CLASS_ORDER, coreClassLabel, withTemplate } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, useOnDivisions } from './NewHeader';
+import Reveal from './Reveal';
 import PublicRoutine from '@/components/PublicRoutine';
 
 // 12 premium banner gradients, rotating by class index (Play = 0).
@@ -161,6 +162,7 @@ export default function NewClassPage({
 
   return (
     <div className="nt-page">
+      <Reveal />
       <NewHeader active="classes" />
       <main className="nt-sec nt-class-main">
         <div className="nt-classbanner" style={{ background: gradient }}>
