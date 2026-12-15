@@ -3,8 +3,8 @@
 // New homepage template (green-gold) — design from
 // preview-qap-full-v76.html: red admission banner strip, assembly-photo
 // hero with the DB slogan in a glass box, goal text, principal's
-// message card, classes in three cards (Play+Nursery / One–Five /
-// Six–Ten), notice board, photo gallery with lightbox, guardians' and
+// message card, notice board, classes in three cards (Play+Nursery /
+// One–Five / Six–Ten), photo gallery with lightbox, guardians' and
 // students' words, contact + map + social row, footer. Every value
 // comes from the DB (publicInfo / notices / testimonials / directors /
 // events) — an empty section is hidden, nothing is hardcoded.
@@ -64,6 +64,55 @@ function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
       <div className="nt-eyebrow">{eyebrow}</div>
       <h3 className="nt-sec-title">{title}</h3>
     </>
+  );
+}
+
+// "Live Visitor" badge at the very bottom of the homepage, below the
+// footer (2026-12-15): today's unique visitor count (Dhaka day). The
+// browser keeps a random visitor id in localStorage, so the same
+// person entering again today is counted once; a new day starts
+// again. The count refreshes every minute. Hidden until the backend
+// answers (and stays hidden if it cannot, e.g. preview on the old
+// backend) — never a broken badge.
+function LiveVisitor() {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let visitorId = '';
+    try {
+      visitorId = window.localStorage.getItem('qap-visitor-id') || '';
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(visitorId)) {
+        visitorId =
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        window.localStorage.setItem('qap-visitor-id', visitorId);
+      }
+    } catch {
+      visitorId = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+    const load = () => {
+      api.publicVisitor(visitorId).then((r) => {
+        if (!cancelled && r.ok && typeof r.data.count === 'number') setCount(r.data.count);
+      });
+    };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  if (count === null) return null;
+  return (
+    <div className="nt-visitor">
+      <span className="nt-visitor-badge">
+        <span className="nt-visitor-dot" aria-hidden="true" />
+        Live Visitor: {toBn(count)} জন
+      </span>
+    </div>
   );
 }
 
@@ -259,6 +308,35 @@ export default function NewHomepage() {
         </section>
       )}
 
+      {/* Notice board */}
+      {notices.length > 0 && (
+        <section className="nt-sec" id="notices">
+          <SectionHead eyebrow="নোটিশ বোর্ড" title="সর্বশেষ নোটিশ" />
+          <div className="nt-notices">
+            {visibleNotices.map((n) => (
+              <Link key={n.id} href={`/notice/${n.id}`} className="nt-notice">
+                <span className="nt-notice-main">
+                  <span className="nt-notice-date">{fmtDateBn(n.date)}</span>
+                  <span className="nt-notice-title">{n.title}</span>
+                  <span className="nt-notice-more">বিস্তারিত দেখুন →</span>
+                </span>
+                <span className="nt-notice-icon" aria-hidden="true">{icMega}</span>
+              </Link>
+            ))}
+          </div>
+          {notices.length > 2 && (
+            <button
+              type="button"
+              className="nt-more-btn"
+              onClick={() => setShowAllNotices(!showAllNotices)}
+              aria-expanded={showAllNotices}
+            >
+              {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
+            </button>
+          )}
+        </section>
+      )}
+
       {/* Divisions (only when 2+ are ON — single-division sites never
           show the word বিভাগ) */}
       {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
@@ -335,35 +413,6 @@ export default function NewHomepage() {
               </Link>
             ))}
           </div>
-        </section>
-      )}
-
-      {/* Notice board */}
-      {notices.length > 0 && (
-        <section className="nt-sec" id="notices">
-          <SectionHead eyebrow="নোটিশ বোর্ড" title="সর্বশেষ নোটিশ" />
-          <div className="nt-notices">
-            {visibleNotices.map((n) => (
-              <Link key={n.id} href={`/notice/${n.id}`} className="nt-notice">
-                <span className="nt-notice-main">
-                  <span className="nt-notice-date">{fmtDateBn(n.date)}</span>
-                  <span className="nt-notice-title">{n.title}</span>
-                  <span className="nt-notice-more">বিস্তারিত দেখুন →</span>
-                </span>
-                <span className="nt-notice-icon" aria-hidden="true">{icMega}</span>
-              </Link>
-            ))}
-          </div>
-          {notices.length > 2 && (
-            <button
-              type="button"
-              className="nt-more-btn"
-              onClick={() => setShowAllNotices(!showAllNotices)}
-              aria-expanded={showAllNotices}
-            >
-              {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
-            </button>
-          )}
         </section>
       )}
 
@@ -484,6 +533,8 @@ export default function NewHomepage() {
       </section>
 
       <NewFooter />
+
+      <LiveVisitor />
 
       {lightbox && (
         <div
