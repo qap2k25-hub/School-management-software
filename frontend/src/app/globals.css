@@ -2258,6 +2258,15 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-visitor-badge { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; background: linear-gradient(145deg, #0b6b4f, #064e3b); color: #fff; border: 2px solid #d9a441; border-radius: 999px; padding: 12px 26px; font-family: 'Noto Serif Bengali', serif; font-size: clamp(17px, 4.6vw, 22px); font-weight: 700; line-height: 1.5; box-shadow: 0 14px 30px rgba(6,78,59,.28); white-space: nowrap; }
 .nt-visitor-dot { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.25); animation: nt-visitor-pulse 1.8s ease-in-out infinite; }
 @keyframes nt-visitor-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(74,222,128,.35); } 50% { box-shadow: 0 0 0 7px rgba(74,222,128,.12); } }
+/* Scroll-reveal (green-gold template): sections fade/slide up as they
+   enter the screen. The hidden state exists only after Reveal.tsx
+   adds .nt-reveal, so no-JS visitors always see the content. */
+.nt-reveal { opacity: 0; transform: translateY(26px); transition: opacity .65s ease, transform .65s ease; will-change: opacity, transform; }
+.nt-reveal.nt-revealed { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .nt-reveal { opacity: 1; transform: none; transition: none; }
+  .nt-visitor-dot { animation: none; }
+}
 
 /* Teachers (faculty) */
 .nt-tcards { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 28px; text-align: left; max-width: 760px; margin-left: auto; margin-right: auto; }
