@@ -5,8 +5,9 @@
 // (subjects + teacher names only). No student, payment, salary or other
 // private fields.
 import { Router } from 'express';
+import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
-import { asyncHandler, ok } from './common';
+import { asyncHandler, fail, ok } from './common';
 import { s, num, todayDhaka, teacherInDivision } from '../lib/helpers';
 import { siteSettingsFromMap } from '../lib/siteSettings';
 import { getDivisionClasses } from '../lib/classes';
@@ -61,6 +62,34 @@ publicRouter.get('/api/public/template', asyncHandler(async (_req, res) => {
     own && PUBLIC_HOMEPAGE_TEMPLATES.includes(own.homepageTemplate) ? own.homepageTemplate : 'classic';
   res.setHeader('Cache-Control', 'no-store');
   res.json(ok({ template }));
+}));
+
+// "Live Visitor" badge (green-gold homepage, 2026-12-15): today's
+// unique visitor count for THIS institution. The browser sends a
+// random visitor id it keeps in localStorage; only its sha256 hash
+// is stored, one row per visitor per Dhaka day, so the same person
+// entering again the same day is counted once and a new day starts
+// again from the first visitor. institutionId is the own Institution
+// row (0 before the owner panel creates it), so counts stay separate
+// per institution.
+publicRouter.post('/api/public/visitor', asyncHandler(async (req, res) => {
+  const visitorId = s(req.body?.visitorId);
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(visitorId)) {
+    res.status(400).json(fail('ভিজিটর আইডি সঠিক নয়।'));
+    return;
+  }
+  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+  const institutionId = own?.id ?? 0;
+  const date = todayDhaka();
+  const visitorKey = crypto.createHash('sha256').update(visitorId).digest('hex');
+  await prisma.dailyVisitor.upsert({
+    where: { institutionId_date_visitorKey: { institutionId, date, visitorKey } },
+    create: { institutionId, date, visitorKey },
+    update: {},
+  });
+  const count = await prisma.dailyVisitor.count({ where: { institutionId, date } });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(ok({ date, count }));
 }));
 
 publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {

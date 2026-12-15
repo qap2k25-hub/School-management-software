@@ -180,6 +180,13 @@ export const api = {
   // Homepage template chosen in the owner panel ('classic' | 'green-gold').
   publicTemplate: () => call<{ template: string }>('/api/public/template'),
   publicInfo: () => call<PublicInfo>('/api/public/info'),
+  // "Live Visitor" badge: registers this browser's visitor id for
+  // today (Dhaka) and returns today's unique visitor count.
+  publicVisitor: (visitorId: string) =>
+    call<{ date: string; count: number }>('/api/public/visitor', {
+      method: 'POST',
+      body: JSON.stringify({ visitorId }),
+    }),
   publicNotices: () => call<PublicNotice[]>('/api/public/notices'),
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),

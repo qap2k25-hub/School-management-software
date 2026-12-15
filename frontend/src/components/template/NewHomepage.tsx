@@ -67,6 +67,55 @@ function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
   );
 }
 
+// "Live Visitor" badge at the very bottom of the homepage, below the
+// footer (2026-12-15): today's unique visitor count (Dhaka day). The
+// browser keeps a random visitor id in localStorage, so the same
+// person entering again today is counted once; a new day starts
+// again. The count refreshes every minute. Hidden until the backend
+// answers (and stays hidden if it cannot, e.g. preview on the old
+// backend) — never a broken badge.
+function LiveVisitor() {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let visitorId = '';
+    try {
+      visitorId = window.localStorage.getItem('qap-visitor-id') || '';
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(visitorId)) {
+        visitorId =
+          typeof crypto !== 'undefined' && 'randomUUID' in crypto
+            ? crypto.randomUUID()
+            : `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        window.localStorage.setItem('qap-visitor-id', visitorId);
+      }
+    } catch {
+      visitorId = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    }
+    const load = () => {
+      api.publicVisitor(visitorId).then((r) => {
+        if (!cancelled && r.ok && typeof r.data.count === 'number') setCount(r.data.count);
+      });
+    };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  if (count === null) return null;
+  return (
+    <div className="nt-visitor">
+      <span className="nt-visitor-badge">
+        <span className="nt-visitor-dot" aria-hidden="true" />
+        Live Visitor: {toBn(count)} জন
+      </span>
+    </div>
+  );
+}
+
 export default function NewHomepage() {
   const info = usePublicInfo();
   const { keys: onDivisions, multi } = useOnDivisions();
@@ -484,6 +533,8 @@ export default function NewHomepage() {
       </section>
 
       <NewFooter />
+
+      <LiveVisitor />
 
       {lightbox && (
         <div
