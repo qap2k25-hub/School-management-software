@@ -453,6 +453,9 @@ export const api = {
   getAttendanceSettings: () => call<AttendanceSettings>('/api/attendance/settings'),
   saveAttendanceSettings: (body: AttendanceSettings) =>
     call<AttendanceSettings>('/api/attendance/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  getAdmsDevices: () => call<{ serials: string[] }>('/api/attendance/adms-devices'),
+  saveAdmsDevices: (serials: string[]) =>
+    call<{ serials: string[] }>('/api/attendance/adms-devices', { method: 'PUT', body: JSON.stringify({ serials }) }),
   listRfidCards: () => call<RfidCardOut[]>('/api/attendance/cards'),
   linkRfidCard: (body: { cardUid: string; studentId: number }) =>
     call<RfidCardOut>('/api/attendance/cards', { method: 'POST', body: JSON.stringify(body) }),

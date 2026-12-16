@@ -34,6 +34,7 @@ import { publicRouter } from './routes/public';
 import { studentRouter } from './routes/student';
 import { teacherRouter } from './routes/teacher';
 import { attendanceRouter } from './routes/attendance';
+import { admsRouter } from './routes/adms';
 import { resultsRouter } from './routes/results';
 import { chatRouter } from './routes/chat';
 import { sheetsRouter } from './routes/sheets';
@@ -63,6 +64,10 @@ app.use(studentRouter);
 app.use(teacherRouter);
 app.use(chatRouter);
 app.use(sheetsRouter);
+// ZKTeco ADMS device endpoints live at root /iclock/* (the device can
+// only be given a server address, no path); SN-allowlist guarded in
+// the router. Its admin settings route carries its own admin guard.
+app.use(admsRouter);
 
 // Global guard: every other /api/* path requires a logged-in session.
 // (req.path here is relative to /api, e.g. "/students", "/auth/status".)

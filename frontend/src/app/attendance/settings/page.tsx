@@ -16,6 +16,11 @@ export default function AttendanceSettingsPage() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // ZKTeco ADMS machine serial numbers allowed to send attendance
+  // (one per line). Empty = no machine can record (fail closed).
+  const [serials, setSerials] = useState('');
+  const [serialMsg, setSerialMsg] = useState('');
+  const [serialBusy, setSerialBusy] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -26,10 +31,27 @@ export default function AttendanceSettingsPage() {
       } else {
         setErr(r.error);
       }
+      const d = await api.getAdmsDevices();
+      if (d.ok) setSerials(d.data.serials.join('\n'));
       setLoaded(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const saveSerials = async () => {
+    setErr('');
+    setSerialMsg('');
+    setSerialBusy(true);
+    const list = serials.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+    const r = await api.saveAdmsDevices(list);
+    setSerialBusy(false);
+    if (!r.ok) {
+      setErr(r.error);
+      return;
+    }
+    setSerials(r.data.serials.join('\n'));
+    setSerialMsg(t('মেশিনের সিরিয়াল নম্বর সংরক্ষিত হয়েছে।'));
+  };
 
   const save = async () => {
     setErr('');
@@ -97,6 +119,27 @@ export default function AttendanceSettingsPage() {
             </div>
           </>
         )}
+      </div>
+
+      <h1 style={{ fontSize: 19, marginTop: 24 }}>{t('ডিজিটাল হাজিরা মেশিন (ZKTeco)')}</h1>
+      <p className="muted">
+        {t('মেশিনের মেনুতে যান: Comm. → Cloud Server Settings। সার্ভারের ঠিকানা (Server Address) বসান: qap-school-management-api.vercel.app, পোর্ট (Server Port): 443, Domain Name চালু (ON) রাখুন। তারপর মেশিনের গায়ে/মেনুতে লেখা সিরিয়াল নম্বর (SN) নিচে বসিয়ে সংরক্ষণ করুন — শুধু এই তালিকার মেশিনের হাজিরাই গ্রহণ করা হবে। শিক্ষার্থীর কার্ড নম্বর বা PIN দিয়ে কার্ড যুক্ত করুন RFID কার্ড পেজ থেকে।')}
+      </p>
+      {serialMsg && <div className="msg-ok">{serialMsg}</div>}
+      <div className="panel">
+        <label>{t('মেশিনের সিরিয়াল নম্বর (SN), প্রতি লাইনে একটি')}</label>
+        <textarea
+          value={serials}
+          onChange={(e) => setSerials(e.target.value)}
+          rows={3}
+          placeholder="CQZ7232460123"
+          style={{ width: '100%', maxWidth: 420, boxSizing: 'border-box' }}
+        />
+        <div style={{ marginTop: 12 }}>
+          <button className="btn" disabled={serialBusy} onClick={saveSerials}>
+            {serialBusy ? t('সংরক্ষণ হচ্ছে…') : t('সংরক্ষণ করুন')}
+          </button>
+        </div>
       </div>
     </div>
   );
