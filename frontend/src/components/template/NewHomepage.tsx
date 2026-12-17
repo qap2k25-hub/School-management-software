@@ -29,6 +29,7 @@ import {
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
+import EventSwipeCards from './EventSwipeCards';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -346,6 +347,15 @@ export default function NewHomepage() {
               {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
             </button>
           )}
+        </section>
+      )}
+
+      {/* Event photo swipe cards (2026-12-17) — only event photos
+          from the DB (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
+      {events.length > 0 && (
+        <section className="nt-sec nt-swipe-sec">
+          <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
+          <EventSwipeCards events={events} onOpen={setLightbox} />
         </section>
       )}
 
