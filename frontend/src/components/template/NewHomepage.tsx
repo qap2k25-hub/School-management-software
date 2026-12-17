@@ -350,15 +350,6 @@ export default function NewHomepage() {
         </section>
       )}
 
-      {/* Event photo swipe cards (2026-12-17) — only event photos
-          from the DB (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
-      {events.length > 0 && (
-        <section className="nt-sec nt-swipe-sec">
-          <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
-          <EventSwipeCards events={events} onOpen={setLightbox} />
-        </section>
-      )}
-
       {/* Divisions (only when 2+ are ON — single-division sites never
           show the word বিভাগ) */}
       {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
@@ -438,28 +429,13 @@ export default function NewHomepage() {
         </section>
       )}
 
-      {/* Photo gallery */}
-      {(
-        <section className="nt-sec">
-          <SectionHead eyebrow="ফটো গ্যালারি" title="আমাদের ক্যাম্পাসের ছবি" />
-          <div className="nt-gallery">
-            {events.length === 0 &&
-              ['শ্রেণিকক্ষের ছবি শীঘ্রই', 'খেলাধুলার ছবি শীঘ্রই', 'অনুষ্ঠানের ছবি শীঘ্রই', 'পুরস্কার বিতরণীর ছবি শীঘ্রই'].map((t) => (
-                <div key={t} className="nt-gitem nt-gallery-ph">📷<br />{t}</div>
-              ))}
-            {events.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                className="nt-gitem"
-                onClick={() => setLightbox(e)}
-                aria-label={e.title || 'ছবি বড় করে দেখুন'}
-              >
-                <img src={e.image} alt={e.title || ''} loading="lazy" />
-                {e.title ? <span className="nt-gitem-title">{e.title}</span> : null}
-              </button>
-            ))}
-          </div>
+      {/* Event photo swipe cards — in place of the old photo gallery
+          (2026-12-17); only event photos from the DB
+          (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
+      {events.length > 0 && (
+        <section className="nt-sec nt-swipe-sec">
+          <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
+          <EventSwipeCards events={events} onOpen={setLightbox} />
         </section>
       )}
 
