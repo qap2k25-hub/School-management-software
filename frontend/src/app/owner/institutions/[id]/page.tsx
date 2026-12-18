@@ -20,6 +20,10 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
   const [busy, setBusy] = useState(false);
   const [rent, setRent] = useState('');
   const [domain, setDomain] = useState('');
+  const [dbUrl, setDbUrl] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,6 +92,23 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
     if (suspending && !window.confirm(`${inst.name} সাময়িক বন্ধ করবেন?`)) return;
     await patch({ status: suspending ? 'suspended' : 'active' });
     setNotice(suspending ? 'প্রতিষ্ঠানটি সাময়িক বন্ধ করা হয়েছে।' : 'প্রতিষ্ঠানটি আবার চালু করা হয়েছে।');
+  }
+
+  async function provisionDatabase() {
+    if (!inst) return;
+    if (!window.confirm(`${inst.name}-এর আলাদা ডেটাবেস চালু করবেন?`)) return;
+    setBusy(true);
+    setNotice('');
+    const r = await ownerApi.provisionDatabase(id, {
+      databaseUrl: dbUrl.trim(), adminName: adminName.trim(),
+      adminUsername: adminUsername.trim(), adminPassword,
+    });
+    setBusy(false);
+    if (!r.ok) { setError(r.error); return; }
+    setError('');
+    setInst(r.data);
+    setDbUrl(''); setAdminPassword('');
+    setNotice('আলাদা ডেটাবেস চালু হয়েছে। এখন এই প্রতিষ্ঠানের ডোমেইনে ওদের নিজের ডেটাই দেখাবে।');
   }
 
   const coreLabel = inst ? (CORE_DIVISION_BN[inst.coreDivision] || 'মাদ্রাসা বিভাগ') : '';
@@ -287,6 +308,34 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
               </div>
             ) : null}
           </div>
+
+          {!inst.isOwn ? (
+            <>
+              <h2 className="own-section-title">
+                আলাদা ডেটাবেস <span className="hint">{inst.databaseProvisioned ? 'চালু আছে ✓' : 'এখনো চালু হয়নি'}</span>
+              </h2>
+              <div className="own-card own-mb">
+                <p className="own-note" style={{ marginTop: 0 }}>
+                  এই প্রতিষ্ঠানের জন্য Neon-এ আলাদা প্রজেক্ট বানিয়ে তার connection string এখানে বসান।
+                  খালি ডেটাবেসে সব টেবিল নিজে থেকে তৈরি হয়ে যাবে, আর প্রথম অ্যাডমিন লগইনও তৈরি হবে।
+                </p>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <input className="own-input" value={dbUrl} onChange={(e) => setDbUrl(e.target.value)}
+                    placeholder="postgresql://… (connection string)" autoCapitalize="none" aria-label="ডেটাবেসের ঠিকানা" />
+                  <input className="own-input" value={adminName} onChange={(e) => setAdminName(e.target.value)}
+                    placeholder="অ্যাডমিনের নাম" aria-label="অ্যাডমিনের নাম" />
+                  <input className="own-input" value={adminUsername} onChange={(e) => setAdminUsername(e.target.value)}
+                    placeholder="অ্যাডমিন ইউজারনেম" autoCapitalize="none" aria-label="অ্যাডমিন ইউজারনেম" />
+                  <input className="own-input" type="password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="অ্যাডমিন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)" aria-label="অ্যাডমিন পাসওয়ার্ড" />
+                  <button type="button" className="own-btn block" disabled={busy || !dbUrl.trim() || !adminUsername.trim() || adminPassword.length < 8}
+                    onClick={provisionDatabase}>
+                    {inst.databaseProvisioned ? 'ডেটাবেস আবার যাচাই/সংযোগ করুন' : 'আলাদা ডেটাবেস চালু করুন'}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
 
           <p className="own-note">সুইচ শুধু মালিকের হাতে — প্রতিষ্ঠান নিজে বদলাতে পারবে না।</p>
 

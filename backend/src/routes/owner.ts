@@ -17,6 +17,7 @@ import { s, intNum } from '../lib/helpers';
 import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
 import { normalizeDomain } from '../lib/institution';
+import { provisionTenantDatabase } from '../lib/provision';
 
 export const ownerRouter = Router();
 const ownerOnly = requireOwner;
@@ -191,7 +192,7 @@ async function ensureSeed(): Promise<void> {
 type InstitutionRow = {
   id: number; name: string; domain: string; coreDivision: string; homepageTemplate: string;
   divisions: string; features: string; package: string; monthlyRent: number;
-  isOwn: boolean; status: string; createdAt: Date; updatedAt: Date;
+  isOwn: boolean; status: string; createdAt: Date; updatedAt: Date; databaseUrl?: string;
 };
 type PaymentRow = {
   id: number; institutionId: number; month: string; amount: number;
@@ -211,6 +212,9 @@ function institutionOut(inst: InstitutionRow, payment?: PaymentRow | null) {
     monthlyRent: inst.monthlyRent,
     isOwn: inst.isOwn,
     status: inst.status,
+    // Only whether its own database is provisioned — the
+    // connection string itself never leaves the server.
+    databaseProvisioned: !!inst.databaseUrl,
     createdAt: inst.createdAt,
     // This month's payment state (null = no record yet = বাকি for rent>0).
     payment: payment
@@ -404,4 +408,46 @@ ownerRouter.get('/api/owner/payments', ownerOnly, asyncHandler(async (req, res) 
       .filter((i) => i.monthlyRent > 0 && !i.payment?.paid)
       .reduce((sum, i) => sum + i.monthlyRent, 0),
   }));
+}));
+
+
+// Provision this institution's OWN database (2026-12-19). Owner
+// supplies the tenant connection string (separate Neon project per
+// institution recommended) and the first admin login. Schema is
+// created if the database is empty; the URL is stored in the
+// central catalog and never returned by any API.
+ownerRouter.post('/api/owner/institutions/:id/provision-database', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  if (inst.isOwn) throw new Error('নিজের প্রতিষ্ঠানের ডেটাবেস আলাদা করা যাবে না।');
+  const body = (req.body || {}) as Record<string, unknown>;
+  const databaseUrl = typeof body.databaseUrl === 'string' ? body.databaseUrl.trim() : '';
+  const adminUsername = s(body.adminUsername).toLowerCase();
+  const adminPassword = typeof body.adminPassword === 'string' ? body.adminPassword : '';
+  if (!databaseUrl) throw new Error('ডেটাবেসের ঠিকানা (connection string) দিন।');
+  if (adminUsername.length < 3) throw new Error('অ্যাডমিন ইউজারনেম কমপক্ষে ৩ অক্ষরের হতে হবে।');
+  if (adminPassword.length < 8) throw new Error('অ্যাডমিন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+  const result = await provisionTenantDatabase({
+    databaseUrl,
+    institutionName: inst.name,
+    domain: inst.domain,
+    coreDivision: inst.coreDivision,
+    homepageTemplate: inst.homepageTemplate,
+    divisions: inst.divisions,
+    features: inst.features,
+    adminName: s(body.adminName),
+    adminUsername,
+    adminPassword,
+  });
+  const updated = await prisma.institution.update({
+    where: { id },
+    data: { databaseUrl },
+  });
+  const month = dhakaMonth();
+  const payment = await prisma.institutionPayment.findUnique({
+    where: { institutionId_month: { institutionId: id, month } },
+  });
+  res.json(ok({ ...institutionOut(updated as InstitutionRow, (payment as PaymentRow | null) || null), createdSchema: result.createdSchema }));
 }));

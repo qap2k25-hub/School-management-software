@@ -22,6 +22,7 @@ export interface OwnerInstitution {
   features: Record<FeatureKey, boolean>;
   package: string; // 'basic' | 'premium' | 'custom'
   homepageTemplate?: string; // 'classic' | 'green-gold'
+  databaseProvisioned?: boolean; // own database connected
   monthlyRent: number;
   isOwn: boolean;
   status: string; // 'active' | 'suspended'
@@ -66,6 +67,8 @@ export const ownerApi = {
   institution: (id: number) => api.get<OwnerInstitution>(`/api/owner/institutions/${id}`),
   updateInstitution: (id: number, body: Record<string, unknown>) =>
     api.patch<OwnerInstitution>(`/api/owner/institutions/${id}`, body),
+  provisionDatabase: (id: number, body: { databaseUrl: string; adminName: string; adminUsername: string; adminPassword: string }) =>
+    api.post<OwnerInstitution & { createdSchema: boolean }>(`/api/owner/institutions/${id}/provision-database`, body),
   markPayment: (id: number, month: string, paid: boolean) =>
     api.post<OwnerInstitution>(`/api/owner/institutions/${id}/payment`, { month, paid }),
   payments: (month: string) =>

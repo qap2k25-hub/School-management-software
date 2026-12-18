@@ -58,7 +58,10 @@ authRouter.post('/api/auth/login', asyncHandler(async (req, res) => {
   // institution's admin may log in; QAP admins (institutionId null)
   // keep working on the QAP/default domain exactly as before.
   const inst = await resolveInstitution(req);
-  if (isCustomerInstitution(inst) && user.institutionId !== inst!.id) {
+  // With its own database, the user row came from that institution's
+  // database already — that IS the binding. Without one, fall back
+  // to the institutionId check on the central database.
+  if (isCustomerInstitution(inst) && !inst!.databaseUrl && user.institutionId !== inst!.id) {
     res.status(403).json({ ok: false, error: 'এই ডোমেইনে এই অ্যাকাউন্ট দিয়ে লগইন করা যাবে না।' });
     return;
   }

@@ -106,12 +106,14 @@ publicRouter.post('/api/public/visitor', asyncHandler(async (req, res) => {
 }));
 
 
-// Customer-domain guard: until per-institution data tables exist,
-// a customer domain must NEVER show QAP's notices/teachers/events/
-// fees. It gets its own name/template/divisions and empty lists.
+// Customer-domain guard: a customer institution WITHOUT its own
+// database must NEVER show QAP's notices/teachers/events/fees — it
+// gets its own name/template/divisions and empty lists. Once its
+// databaseUrl is provisioned, queries already route to ITS database
+// (lib/tenant.ts), so its own data is served normally.
 async function customerGuard(req: import('express').Request) {
   const inst = await resolveInstitution(req);
-  return isCustomerInstitution(inst) ? inst : null;
+  return isCustomerInstitution(inst) && !inst!.databaseUrl ? inst : null;
 }
 
 publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {

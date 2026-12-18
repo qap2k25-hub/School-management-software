@@ -7,7 +7,7 @@
 // domain, preview links, localhost) resolves to the own institution,
 // so existing behaviour never changes.
 import type { Request } from 'express';
-import { prisma } from './prisma';
+import { centralPrisma } from './prisma';
 
 export interface ResolvedInstitution {
   id: number;
@@ -19,6 +19,7 @@ export interface ResolvedInstitution {
   isOwn: boolean;
   status: string;
   matchedByDomain: boolean;
+  databaseUrl: string;
 }
 
 export function normalizeDomain(raw: unknown): string {
@@ -39,7 +40,7 @@ export function requestHost(req: Request): string {
 
 export async function resolveInstitution(req: Request): Promise<ResolvedInstitution | null> {
   const host = requestHost(req);
-  const rows = await prisma.institution.findMany();
+  const rows = await centralPrisma.institution.findMany();
   if (host) {
     const hit = rows.find((r) => r.domain && normalizeDomain(r.domain) === host);
     if (hit) return { ...hit, matchedByDomain: true };
