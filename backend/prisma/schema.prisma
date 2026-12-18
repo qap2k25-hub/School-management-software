@@ -598,6 +598,7 @@ model RoutineMeta {
 
 model User {
   id           Int       @id @default(autoincrement())
+  institutionId Int?     // null = own institution (QAP); set = that institution's admin only
   name         String
   username     String    @unique
   passwordHash String

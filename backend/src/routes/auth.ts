@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s } from '../lib/helpers';
+import { resolveInstitution, isCustomerInstitution } from '../lib/institution';
 import {
   hashPassword, verifyPassword, createSession, setSessionCookie,
   clearSessionCookie, deleteSession, getSessionUser, requireAuth,
@@ -51,6 +52,18 @@ authRouter.post('/api/auth/login', asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user || !user.active || !(await verifyPassword(password, user.passwordHash))) {
     res.status(401).json({ ok: false, error: 'ভুল ইউজারনেম বা পাসওয়ার্ড।' });
+    return;
+  }
+  // Domain binding: on a customer institution's domain only that
+  // institution's admin may log in; QAP admins (institutionId null)
+  // keep working on the QAP/default domain exactly as before.
+  const inst = await resolveInstitution(req);
+  if (isCustomerInstitution(inst) && user.institutionId !== inst!.id) {
+    res.status(403).json({ ok: false, error: 'এই ডোমেইনে এই অ্যাকাউন্ট দিয়ে লগইন করা যাবে না।' });
+    return;
+  }
+  if (!isCustomerInstitution(inst) && user.institutionId != null && inst && user.institutionId !== inst.id) {
+    res.status(403).json({ ok: false, error: 'এই ডোমেইনে এই অ্যাকাউন্ট দিয়ে লগইন করা যাবে না।' });
     return;
   }
   const token = await createSession(user.id);
