@@ -42,6 +42,8 @@ import { feeDiscountsRouter } from './routes/feeDiscounts';
 import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
+import { resolveInstitution, isCustomerInstitution } from './lib/institution';
+import { clientForDatabase, runWithTenant } from './lib/tenant';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
@@ -53,6 +55,25 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000,ht
   .filter(Boolean);
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
+
+// Tenant routing: a customer institution's domain runs the whole
+// request against ITS OWN database (lib/tenant.ts). Owner panel and
+// the ADMS device endpoints always stay on the central database.
+// QAP/default domains and unprovisioned institutions are untouched.
+// Resolution failure must never break QAP traffic: fall through to
+// the central database.
+app.use(async (req, _res, next) => {
+  try {
+    if (req.path.startsWith('/api/owner') || req.path.startsWith('/iclock')) return next();
+    const inst = await resolveInstitution(req);
+    if (isCustomerInstitution(inst) && inst!.databaseUrl) {
+      return runWithTenant(clientForDatabase(inst!.databaseUrl), () => next());
+    }
+    return next();
+  } catch {
+    return next();
+  }
+});
 
 app.get('/', (_req, res) => res.json(ok({ message: 'QAP School Management API.', mode: 'postgres' })));
 app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgres' })));
