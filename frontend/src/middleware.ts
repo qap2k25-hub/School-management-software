@@ -11,16 +11,20 @@ const NEW_HOST = 'questacademypabna.vercel.app';
 
 export function middleware(request: NextRequest) {
   const host = request.headers.get('host') || '';
-  if (host === OLD_HOST) {
+  if (host === OLD_HOST && !request.nextUrl.pathname.startsWith('/api')) {
     const url = request.nextUrl.clone();
     url.host = NEW_HOST;
     url.protocol = 'https:';
     url.port = '';
     return NextResponse.redirect(url, 301);
   }
-  return NextResponse.next();
+  // Forward the visitor's host to the backend (via the /api rewrite)
+  // so it can tell which institution this domain belongs to.
+  const headers = new Headers(request.headers);
+  headers.set('x-institution-host', host);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

@@ -16,6 +16,7 @@ import {
 import { s, intNum } from '../lib/helpers';
 import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
+import { normalizeDomain } from '../lib/institution';
 
 export const ownerRouter = Router();
 const ownerOnly = requireOwner;
@@ -264,6 +265,18 @@ ownerRouter.get('/api/owner/institutions', ownerOnly, asyncHandler(async (req, r
   res.json(ok(await listWithPayments(validMonth(req.query.month))));
 }));
 
+
+// Domain is stored normalized (lowercase, no www./protocol/port) so
+// host matching is exact; one domain can belong to one institution.
+async function checkedDomain(raw: unknown, exceptId?: number): Promise<string> {
+  const domain = normalizeDomain(s(raw));
+  if (!domain) return '';
+  const rows = await prisma.institution.findMany();
+  const clash = rows.find((r) => r.id !== exceptId && r.domain && normalizeDomain(r.domain) === domain);
+  if (clash) throw new Error('এই ডোমেইন অন্য প্রতিষ্ঠানে দেওয়া আছে।');
+  return domain;
+}
+
 ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, res) => {
   await ensureSeed();
   const body = (req.body || {}) as Record<string, unknown>;
@@ -281,7 +294,7 @@ ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, 
   const created = await prisma.institution.create({
     data: {
       name,
-      domain: s(body.domain),
+      domain: await checkedDomain(body.domain),
       coreDivision,
       homepageTemplate,
       divisions: JSON.stringify({ ...divisionDefaults }),
@@ -320,7 +333,7 @@ ownerRouter.patch('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (
     if (!name) throw new Error('প্রতিষ্ঠানের নাম দিন।');
     data.name = name;
   }
-  if (body.domain !== undefined) data.domain = s(body.domain);
+  if (body.domain !== undefined) data.domain = await checkedDomain(body.domain, id);
   if (body.coreDivision !== undefined && CORE_DIVISIONS.includes(s(body.coreDivision))) {
     data.coreDivision = s(body.coreDivision);
   }
