@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import './globals.css';
 import { BootstrapProvider } from '@/components/BootstrapProvider';
 import { AuthProvider } from '@/components/AuthProvider';
@@ -27,6 +28,16 @@ export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, user
 // 5-minute cache. If the backend is unreachable the title falls back
 // to the generic structural name only and phone/email/geo are omitted
 // — no institution contact values in code.
+//
+// Per-institution (2026-12-19): the visitor's host is forwarded as
+// x-institution-host (same header the middleware sets for /api calls)
+// so the backend resolves THIS domain's institution and database.
+// Without it a customer domain (e.g. madrasahihyaussunnah.vercel.app)
+// got QAP's name in its title/og tags. The institution endpoint tells
+// whether the domain matched a customer institution; its owner-panel
+// name is the title fallback while that institution's own settings
+// (English/Bengali name) are still blank. QAP's own domain and
+// unmatched hosts (previews, localhost) keep the exact old behaviour.
 interface SeoInfo {
   instituteName?: string;
   instituteNameEn?: string;
@@ -37,19 +48,71 @@ interface SeoInfo {
   mapLng?: string;
 }
 
-async function fetchSeoInfo(): Promise<SeoInfo | null> {
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+interface SeoInstitution {
+  name?: string;
+  domain?: string;
+  isOwn?: boolean;
+  matchedByDomain?: boolean;
+}
+
+const OWN_BASE_URL = 'https://questacademypabna.vercel.app';
+
+function requestHost(): string {
+  const h = headers();
+  const host = (h.get('x-forwarded-host') || h.get('host') || '').trim().toLowerCase();
+  return /^[a-z0-9.-]+(:\d+)?$/.test(host) ? host : '';
+}
+
+async function fetchSeo<T>(apiBase: string, path: string, host: string): Promise<T | null> {
   try {
-    const res = await fetch(apiBase + '/api/public/info', {
+    const res = await fetch(apiBase + path, {
+      headers: host ? { 'x-institution-host': host } : undefined,
       next: { revalidate: 300 },
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { ok?: boolean; data?: SeoInfo };
+    const json = (await res.json()) as { ok?: boolean; data?: T };
     return json.ok && json.data ? json.data : null;
   } catch {
     return null;
   }
+}
+
+interface SeoIdentity {
+  info: SeoInfo | null;
+  isCustomer: boolean;
+  nameEn: string;
+  nameBn: string;
+  baseUrl: string;
+}
+
+async function fetchSeoIdentity(): Promise<SeoIdentity> {
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  const host = requestHost();
+  const [info, institution] = await Promise.all([
+    fetchSeo<SeoInfo>(apiBase, '/api/public/info', host),
+    fetchSeo<SeoInstitution>(apiBase, '/api/public/institution', host),
+  ]);
+  const isCustomer = !!institution?.matchedByDomain && !institution?.isOwn;
+  if (isCustomer) {
+    const nameEn = info?.instituteNameEn || institution?.name || 'Quest Academy Pabna';
+    const nameBn = info?.instituteName && info.instituteName !== nameEn ? info.instituteName : '';
+    const domain = (institution?.domain || host).trim().toLowerCase();
+    return {
+      info,
+      isCustomer,
+      nameEn,
+      nameBn,
+      baseUrl: /^[a-z0-9.-]+$/.test(domain) ? `https://${domain}` : OWN_BASE_URL,
+    };
+  }
+  return {
+    info,
+    isCustomer,
+    nameEn: info?.instituteNameEn || 'Quest Academy Pabna',
+    nameBn: info?.instituteName || '',
+    baseUrl: OWN_BASE_URL,
+  };
 }
 
 const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
@@ -57,28 +120,29 @@ const digitsOnly = (v: string) =>
   v.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/[^0-9+]/g, '');
 
 export async function generateMetadata(): Promise<Metadata> {
-  const info = await fetchSeoInfo();
-  const nameEn = info?.instituteNameEn || 'Quest Academy Pabna';
-  const nameBn = info?.instituteName || '';
-  const title = nameBn ? `${nameEn} (QAP) | ${nameBn}` : `${nameEn} (QAP)`;
+  const { info, isCustomer, nameEn, nameBn, baseUrl } = await fetchSeoIdentity();
+  // The "(QAP)" short name is QAP's own — a customer institution's
+  // title/description/keywords carry only its own name.
+  const shortSuffix = isCustomer ? '' : ' (QAP)';
+  const title = nameBn ? `${nameEn}${shortSuffix} | ${nameBn}` : `${nameEn}${shortSuffix}`;
   const description = nameBn
-    ? `${nameEn} (QAP) — ${nameBn}। ${info?.address || ''}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`
-    : `${nameEn} (QAP)। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`;
+    ? `${nameEn}${shortSuffix} — ${nameBn}। ${info?.address || ''}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`
+    : `${nameEn}${shortSuffix}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`;
   return {
     title,
     description,
-    keywords: [nameEn, 'QAP', ...(nameBn ? [nameBn] : [])],
+    keywords: [nameEn, ...(isCustomer ? [] : ['QAP']), ...(nameBn ? [nameBn] : [])],
     openGraph: {
       title,
       description,
-      url: 'https://questacademypabna.vercel.app',
+      url: baseUrl,
       siteName: nameEn,
       locale: 'bn_BD',
       type: 'website',
     },
     // PWA — installable as an app from the browser (no Play Store needed).
     manifest: '/manifest.json',
-    appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'QAP' },
+    appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: isCustomer ? nameEn : 'QAP' },
     icons: { apple: '/icons/apple-touch-icon.png' },
   };
 }
@@ -94,14 +158,13 @@ export async function generateMetadata(): Promise<Metadata> {
 const THEME_SCRIPT = `(function(){try{document.documentElement.classList.add('js');var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const info = await fetchSeoInfo();
-  const nameEn = info?.instituteNameEn || 'Quest Academy Pabna';
+  const { info, isCustomer, nameEn, nameBn, baseUrl } = await fetchSeoIdentity();
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
     name: nameEn,
-    alternateName: ['QAP', ...(info?.instituteName ? [info.instituteName] : [])],
-    url: 'https://questacademypabna.vercel.app',
+    alternateName: [...(isCustomer ? [] : ['QAP']), ...(nameBn ? [nameBn] : [])],
+    url: baseUrl,
   };
   if (info?.phone) jsonLd.telephone = digitsOnly(info.phone).startsWith('0')
     ? '+880' + digitsOnly(info.phone).slice(1)

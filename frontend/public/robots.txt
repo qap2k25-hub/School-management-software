@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://questacademypabna.vercel.app/sitemap.xml
