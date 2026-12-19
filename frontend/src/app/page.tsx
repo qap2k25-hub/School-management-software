@@ -14,6 +14,7 @@ import InstallApp from '@/components/InstallApp';
 import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
 import { useHomepageTemplate } from '@/lib/homepageTemplate';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import NewHomepage from '@/components/template/NewHomepage';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
@@ -220,6 +221,7 @@ export default function PublicHomePage() {
 
 function ClassicHomePage() {
   const { t, lang } = useLang();
+  const identity = useInstitutionIdentity();
   const { user, logout } = useAuth();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [notices, setNotices] = useState<PublicNotice[] | null>(null);
@@ -524,7 +526,7 @@ function ClassicHomePage() {
     <div className="pub">
       {/* Preload the hero background photo so the browser fetches it immediately
           instead of only after the CSS is parsed — it is the page's LCP image. */}
-      {info && !info.isCustomerDomain && <link rel="preload" as="image" href="/qap-hero-bg.webp" />}
+      {identity.known && !identity.isCustomer && <link rel="preload" as="image" href="/qap-hero-bg.webp" />}
       <header className="pub-topbar">
         <a className="pub-brand" href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
           <InstitutionLogo />
@@ -604,7 +606,7 @@ function ClassicHomePage() {
                 <div className="pub-ham-list">
                   {(info?.classes?.length
                     ? info.classes.map((c) => ({ name: c.className, label: c.labelBn }))
-                    : info && !info.isCustomerDomain
+                    : identity.known && !identity.isCustomer
                       ? CLASS_ORDER.map((c) => ({ name: c as string, label: undefined as string | undefined }))
                       : []
                   ).map((c, i) => (
@@ -656,7 +658,7 @@ function ClassicHomePage() {
         className="pub-hero reveal"
         id="top"
         style={
-          info && !info.isCustomerDomain
+          identity.known && !identity.isCustomer
             ? undefined
             : { backgroundImage: 'linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68))' }
         }
@@ -667,7 +669,7 @@ function ClassicHomePage() {
         <h1 className="pub-hero-slogan">
           <span className="slogan-line">{info?.slogan ? t(info.slogan) : '—'}</span>
         </h1>
-        <div className="pub-hero-goal-pill">{info?.isCustomerDomain ? t('লক্ষ্য উদ্দেশ্য:') : t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
+        <div className="pub-hero-goal-pill">{identity.isCustomer || !identity.known ? t('লক্ষ্য উদ্দেশ্য:') : t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
         <p className="pub-hero-goal-text">
           {info?.goalText ? t(info.goalText) : '—'}
         </p>

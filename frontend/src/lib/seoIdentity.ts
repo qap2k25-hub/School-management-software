@@ -16,6 +16,7 @@ export interface SeoInfo {
   email?: string;
   mapLat?: string;
   mapLng?: string;
+  idPrefix?: string;
 }
 
 export interface SeoInstitution {
@@ -80,6 +81,11 @@ export async function fetchHomepageTemplate(): Promise<'classic' | 'green-gold'>
 export interface SeoIdentity {
   info: SeoInfo | null;
   isCustomer: boolean;
+  // The institution endpoint answered (matched or not) — false only
+  // when the backend was unreachable, so callers can tell "QAP's own
+  // domain" apart from "not known yet" and stay neutral meanwhile.
+  matched: boolean;
+  idPrefix: string;
   nameEn: string;
   nameBn: string;
   baseUrl: string;
@@ -97,12 +103,16 @@ export async function fetchSeoIdentity(): Promise<SeoIdentity> {
   ]);
   const isCustomer = !!institution?.matchedByDomain && !institution?.isOwn;
   if (isCustomer) {
-    const nameEn = info?.instituteNameEn || institution?.name || 'Quest Academy Pabna';
+    // Never QAP's name as a customer fallback — a generic structural
+    // label until the institution's own name is set.
+    const nameEn = info?.instituteNameEn || institution?.name || 'Educational Institution';
     const nameBn = info?.instituteName && info.instituteName !== nameEn ? info.instituteName : '';
     const domain = (institution?.domain || host).trim().toLowerCase();
     return {
       info,
       isCustomer,
+      matched: true,
+      idPrefix: info?.idPrefix || '',
       nameEn,
       nameBn,
       baseUrl: /^[a-z0-9.-]+$/.test(domain) ? `https://${domain}` : OWN_BASE_URL,
@@ -114,6 +124,8 @@ export async function fetchSeoIdentity(): Promise<SeoIdentity> {
   return {
     info,
     isCustomer,
+    matched: !!institution,
+    idPrefix: info?.idPrefix || '',
     nameEn,
     nameBn,
     baseUrl: OWN_BASE_URL,
