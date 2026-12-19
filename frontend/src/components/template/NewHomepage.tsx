@@ -658,6 +658,14 @@ export default function NewHomepage() {
               </div>
             </div>
           </div>
+          {/* Faint Arabic calligraphy watermark in the principal
+              section's empty background areas only (approved
+              straight-calligraphy-1 mockup, 2026-12-20): gold on the
+              desktop emerald, faint emerald/gold on the mobile cream. */}
+          <span className="nt-callig nt-callig-quran" lang="ar" dir="rtl" aria-hidden="true">القرآن</span>
+          <span className="nt-callig nt-callig-bismillah" lang="ar" dir="rtl" aria-hidden="true">بسم الله</span>
+          <span className="nt-callig nt-callig-noor" lang="ar" dir="rtl" aria-hidden="true">النور</span>
+          <span className="nt-callig nt-callig-ilm" lang="ar" dir="rtl" aria-hidden="true">العلم</span>
           <div className={principalCardImage ? 'nt-founder-img-wrap' : 'nt-founder-wrap'}>
             {principalCardImage ? (
               <div className="nt-founder-img-box">
@@ -732,7 +740,7 @@ export default function NewHomepage() {
 
       {/* Notice board */}
       {notices.length > 0 && (
-        <section className="nt-sec" id="notices">
+        <section className="nt-sec nt-bg-mint" id="notices">
           <SectionHead eyebrow="নোটিশ বোর্ড" title="সর্বশেষ নোটিশ" />
           <div className="nt-notices">
             {visibleNotices.map((n) => (
@@ -762,7 +770,7 @@ export default function NewHomepage() {
       {/* Divisions (only when 2+ are ON — single-division sites never
           show the word বিভাগ) */}
       {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
-        <section className="nt-sec">
+        <section className="nt-sec nt-bg-ivory">
           <SectionHead eyebrow="আমাদের বিভাগসমূহ" title="বিভাগসমূহ" />
           <div className="nt-cards nt-cards-2">
             {onDivisions.map((k) => {
@@ -783,7 +791,7 @@ export default function NewHomepage() {
 
       {/* Classes in three cards */}
       {classes.length > 0 && (
-        <section className="nt-sec" id="classes">
+        <section className="nt-sec nt-bg-cream" id="classes">
           <SectionHead eyebrow="শ্রেণিসমূহ" title="আমাদের শ্রেণিসমূহ" />
           <div className="nt-classboxes">
             {classGroups.map((g) => (
@@ -825,7 +833,7 @@ export default function NewHomepage() {
 
       {/* Numbered class list (v76) */}
       {classes.length > 0 && (
-        <section className="nt-sec nt-sec-tight">
+        <section className="nt-sec nt-sec-tight nt-bg-mint">
           <SectionHead eyebrow="শ্রেণিসমূহ" title={`${coreClassLabel(classes[0])} থেকে ${coreClassLabel(classes[classes.length - 1])}`} />
           <div className="nt-numbered">
             {classes.map((c, i) => (
@@ -842,7 +850,7 @@ export default function NewHomepage() {
           (2026-12-17); only event photos from the DB
           (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
       {events.length > 0 && (
-        <section className="nt-sec nt-swipe-sec">
+        <section className="nt-sec nt-swipe-sec nt-bg-cream">
           <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
           <EventSwipeCards events={events} onOpen={setLightbox} />
         </section>
@@ -850,7 +858,7 @@ export default function NewHomepage() {
 
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (
-        <section className="nt-sec">
+        <section className="nt-sec nt-bg-ivory">
           <SectionHead eyebrow="অভিভাবকদের কথা" title="যা বলছেন অভিভাবকগণ" />
           <div className="nt-cards nt-cards-3">
             {guardiansToShow.map((t) => (
@@ -871,7 +879,7 @@ export default function NewHomepage() {
 
       {/* Students' words — swipeable square cards */}
       {studentsToShow.length > 0 && (
-        <section className="nt-sec nt-student-comments">
+        <section className="nt-sec nt-student-comments nt-bg-mint">
           <SectionHead eyebrow="শিক্ষার্থীদের মতামত" title="শিক্ষার্থীরা যা বলছে" />
           <div className="nt-student-track">
             {studentsToShow.map((t) => (
@@ -897,7 +905,7 @@ export default function NewHomepage() {
       )}
 
       {/* Contact */}
-      <section className="nt-sec" id="contact">
+      <section className="nt-sec nt-bg-cream" id="contact">
         <SectionHead eyebrow="যোগাযোগ" title="আমাদের ঠিকানা" />
         <div className="nt-contact">
           {info?.address ? (
