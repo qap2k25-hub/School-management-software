@@ -94,6 +94,27 @@ const icBell = (
   </svg>
 );
 
+// Mobile hero stat icons — exact shapes from the approved mockup
+// (mobile-hero-design2-v2-1.html, chosen 2026-12-20).
+const icBookGold = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#ffd94d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 5c-2-1.5-4.5-2-8-2v16c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V3c-3.5 0-6 .5-8 2z" />
+    <path d="M12 5v16" />
+  </svg>
+);
+const icCalGold = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#ffd94d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="16" rx="3" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </svg>
+);
+const icPinGold = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#ffd94d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z" />
+    <circle cx="12" cy="10" r="2.6" />
+  </svg>
+);
+
 // Goal text with the mockup's gold marker highlight — only when the
 // institution's own DB goal text contains the phrase; otherwise the
 // text renders plain, exactly as written in admin.
@@ -287,11 +308,12 @@ export default function NewHomepage() {
       ? {
           value: `${shortClass(coreClassLabel(classes[0]))} – ${shortClass(coreClassLabel(classes[classes.length - 1]))}`,
           label: 'শ্রেণি পর্যন্ত',
+          icon: icBookGold,
         }
       : null,
-    info?.session ? { value: toBn(info.session), label: 'শিক্ষাবর্ষে ভর্তি' } : null,
-    heroCity ? { value: heroCity, label: 'ক্যাম্পাস' } : null,
-  ].filter(Boolean) as { value: string; label: string }[];
+    info?.session ? { value: toBn(info.session), label: 'শিক্ষাবর্ষে ভর্তি', icon: icCalGold } : null,
+    heroCity ? { value: heroCity, label: 'ক্যাম্পাস', icon: icPinGold } : null,
+  ].filter(Boolean) as { value: string; label: string; icon: React.ReactNode }[];
 
   const classGroups = [
     { title: 'প্লে ও নার্সারি', desc: 'ছোট্ট সোনামণিদের জন্য আনন্দময় শুরু', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
@@ -338,9 +360,10 @@ export default function NewHomepage() {
         {info?.session ? <span>· শিক্ষাবর্ষ {toBn(info.session)}</span> : null}
       </Link>
 
-      {/* Hero — phone/tablet: picture + DB slogan glass card as
-          approved before. Desktop (>=1024px) with a picture: the
-          approved computer design 4 panel below replaces it. */}
+      {/* Hero — with a picture: phone/tablet (<1024px) the approved
+          mobile design (mobile-hero-design2-v2-1, 2026-12-20),
+          desktop (>=1024px) the approved computer design 4 panel.
+          No picture keeps the previous slogan hero. */}
       <section
         className={`${showHeroImage ? 'nt-hero nt-hero-img' : 'nt-hero'}${desktopHeroImage ? ' nt-hero-d4' : ''}`}
         style={{
@@ -360,6 +383,83 @@ export default function NewHomepage() {
               </span>
             ))}
           </h1>
+        )}
+        {desktopHeroImage && (
+          <div className="nt-mhero">
+            <svg className="nt-mhero-geo" aria-hidden="true">
+              <defs>
+                <pattern id="ntMheroGeo" width="46" height="46" patternUnits="userSpaceOnUse">
+                  <g fill="none" stroke="#ffe9a8" strokeWidth="0.7">
+                    <path d="M23 3 L28 18 L43 23 L28 28 L23 43 L18 28 L3 23 L18 18 Z" />
+                    <circle cx="23" cy="23" r="4.5" />
+                    <path d="M0 0 L9 9 M46 0 L37 9 M0 46 L9 37 M46 46 L37 37" />
+                  </g>
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#ntMheroGeo)" />
+            </svg>
+            <div className="nt-mhero-orb nt-mhero-orb-1" aria-hidden="true" />
+            <div className="nt-mhero-orb nt-mhero-orb-2" aria-hidden="true" />
+            <div className="nt-mhero-ring nt-mhero-ring-1" aria-hidden="true" />
+            <div className="nt-mhero-ring nt-mhero-ring-1b" aria-hidden="true" />
+            <div className="nt-mhero-ring nt-mhero-ring-2" aria-hidden="true" />
+            <div className="nt-mhero-rel">
+              <div className="nt-mhero-goldwrap">
+                <div className="nt-mhero-frame">
+                  <img src={desktopHeroImage} alt={info?.instituteName || ''} />
+                  <div className="nt-mhero-cap">
+                    <i aria-hidden="true" />
+                    ক্যাম্পাস
+                  </div>
+                  {heroCity ? (
+                    <div className="nt-mhero-addr">
+                      <span aria-hidden="true">📍</span> {heroCity}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              <div className="nt-mhero-badgewrap">
+                <span className="nt-mhero-badge">
+                  <i aria-hidden="true" />
+                  ভর্তি চলছে{info?.session ? ` · শিক্ষাবর্ষ ${toBn(info.session)}` : ''}
+                </span>
+              </div>
+              {info?.slogan ? (
+                <h1 className="nt-mhero-title">
+                  <HeroSlogan text={info.slogan} />
+                </h1>
+              ) : null}
+              <div className="nt-mhero-divider" aria-hidden="true">
+                <span>✦</span>
+              </div>
+              {(info?.instituteName || heroAddress) && (
+                <p className="nt-mhero-sub">
+                  {[info?.instituteName, heroAddress].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              <div className="nt-mhero-btns">
+                <Link href={withTemplate('/admission')} className="nt-mhero-btn nt-mhero-btn-gold">
+                  ভর্তির আবেদন করুন
+                  {icArrow}
+                </Link>
+                <Link href={withTemplate('/#notices')} className="nt-mhero-btn nt-mhero-btn-glass">
+                  {icBell}
+                  নোটিশ দেখুন
+                </Link>
+              </div>
+              {heroStats.length > 0 && (
+                <div className="nt-mhero-stats">
+                  {heroStats.map((s) => (
+                    <div key={s.label} className="nt-mhero-stat">
+                      <div className="nt-mhero-stat-ic">{s.icon}</div>
+                      <b>{s.value}</b>
+                      <span>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         )}
         {desktopHeroImage && (
           <div className="nt-dhero">
