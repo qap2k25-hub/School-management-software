@@ -179,9 +179,9 @@ export default function PublicRoutine({
               <InstitutionLogo alt="" />
             </div>
             <div className="routine-head">
-              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (info.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
               <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
-              {!hideDivisionLine && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
+              {!hideDivisionLine && !info?.isCustomerDomain && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
               <div>{info?.address || '—'}</div>
             </div>
             <div className="routine-classline">

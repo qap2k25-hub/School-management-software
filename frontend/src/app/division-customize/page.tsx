@@ -12,7 +12,8 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 
 // Per-division customization — every division's public page, item by
 // item, from the admin panel (the pattern the user praised on
@@ -50,7 +51,17 @@ const emptyInfo = (key: DivisionKey): DivisionInfoInput => ({
 
 export default function DivisionCustomizePage() {
   const { t } = useLang();
+  // Only divisions switched ON in the owner panel appear here
+  // (2026-12-19); if the selected one is OFF, fall back to an ON one.
+  const { switches, loaded: switchesLoaded } = useDivisionSwitches();
+  const onDivisions = ADMIN_DIVISIONS.filter((d) => switches[d.key]);
   const [division, setDivision] = useState<DivisionKey>('coaching');
+  useEffect(() => {
+    if (!switchesLoaded || switches[division]) return;
+    const fb = fallbackDivision(switches, ADMIN_DIVISIONS.map((d) => d.key));
+    if (fb) setDivision(fb);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [switchesLoaded, switches]);
   const [info, setInfo] = useState<DivisionInfoInput>(() => emptyInfo('coaching'));
   const [infoSaved, setInfoSaved] = useState(false);
   const [docs, setDocs] = useState<DivisionDocAdmin[]>([]);
@@ -314,7 +325,7 @@ export default function DivisionCustomizePage() {
     load(division);
   };
 
-  const divLabel = ADMIN_DIVISIONS.find((d) => d.key === division)?.label || division;
+  const divLabel = divisionLabel(division, switches.coreDivision);
   const fieldStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' };
   const rowBtns = (i: number, len: number, onMove: (dir: -1 | 1) => void) => (
     <>
@@ -339,14 +350,14 @@ export default function DivisionCustomizePage() {
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-        {ADMIN_DIVISIONS.map((dv) => (
+        {onDivisions.map((dv) => (
           <button
             key={dv.key}
             type="button"
             className={dv.key === division ? 'btn small' : 'btn small secondary'}
             onClick={() => pickDivision(dv.key)}
           >
-            {t(dv.label)}
+            {t(divisionLabel(dv.key, switches.coreDivision))}
           </button>
         ))}
       </div>

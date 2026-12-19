@@ -14,7 +14,7 @@ import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
-import { resolveInstitution, isCustomerInstitution } from '../lib/institution';
+import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor } from '../lib/institution';
 
 export const publicRouter = Router();
 
@@ -41,12 +41,16 @@ publicRouter.get('/api/public/divisions', asyncHandler(async (req, res) => {
       stored = {};
     }
   }
-  const out: Record<string, boolean | string> = {};
+  const out: Record<string, boolean | string | Record<string, boolean>> = {};
   for (const k of PUBLIC_DIVISION_KEYS) out[k] = stored[k] !== false;
   out.coreDivision =
     own && PUBLIC_CORE_DIVISIONS.includes(own.coreDivision) ? own.coreDivision : 'madrasa';
   out.homepageTemplate =
     own && PUBLIC_HOMEPAGE_TEMPLATES.includes(own.homepageTemplate) ? own.homepageTemplate : 'classic';
+  // Owner-panel feature switches ride along so menus/buttons for an
+  // OFF feature hide too (the API guard in index.ts blocks the data).
+  const features = parseFeatures(own);
+  out.features = features;
   res.setHeader('Cache-Control', 'no-store');
   res.json(ok(out));
 }));
@@ -124,7 +128,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
   const customer = isCustomerDomain && !inst!.databaseUrl ? inst : null;
   if (customer) {
     const empty = siteSettingsFromMap({});
-    res.json(ok({ ...empty, instituteName: customer.name, isCustomerDomain, classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
+    res.json(ok({ ...empty, instituteName: customer.name, instituteNameEn: customer.name, isCustomerDomain, idPrefix: idPrefixFor(inst), classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
     return;
   }
   const settings = await getSettingsMap(prisma);
@@ -145,11 +149,19 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
   const coreFees = feeSetupMap(coreFeeSetupRows, 'madrasa');
   const coreAdmissionByClass: Record<string, number> = {};
   coreFeeSetupRows.forEach((r) => { coreAdmissionByClass[r.className] = num(r.admissionFee); });
+  const site = siteSettingsFromMap(settings);
+  // A customer institution that has not filled its Settings yet still
+  // shows ITS OWN owner-panel name (never blank, never QAP's).
+  if (isCustomerDomain && inst) {
+    if (!site.instituteName) site.instituteName = inst.name;
+    if (!site.instituteNameEn) site.instituteNameEn = inst.name;
+  }
   res.json(ok({
     // Institution identity/contact/slogan/goal/social/send-money
     // numbers/form fee/proration — Setting table, admin-editable.
-    ...siteSettingsFromMap(settings),
+    ...site,
     isCustomerDomain,
+    idPrefix: idPrefixFor(inst),
     // Coaching classes from the DB class list, in admin order, with
     // the Bengali label the homepage/footer/routine render.
     classes: coachingClasses.map((c) => ({
@@ -253,13 +265,18 @@ publicRouter.get('/api/public/events', asyncHandler(async (req, res) => {
 publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) => {
   if (await customerGuard(req)) { res.json(ok([])); return; }
   const division = s(req.query.division);
+  // A division switched OFF in the owner panel serves no public data.
+  const switches = parseDivisions(await resolveInstitution(req));
+  if (division && switches[division] === false) { res.json(ok([])); return; }
   const rows = await prisma.admissionStep.findMany({
     where: { active: true, ...(division ? { division } : {}) },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
-  res.json(ok(rows.map((st) => ({
-    id: st.id, division: s(st.division), text: s(st.text), sortOrder: st.sortOrder, active: st.active,
-  }))));
+  res.json(ok(rows
+    .filter((st) => switches[s(st.division)] !== false)
+    .map((st) => ({
+      id: st.id, division: s(st.division), text: s(st.text), sortOrder: st.sortOrder, active: st.active,
+    }))));
 }));
 
 // Public division content for a division's public page — one combined
@@ -273,6 +290,11 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
 publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
   if (await customerGuard(req)) { res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [] })); return; }
   const division = s(req.query.division);
+  const switches = parseDivisions(await resolveInstitution(req));
+  if (division && switches[division] === false) {
+    res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [] }));
+    return;
+  }
   const [info, allInfos, docs, courses, features] = await Promise.all([
     division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
     prisma.divisionInfo.findMany({ orderBy: { id: 'asc' } }),
@@ -303,7 +325,7 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
   });
   res.json(ok({
     info: info ? infoOut(info) : null,
-    infos: allInfos.map(infoOut),
+    infos: allInfos.filter((r) => switches[s(r.division)] !== false).map(infoOut),
     docs: docs.map((r) => ({ id: r.id, division: s(r.division), text: s(r.text), sortOrder: r.sortOrder, active: r.active })),
     courses: courses.map((r) => ({
       id: r.id, division: s(r.division), name: s(r.name), detail: s(r.detail),

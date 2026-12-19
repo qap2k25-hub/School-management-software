@@ -47,3 +47,15 @@ export function adminDivisionByKey(key: string | null | undefined): AdminDivisio
   if (!key) return null;
   return ADMIN_DIVISIONS.find((d) => d.key === key) ?? null;
 }
+
+// Core-division display name by institution type (owner panel:
+// madrasa | school | kindergarten). The core division's stored key
+// stays 'madrasa'; only its label changes, so a school customer never
+// sees "আধুনিক মাদ্রাসা বিভাগ" in its admin.
+export function divisionLabel(key: DivisionKey, coreDivision?: string): string {
+  if (key === 'madrasa') {
+    if (coreDivision === 'school') return 'স্কুল বিভাগ';
+    if (coreDivision === 'kindergarten') return 'কিন্ডারগার্টেন বিভাগ';
+  }
+  return ADMIN_DIVISIONS.find((d) => d.key === key)?.label ?? key;
+}

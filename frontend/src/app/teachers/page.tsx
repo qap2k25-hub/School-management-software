@@ -224,7 +224,7 @@ function TeachersPageInner() {
               <input
                 value={form.employeeId}
                 onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-                placeholder="QAP-T-01"
+                placeholder="T-01"
               />
             </div>
             <div>

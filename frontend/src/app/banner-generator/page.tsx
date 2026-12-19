@@ -10,6 +10,7 @@ import {
 import GeneratedBanner from '@/components/GeneratedBanner';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
+import { useBootstrap } from '@/components/BootstrapProvider';
 
 // ব্যানার জেনারেটর (Banner Generator): pick one of six ready ribbon designs,
 // fill the text fields, watch the live preview, then publish with
@@ -44,7 +45,7 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
     logoIcon: '🎓',
     icon: '📖',
     note: 'আজই ভর্তি\nকরুন',
-    buttonText: '📞 ০১৭৭৬-৯৯৭৬৮৮',
+    buttonText: '📞 {phone}',
     linkUrl: '/admission',
   },
   b2: {
@@ -110,7 +111,7 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
     logoIcon: '📢',
     icon: '👨‍👩‍👧',
     note: 'উপস্থিতি\nকাম্য',
-    buttonText: '📞 ০১৭৭৬-৯৯৭৬৮৮',
+    buttonText: '📞 {phone}',
     linkUrl: '',
   },
   b5: {
@@ -154,7 +155,7 @@ const SAMPLES: Record<string, GeneratedBannerData> = {
     logoIcon: '☪️',
     icon: '🕌',
     note: 'ভর্তি\nচলছে',
-    buttonText: '📞 ০১৭৭৬-৯৯৭৬৮৮',
+    buttonText: '📞 {phone}',
     linkUrl: '',
   },
 };
@@ -209,6 +210,13 @@ const clone = (d: GeneratedBannerData): GeneratedBannerData => ({
 
 export default function BannerGeneratorPage() {
   const { t } = useLang();
+  const { bootstrap } = useBootstrap();
+  // Sample banners carry a {phone} token — filled with THIS
+  // institution's own phone from Settings, never a hardcoded number.
+  const withOwnPhone = (d: GeneratedBannerData): GeneratedBannerData => ({
+    ...d,
+    buttonText: d.buttonText.replace('{phone}', bootstrap?.settings?.phone || 'যোগাযোগ করুন'),
+  });
   const [list, setList] = useState<GeneratedBannerAdmin[]>([]);
   const [form, setForm] = useState<GeneratedBannerData>(() => clone(SAMPLES.b1));
   const [endsAt, setEndsAt] = useState(''); // yyyy-mm-dd, '' = no end date
@@ -227,6 +235,13 @@ export default function BannerGeneratorPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (bootstrap?.settings?.phone) {
+      setForm((f) => (f.buttonText.includes('{phone}') ? withOwnPhone(f) : f));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap?.settings?.phone]);
+
   const pickTemplate = (key: string) => {
     // Keep the admin's typed texts when only switching design; load the
     // sample only for a fresh form (nothing typed yet beyond a sample).
@@ -234,7 +249,7 @@ export default function BannerGeneratorPage() {
       const isSample = Object.values(SAMPLES).some(
         (s) => s.titleMain === f.titleMain && s.titleAccent === f.titleAccent,
       );
-      return isSample && !editRow ? clone(SAMPLES[key]) : { ...f, template: key };
+      return isSample && !editRow ? withOwnPhone(clone(SAMPLES[key])) : { ...f, template: key };
     });
     setErr('');
     setMsg('');

@@ -10,6 +10,7 @@ import { Router } from 'express';
 import type { Teacher } from '@prisma/client';
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
+import { idPrefixForRequest } from '../lib/institution';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, pad2, todayDhaka, currentMonthStr } from '../lib/helpers';
 import { isKnownClassName, getClassesByDivision, sortClassNames } from '../lib/classes';
@@ -79,14 +80,14 @@ async function assertEmailFree(email: string, excludeId?: number): Promise<void>
 
 // Next QAP-T-N employee id — same scheme as the HR teacher route
 // (routes/teachers.ts): highest numeric suffix + 1, zero-padded.
-async function nextEmployeeId(): Promise<string> {
+async function nextEmployeeId(req?: import('express').Request): Promise<string> {
   const teachers = await prisma.teacher.findMany({ select: { employeeId: true } });
   let maxN = 0;
   teachers.forEach((t) => {
     const n = parseInt(s(t.employeeId).replace(/[^\d]/g, ''), 10);
     if (!Number.isNaN(n) && n > maxN) maxN = n;
   });
-  return 'QAP-T-' + pad2(maxN + 1);
+  return (req ? await idPrefixForRequest(req) : 'QAP') + '-T-' + pad2(maxN + 1);
 }
 
 // Replace a teacher's assigned classes (delete + recreate, one
@@ -144,7 +145,7 @@ attendanceRouter.post('/api/attendance/teachers', adminGuard, asyncHandler(async
     if (!name) throw new Error('শিক্ষকের নাম দিন।');
     if (!email) throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
     await assertEmailFree(email);
-    const empId = await nextEmployeeId();
+    const empId = await nextEmployeeId(req);
     teacher = await prisma.$transaction(async (tx) => {
       const created = await tx.teacher.create({
         data: {

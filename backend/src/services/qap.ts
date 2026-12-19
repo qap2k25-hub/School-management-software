@@ -572,13 +572,13 @@ export function nextReceiptNo(payments: PaymentLike[]): number {
   return maxNo + 1;
 }
 
-export function nextUniqueId(students: { uniqueId: string }[]): string {
+export function nextUniqueId(students: { uniqueId: string }[], prefix = 'QAP'): string {
   let maxId = 0;
   (students || []).forEach((st) => {
     const n = parseInt(s(st.uniqueId).replace(/[^\d]/g, ''), 10);
     if (!Number.isNaN(n) && n > maxId) maxId = n;
   });
-  return 'QAP-' + pad4(maxId + 1);
+  return prefix + '-' + pad4(maxId + 1);
 }
 
 // ---- Routine ----

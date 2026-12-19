@@ -6,6 +6,7 @@ import { api, type BannerSettings, type GeneratedBannerAdmin, type PublicBanner 
 import GeneratedBanner from '@/components/GeneratedBanner';
 import { useLang } from '@/lib/i18n';
 import { telHref } from '@/lib/utils';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // Reusable admission banner (thin red strip) — the same banner the homepage
 // shows directly below its header. Rendered on the homepage and on every
@@ -24,6 +25,7 @@ const icPhone = (
 
 export default function PublicAdmissionBanner() {
   const { t } = useLang();
+  const info = usePublicInfo();
   // The X hides it for this visit; it comes back on the next page load.
   const [bannerOpen, setBannerOpen] = useState(true);
   // Uploaded banner from the admin panel (null = none active → the built-in
@@ -112,7 +114,7 @@ export default function PublicAdmissionBanner() {
                 <span className="ad-line3">{t(bLine3)}</span>
               </div>
             </div>
-            {bShowPhoto && (
+            {bShowPhoto && info && !info.isCustomerDomain && (
               <div className="ad-photo-wrap">
                 <img
                   className="ad-photo"

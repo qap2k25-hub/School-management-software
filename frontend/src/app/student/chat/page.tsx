@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { api, type ChatMessage, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, toBn } from '@/lib/utils';
+import { usePublicInfo } from '@/lib/usePublicInfo';
+import { resolveLogoSrc } from '@/lib/institutionLogo';
 import styles from './chat.module.css';
 
 // Class chat — WhatsApp-style (2026-12-07, user-approved mockup).
@@ -318,6 +320,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 export default function StudentChatPage() {
+  const info = usePublicInfo();
   const router = useRouter();
   const { t } = useLang();
   const [student, setStudent] = useState<Student | null>(null);
@@ -1228,7 +1231,20 @@ export default function StudentChatPage() {
 
   return (
     <div className={`${styles.page}${kbOpen ? ` ${styles.kbOpen}` : ''}`}>
-      <div className={styles.chatCard}>
+      <div
+        className={styles.chatCard}
+        style={
+          info
+            ? ({
+                '--chat-watermark': `url(${JSON.stringify(
+                  info.isCustomerDomain
+                    ? resolveLogoSrc({ logoImage: info.logoImage, isCustomer: true, nameEn: info.instituteNameEn, nameBn: info.instituteName })
+                    : info.logoImage?.trim() || '/qap-logo-watermark.png',
+                )})`,
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
         <header className={styles.header}>
           <Link className={styles.backBtn} href="/student" aria-label={t('ড্যাশবোর্ডে ফিরুন')}>
             ←

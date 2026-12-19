@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLang } from '@/lib/i18n';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // Minimal install UX (Bengali). Renders nothing unless the browser offers
 // an install prompt (Android/Chrome) or the visitor is on iOS Safari.
@@ -18,6 +19,7 @@ const IOS_HINT_KEY = 'qap-ios-install-dismissed';
 
 export default function InstallApp() {
   const { t } = useLang();
+  const info = usePublicInfo();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [iosHint, setIosHint] = useState(false);
@@ -69,7 +71,7 @@ export default function InstallApp() {
     return (
       <div className="pwa-install-bar">
         <span>
-          <b>{t('QAP অ্যাপ ইন্সটল করুন')}</b> — {t('হোম স্ক্রিন থেকে এক চাপেই খুলবে।')}
+          <b>{info?.isCustomerDomain ? t('অ্যাপ ইন্সটল করুন') : t('QAP অ্যাপ ইন্সটল করুন')}</b> — {t('হোম স্ক্রিন থেকে এক চাপেই খুলবে।')}
         </span>
         <button type="button" className="btn small" onClick={install} disabled={busy}>
           {busy ? t('অপেক্ষা করুন…') : t('অ্যাপ ইন্সটল করুন')}
