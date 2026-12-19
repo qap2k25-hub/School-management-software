@@ -19,6 +19,13 @@ export const SETTING_KEYS = {
   // Institution head's message (প্রতিষ্ঠান প্রধানের বাণী) — shown on
   // the green-gold homepage template; blank hides the section.
   principalMessage: 'প্রতিষ্ঠান প্রধানের বাণী',
+  // Principal name/title/address shown under the message on the
+  // green-gold homepage (admin Settings). Blank name/title fall back
+  // to the first director's name/role; a demo director name is never
+  // shown. Blank address simply omits the address from the line.
+  principalName: 'প্রিন্সিপালের নাম',
+  principalTitle: 'প্রিন্সিপালের পদবি',
+  principalAddress: 'প্রিন্সিপালের ঠিকানা',
   // Designed principal card image (প্রতিষ্ঠান প্রধানের কার্ড ছবি) —
   // the whole founder card as one designed picture (photo, headline,
   // name plate, slogan badge baked in), shown on the green-gold
@@ -76,6 +83,9 @@ export interface SiteSettings {
   slogan: string;
   goalText: string;
   principalMessage: string;
+  principalName: string;
+  principalTitle: string;
+  principalAddress: string;
   principalCardImage: string;
   logoImage: string;
   heroImage: string;
@@ -107,6 +117,9 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     slogan: get(SETTING_KEYS.slogan),
     goalText: get(SETTING_KEYS.goalText),
     principalMessage: get(SETTING_KEYS.principalMessage),
+    principalName: get(SETTING_KEYS.principalName),
+    principalTitle: get(SETTING_KEYS.principalTitle),
+    principalAddress: get(SETTING_KEYS.principalAddress),
     principalCardImage: get(SETTING_KEYS.principalCardImage),
     logoImage: get(SETTING_KEYS.logoImage),
     heroImage: get(SETTING_KEYS.heroImage),
