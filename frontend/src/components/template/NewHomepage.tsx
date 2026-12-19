@@ -256,25 +256,21 @@ export default function NewHomepage() {
   // Designed principal card picture (DB setting): when set, the card
   // shows exactly as designed (v76 preview) instead of the CSS card.
   const principalCardImage = (info?.principalCardImage || '').trim();
-  // Desktop principal section (approved original computer design 2,
-  // 2026-12-20): dark emerald split, message left, photo in a glass
-  // frame right. Demo/placeholder director names never show publicly.
-  const principalDeskNameRaw = (principal?.name || '').trim();
-  const principalDeskName =
-    principalDeskNameRaw && !principalDeskNameRaw.includes('ডেমো')
-      ? principalDeskNameRaw
-      : '';
-  const principalDeskPhoto = principalCardImage || principal?.photo || '';
-  const principalDeskParas = principalMessage
+  // Mobile principal section (approved design principal-mobile1-bg-2,
+  // 2026-12-20): photo + message combined. A demo/placeholder
+  // director name is never shown publicly — only the title line.
+  const principalPhoto = principalCardImage || principal?.photo || '';
+  const principalName =
+    principal && !/ডেমো|demo/i.test(principal.name) ? principal.name.trim() : '';
+  const principalParas = principalMessage
     .split(/\n+/)
     .map((para) => para.replace(/[\u200b\ufeff]/g, '').trim())
     .filter(Boolean);
-  const principalDeskSalam = principalDeskParas[0]?.startsWith('আসসালামু')
-    ? principalDeskParas[0]
-    : '';
-  const principalDeskBody = principalDeskSalam
-    ? principalDeskParas.slice(1)
-    : principalDeskParas;
+  const principalSalam =
+    principalParas.length > 1 && principalParas[0].includes('আসসালামু') && principalParas[0].length < 60
+      ? principalParas[0]
+      : '';
+  const principalBodyParas = principalSalam ? principalParas.slice(1) : principalParas;
   // Homepage hero background picture (DB setting হোমপেজের উপরের
   // ছবি, admin Settings): when the institution set one, it replaces
   // the plain green gradient behind the slogan. QAP's own domain
@@ -555,9 +551,63 @@ export default function NewHomepage() {
           from director photo/name/role/slogan. Message from DB. */}
       {(principal || principalMessage || principalCardImage) && (
         <section className="nt-sec nt-sec-tight nt-principal-sec">
-          {/* Desktop-only principal design (original computer design
-              2): hidden below 1024px, where the stacked card below
-              renders exactly as before. */}
+          {/* Mobile principal design (approved principal-mobile1-bg-2):
+              light cream, sun rays + mosque line-art, arch photo
+              overlapping the white glass message card. Below 1024px
+              only; desktop keeps the design below unchanged. */}
+          <div className="nt-pmob">
+            <svg className="nt-pmob-deco nt-pmob-deco-top" viewBox="0 0 780 430" fill="none" aria-hidden="true">
+              <g stroke="#0b5a3c" strokeOpacity=".20" strokeWidth="3">
+                <path d="M390 26 v34" /><circle cx="390" cy="18" r="9" />
+                <path d="M390 60 C320 108 268 150 262 232 L518 232 C512 150 460 108 390 60 Z" />
+                <path d="M390 92 C340 128 300 162 296 232 L484 232 C480 162 440 128 390 92 Z" stroke="#b98a1e" strokeOpacity=".35" />
+                <path d="M222 232 h336" />
+                <path d="M150 430 V210 M132 210 h36 M150 210 c-16-26-14-52 0-78 c14 26 16 52 0 78 Z" />
+                <path d="M630 430 V210 M612 210 h36 M630 210 c-16-26-14-52 0-78 c14 26 16 52 0 78 Z" />
+                <path d="M96 430 V300 c0-34 24-52 54-52 c30 0 54 18 54 52 V430" stroke="#b98a1e" strokeOpacity=".30" />
+                <path d="M576 430 V300 c0-34 24-52 54-52 c30 0 54 18 54 52 V430" stroke="#b98a1e" strokeOpacity=".30" />
+              </g>
+            </svg>
+            <svg className="nt-pmob-deco nt-pmob-deco-bottom" viewBox="0 0 780 190" fill="none" aria-hidden="true">
+              <g stroke="#0b5a3c" strokeOpacity=".16" strokeWidth="3">
+                <path d="M-10 190 V110 c0-46 34-72 80-72 c46 0 80 26 80 72 V190" />
+                <path d="M140 190 V110 c0-46 34-72 80-72 c46 0 80 26 80 72 V190" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M290 190 V110 c0-46 34-72 80-72 c46 0 80 26 80 72 V190" />
+                <path d="M440 190 V110 c0-46 34-72 80-72 c46 0 80 26 80 72 V190" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M590 190 V110 c0-46 34-72 80-72 c46 0 80 26 80 72 V190" />
+              </g>
+            </svg>
+            <div className="nt-pmob-rel">
+              <span className="nt-pmob-badge">✦ আমাদের অঙ্গীকার</span>
+              <h2 className="nt-pmob-title">প্রিন্সিপালের বাণী</h2>
+              <span className="nt-pmob-under" aria-hidden="true" />
+              {principalPhoto ? (
+                <div className="nt-pmob-photo">
+                  <img src={principalPhoto} alt={principalName || 'প্রিন্সিপাল'} />
+                </div>
+              ) : null}
+              {(principalMessage || principalName || info?.instituteName) && (
+                <div className={principalPhoto ? 'nt-pmob-card' : 'nt-pmob-card nt-pmob-card-nophoto'}>
+                  {principalSalam ? <div className="nt-pmob-salam">{principalSalam}</div> : null}
+                  {principalBodyParas.map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                  <div className="nt-pmob-sig">
+                    {principalName ? <div className="nt-pmob-signame">{principalName}</div> : null}
+                    <div className="nt-pmob-sigtitle">
+                      {principalName && principal?.role
+                        ? [principal.role, info?.instituteName].filter(Boolean).join(', ')
+                        : ['প্রিন্সিপাল', info?.instituteName].filter(Boolean).join(', ')}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+          {/* Desktop principal design (approved ORIGINAL computer
+              design 2, 2026-12-20): dark emerald split, message
+              left, photo in a glass frame right. >=1024px only;
+              mobile design above is unchanged. */}
           <div className="nt-pdesk">
             <span className="nt-pdesk-ring nt-pdesk-ring-1" aria-hidden="true" />
             <span className="nt-pdesk-ring nt-pdesk-ring-2" aria-hidden="true" />
@@ -568,21 +618,21 @@ export default function NewHomepage() {
                   প্রিন্সিপালের <span>বাণী</span>
                 </h2>
                 <span className="nt-pdesk-under" aria-hidden="true" />
-                {principalDeskSalam ? (
-                  <div className="nt-pdesk-salam">{principalDeskSalam}</div>
+                {principalSalam ? (
+                  <div className="nt-pdesk-salam">{principalSalam}</div>
                 ) : null}
-                {principalDeskBody.map((para, i) => (
+                {principalBodyParas.map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}
                 <div className="nt-pdesk-sig">
                   <span className="nt-pdesk-sig-bar" aria-hidden="true" />
                   <div>
                     <div className="nt-pdesk-sig-name">
-                      {principalDeskName || 'প্রিন্সিপাল'}
+                      {principalName || 'প্রিন্সিপাল'}
                     </div>
                     <div className="nt-pdesk-sig-role">
-                      {principalDeskName
-                        ? [principal?.role, info?.instituteName]
+                      {principalName && principal?.role
+                        ? [principal.role, info?.instituteName]
                             .filter(Boolean)
                             .join(', ')
                         : info?.instituteName || ''}
@@ -593,14 +643,11 @@ export default function NewHomepage() {
               <div className="nt-pdesk-right">
                 <div className="nt-pdesk-frame">
                   <div className="nt-pdesk-photo">
-                    {principalDeskPhoto ? (
-                      <img
-                        src={principalDeskPhoto}
-                        alt={principalDeskName || 'প্রিন্সিপাল'}
-                      />
+                    {principalPhoto ? (
+                      <img src={principalPhoto} alt={principalName || 'প্রিন্সিপাল'} />
                     ) : (
                       <span className="nt-pdesk-fallback" aria-hidden="true">
-                        {(principalDeskName || 'প্র').trim().charAt(0)}
+                        {(principalName || 'প্র').trim().charAt(0)}
                       </span>
                     )}
                   </div>
