@@ -2111,6 +2111,19 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-btn-primary { background: #14532d; color: #fff; box-shadow: 0 12px 24px rgba(20,83,45,.3); }
 .nt-btn-ghost { background: rgba(255,255,255,.92); color: #14532d; border: 1.5px solid #d8e2cf; }
 @media (min-width: 768px) { .nt-hero-btns { flex-direction: row; justify-content: center; max-width: none; } .nt-btn { padding: 13px 36px; } }
+/* Hero with an institution picture (হোমপেজের উপরের ছবি, admin
+   Settings): taller hero, picture anchored to the top so a signboard
+   at the top of the picture is never cut, slogan/goal/buttons sit in
+   the lower part over a light dark wash (mockup 2026-12-19). */
+.nt-hero.nt-hero-img { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: min(82vh, 700px); padding-top: 220px; background-position: center 12%; background-size: cover; background-repeat: no-repeat; }
+.nt-hero-img .nt-hero-slogan { background: rgba(20,83,45,.55); }
+.nt-hero-img .nt-hero-goal { background: rgba(20,83,45,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 22px; padding: 12px 18px; }
+@media (max-width: 767px) {
+  /* Phone: show the whole picture width at the top (signboard text
+     fully readable, nothing cropped sideways), slogan below it over
+     the green continuation. */
+  .nt-hero.nt-hero-img { min-height: 0; padding-top: 58vw; background-size: 100% auto; background-position: center top; background-color: #14532d; }
+}
 
 /* Sections */
 .nt-sec { padding: 38px 20px; max-width: 1020px; margin: auto; text-align: center; scroll-margin-top: 120px; }

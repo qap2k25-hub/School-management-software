@@ -32,6 +32,12 @@ export const SETTING_KEYS = {
   // Blank on a customer domain = neutral initial-letter placeholder
   // (never QAP's logo); blank on QAP's own domain = QAP's logo file.
   logoImage: 'প্রতিষ্ঠানের লোগো',
+  // Homepage hero background image (হোমপেজের উপরের ছবি) — shown
+  // behind the slogan on the green-gold homepage hero instead of
+  // the plain green gradient. Value is an uploaded data URL from
+  // admin Settings. Blank = the green gradient (QAP's own homepage
+  // keeps its assembly photo either way — see NewHomepage).
+  heroImage: 'হোমপেজের উপরের ছবি',
   // Online admission form fee (the ৳100 charged on top of the first
   // month). Distinct from the legacy 'ভর্তি ফি' setting (admissionFee),
   // which stays untouched.
@@ -72,6 +78,7 @@ export interface SiteSettings {
   principalMessage: string;
   principalCardImage: string;
   logoImage: string;
+  heroImage: string;
   admissionFormFee: number;
   bkashNumber: string;
   nagadNumber: string;
@@ -102,6 +109,7 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     principalMessage: get(SETTING_KEYS.principalMessage),
     principalCardImage: get(SETTING_KEYS.principalCardImage),
     logoImage: get(SETTING_KEYS.logoImage),
+    heroImage: get(SETTING_KEYS.heroImage),
     // 0 is a real value (free form) — never fall back to an amount.
     admissionFormFee: Math.max(0, Math.round(num(m[SETTING_KEYS.admissionFormFee]))),
     bkashNumber: get(SETTING_KEYS.bkashNumber),

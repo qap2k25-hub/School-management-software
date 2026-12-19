@@ -159,6 +159,28 @@ export default function SettingsPage() {
     };
     reader.readAsDataURL(file);
   };
+  // Homepage hero background upload: downscale to max 1600px wide
+  // JPEG so the data URL stored in the Setting row stays small; the
+  // picture sits behind the slogan on the green-gold homepage hero.
+  const onHeroFile = (file: File | null) => {
+    if (!file || !s) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / img.naturalWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setS((prev) => (prev ? { ...prev, heroImage: canvas.toDataURL('image/jpeg', 0.85) } : prev));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
   const setProration = (field: 'reducedFromDay' | 'officeFromDay' | 'percent', value: number) => {
     if (!s) return;
     setS({
@@ -344,6 +366,32 @@ export default function SettingsPage() {
           />
           {s.logoImage ? (
             <button type="button" className="btn secondary" onClick={() => setS({ ...s, logoImage: '' })}>
+              {t('ছবি মুছুন')}
+            </button>
+          ) : null}
+        </p>
+        <label>{t('হোমপেজের উপরের ছবি (hero background)')}</label>
+        <p className="muted">
+          {t('এই ছবিটা প্রথম পাতার উপরের সবুজ অংশের পেছনে দেখাবে, স্লোগান ও লেখা ছবির উপরেই থাকবে। ছবি না বসালে আগের সবুজ রঙই থাকবে। চওড়া ছবি (যেমন বিল্ডিংয়ের ছবি) ভালো দেখাবে।')}
+        </p>
+        {s.heroImage ? (
+          <p>
+            <img
+              src={s.heroImage}
+              alt={t('হোমপেজের উপরের ছবি (hero background)')}
+              style={{ width: '100%', maxWidth: 480, borderRadius: 16, display: 'block' }}
+            />
+          </p>
+        ) : null}
+        <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="file"
+            accept="image/*"
+            aria-label={t('হোমপেজের উপরের ছবি (hero background)')}
+            onChange={(e) => onHeroFile(e.target.files?.[0] || null)}
+          />
+          {s.heroImage ? (
+            <button type="button" className="btn secondary" onClick={() => setS({ ...s, heroImage: '' })}>
               {t('ছবি মুছুন')}
             </button>
           ) : null}

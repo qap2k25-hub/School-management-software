@@ -680,6 +680,9 @@ export interface Settings {
   // uploaded data URL); '' = initial placeholder on a customer
   // domain, QAP's logo file on QAP's own domain.
   logoImage?: string;
+  // হোমপেজের উপরের ছবি — green-gold hero background (uploaded data
+  // URL); ''/missing = plain green gradient hero.
+  heroImage?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1123,6 +1126,9 @@ export interface PublicInfo {
   // প্রতিষ্ঠানের লোগো (path or data URL); ''/missing = initial
   // placeholder on a customer domain, QAP's logo on QAP's domain.
   logoImage?: string;
+  // হোমপেজের উপরের ছবি — green-gold hero background (uploaded data
+  // URL); ''/missing = plain green gradient hero.
+  heroImage?: string;
   // True only on a customer institution's own domain.
   isCustomerDomain?: boolean;
   // Student ID prefix for this institution ('QAP' on QAP's domain).
