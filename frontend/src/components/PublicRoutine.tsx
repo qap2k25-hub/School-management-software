@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type ApiResult, type RoutineData } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
@@ -175,7 +176,7 @@ export default function PublicRoutine({
             style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
           >
             <div className="wm">
-              <img src="/qap-logo.webp" alt="" />
+              <InstitutionLogo alt="" />
             </div>
             <div className="routine-head">
               <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>

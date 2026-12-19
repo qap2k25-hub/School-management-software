@@ -117,10 +117,14 @@ async function customerGuard(req: import('express').Request) {
 }
 
 publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
-  const customer = await customerGuard(req);
+  const inst = await resolveInstitution(req);
+  // True only on a customer institution's own domain — the frontend
+  // uses it to never fall back to QAP's logo there (2026-12-19).
+  const isCustomerDomain = isCustomerInstitution(inst);
+  const customer = isCustomerDomain && !inst!.databaseUrl ? inst : null;
   if (customer) {
     const empty = siteSettingsFromMap({});
-    res.json(ok({ ...empty, instituteName: customer.name, classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
+    res.json(ok({ ...empty, instituteName: customer.name, isCustomerDomain, classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
     return;
   }
   const settings = await getSettingsMap(prisma);
@@ -145,6 +149,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
     // Institution identity/contact/slogan/goal/social/send-money
     // numbers/form fee/proration — Setting table, admin-editable.
     ...siteSettingsFromMap(settings),
+    isCustomerDomain,
     // Coaching classes from the DB class list, in admin order, with
     // the Bengali label the homepage/footer/routine render.
     classes: coachingClasses.map((c) => ({
