@@ -2291,6 +2291,33 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-headmsg p { color: #334155; font-size: 17.5px; line-height: 1.55; text-align: left; margin: 0 0 8px; }
 .nt-headmsg-sign { margin-top: 16px; border-top: 1px solid #e5e7eb; padding-top: 16px; color: #475569; font-weight: 500; font-size: 17px; line-height: 1.55; }
 .nt-headmsg-sign small { display: block; font-weight: 500; color: #6b7280; font-size: 13.5px; }
+/* Principal section mobile design (approved principal-mobile1-bg-2,
+   2026-12-20): light cream, sun rays + mosque dome/minaret/arch
+   line-art, arch photo overlapping the white glass message card.
+   Below 1024px only (tablet container capped at 620px); desktop
+   design below is unchanged. Mockup was 780px wide, values halved. */
+.nt-pmob { display: none; }
+@media (max-width: 1023.98px) {
+  .nt-principal-sec { max-width: none; padding: 0; position: relative; overflow: hidden; background: radial-gradient(320px 230px at 50% -30px, rgba(243,217,123,.55), transparent 65%), repeating-conic-gradient(from -90deg at 50% -70px, rgba(212,175,55,.10) 0deg 5deg, transparent 5deg 13deg), linear-gradient(180deg, #fffaf0 0%, #fdf3d8 42%, #eef7ef 100%); }
+  .nt-principal-sec .nt-founder-wrap, .nt-principal-sec .nt-founder-img-wrap { display: none; }
+  .nt-pmob { display: block; position: relative; max-width: 620px; margin: 0 auto; padding: 18px 17px 27px; text-align: center; }
+  .nt-pmob-deco { position: absolute; left: 0; right: 0; width: 100%; z-index: 0; pointer-events: none; }
+  .nt-pmob-deco-top { top: 0; }
+  .nt-pmob-deco-bottom { bottom: 0; }
+  .nt-pmob-rel { position: relative; z-index: 2; }
+  .nt-pmob-badge { display: inline-block; background: #0b5a3c; color: #ffe9a8; font-size: 12px; font-weight: 700; line-height: 1.6; padding: 4px 13px; border-radius: 999px; box-shadow: 0 5px 12px rgba(11,90,60,.28); }
+  .nt-pmob-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 29px; line-height: 1.45; color: #083d28; margin: 9px 0 3px; }
+  .nt-pmob-under { display: block; width: 75px; height: 4px; background: linear-gradient(90deg, #d4af37, #f3d97b); border-radius: 99px; margin: 0 auto 15px; }
+  .nt-pmob-photo { position: relative; z-index: 3; width: min(260px, 78%); aspect-ratio: 520 / 560; margin: 0 auto; border-radius: 130px 130px 18px 18px; overflow: hidden; border: 3px solid #d4af37; box-shadow: 0 0 0 5px rgba(255,251,238,.75), 0 12px 25px rgba(8,61,40,.28); }
+  .nt-pmob-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+  .nt-pmob-card { position: relative; z-index: 2; margin-top: -45px; background: rgba(255,255,255,.86); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); border: 1px solid rgba(212,175,55,.6); border-radius: 20px; padding: 63px 20px 20px; box-shadow: 0 10px 22px rgba(8,61,40,.16); }
+  .nt-pmob-card-nophoto { margin-top: 0; padding-top: 20px; }
+  .nt-pmob-salam { text-align: center; font-size: 15.5px; font-weight: 700; line-height: 1.6; color: #0b5a3c; margin-bottom: 8px; }
+  .nt-pmob-card p { font-size: 14.5px; line-height: 1.75; color: #173a2b; text-align: justify; margin: 0 0 9px; }
+  .nt-pmob-sig { text-align: center; margin-top: 13px; border-top: 1px dashed rgba(212,175,55,.7); padding-top: 11px; }
+  .nt-pmob-signame { font-family: 'Noto Serif Bengali', serif; font-size: 18px; font-weight: 800; line-height: 1.5; color: #083d28; }
+  .nt-pmob-sigtitle { font-size: 12.5px; font-weight: 700; line-height: 1.6; color: #8a6d1f; }
+}
 /* Principal section desktop design (approved mockup 2026-12-19):
    card left, message right. Below 1024px nothing changes — the
    desktop-only pieces stay hidden and the stacked card + white
