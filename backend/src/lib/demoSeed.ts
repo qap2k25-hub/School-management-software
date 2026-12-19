@@ -308,17 +308,39 @@ export async function seedDemoData(
   }
 
   // ---------- Division page content ----------
+  // The madrasa core division carries the একাডেমিক/কিতাব demo card
+  // (2026-12-19, Rakibul approved the banner image): name, class
+  // range and banner image, all replaceable in Division Customize.
+  // The approved banner carries Madrasah Ihyaus Sunnah's own name, so
+  // only that institution gets it; other new madrasas get the generic
+  // ডেমো version of the same card — never another institution's name.
+  const isIhyausSunnah = /ihyaus|ইহয়াউস/i.test(instName);
   for (const div of divisions) {
-    const nameBn = divisionNameBn(div, input.coreDivision);
-    const demoInfo = {
+    const academicKitab = div === 'madrasa' && input.coreDivision === 'madrasa';
+    const nameBn = academicKitab
+      ? 'একাডেমিক/কিতাব বিভাগ'
+      : divisionNameBn(div, input.coreDivision);
+    const demoInfo: {
+      name: string; sub: string; tagline: string; about: string;
+      dates: string; schedule: string; bannerImg?: string;
+    } = {
       name: nameBn,
-      sub: 'ডেমো — বিভাগের ছোট পরিচিতি এখানে বসান',
+      sub: academicKitab
+        ? 'প্লে থেকে উচ্চ মাধ্যমিক এবং দাওরায়ে হাদিস'
+        : 'ডেমো — বিভাগের ছোট পরিচিতি এখানে বসান',
       tagline: 'ডেমো ট্যাগলাইন — এই বিভাগের আকর্ষণীয় এক লাইন লিখুন',
       about:
         `ডেমো লেখা: এখানে ${nameBn} সম্পর্কে বিস্তারিত লিখুন — কী পড়ানো হয়, কাদের জন্য, ` +
         'কীভাবে ভর্তি হতে হয়। অ্যাডমিন প্যানেলের Division Customize থেকে বদলে নিজেদের লেখা বসান।',
       dates: 'ডেমো: ভর্তির তারিখ এখানে বসান',
       schedule: 'ডেমো: সকাল ৮টা – দুপুর ১টা (নিজেদের সময় বসান)',
+      ...(academicKitab
+        ? {
+            bannerImg: isIhyausSunnah
+              ? '/demo-banner/madrasah-ihyaus-sunnah-academic-kitab.webp'
+              : '/demo-banner/academic-kitab.webp',
+          }
+        : {}),
     };
     const info = await client.divisionInfo.findUnique({ where: { division: div } });
     if (!info) {
@@ -328,6 +350,14 @@ export async function seedDemoData(
       const fill: Record<string, string> = {};
       for (const [k, v] of Object.entries(demoInfo)) {
         if (!String((info as unknown as Record<string, unknown>)[k] || '').trim()) fill[k] = v;
+      }
+      // Madrasah Ihyaus Sunnah may already carry the earlier generic
+      // demo name/sub from a previous ডেমো ডেটা বসাও press — those are
+      // demo texts, not their real data, so the approved
+      // একাডেমিক/কিতাব name/range replaces exactly those defaults.
+      if (academicKitab && isIhyausSunnah) {
+        if (info.name.trim() === 'মাদ্রাসা বিভাগ') fill.name = demoInfo.name;
+        if (info.sub.trim().startsWith('ডেমো —')) fill.sub = demoInfo.sub;
       }
       if (Object.keys(fill).length > 0) {
         await client.divisionInfo.update({ where: { division: div }, data: fill });

@@ -153,7 +153,7 @@ export default function DivisionCustomizePage() {
     load(division);
   };
 
-  const onPhoto = async (file: File | undefined) => {
+  const onPhoto = async (file: File | undefined, field: 'img' | 'bannerImg' = 'img') => {
     if (!file) return;
     if (file.size > 1024 * 1024) {
       setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
@@ -165,7 +165,7 @@ export default function DivisionCustomizePage() {
         setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
         return;
       }
-      setInfo((v) => ({ ...v, img: url }));
+      setInfo((v) => ({ ...v, [field]: url }));
       setFileName(file.name);
       setErr('');
     } catch {
@@ -408,13 +408,31 @@ export default function DivisionCustomizePage() {
         <label>{t('অথবা ছবির পথ (যেমন: /divisions/coaching.webp)')}</label>
         <input value={info.img.startsWith('data:') ? '' : info.img} placeholder="/divisions/coaching.webp" onChange={(e) => setInfo((v) => ({ ...v, img: e.target.value }))} style={fieldStyle} />
         <div style={{ height: 10 }} />
-        <label>{t('বিভাগ পেজের ব্যানার ছবির পথ (খালি রাখলে বিভাগের ছবিটাই ব্যানারে দেখাবে)')}</label>
-        {info.bannerImg && !info.bannerImg.startsWith('data:') ? (
+        <label>{t('বিভাগ পেজের ব্যানার ছবি (খালি রাখলে বিভাগের ছবিটাই ব্যানারে দেখাবে)')}</label>
+        {info.bannerImg ? (
           <div style={{ margin: '6px 0' }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={info.bannerImg} alt="" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 10, border: '1px solid #c9d4e2' }} />
           </div>
         ) : null}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label className="btn small secondary" style={{ cursor: 'pointer' }}>
+            {t('ব্যানার ছবি বদলান')}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style={{ display: 'none' }}
+              onChange={(e) => onPhoto(e.target.files?.[0], 'bannerImg')}
+            />
+          </label>
+          {info.bannerImg ? (
+            <button type="button" className="btn small danger" onClick={() => setInfo((v) => ({ ...v, bannerImg: '' }))}>
+              {t('ব্যানার ছবি মুছুন')}
+            </button>
+          ) : null}
+        </div>
+        <div style={{ height: 10 }} />
+        <label>{t('অথবা ব্যানার ছবির পথ (যেমন: /divisions/coaching-banner-desktop.png)')}</label>
         <input value={info.bannerImg.startsWith('data:') ? '' : info.bannerImg} placeholder="/divisions/coaching-banner-desktop.png" onChange={(e) => setInfo((v) => ({ ...v, bannerImg: e.target.value }))} style={fieldStyle} />
         <div style={{ marginTop: 12 }}>
           <button type="button" className="btn" onClick={saveInfo}>{t('তথ্য সংরক্ষণ করুন')}</button>
