@@ -42,9 +42,9 @@ import { feeDiscountsRouter } from './routes/feeDiscounts';
 import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
-import { resolveInstitution, isCustomerInstitution } from './lib/institution';
+import { resolveInstitution, isCustomerInstitution, parseFeatures, type FeatureKey, type ResolvedInstitution } from './lib/institution';
 import { clientForDatabase, runWithTenant } from './lib/tenant';
-import { notFound, errorMiddleware, ok } from './routes/common';
+import { notFound, errorMiddleware, ok, fail } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
 const app = express();
@@ -62,10 +62,26 @@ app.use(express.json({ limit: '10mb' }));
 // QAP/default domains and unprovisioned institutions are untouched.
 // Resolution failure must never break QAP traffic: fall through to
 // the central database.
-app.use(async (req, _res, next) => {
+app.use(async (req, res, next) => {
   try {
     if (req.path.startsWith('/api/owner') || req.path.startsWith('/iclock')) return next();
     const inst = await resolveInstitution(req);
+    // Owner-panel enforcement (2026-12-19): a suspended customer
+    // institution's site/API stops answering (the owner panel itself
+    // stays reachable so Rakibul can reactivate it), and a feature
+    // switched OFF in the owner panel blocks its API routes — not
+    // just its menus. QAP (own institution) is never suspended and
+    // its switches default ON, so QAP traffic is untouched.
+    // Fail-open: any resolution error falls through as before.
+    if (isCustomerInstitution(inst) && inst!.status === 'suspended' && req.path.startsWith('/api/')) {
+      res.status(403).json(fail('এই প্রতিষ্ঠানের ওয়েবসাইট সাময়িকভাবে বন্ধ আছে।'));
+      return;
+    }
+    const feature = featureForPath(req.method, req.path);
+    if (feature && inst && !parseFeatures(inst)[feature]) {
+      res.status(403).json(fail('এই সুবিধাটি এই প্রতিষ্ঠানের জন্য চালু নেই।'));
+      return;
+    }
     if (isCustomerInstitution(inst) && inst!.databaseUrl) {
       return runWithTenant(clientForDatabase(inst!.databaseUrl), () => next());
     }
@@ -75,7 +91,19 @@ app.use(async (req, _res, next) => {
   }
 });
 
-app.get('/', (_req, res) => res.json(ok({ message: 'QAP School Management API.', mode: 'postgres' })));
+// Which owner-panel feature a request path belongs to (null = not a
+// switchable feature). Online admission only blocks the public
+// submission — the admin can still see past applications.
+function featureForPath(method: string, path: string): FeatureKey | null {
+  if (path.startsWith('/api/attendance') || path === '/api/student/attendance' || path === '/api/public/attendance/rfid-tap' || path.startsWith('/api/staff-attendance') || path.startsWith('/api/teacher-attendance') || path === '/api/teacher/attendance') return 'attendance';
+  if (path.startsWith('/api/exams') || path === '/api/student/results') return 'result';
+  if (path.startsWith('/api/student/chat') || path.startsWith('/api/admin/chats') || path === '/api/public/vapid-key') return 'chat';
+  if (path.startsWith('/api/sheets') || path === '/api/student/sheets') return 'sheet';
+  if (method === 'POST' && path === '/api/public/admissions') return 'onlineAdmission';
+  return null;
+}
+
+app.get('/', (_req, res) => res.json(ok({ message: 'School Management API.', mode: 'postgres' })));
 app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgres' })));
 
 // Public routers — no login required.

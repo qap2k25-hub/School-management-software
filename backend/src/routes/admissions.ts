@@ -17,6 +17,7 @@
 // SUPER_ADMIN or ADMIN only (the global /api guard already requires login).
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { idPrefixForRequest } from '../lib/institution';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, nowDhaka, currentMonthStr, TUITION_HEAD } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
@@ -215,7 +216,7 @@ admissionsRouter.patch('/api/admissions/:id', guard, asyncHandler(async (req, re
         institution: institutionForStudent(s(cur.institution) || s(cur.stream)),
         program: 'Adarsha Coaching',
         course: '',
-        uniqueId: nextUniqueId(await tx.student.findMany({ select: { uniqueId: true } })),
+        uniqueId: nextUniqueId(await tx.student.findMany({ select: { uniqueId: true } }), await idPrefixForRequest(req)),
         admissionId: cur.id,
         // Student login: the password is the guardian mobile (Student.mobile
         // = Admission.mobile1), hashed at creation so the new student can

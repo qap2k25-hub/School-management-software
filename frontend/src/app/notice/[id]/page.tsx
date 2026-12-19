@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type PublicInfo, type PublicNotice } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { fmtDateBn, toBn } from '@/lib/utils';
@@ -53,10 +54,10 @@ export default function NoticePrintPage({ params }: { params: { id: string } }) 
         <div className="print-area">
           <div className="notice-letter">
             <div className="notice-letter-head">
-              <img src="/qap-logo.webp" alt="QAP logo" />
+              <InstitutionLogo />
               <div>
                 <b>{instituteName}</b>
-                <small>{t('আদর্শ কোচিং বিভাগ')}</small>
+                {!info?.isCustomerDomain && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
                 <small>{address} | {t('ফোন')}: {phone} | {email}</small>
               </div>
             </div>
@@ -70,10 +71,10 @@ export default function NoticePrintPage({ params }: { params: { id: string } }) 
             <div className="notice-letter-sign">
               <div>{t('আদেশক্রমে')}</div>
               <div style={{ marginTop: 36 }}>
-                <span className="sig-line">{t('মোঃ রাকিবুল ইসলাম')}</span>
+                <span className="sig-line">{info?.isCustomerDomain ? '\u00a0' : t('মোঃ রাকিবুল ইসলাম')}</span>
               </div>
               <div>{t('পরিচালক')}</div>
-              <div>{instituteName} (QAP)</div>
+              <div>{instituteName}{info?.isCustomerDomain ? '' : ' (QAP)'}</div>
             </div>
           </div>
         </div>

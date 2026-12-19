@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { api, type AdmissionStepAdmin } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 
 // Admission steps ("ভর্তি প্রক্রিয়া") for every public division page.
 // Each step is one flowing line ("title — description") shown in the
@@ -15,7 +16,15 @@ import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
 // page (the DB is the only source).
 export default function AdmissionStepsPage() {
   const { t } = useLang();
+  const { switches, loaded: switchesLoaded } = useDivisionSwitches();
+  const onDivisions = ADMIN_DIVISIONS.filter((d) => switches[d.key]);
   const [division, setDivision] = useState<DivisionKey>('coaching');
+  useEffect(() => {
+    if (!switchesLoaded || switches[division]) return;
+    const fb = fallbackDivision(switches, ADMIN_DIVISIONS.map((d) => d.key));
+    if (fb) setDivision(fb);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [switchesLoaded, switches]);
   const [all, setAll] = useState<AdmissionStepAdmin[]>([]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [newText, setNewText] = useState('');
@@ -114,7 +123,7 @@ export default function AdmissionStepsPage() {
     load();
   };
 
-  const divLabel = ADMIN_DIVISIONS.find((d) => d.key === division)?.label || division;
+  const divLabel = divisionLabel(division, switches.coreDivision);
 
   return (
     <div>
@@ -126,14 +135,14 @@ export default function AdmissionStepsPage() {
       {msg && <div className="err" style={{ background: '#e6f7ec', color: '#14532d', borderColor: '#bbf7d0' }}>{msg}</div>}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-        {ADMIN_DIVISIONS.map((dv) => (
+        {onDivisions.map((dv) => (
           <button
             key={dv.key}
             type="button"
             className={dv.key === division ? 'btn small' : 'btn small secondary'}
             onClick={() => { setDivision(dv.key); setErr(''); setMsg(''); }}
           >
-            {dv.label}
+            {t(divisionLabel(dv.key, switches.coreDivision))}
           </button>
         ))}
       </div>

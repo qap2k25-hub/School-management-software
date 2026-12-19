@@ -676,6 +676,10 @@ export interface Settings {
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি — designed card picture (path or
   // uploaded data URL); '' = CSS founder card fallback.
   principalCardImage?: string;
+  // প্রতিষ্ঠানের লোগো — header/footer/login logo + favicon (path or
+  // uploaded data URL); '' = initial placeholder on a customer
+  // domain, QAP's logo file on QAP's own domain.
+  logoImage?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1090,6 +1094,15 @@ export interface PublicDivisionSwitches {
   quran: boolean;
   computer: boolean;
   coreDivision: string;
+  // Owner-panel feature switches (only explicit false = OFF).
+  features?: {
+    attendance: boolean;
+    result: boolean;
+    chat: boolean;
+    sheet: boolean;
+    onlineAdmission: boolean;
+    sms: boolean;
+  };
 }
 
 export interface PublicInfo {
@@ -1107,6 +1120,13 @@ export interface PublicInfo {
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি (designed card picture, path or data
   // URL); ''/missing = CSS founder card fallback.
   principalCardImage?: string;
+  // প্রতিষ্ঠানের লোগো (path or data URL); ''/missing = initial
+  // placeholder on a customer domain, QAP's logo on QAP's domain.
+  logoImage?: string;
+  // True only on a customer institution's own domain.
+  isCustomerDomain?: boolean;
+  // Student ID prefix for this institution ('QAP' on QAP's domain).
+  idPrefix?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1811,6 +1831,8 @@ export interface Bootstrap {
   pinLockOn: boolean;
   mode: string;
   settings: Settings;
+  isCustomerDomain?: boolean;
+  idPrefix?: string;
   classes: string[];
   classesByDivision?: Record<string, ClassInfo[]>;
   feeSetup: Record<string, number>;

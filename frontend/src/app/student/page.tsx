@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, type FeeComponentKey, type LedgerData, type LedgerMonth, type PublicNotice, type Student, type StudentAttendanceData, type StudentLedgerData, type StudentPayment, type StudentResult, type StudentResultsData, type StudySheet } from '@/lib/api';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { useLang } from '@/lib/i18n';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { classBn, fmtDateBn, money, monthLabelBn, toBn } from '@/lib/utils';
@@ -27,6 +28,7 @@ import { disablePush, enablePush, getPushState, type PushState } from '@/lib/pus
 // will be added later; no fake data is shown. রেজাল্ট is live
 // (Phase 4, 2026-12-09): own published results + report-card print.
 export default function StudentDashboardPage() {
+  const { features } = useDivisionSwitches();
   const info = usePublicInfo();
   const router = useRouter();
   const { t } = useLang();
@@ -118,8 +120,8 @@ export default function StudentDashboardPage() {
   const menuItems: { key: string; label: string; id: string; isNew?: boolean }[] = [
     { key: 'info', label: 'আমার তথ্য', id: 'student-my-info' },
     { key: 'notices', label: 'নোটিশ', id: 'student-notices' },
-    { key: 'result', label: 'রেজাল্ট', id: 'student-result' },
-    { key: 'attendance', label: 'হাজিরা', id: 'student-attendance' },
+    ...(features.result ? [{ key: 'result', label: 'রেজাল্ট', id: 'student-result' }] : []),
+    ...(features.attendance ? [{ key: 'attendance', label: 'হাজিরা', id: 'student-attendance' }] : []),
     { key: 'settings', label: 'সেটিং', id: 'student-settings' },
   ];
   const revealSection = (key: string, id: string) => {
@@ -978,16 +980,17 @@ export default function StudentDashboardPage() {
             </svg>
             {t('রুটিন')}
           </button>
-          <Link href="/student/chat" className="btn btn-chat">
+          {features.chat && (<Link href="/student/chat" className="btn btn-chat">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
             {t('চ্যাট')}
             {unread > 0 && <span className="student-chat-badge">{toBn(unread)}</span>}
-          </Link>
+          </Link>)}
           {/* 4th button is শীট (2026-12-08, approved mockup v1) — the
               নোটিশ button was replaced by it; নোটিশ stays in the ☰ menu
               and still opens by default on dashboard load. */}
+          {features.sheet && (
           <button type="button" className="btn btn-sheet" onClick={() => revealSection('sheets', 'student-sheets')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -995,6 +998,7 @@ export default function StudentDashboardPage() {
             </svg>
             {t('শীট')}
           </button>
+          )}
         </div>
       </section>
 

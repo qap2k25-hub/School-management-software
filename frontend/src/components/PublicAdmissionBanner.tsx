@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type BannerSettings, type GeneratedBannerAdmin, type PublicBanner } from '@/lib/api';
 import GeneratedBanner from '@/components/GeneratedBanner';
 import { useLang } from '@/lib/i18n';
 import { telHref } from '@/lib/utils';
+import { usePublicInfo } from '@/lib/usePublicInfo';
 
 // Reusable admission banner (thin red strip) — the same banner the homepage
 // shows directly below its header. Rendered on the homepage and on every
@@ -23,6 +25,7 @@ const icPhone = (
 
 export default function PublicAdmissionBanner() {
   const { t } = useLang();
+  const info = usePublicInfo();
   // The X hides it for this visit; it comes back on the next page load.
   const [bannerOpen, setBannerOpen] = useState(true);
   // Uploaded banner from the admin panel (null = none active → the built-in
@@ -104,14 +107,14 @@ export default function PublicAdmissionBanner() {
           <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
             <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
             <div className="ad-left">
-              <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
+              <InstitutionLogo className="ad-logo" />
               <div className="ad-text">
                 <span className="ad-line1">{t(bLine1)}</span>
                 <span className="ad-badge">{t(bBadge)}</span>
                 <span className="ad-line3">{t(bLine3)}</span>
               </div>
             </div>
-            {bShowPhoto && (
+            {bShowPhoto && info && !info.isCustomerDomain && (
               <div className="ad-photo-wrap">
                 <img
                   className="ad-photo"

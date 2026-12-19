@@ -424,7 +424,7 @@ export default function DirectorsPage() {
               <input
                 value={form.mobile}
                 onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                placeholder={t('যেমন: 01300949251')}
+                placeholder={t('যেমন: 01XXXXXXXXX')}
                 inputMode="tel"
               />
             </div>

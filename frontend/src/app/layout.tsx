@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
 import './globals.css';
 import { BootstrapProvider } from '@/components/BootstrapProvider';
 import { AuthProvider } from '@/components/AuthProvider';
@@ -7,6 +6,7 @@ import AppFrame from '@/components/AppFrame';
 import PwaRegister from '@/components/PwaRegister';
 import DisableZoom from '@/components/DisableZoom';
 import { LanguageProvider } from '@/lib/i18n';
+import { fetchSeoIdentity } from '@/lib/seoIdentity';
 
 // Zoom lock: the site must behave like a native app (no pinch-zoom), most
 // importantly when installed as a PWA. maximumScale + userScalable:false is
@@ -38,89 +38,12 @@ export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, user
 // name is the title fallback while that institution's own settings
 // (English/Bengali name) are still blank. QAP's own domain and
 // unmatched hosts (previews, localhost) keep the exact old behaviour.
-interface SeoInfo {
-  instituteName?: string;
-  instituteNameEn?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-  mapLat?: string;
-  mapLng?: string;
-}
-
-interface SeoInstitution {
-  name?: string;
-  domain?: string;
-  isOwn?: boolean;
-  matchedByDomain?: boolean;
-}
-
-const OWN_BASE_URL = 'https://questacademypabna.vercel.app';
-
-function requestHost(): string {
-  const h = headers();
-  const host = (h.get('x-forwarded-host') || h.get('host') || '').trim().toLowerCase();
-  return /^[a-z0-9.-]+(:\d+)?$/.test(host) ? host : '';
-}
-
-async function fetchSeo<T>(apiBase: string, path: string, host: string): Promise<T | null> {
-  try {
-    const res = await fetch(apiBase + path, {
-      headers: host ? { 'x-institution-host': host } : undefined,
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { ok?: boolean; data?: T };
-    return json.ok && json.data ? json.data : null;
-  } catch {
-    return null;
-  }
-}
-
-interface SeoIdentity {
-  info: SeoInfo | null;
-  isCustomer: boolean;
-  nameEn: string;
-  nameBn: string;
-  baseUrl: string;
-}
-
-async function fetchSeoIdentity(): Promise<SeoIdentity> {
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
-  const host = requestHost();
-  const [info, institution] = await Promise.all([
-    fetchSeo<SeoInfo>(apiBase, '/api/public/info', host),
-    fetchSeo<SeoInstitution>(apiBase, '/api/public/institution', host),
-  ]);
-  const isCustomer = !!institution?.matchedByDomain && !institution?.isOwn;
-  if (isCustomer) {
-    const nameEn = info?.instituteNameEn || institution?.name || 'Quest Academy Pabna';
-    const nameBn = info?.instituteName && info.instituteName !== nameEn ? info.instituteName : '';
-    const domain = (institution?.domain || host).trim().toLowerCase();
-    return {
-      info,
-      isCustomer,
-      nameEn,
-      nameBn,
-      baseUrl: /^[a-z0-9.-]+$/.test(domain) ? `https://${domain}` : OWN_BASE_URL,
-    };
-  }
-  return {
-    info,
-    isCustomer,
-    nameEn: info?.instituteNameEn || 'Quest Academy Pabna',
-    nameBn: info?.instituteName || '',
-    baseUrl: OWN_BASE_URL,
-  };
-}
-
 const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
 const digitsOnly = (v: string) =>
   v.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/[^0-9+]/g, '');
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { info, isCustomer, nameEn, nameBn, baseUrl } = await fetchSeoIdentity();
+  const { info, isCustomer, nameEn, nameBn, baseUrl, logoSrc } = await fetchSeoIdentity();
   // The "(QAP)" short name is QAP's own — a customer institution's
   // title/description/keywords carry only its own name.
   const shortSuffix = isCustomer ? '' : ' (QAP)';
@@ -141,9 +64,15 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
     },
     // PWA — installable as an app from the browser (no Play Store needed).
-    manifest: '/manifest.json',
+    manifest: '/manifest.webmanifest',
     appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: isCustomer ? nameEn : 'QAP' },
-    icons: { apple: '/icons/apple-touch-icon.png' },
+    // Favicon follows the institution: its own logo (or the neutral
+    // initial placeholder on a customer domain). QAP with no uploaded
+    // logo keeps its existing PNG icons.
+    icons:
+      isCustomer || (info?.logoImage || '').trim()
+        ? { icon: logoSrc, apple: logoSrc }
+        : { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
   };
 }
 
@@ -200,12 +129,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             app opens, instead of a white/black screen while the page loads.
             Generated from the QAP logo on the navy theme background
             (frontend/public/splash/). iOS picks the one matching the device. */}
+        {!isCustomer && (<>
         <link rel="apple-touch-startup-image" href="/splash/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/splash/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
         <link rel="apple-touch-startup-image" href="/splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+        </>)}
       </head>
       <body>
         <PwaRegister />

@@ -48,20 +48,26 @@ export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: strin
 
 export async function sendChatPush(
   targets: PushTarget[],
-  payload: { title: string; body: string; url: string },
+  payload: { title: string; body: string; url: string; icon?: string },
 ): Promise<void> {
   if (!targets.length) return;
   const keys = await getVapidKeys();
   const emailRow = await prisma.setting.findUnique({ where: { key: SETTING_KEYS.email } });
+  // Notification icon = this institution's own logo (Settings); blank
+  // leaves it to the service worker (QAP logo only on QAP's domain).
+  const logoRow = payload.icon === undefined
+    ? await prisma.setting.findUnique({ where: { key: SETTING_KEYS.logoImage } }).catch(() => null)
+    : null;
+  const icon = payload.icon ?? (logoRow ? logoRow.value.trim() : '');
   const subject = emailRow && emailRow.value.trim()
     ? 'mailto:' + emailRow.value.trim()
-    : 'https://questacademypabna.vercel.app';
+    : 'mailto:admin@example.com';
   webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
   const results = await Promise.allSettled(
     targets.map((t) =>
       webpush.sendNotification(
         { endpoint: t.endpoint, keys: t.keys },
-        JSON.stringify({ title: payload.title, body: payload.body, url: payload.url }),
+        JSON.stringify({ title: payload.title, body: payload.body, url: payload.url, icon }),
       ),
     ),
   );

@@ -108,7 +108,28 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
     setError('');
     setInst(r.data);
     setDbUrl(''); setAdminPassword('');
-    setNotice('আলাদা ডেটাবেস চালু হয়েছে। এখন এই প্রতিষ্ঠানের ডোমেইনে ওদের নিজের ডেটাই দেখাবে।');
+    setNotice(
+      r.data.demoSeedError
+        ? `আলাদা ডেটাবেস চালু হয়েছে, কিন্তু ডেমো ডেটা বসানো যায়নি (${r.data.demoSeedError})। নিচের "ডেমো ডেটা বসাও" বোতামে আবার চেষ্টা করুন।`
+        : 'আলাদা ডেটাবেস চালু হয়েছে, ডেমো ডেটাও বসানো হয়েছে। এখন এই প্রতিষ্ঠানের ডোমেইনে ওদের নিজের ডেটাই দেখাবে — ডেমো দেখে ওরা বুঝতে পারবে কোথায় কোন তথ্য বসাতে হবে।',
+    );
+  }
+
+  async function seedDemo() {
+    if (!inst) return;
+    if (!window.confirm(
+      `${inst.name}-এ ডেমো ডেটা বসাবেন?\n\nশুধু খালি জায়গাগুলোতে ডেমো বসবে — ওদের বসানো আসল তথ্য মুছবে না, বদলাবেও না।`,
+    )) return;
+    setBusy(true);
+    setNotice('');
+    const r = await ownerApi.seedDemo(id);
+    setBusy(false);
+    if (!r.ok) { setError(r.error); return; }
+    setError('');
+    const total = Object.values(r.data.demoSeed || {}).reduce((a, b) => a + b, 0);
+    setNotice(total > 0
+      ? `ডেমো ডেটা বসানো হয়েছে (${total}টি নমুনা তথ্য)। ওরা ডেমো দেখে বুঝতে পারবে কোথায় কোন তথ্য বসাতে হবে, তারপর নিজেদের তথ্য বসিয়ে নেবে।`
+      : 'সব জায়গায় ইতিমধ্যে তথ্য আছে — নতুন করে ডেমো বসানোর খালি জায়গা পাওয়া যায়নি।');
   }
 
   const coreLabel = inst ? (CORE_DIVISION_BN[inst.coreDivision] || 'মাদ্রাসা বিভাগ') : '';
@@ -317,7 +338,8 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
               <div className="own-card own-mb">
                 <p className="own-note" style={{ marginTop: 0 }}>
                   এই প্রতিষ্ঠানের জন্য Neon-এ আলাদা প্রজেক্ট বানিয়ে তার connection string এখানে বসান।
-                  খালি ডেটাবেসে সব টেবিল নিজে থেকে তৈরি হয়ে যাবে, আর প্রথম অ্যাডমিন লগইনও তৈরি হবে।
+                  খালি ডেটাবেসে সব টেবিল নিজে থেকে তৈরি হয়ে যাবে, প্রথম অ্যাডমিন লগইন তৈরি হবে,
+                  আর ডেমো ডেটাও বসে যাবে — যাতে ওরা ডেমো দেখে বুঝতে পারে কোথায় কোন তথ্য বসাতে হবে।
                 </p>
                 <div style={{ display: 'grid', gap: 10 }}>
                   <input className="own-input" value={dbUrl} onChange={(e) => setDbUrl(e.target.value)}
@@ -333,6 +355,18 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
                     {inst.databaseProvisioned ? 'ডেটাবেস আবার যাচাই/সংযোগ করুন' : 'আলাদা ডেটাবেস চালু করুন'}
                   </button>
                 </div>
+                {inst.databaseProvisioned ? (
+                  <div style={{ marginTop: 16, borderTop: '1px solid var(--own-border)', paddingTop: 14 }}>
+                    <p className="own-note" style={{ marginTop: 0 }}>
+                      ডেমো ডেটা: ক্লাসের তালিকা, নমুনা ফি, নোটিশ, ইভেন্ট, শিক্ষক, ডেমো শিক্ষার্থীসহ
+                      সব জায়গায় নমুনা তথ্য বসবে। শুধু খালি জায়গাগুলোতে বসবে —
+                      ওদের বসানো আসল তথ্য মুছবে না, বদলাবেও না।
+                    </p>
+                    <button type="button" className="own-btn block ghost" disabled={busy} onClick={seedDemo}>
+                      ডেমো ডেটা বসাও
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </>
           ) : null}

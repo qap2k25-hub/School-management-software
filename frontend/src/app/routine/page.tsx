@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type PeriodTime, type RoutineCell, type RoutineData, type Subject, type Teacher } from '@/lib/api';
 import { useLang, useFmt } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
@@ -415,12 +416,12 @@ export default function RoutinePage() {
           style={fit.scale < 1 ? { transform: 'scale(' + fit.scale + ')', transformOrigin: 'top left' } : undefined}
         >
           <div className="wm">
-            <img src="/qap-logo.webp" alt="" />
+            <InstitutionLogo alt="" />
           </div>
           <div className="routine-head">
-            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + ' (QAP)' : ''}</div>
+            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (info.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
             <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
-            <div>{t('আদর্শ কোচিং বিভাগ')}</div>
+            {!info?.isCustomerDomain && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
             <div>{info?.address || '—'}</div>
           </div>
           <div className="routine-classline">

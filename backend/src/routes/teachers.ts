@@ -1,6 +1,7 @@
 // Teachers + teacher salaries.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { idPrefixForRequest } from '../lib/institution';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, pad2, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
 import { teacherOut, teacherSalaryOut } from '../lib/serializers';
@@ -21,7 +22,7 @@ teachersRouter.get('/api/teachers', asyncHandler(async (req, res) => {
 // Employee ID (2026-12-13): admin-entered from the form (reference
 // staff form), auto-suggested as the next QAP-T serial when blank.
 // Must stay unique across teachers.
-async function resolveEmployeeId(raw: unknown, excludeId?: number): Promise<string> {
+async function resolveEmployeeId(raw: unknown, excludeId?: number, req?: import('express').Request): Promise<string> {
   const wanted = s(raw).trim();
   const teachers = await prisma.teacher.findMany();
   if (wanted) {
@@ -34,7 +35,7 @@ async function resolveEmployeeId(raw: unknown, excludeId?: number): Promise<stri
     const n = parseInt(s(t.employeeId).replace(/[^\d]/g, ''), 10);
     if (!Number.isNaN(n) && n > maxN) maxN = n;
   });
-  return 'QAP-T-' + pad2(maxN + 1);
+  return (req ? await idPrefixForRequest(req) : 'QAP') + '-T-' + pad2(maxN + 1);
 }
 
 // Login password from the form (2026-12-13): optional on add, reset
@@ -63,7 +64,7 @@ teachersRouter.post('/api/teachers', asyncHandler(async (req, res) => {
     throw new Error('লগইনের জন্য শিক্ষকের ইমেইল দিন।');
   }
   await assertEmailFree(s(d.email));
-  const empId = await resolveEmployeeId(d.employeeId);
+  const empId = await resolveEmployeeId(d.employeeId, undefined, req);
   const created = await prisma.teacher.create({
     data: {
       name: s(d.name), nameBn: s(d.nameBn), mobile: s(d.mobile), monthlySalary: num(d.monthlySalary), employeeId: empId,
@@ -91,7 +92,7 @@ teachersRouter.put('/api/teachers/:row', asyncHandler(async (req, res) => {
   });
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);
   if (d.employeeId !== undefined && s(d.employeeId).trim() && s(d.employeeId).trim() !== s(cur.employeeId)) {
-    patch.employeeId = await resolveEmployeeId(d.employeeId, row);
+    patch.employeeId = await resolveEmployeeId(d.employeeId, row, req);
   }
   const nextEmail = d.email !== undefined ? s(d.email) : s(cur.email);
   if (typeof d.password === 'string' && d.password && !nextEmail.trim()) {

@@ -3,6 +3,7 @@
 // a staff member may belong to several divisions at once.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { idPrefixForRequest } from '../lib/institution';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, pad2, todayDhaka, currentMonthStr, normalizeDivisionKey, teacherInDivision, sanitizeTeacherDivisions } from '../lib/helpers';
 import { staffOut, salaryPaymentOut, staffAttendanceOut } from '../lib/serializers';
@@ -19,7 +20,7 @@ staffRouter.get('/api/staff', asyncHandler(async (req, res) => {
 
 // Employee ID (2026-12-13, same pattern as teachers): admin-entered,
 // auto-suggested as the next QAP-S serial when blank, unique.
-async function resolveStaffEmployeeId(raw: unknown, excludeId?: number): Promise<string> {
+async function resolveStaffEmployeeId(raw: unknown, excludeId?: number, req?: import('express').Request): Promise<string> {
   const wanted = s(raw).trim();
   const staff = await prisma.staff.findMany();
   if (wanted) {
@@ -32,13 +33,13 @@ async function resolveStaffEmployeeId(raw: unknown, excludeId?: number): Promise
     const n = parseInt(s(st.employeeId).replace(/[^\d]/g, ''), 10);
     if (!Number.isNaN(n) && n > maxN) maxN = n;
   });
-  return 'QAP-S-' + pad2(maxN + 1);
+  return (req ? await idPrefixForRequest(req) : 'QAP') + '-S-' + pad2(maxN + 1);
 }
 
 staffRouter.post('/api/staff', asyncHandler(async (req, res) => {
   const d = req.body || {};
   if (!s(d.name)) throw new Error('কর্মচারীর নাম দিন।');
-  const empId = await resolveStaffEmployeeId(d.employeeId);
+  const empId = await resolveStaffEmployeeId(d.employeeId, undefined, req);
   const created = await prisma.staff.create({
     data: {
       name: s(d.name), nameEn: s(d.nameEn), designation: s(d.designation),
@@ -64,7 +65,7 @@ staffRouter.put('/api/staff/:row', asyncHandler(async (req, res) => {
     if (d[f] !== undefined) patch[f] = s(d[f]);
   });
   if (d.employeeId !== undefined && s(d.employeeId).trim() && s(d.employeeId).trim() !== s(cur.employeeId)) {
-    patch.employeeId = await resolveStaffEmployeeId(d.employeeId, row);
+    patch.employeeId = await resolveStaffEmployeeId(d.employeeId, row, req);
   }
   if (d.monthlySalary !== undefined) patch.monthlySalary = num(d.monthlySalary);
   if (d.status !== undefined) patch.status = s(d.status) === 'নিষ্ক্রিয়' ? 'নিষ্ক্রিয়' : 'সক্রিয়';

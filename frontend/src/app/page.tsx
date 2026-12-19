@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import Link from 'next/link';
 import { api, type ApiResult, type PublicDirector, type PublicDivisionInfo, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
@@ -523,10 +524,10 @@ function ClassicHomePage() {
     <div className="pub">
       {/* Preload the hero background photo so the browser fetches it immediately
           instead of only after the CSS is parsed — it is the page's LCP image. */}
-      <link rel="preload" as="image" href="/qap-hero-bg.webp" />
+      {info && !info.isCustomerDomain && <link rel="preload" as="image" href="/qap-hero-bg.webp" />}
       <header className="pub-topbar">
         <a className="pub-brand" href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <span>
             <b>{instituteName}</b>
             <small>{instituteNameEn}</small>
@@ -603,7 +604,9 @@ function ClassicHomePage() {
                 <div className="pub-ham-list">
                   {(info?.classes?.length
                     ? info.classes.map((c) => ({ name: c.className, label: c.labelBn }))
-                    : CLASS_ORDER.map((c) => ({ name: c as string, label: undefined as string | undefined }))
+                    : info && !info.isCustomerDomain
+                      ? CLASS_ORDER.map((c) => ({ name: c as string, label: undefined as string | undefined }))
+                      : []
                   ).map((c, i) => (
                     <Link key={c.name} href="/division/coaching" onClick={() => { setHamOpen(false); setHamGroup(null); }}>
                       <span className="pub-dd-ic" style={{ background: CLASS_COLORS[i % CLASS_COLORS.length] }}>{toBn(i + 5)}</span>
@@ -649,14 +652,22 @@ function ClassicHomePage() {
       {/* PWA install — renders nothing unless the browser offers it (or iOS). */}
       <InstallApp />
 
-      <section className="pub-hero reveal" id="top">
+      <section
+        className="pub-hero reveal"
+        id="top"
+        style={
+          info && !info.isCustomerDomain
+            ? undefined
+            : { backgroundImage: 'linear-gradient(180deg, rgba(7,11,29,.52), rgba(7,11,29,.58) 45%, rgba(7,11,29,.68))' }
+        }
+      >
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
-        <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
+        <InstitutionLogo className="pub-hero-logo" />
         <h1 className="pub-hero-slogan">
           <span className="slogan-line">{info?.slogan ? t(info.slogan) : '—'}</span>
         </h1>
-        <div className="pub-hero-goal-pill">{t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
+        <div className="pub-hero-goal-pill">{info?.isCustomerDomain ? t('লক্ষ্য উদ্দেশ্য:') : t('QAP- এর লক্ষ্য উদ্দেশ্য:')}</div>
         <p className="pub-hero-goal-text">
           {info?.goalText ? t(info.goalText) : '—'}
         </p>

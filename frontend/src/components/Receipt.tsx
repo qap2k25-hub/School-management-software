@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import type { ReceiptData, ReceiptLine } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { toBn } from '@/lib/utils';
@@ -73,7 +74,7 @@ function Copy({ r, label }: { r: ReceiptData; label: string }) {
           <br />
           {r.sessionBn}
         </div>
-        <img src="/qap-logo.webp" alt="QAP logo" />
+        <InstitutionLogo />
         <div className="r">
           <b>{r.instituteNameEn}</b>
           <br />

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type ClassInfo, type ClassTemplate, type FeeSetupRow, type Settings } from '@/lib/api';
-import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
@@ -123,6 +123,37 @@ export default function SettingsPage() {
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         setS((prev) => (prev ? { ...prev, principalCardImage: canvas.toDataURL('image/jpeg', 0.88) } : prev));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+  // Institution logo upload: downscale to max 512px so the data URL
+  // stored in the Setting row stays small; the logo shows in the
+  // header/footer/login and as the favicon on this domain. PNG/WebP
+  // keep transparency; other formats become JPEG on white.
+  const onLogoFile = (file: File | null) => {
+    if (!file || !s) return;
+    const keepAlpha = /png|webp|gif/.test(file.type);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        if (!keepAlpha) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = keepAlpha
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', 0.9);
+        setS((prev) => (prev ? { ...prev, logoImage: dataUrl } : prev));
       };
       img.src = String(reader.result || '');
     };
@@ -291,6 +322,32 @@ export default function SettingsPage() {
         </div>
         <label>{t('লক্ষ্য উদ্দেশ্য (প্রথম পাতায়)')}</label>
         <textarea rows={3} value={s.goalText || ''} onChange={(e) => setS({ ...s, goalText: e.target.value })} />
+        <label>{t('প্রতিষ্ঠানের লোগো')}</label>
+        <p className="muted">
+          {t('এই লোগোটা ওয়েবসাইটের উপরে, নিচে, লগইন পাতায় আর ব্রাউজার ট্যাবের ছোট আইকনে দেখাবে। লোগো না বসালে প্রতিষ্ঠানের নামের প্রথম অক্ষর দেখাবে।')}
+        </p>
+        {s.logoImage ? (
+          <p>
+            <img
+              src={s.logoImage}
+              alt={t('প্রতিষ্ঠানের লোগো')}
+              style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: '50%', display: 'block' }}
+            />
+          </p>
+        ) : null}
+        <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="file"
+            accept="image/*"
+            aria-label={t('প্রতিষ্ঠানের লোগো')}
+            onChange={(e) => onLogoFile(e.target.files?.[0] || null)}
+          />
+          {s.logoImage ? (
+            <button type="button" className="btn secondary" onClick={() => setS({ ...s, logoImage: '' })}>
+              {t('ছবি মুছুন')}
+            </button>
+          ) : null}
+        </p>
         <label>{t('প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
         <textarea rows={5} value={s.principalMessage || ''} onChange={(e) => setS({ ...s, principalMessage: e.target.value })} />
         <label>{t('প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
@@ -432,7 +489,7 @@ export default function SettingsPage() {
               className={divisionKey === d.key ? 'btn small' : 'btn small secondary'}
               onClick={() => { setDivisionTouched(true); setDivisionKey(d.key); }}
             >
-              {t(d.label)}
+              {t(divisionLabel(d.key, divisionSwitches.coreDivision))}
             </button>
           ))}
         </div>

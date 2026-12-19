@@ -4,14 +4,17 @@
 // institution is the recommended model; a separate database inside
 // one project also works — the code cannot tell the difference).
 // Steps: connect -> if empty, apply the full schema DDL -> seed the
-// institution's own Institution row + first admin user -> the caller
-// stores databaseUrl in the central catalog. Idempotent-ish: an
-// already-provisioned database (Institution table present) is not
-// re-created, only missing seed rows are filled.
+// institution's own Institution row + first admin user -> seed demo
+// data (lib/demoSeed.ts, fill-only-where-blank, so the customer sees
+// where every information goes) -> the caller stores databaseUrl in
+// the central catalog. Idempotent-ish: an already-provisioned
+// database (Institution table present) is not re-created, only
+// missing seed rows are filled.
 import { PrismaClient } from '@prisma/client';
 import { TENANT_SCHEMA_SQL } from './tenantSchema';
 import { hashPassword } from './auth';
 import { withPoolParams } from './tenant';
+import { seedDemoData, parseDivisionSwitches, type DemoSeedSummary } from './demoSeed';
 
 export interface ProvisionInput {
   databaseUrl: string;
@@ -26,7 +29,9 @@ export interface ProvisionInput {
   adminPassword: string;
 }
 
-export async function provisionTenantDatabase(input: ProvisionInput): Promise<{ createdSchema: boolean }> {
+export async function provisionTenantDatabase(
+  input: ProvisionInput,
+): Promise<{ createdSchema: boolean; demoSeed: DemoSeedSummary | null; demoSeedError: string }> {
   if (!/^postgres(ql)?:\/\//.test(input.databaseUrl)) {
     throw new Error('ডেটাবেসের ঠিকানা (connection string) সঠিক নয়।');
   }
@@ -83,7 +88,23 @@ export async function provisionTenantDatabase(input: ProvisionInput): Promise<{ 
         },
       });
     }
-    return { createdSchema };
+    // Demo data so the new institution can see where every
+    // information goes and replace it with their own. Fill-only-
+    // where-blank, so re-provisioning never touches real data. A
+    // seed failure must not lose the database connection itself —
+    // the owner can retry from the "ডেমো ডেটা বসাও" button.
+    let demoSeed: DemoSeedSummary | null = null;
+    let demoSeedError = '';
+    try {
+      demoSeed = await seedDemoData(client, {
+        institutionName: input.institutionName,
+        coreDivision: input.coreDivision,
+        divisions: parseDivisionSwitches(input.divisions),
+      });
+    } catch (e) {
+      demoSeedError = e instanceof Error ? e.message : 'ডেমো ডেটা বসানো যায়নি।';
+    }
+    return { createdSchema, demoSeed, demoSeedError };
   } finally {
     await client.$disconnect().catch(() => undefined);
   }
