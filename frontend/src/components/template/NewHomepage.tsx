@@ -275,9 +275,10 @@ export default function NewHomepage() {
   // address), never institution-specific hardcoding.
   const desktopHeroImage =
     identity.known && !identity.isCustomer ? TEMPLATE_HERO : showHeroImage ? heroImage : '';
-  const heroCity = (info?.address || '')
+  const heroAddress = (info?.address || '').replace(/^ঠিকানা\s*:\s*/, '').trim();
+  const heroCity = heroAddress
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/[।.]+$/, ''))
     .filter(Boolean)
     .pop();
   const shortClass = (label: string) => label.replace(/\s*শ্রেণি$/, '');
@@ -375,9 +376,9 @@ export default function NewHomepage() {
                   <HeroSlogan text={info.slogan} />
                 </h1>
               ) : null}
-              {(info?.instituteName || info?.address) && (
+              {(info?.instituteName || heroAddress) && (
                 <p className="nt-dhero-sub">
-                  {[info?.instituteName, info?.address].filter(Boolean).join(' · ')}
+                  {[info?.instituteName, heroAddress].filter(Boolean).join(' · ')}
                 </p>
               )}
               <div className="nt-dhero-btns">
