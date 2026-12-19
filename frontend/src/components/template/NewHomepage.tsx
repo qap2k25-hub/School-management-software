@@ -256,6 +256,25 @@ export default function NewHomepage() {
   // Designed principal card picture (DB setting): when set, the card
   // shows exactly as designed (v76 preview) instead of the CSS card.
   const principalCardImage = (info?.principalCardImage || '').trim();
+  // Desktop principal section (approved original computer design 2,
+  // 2026-12-20): dark emerald split, message left, photo in a glass
+  // frame right. Demo/placeholder director names never show publicly.
+  const principalDeskNameRaw = (principal?.name || '').trim();
+  const principalDeskName =
+    principalDeskNameRaw && !principalDeskNameRaw.includes('ডেমো')
+      ? principalDeskNameRaw
+      : '';
+  const principalDeskPhoto = principalCardImage || principal?.photo || '';
+  const principalDeskParas = principalMessage
+    .split(/\n+/)
+    .map((para) => para.replace(/[\u200b\ufeff]/g, '').trim())
+    .filter(Boolean);
+  const principalDeskSalam = principalDeskParas[0]?.startsWith('আসসালামু')
+    ? principalDeskParas[0]
+    : '';
+  const principalDeskBody = principalDeskSalam
+    ? principalDeskParas.slice(1)
+    : principalDeskParas;
   // Homepage hero background picture (DB setting হোমপেজের উপরের
   // ছবি, admin Settings): when the institution set one, it replaces
   // the plain green gradient behind the slogan. QAP's own domain
@@ -536,6 +555,62 @@ export default function NewHomepage() {
           from director photo/name/role/slogan. Message from DB. */}
       {(principal || principalMessage || principalCardImage) && (
         <section className="nt-sec nt-sec-tight nt-principal-sec">
+          {/* Desktop-only principal design (original computer design
+              2): hidden below 1024px, where the stacked card below
+              renders exactly as before. */}
+          <div className="nt-pdesk">
+            <span className="nt-pdesk-ring nt-pdesk-ring-1" aria-hidden="true" />
+            <span className="nt-pdesk-ring nt-pdesk-ring-2" aria-hidden="true" />
+            <div className="nt-pdesk-row">
+              <div className="nt-pdesk-txt">
+                <span className="nt-pdesk-badge">✦ প্রিন্সিপালের বার্তা</span>
+                <h2 className="nt-pdesk-title">
+                  প্রিন্সিপালের <span>বাণী</span>
+                </h2>
+                <span className="nt-pdesk-under" aria-hidden="true" />
+                {principalDeskSalam ? (
+                  <div className="nt-pdesk-salam">{principalDeskSalam}</div>
+                ) : null}
+                {principalDeskBody.map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+                <div className="nt-pdesk-sig">
+                  <span className="nt-pdesk-sig-bar" aria-hidden="true" />
+                  <div>
+                    <div className="nt-pdesk-sig-name">
+                      {principalDeskName || 'প্রিন্সিপাল'}
+                    </div>
+                    <div className="nt-pdesk-sig-role">
+                      {principalDeskName
+                        ? [principal?.role, info?.instituteName]
+                            .filter(Boolean)
+                            .join(', ')
+                        : info?.instituteName || ''}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="nt-pdesk-right">
+                <div className="nt-pdesk-frame">
+                  <div className="nt-pdesk-photo">
+                    {principalDeskPhoto ? (
+                      <img
+                        src={principalDeskPhoto}
+                        alt={principalDeskName || 'প্রিন্সিপাল'}
+                      />
+                    ) : (
+                      <span className="nt-pdesk-fallback" aria-hidden="true">
+                        {(principalDeskName || 'প্র').trim().charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  {info?.instituteName ? (
+                    <div className="nt-pdesk-cap">{info.instituteName}</div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
           <div className={principalCardImage ? 'nt-founder-img-wrap' : 'nt-founder-wrap'}>
             {principalCardImage ? (
               <div className="nt-founder-img-box">
