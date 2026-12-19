@@ -98,9 +98,12 @@ const icBell = (
 // institution's own DB goal text contains the phrase; otherwise the
 // text renders plain, exactly as written in admin.
 function GoalText({ text }: { text: string }) {
-  const phrase = 'কুরআন ও সহিহ সুন্নাহর';
+  // Both spellings seen in institution data (সহিহ / সহীহ).
+  const phrase = ['কুরআন ও সহিহ সুন্নাহর', 'কুরআন ও সহীহ সুন্নাহর'].find((p) =>
+    text.includes(p),
+  );
+  if (!phrase) return <>{text}</>;
   const at = text.indexOf(phrase);
-  if (at < 0) return <>{text}</>;
   return (
     <>
       {text.slice(0, at)}
