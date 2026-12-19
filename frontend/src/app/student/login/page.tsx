@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import styles from './login.module.css';
 
 // Student login — Student ID (uniqueId, e.g. QAP-0007) + the guardian's
@@ -18,13 +19,15 @@ export default function StudentLoginPage() {
   const router = useRouter();
   const { t } = useLang();
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   // "QAP-" stays fixed as a prefix in the field; the student types only
   // the digits (e.g. 0007). The full hyphenated ID ("QAP-0007") is
   // composed at submit time — the backend expects that format.
   const [idDigits, setIdDigits] = useState('');
   // ID prefix is this institution's own (QAP on QAP's domain, the
   // customer institution's initials on its domain — from the API).
-  const idPrefix = info?.idPrefix || 'QAP';
+  const idPrefix =
+    info?.idPrefix || identity.idPrefix || (identity.known && !identity.isCustomer ? 'QAP' : '');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ export default function StudentLoginPage() {
           <InstitutionLogo />
           <div>
             <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
-            {!info?.isCustomerDomain && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
+            {identity.known && !identity.isCustomer && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
           </div>
         </div>
         <div className={styles.body}>

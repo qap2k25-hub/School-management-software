@@ -7,6 +7,7 @@ import { useLang } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { usePublicCoachingClasses } from '@/lib/useClasses';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import { EmptyState } from '@/components/graphics';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
@@ -35,6 +36,7 @@ export default function PublicRoutine({
 }) {
   const { t, lang } = useLang();
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const { classes: coachingClasses } = usePublicCoachingClasses();
   const [routine, setRoutine] = useState<RoutineData | null>(null);
   const [routineLoading, setRoutineLoading] = useState(true);
@@ -179,9 +181,9 @@ export default function PublicRoutine({
               <InstitutionLogo alt="" />
             </div>
             <div className="routine-head">
-              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (info.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
+              <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (identity.isCustomer ? '' : ' (QAP)') : ''}</div>
               <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
-              {!hideDivisionLine && !info?.isCustomerDomain && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
+              {!hideDivisionLine && identity.known && !identity.isCustomer && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
               <div>{info?.address || '—'}</div>
             </div>
             <div className="routine-classline">

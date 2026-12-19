@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
 import { useLang } from '@/lib/i18n';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 // No Shell on this page (see AppFrame). If already logged in, go straight to
 // the dashboard. Otherwise the backend tells us whether this is the very
@@ -17,6 +18,7 @@ export default function LoginPage() {
   const { user, refresh } = useAuth();
   const { t } = useLang();
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   // The form renders immediately (login mode by default) — it does NOT
   // wait for the status call. The status call runs in the background and
   // only corrects the mode (to the one-time setup form, or a redirect if
@@ -104,7 +106,7 @@ export default function LoginPage() {
           <InstitutionLogo />
           <div>
             <b>{info?.instituteName ? t(info.instituteName) : '—'}</b>
-            {!info?.isCustomerDomain && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
+            {identity.known && !identity.isCustomer && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
           </div>
         </div>
         {mode === 'setup' ? (

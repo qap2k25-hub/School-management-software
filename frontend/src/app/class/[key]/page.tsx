@@ -10,6 +10,7 @@ import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicRoutine from '@/components/PublicRoutine';
 import PublicTeachers from '@/components/PublicTeachers';
 import { useHomepageTemplate, coreClassByKey, withTemplate } from '@/lib/homepageTemplate';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import NewClassPage from '@/components/template/NewClassPage';
 import NewHeader, { NewFooter } from '@/components/template/NewHeader';
 
@@ -68,6 +69,7 @@ const SYL_VISIBLE = 4;
 
 export default function ClassDetailPage({ params }: { params: { key: string } }) {
   const { t } = useLang();
+  const identity = useInstitutionIdentity();
   const template = useHomepageTemplate();
   const [info, setInfo] = useState<PublicInfo | null>(null);
 
@@ -123,7 +125,7 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   const [bannerImgOk, setBannerImgOk] = useState(true);
   // The baked class-banner images are QAP's own design — a customer
   // institution gets the gradient + its own class name instead.
-  const showBannerImg = bannerImgOk && !!info && !info.isCustomerDomain;
+  const showBannerImg = bannerImgOk && !!identity.known && !identity.isCustomer;
   useEffect(() => {
     setBannerImgOk(true);
   }, [params.key]);

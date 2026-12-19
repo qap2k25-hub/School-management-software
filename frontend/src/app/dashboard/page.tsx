@@ -11,6 +11,7 @@ import { ADMIN_DIVISIONS, adminDivisionByKey, type DivisionKey } from '@/lib/div
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { useLang, useFmt } from '@/lib/i18n';
 import { monthInput, money, toBn } from '@/lib/utils';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 const icStudents = (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -56,6 +57,7 @@ export default function DashboardPage() {
 
 function DashboardInner() {
   const { t } = useLang();
+  const identity = useInstitutionIdentity();
   const fmt = useFmt();
   const { bootstrap } = useBootstrap();
   const [month, setMonth] = useState(monthInput());
@@ -101,7 +103,7 @@ function DashboardInner() {
               {bootstrap?.settings?.address || '—'}
               {divisionLabel ? ` · ${t(divisionLabel)}` : ''}
             </div>
-            <div className="dash-hero-en">{bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (bootstrap.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
+            <div className="dash-hero-en">{bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (identity.isCustomer ? '' : ' (QAP)') : ''}</div>
           </div>
         </div>
         <div className="dash-hero-decor" aria-hidden="true">

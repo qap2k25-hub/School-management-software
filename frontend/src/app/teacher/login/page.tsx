@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import styles from '../teacher.module.css';
 
 // Teacher login — email + password (set by the admin). Same
@@ -17,6 +18,7 @@ export default function TeacherLoginPage() {
   const router = useRouter();
   const { t } = useLang();
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
@@ -58,7 +60,7 @@ export default function TeacherLoginPage() {
           <InstitutionLogo />
           <div>
             <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
-            {!info?.isCustomerDomain && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
+            {identity.known && !identity.isCustomer && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
           </div>
         </div>
         <div className={styles.body}>

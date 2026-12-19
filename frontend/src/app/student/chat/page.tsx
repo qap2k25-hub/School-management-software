@@ -7,6 +7,7 @@ import { api, type ChatMessage, type Student } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { classBn, toBn } from '@/lib/utils';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import { resolveLogoSrc } from '@/lib/institutionLogo';
 import styles from './chat.module.css';
 
@@ -321,6 +322,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 export default function StudentChatPage() {
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const router = useRouter();
   const { t } = useLang();
   const [student, setStudent] = useState<Student | null>(null);
@@ -1234,12 +1236,12 @@ export default function StudentChatPage() {
       <div
         className={styles.chatCard}
         style={
-          info
+          identity.known
             ? ({
                 '--chat-watermark': `url(${JSON.stringify(
-                  info.isCustomerDomain
-                    ? resolveLogoSrc({ logoImage: info.logoImage, isCustomer: true, nameEn: info.instituteNameEn, nameBn: info.instituteName })
-                    : info.logoImage?.trim() || '/qap-logo-watermark.png',
+                  identity.isCustomer
+                    ? resolveLogoSrc({ logoImage: info?.logoImage, isCustomer: true, nameEn: info?.instituteNameEn || identity.nameEn, nameBn: info?.instituteName || identity.nameBn })
+                    : info?.logoImage?.trim() || '/qap-logo-watermark.png',
                 )})`,
               } as React.CSSProperties)
             : undefined
