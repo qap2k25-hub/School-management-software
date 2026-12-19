@@ -1293,6 +1293,8 @@ const EN: Record<string, string> = {
   'ভর্তির ফি অপেক্ষমাণ — অ্যাডমিন অনুমোদন করলে পরিশোধিত দেখাবে।': 'The admission fee payment is pending — it will show as paid once the admin approves it.',
   'প্রতিষ্ঠানের লোগো': 'Institution logo',
   'এই লোগোটা ওয়েবসাইটের উপরে, নিচে, লগইন পাতায় আর ব্রাউজার ট্যাবের ছোট আইকনে দেখাবে। লোগো না বসালে প্রতিষ্ঠানের নামের প্রথম অক্ষর দেখাবে।': 'This logo shows at the top and bottom of the website, on the login page and as the small browser-tab icon. Without a logo, the first letter of the institution name shows instead.',
+  'হোমপেজের উপরের ছবি (hero background)': 'Homepage top image (hero background)',
+  'এই ছবিটা প্রথম পাতার উপরের সবুজ অংশের পেছনে দেখাবে, স্লোগান ও লেখা ছবির উপরেই থাকবে। ছবি না বসালে আগের সবুজ রঙই থাকবে। চওড়া ছবি (যেমন বিল্ডিংয়ের ছবি) ভালো দেখাবে।': 'This picture shows behind the green top section of the homepage, with the slogan and text over it. Without a picture, the plain green stays. A wide picture (such as a building photo) looks best.',
   'প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)': "Principal's message (new template homepage)",
   'প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)': "Principal's card image (new template homepage)",
   'ডিজাইন করা পুরো কার্ডের ছবি বসালে প্রথম পাতায় হুবহু সেই ছবিটাই দেখাবে। ছবি না থাকলে পরিচালকের ছবি ও নাম দিয়ে কার্ড তৈরি হবে।': 'If you set a designed card picture, the homepage shows that exact picture. Without one, the card is built from the director photo and name.',
