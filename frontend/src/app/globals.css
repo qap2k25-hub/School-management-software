@@ -2344,6 +2344,38 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-headmsg-sign small { font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; font-weight: 500; font-size: 15px; color: #a07d1c; margin-top: 2px; }
 }
 
+/* Principal desktop design (approved ORIGINAL computer design 2,
+   2026-12-20): dark emerald split — message left, photo in a glass
+   frame right, gold dot pattern + rings. Desktop only (>=1024px);
+   below that the stacked card/message render exactly as before. */
+.nt-pdesk { display: none; }
+@media (min-width: 1024px) {
+  .nt-principal-sec { max-width: none; padding: 0; }
+  .nt-principal-sec .nt-founder-wrap, .nt-principal-sec .nt-founder-img-wrap { display: none; }
+  .nt-pdesk { display: block; position: relative; overflow: hidden; text-align: left; padding: clamp(48px, 4.4vw, 64px) clamp(40px, 5.6vw, 90px) clamp(56px, 5vw, 76px); background: linear-gradient(140deg, #0a4a32, #062e1f 58%, #04241a); background-image: radial-gradient(circle at 25% 25%, rgba(212,175,55,.5) 2px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(212,175,55,.4) 2px, transparent 3px), linear-gradient(140deg, #0a4a32, #062e1f 58%, #04241a); background-size: 56px 56px, 56px 56px, cover; }
+  .nt-pdesk-ring { position: absolute; border: 3px solid rgba(212,175,55,.35); border-radius: 50%; pointer-events: none; }
+  .nt-pdesk-ring-1 { width: 420px; height: 420px; top: -160px; left: -130px; }
+  .nt-pdesk-ring-2 { width: 260px; height: 260px; bottom: -90px; right: 320px; }
+  .nt-pdesk-row { position: relative; display: flex; gap: clamp(40px, 4.4vw, 64px); align-items: center; max-width: 1420px; margin: 0 auto; }
+  .nt-pdesk-txt { flex: 1; min-width: 0; }
+  .nt-pdesk-badge { display: inline-block; background: rgba(212,175,55,.16); border: 2px solid #d4af37; color: #ffe9a8; font-size: clamp(15px, 1.6vw, 20px); line-height: 1.6; padding: 7px 26px; border-radius: 999px; font-weight: 700; }
+  .nt-pdesk-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: clamp(40px, 4.6vw, 64px); color: #fff; margin: 20px 0 8px; line-height: 1.35; }
+  .nt-pdesk-title span { color: #f3d97b; }
+  .nt-pdesk-under { display: block; width: 160px; height: 8px; background: linear-gradient(90deg, #d4af37, #f3d97b); border-radius: 99px; margin-bottom: 30px; }
+  .nt-pdesk-salam { font-size: clamp(19px, 2vw, 26px); font-weight: 700; color: #ffe9a8; line-height: 1.7; margin-bottom: 16px; }
+  .nt-pdesk-txt p { font-size: clamp(17px, 1.75vw, 23px); line-height: 1.85; color: #eef7ef; text-align: justify; margin: 0 0 18px; }
+  .nt-pdesk-sig { margin-top: 28px; display: flex; align-items: center; gap: 20px; }
+  .nt-pdesk-sig-bar { width: 7px; align-self: stretch; min-height: 72px; background: linear-gradient(180deg, #d4af37, #f3d97b); border-radius: 99px; flex: none; }
+  .nt-pdesk-sig-name { font-family: 'Noto Serif Bengali', serif; font-size: clamp(24px, 2.6vw, 36px); font-weight: 800; color: #fff; line-height: 1.45; }
+  .nt-pdesk-sig-role { font-size: clamp(15px, 1.6vw, 20px); color: #ffe9a8; font-weight: 700; line-height: 1.65; }
+  .nt-pdesk-right { width: clamp(340px, 32vw, 480px); flex: none; }
+  .nt-pdesk-frame { background: rgba(255,255,255,.08); border: 2px solid rgba(212,175,55,.6); border-radius: 44px; padding: 18px; backdrop-filter: blur(8px); box-shadow: 0 30px 60px rgba(0,0,0,.45); }
+  .nt-pdesk-photo { height: clamp(420px, 42vw, 600px); border-radius: 32px; overflow: hidden; background: rgba(255,255,255,.06); }
+  .nt-pdesk-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; display: block; }
+  .nt-pdesk-fallback { display: grid; place-items: center; height: 100%; font-family: 'Noto Serif Bengali', serif; font-size: 140px; font-weight: 900; color: #ffe9a8; }
+  .nt-pdesk-cap { text-align: center; color: #ffe9a8; font-size: clamp(16px, 1.7vw, 22px); font-weight: 700; line-height: 1.65; padding: 16px 6px 4px; }
+}
+
 /* Class boxes */
 .nt-classboxes { margin-top: 24px; text-align: left; }
 .nt-classbox { background: #fff; border: 1px solid #eee5cf; border-radius: 34px; padding: 26px 24px 30px; box-shadow: 0 16px 36px rgba(20,40,25,.10); margin-bottom: 18px; }
