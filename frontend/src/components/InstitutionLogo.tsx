@@ -9,6 +9,7 @@
 // <img> so all existing logo CSS (.nt-logo, .pub-brand img, …)
 // applies unchanged.
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import { initialLogoDataUri, resolveLogoSrc } from '@/lib/institutionLogo';
 
 export default function InstitutionLogo({
@@ -19,19 +20,21 @@ export default function InstitutionLogo({
   alt?: string;
 }) {
   const info = usePublicInfo();
-  const src = info
-    ? resolveLogoSrc({
-        logoImage: info.logoImage,
-        isCustomer: !!info.isCustomerDomain,
-        nameEn: info.instituteNameEn,
-        nameBn: info.instituteName,
-      })
-    : initialLogoDataUri();
+  const identity = useInstitutionIdentity();
+  const src =
+    info || identity.known
+      ? resolveLogoSrc({
+          logoImage: info?.logoImage,
+          isCustomer: identity.isCustomer,
+          nameEn: info?.instituteNameEn || identity.nameEn,
+          nameBn: info?.instituteName || identity.nameBn,
+        })
+      : initialLogoDataUri();
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
-      alt={alt ?? (info?.instituteName ? `${info.instituteName} লোগো` : '')}
+      alt={alt ?? (info?.instituteName || identity.nameBn ? `${info?.instituteName || identity.nameBn} লোগো` : '')}
       className={className}
     />
   );

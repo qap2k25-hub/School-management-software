@@ -9,6 +9,7 @@ import { isValidUpazila } from '@/lib/bd-districts';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { useLang } from '@/lib/i18n';
 import { money, phoneDigits, phoneDisplayBn, toBn } from '@/lib/utils';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 
 // Public online admission form (ভর্তির আবেদন ফরম) — opened by the
@@ -240,6 +241,7 @@ const STEPS: { n: number; label: string; icon: ReactNode }[] = [
 
 function AdmissionPageInner() {
   const { t } = useLang();
+  const identity = useInstitutionIdentity();
   const { features, loaded: featuresLoaded } = useDivisionSwitches();
   const searchParams = useSearchParams();
   const [info, setInfo] = useState<PublicInfo | null>(null);
@@ -508,15 +510,15 @@ function AdmissionPageInner() {
               {t('Admission Application')} — {t('Session')} {info?.session || '—'}
             </p>
             <span className="adm-class-chip">
-              {className}{info?.isCustomerDomain ? '' : ` — ${t('আদর্শ কোচিং বিভাগ')}`}
+              {className}{identity.isCustomer || !identity.known ? '' : ` — ${t('আদর্শ কোচিং বিভাগ')}`}
             </span>
-            {!info?.isCustomerDomain && (
+            {identity.known && !identity.isCustomer && (
             <a className="adm-blank-btn" href={BLANK_FORM_URL} download>
               <Svg size={22}>{icPrinter}</Svg>
               {t('খালি ফরম ডাউনলোড করুন (প্রিন্ট করে হাতে পূরণ)')}
             </a>
             )}
-            {!info?.isCustomerDomain && (
+            {identity.known && !identity.isCustomer && (
             <a className="adm-print-link" href={BLANK_FORM_URL} target="_blank" rel="noreferrer">
               {t('প্রিন্ট ভিউ')}
             </a>

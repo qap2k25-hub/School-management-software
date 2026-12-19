@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useLang } from '@/lib/i18n';
-import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 // Minimal install UX (Bengali). Renders nothing unless the browser offers
 // an install prompt (Android/Chrome) or the visitor is on iOS Safari.
@@ -19,7 +19,7 @@ const IOS_HINT_KEY = 'qap-ios-install-dismissed';
 
 export default function InstallApp() {
   const { t } = useLang();
-  const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [iosHint, setIosHint] = useState(false);
@@ -53,6 +53,20 @@ export default function InstallApp() {
 
   if (installed) return null;
 
+  // The institution's OWN name in the install bar (2026-12-19): the
+  // identity is seeded server-side, so this is right from the first
+  // render. Before, "info still loading" read as QAP's domain and a
+  // customer site showed "QAP অ্যাপ ইন্সটল করুন". While the identity
+  // is genuinely unknown the label stays neutral.
+  const ownName = (identity.nameBn || identity.nameEn || '').trim();
+  const installLabel = identity.isCustomer
+    ? ownName
+      ? `${ownName} ${t('অ্যাপ ইন্সটল করুন')}`
+      : t('অ্যাপ ইন্সটল করুন')
+    : identity.known
+      ? t('QAP অ্যাপ ইন্সটল করুন')
+      : t('অ্যাপ ইন্সটল করুন');
+
   const install = async () => {
     if (!deferred || busy) return;
     setBusy(true);
@@ -71,7 +85,7 @@ export default function InstallApp() {
     return (
       <div className="pwa-install-bar">
         <span>
-          <b>{info?.isCustomerDomain ? t('অ্যাপ ইন্সটল করুন') : t('QAP অ্যাপ ইন্সটল করুন')}</b> — {t('হোম স্ক্রিন থেকে এক চাপেই খুলবে।')}
+          <b>{installLabel}</b> — {t('হোম স্ক্রিন থেকে এক চাপেই খুলবে।')}
         </span>
         <button type="button" className="btn small" onClick={install} disabled={busy}>
           {busy ? t('অপেক্ষা করুন…') : t('অ্যাপ ইন্সটল করুন')}

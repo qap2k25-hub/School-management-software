@@ -22,11 +22,14 @@
 // data arrives later via /api/* with the session. If the /student shell
 // ever embeds per-student data, remove /student from this cache. POSTs
 // and authenticated API responses are never cached.
-const CACHE_NAME = 'app-20261219-perinst';
+// Bumped 2026-12-19 (identity-seed fix): the old cache served stale
+// HTML that still carried QAP-only text on customer domains.
+const CACHE_NAME = 'app-20261219-identity';
+// No institution logo here: this file is shared by every domain, and
+// precaching QAP's logo put it on customer institutions' devices too.
 const APP_SHELL = [
   '/offline.html',
   '/manifest.webmanifest',
-  '/qap-logo.webp',
 ];
 
 // A fetch that gives up after `ms` instead of hanging forever. The

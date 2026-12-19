@@ -11,6 +11,7 @@ import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { MONTHS_BN, toBn } from '@/lib/utils';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 const THEME_KEY = 'qap-theme';
 const DIVISION_HOLD_MS = 5000;
@@ -267,6 +268,7 @@ const TITLE_LABELS: Record<string, string> = {
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const identity = useInstitutionIdentity();
   const router = useRouter();
   const { bootstrap } = useBootstrap();
   const { user, loading: authLoading, logout } = useAuth();
@@ -611,7 +613,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </button>
         <div className="brand">
           <InstitutionLogo />
-          <b className="brand-short">{bootstrap?.isCustomerDomain ? (bootstrap.idPrefix || '') : 'QAP'}</b>
+          <b className="brand-short">{identity.isCustomer ? (identity.idPrefix || bootstrap?.idPrefix || '') : identity.known ? 'QAP' : ''}</b>
         </div>
         {showDivisionSwitcher && (
         <div className="div-switcher" ref={divisionSwitcherRef}>
@@ -1014,7 +1016,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
           {t('স্কুল ম্যানেজমেন্ট সফটওয়্যার')}
           <br />
-          {bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (bootstrap.isCustomerDomain ? '' : ' (QAP)') : ''}
+          {bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (identity.isCustomer ? '' : ' (QAP)') : ''}
         </div>
       </aside>
       <div className="main">

@@ -8,6 +8,7 @@ import DisableZoom from '@/components/DisableZoom';
 import { LanguageProvider } from '@/lib/i18n';
 import { fetchHomepageTemplate, fetchSeoIdentity } from '@/lib/seoIdentity';
 import { HomepageTemplateProvider } from '@/lib/homepageTemplate';
+import { InstitutionIdentityProvider } from '@/lib/institutionIdentity';
 
 // Zoom lock: the site must behave like a native app (no pinch-zoom), most
 // importantly when installed as a PWA. maximumScale + userScalable:false is
@@ -91,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Template resolved server-side (host/?template=) so the first
   // paint is already the institution's design — no classic flash on
   // refresh for green-gold institutions (2026-12-19).
-  const [{ info, isCustomer, nameEn, nameBn, baseUrl }, initialTemplate] = await Promise.all([
+  const [{ info, isCustomer, matched, idPrefix, nameEn, nameBn, baseUrl }, initialTemplate] = await Promise.all([
     fetchSeoIdentity(),
     fetchHomepageTemplate(),
   ]);
@@ -152,7 +153,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <AuthProvider>
             <BootstrapProvider>
               <HomepageTemplateProvider initialTemplate={initialTemplate}>
-                <AppFrame>{children}</AppFrame>
+                {/* Identity seeded server-side so no component flashes
+                    QAP-only text on a customer domain while the
+                    public info loads (2026-12-19). */}
+                <InstitutionIdentityProvider
+                  identity={{ isCustomer, known: matched, nameEn, nameBn, idPrefix }}
+                >
+                  <AppFrame>{children}</AppFrame>
+                </InstitutionIdentityProvider>
               </HomepageTemplateProvider>
             </BootstrapProvider>
           </AuthProvider>

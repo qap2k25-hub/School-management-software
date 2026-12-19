@@ -5,6 +5,7 @@ import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type PublicInfo, type PublicNotice } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { fmtDateBn, toBn } from '@/lib/utils';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 // Public notice letter — opened from the "PDF ডাউনলোড" button on the board.
 // This is a print-optimized official letterhead; the user saves it as a PDF
@@ -14,6 +15,7 @@ import { fmtDateBn, toBn } from '@/lib/utils';
 export default function NoticePrintPage({ params }: { params: { id: string } }) {
   const noticeId = parseInt(params.id, 10);
   const { t } = useLang();
+  const identity = useInstitutionIdentity();
   const [n, setN] = useState<PublicNotice | null>(null);
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [err, setErr] = useState('');
@@ -57,7 +59,7 @@ export default function NoticePrintPage({ params }: { params: { id: string } }) 
               <InstitutionLogo />
               <div>
                 <b>{instituteName}</b>
-                {!info?.isCustomerDomain && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
+                {identity.known && !identity.isCustomer && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
                 <small>{address} | {t('ফোন')}: {phone} | {email}</small>
               </div>
             </div>
@@ -71,10 +73,10 @@ export default function NoticePrintPage({ params }: { params: { id: string } }) 
             <div className="notice-letter-sign">
               <div>{t('আদেশক্রমে')}</div>
               <div style={{ marginTop: 36 }}>
-                <span className="sig-line">{info?.isCustomerDomain ? '\u00a0' : t('মোঃ রাকিবুল ইসলাম')}</span>
+                <span className="sig-line">{identity.isCustomer || !identity.known ? '\u00a0' : t('মোঃ রাকিবুল ইসলাম')}</span>
               </div>
               <div>{t('পরিচালক')}</div>
-              <div>{instituteName}{info?.isCustomerDomain ? '' : ' (QAP)'}</div>
+              <div>{instituteName}{identity.isCustomer ? '' : ' (QAP)'}</div>
             </div>
           </div>
         </div>

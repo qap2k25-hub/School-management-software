@@ -21,6 +21,7 @@ import {
 } from '@/lib/api';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { fmtDateBn, telHref, toBn } from '@/lib/utils';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import {
   classKeyFromName,
   coreClassLabel,
@@ -130,6 +131,7 @@ function LiveVisitor() {
 
 export default function NewHomepage() {
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const { keys: onDivisions, multi } = useOnDivisions();
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [showAllNotices, setShowAllNotices] = useState(false);
@@ -239,7 +241,7 @@ export default function NewHomepage() {
         className="nt-hero"
         style={{
           backgroundImage:
-            info && !info.isCustomerDomain
+            identity.known && !identity.isCustomer
               ? `linear-gradient(rgba(255,253,245,.28), rgba(255,253,245,.40)), url(${TEMPLATE_HERO})`
               : 'linear-gradient(135deg, #14532d, #166534 55%, #b45309)',
         }}

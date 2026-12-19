@@ -7,6 +7,7 @@ import { useLang, useFmt } from '@/lib/i18n';
 import { addDays, dayIndexFromDate, DAY_NAMES, fmtDateBn, toBn } from '@/lib/utils';
 import { useDivisionClasses, useSelectedDivisionKey } from '@/lib/useClasses';
 import { usePublicInfo } from '@/lib/usePublicInfo';
+import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 // Used to measure the routine sheet before paint so it never flashes unscaled.
@@ -36,6 +37,7 @@ export default function RoutinePage() {
   const { t } = useLang();
   const fmt = useFmt();
   const info = usePublicInfo();
+  const identity = useInstitutionIdentity();
   const divisionKey = useSelectedDivisionKey();
   const { names: classNames, labelBn } = useDivisionClasses(divisionKey);
   const [saved, setSaved] = useState<RoutineCell[] | null>(null);
@@ -419,9 +421,9 @@ export default function RoutinePage() {
             <InstitutionLogo alt="" />
           </div>
           <div className="routine-head">
-            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (info.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
+            <div className="en">{info?.instituteNameEn ? info.instituteNameEn.toUpperCase() + (identity.isCustomer ? '' : ' (QAP)') : ''}</div>
             <div style={{ fontWeight: 700 }}>{info?.instituteName || '—'}</div>
-            {!info?.isCustomerDomain && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
+            {identity.known && !identity.isCustomer && <div>{t('আদর্শ কোচিং বিভাগ')}</div>}
             <div>{info?.address || '—'}</div>
           </div>
           <div className="routine-classline">
