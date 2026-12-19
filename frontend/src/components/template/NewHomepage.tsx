@@ -186,6 +186,12 @@ export default function NewHomepage() {
   // Designed principal card picture (DB setting): when set, the card
   // shows exactly as designed (v76 preview) instead of the CSS card.
   const principalCardImage = (info?.principalCardImage || '').trim();
+  // Homepage hero background picture (DB setting হোমপেজের উপরের
+  // ছবি, admin Settings): when the institution set one, it replaces
+  // the plain green gradient behind the slogan. QAP's own domain
+  // keeps its assembly photo exactly as before.
+  const heroImage = (info?.heroImage || '').trim();
+  const showHeroImage = !!heroImage && !(identity.known && !identity.isCustomer);
   const sloganLines = (info?.slogan || '')
     .split(/\n|–|—| - /)
     .map((s) => s.trim())
@@ -238,12 +244,14 @@ export default function NewHomepage() {
 
       {/* Hero — assembly photo + DB slogan */}
       <section
-        className="nt-hero"
+        className={showHeroImage ? 'nt-hero nt-hero-img' : 'nt-hero'}
         style={{
           backgroundImage:
             identity.known && !identity.isCustomer
               ? `linear-gradient(rgba(255,253,245,.28), rgba(255,253,245,.40)), url(${TEMPLATE_HERO})`
-              : 'linear-gradient(135deg, #14532d, #166534 55%, #b45309)',
+              : showHeroImage
+                ? `linear-gradient(rgba(10,40,22,.05), rgba(10,40,22,.28)), url(${heroImage})`
+                : 'linear-gradient(135deg, #14532d, #166534 55%, #b45309)',
         }}
       >
         {sloganLines.length > 0 && (

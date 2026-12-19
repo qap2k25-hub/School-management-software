@@ -110,6 +110,7 @@ metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async 
     principalMessage: SETTING_KEYS.principalMessage,
     principalCardImage: SETTING_KEYS.principalCardImage,
     logoImage: SETTING_KEYS.logoImage,
+    heroImage: SETTING_KEYS.heroImage,
     admissionFormFee: SETTING_KEYS.admissionFormFee,
     bkashNumber: SETTING_KEYS.bkashNumber,
     nagadNumber: SETTING_KEYS.nagadNumber,
