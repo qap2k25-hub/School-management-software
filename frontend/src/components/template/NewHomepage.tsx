@@ -270,19 +270,33 @@ export default function NewHomepage() {
           v76 preview: the card is one designed picture (headline,
           photo on a green panel, name plate, slogan badge baked in),
           shown at max-width 560px with the message joined below in a
-          white shape. The picture comes from the DB setting
+          white shape. On desktop (>=1024px) the approved design puts
+          the card on the left and the message on the right; mobile
+          and tablet keep the stacked layout exactly as before. The picture comes from the DB setting
           (প্রতিষ্ঠান প্রধানের কার্ড ছবি, admin Settings); when no card
           picture is set, the CSS card below rebuilds the same design
           from director photo/name/role/slogan. Message from DB. */}
       {(principal || principalMessage || principalCardImage) && (
-        <section className="nt-sec nt-sec-tight">
+        <section className="nt-sec nt-sec-tight nt-principal-sec">
           <div className={principalCardImage ? 'nt-founder-img-wrap' : 'nt-founder-wrap'}>
             {principalCardImage ? (
-              <img
-                src={principalCardImage}
-                alt={principal?.name || 'প্রতিষ্ঠান প্রধান'}
-                className="nt-founder-img"
-              />
+              <div className="nt-founder-img-box">
+                <img
+                  src={principalCardImage}
+                  alt={principal?.name || 'প্রতিষ্ঠান প্রধান'}
+                  className="nt-founder-img"
+                />
+                {principal && (
+                  <div className="nt-principal-plate">
+                    <b>{principal.name}</b>
+                    {principal.role || info?.instituteName ? (
+                      <small>
+                        {[principal.role, info?.instituteName].filter(Boolean).join(', ')}
+                      </small>
+                    ) : null}
+                  </div>
+                )}
+              </div>
             ) : (
             <div className="nt-founder-card">
               <h2 className="nt-founder-head">
@@ -311,7 +325,12 @@ export default function NewHomepage() {
             )}
             {principalMessage && (
               <div className="nt-headmsg">
-                <h3 className="nt-headmsg-title">প্রতিষ্ঠান প্রধানের বাণী</h3>
+                <span className="nt-headmsg-badge">আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ</span>
+                <h3 className="nt-headmsg-title">
+                  <span className="nt-headmsg-title-mob">প্রতিষ্ঠান প্রধানের বাণী</span>
+                  <span className="nt-headmsg-title-desk">প্রিন্সিপালের বাণী</span>
+                </h3>
+                <span className="nt-headmsg-quote" aria-hidden="true">“</span>
                 {principalMessage.split(/\n+/).map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}

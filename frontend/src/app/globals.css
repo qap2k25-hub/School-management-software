@@ -2152,6 +2152,31 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-headmsg p { color: #334155; font-size: 17.5px; line-height: 1.55; text-align: left; margin: 0 0 8px; }
 .nt-headmsg-sign { margin-top: 16px; border-top: 1px solid #e5e7eb; padding-top: 16px; color: #475569; font-weight: 500; font-size: 17px; line-height: 1.55; }
 .nt-headmsg-sign small { display: block; font-weight: 500; color: #6b7280; font-size: 13.5px; }
+/* Principal section desktop design (approved mockup 2026-12-19):
+   card left, message right. Below 1024px nothing changes — the
+   desktop-only pieces stay hidden and the stacked card + white
+   message shape render exactly as before. */
+.nt-principal-plate, .nt-headmsg-badge, .nt-headmsg-quote, .nt-headmsg-title-desk { display: none; }
+@media (min-width: 1024px) {
+  .nt-principal-sec { max-width: 1180px; }
+  .nt-founder-wrap, .nt-founder-img-wrap { max-width: 1180px; display: flex; align-items: center; justify-content: center; gap: 56px; text-align: left; }
+  .nt-founder-img-box { flex: 0 1 400px; min-width: 0; }
+  .nt-founder-img-wrap .nt-founder-img { width: 100%; max-width: 400px; border: 3px solid #c9a227; border-radius: 24px; box-shadow: 0 24px 48px rgba(20,40,25,.18); }
+  .nt-principal-plate { display: block; position: relative; z-index: 2; margin: -42px 30px 0; background: #0b4d2e; border-radius: 16px; padding: 14px 20px 16px; text-align: center; box-shadow: 0 16px 32px rgba(11,77,46,.35); line-height: 1.55; }
+  .nt-principal-plate b { display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 800; font-size: 20px; color: #fff; line-height: 1.5; }
+  .nt-principal-plate small { display: block; font-size: 14px; color: #e8c766; line-height: 1.6; }
+  .nt-founder-card { flex: 0 1 440px; min-width: 0; border-radius: 36px; }
+  .nt-headmsg { flex: 1 1 480px; min-width: 0; max-width: 920px; margin: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 8px 0; }
+  .nt-headmsg-badge { display: inline-block; background: #f3e3b3; color: #8a6d1a; font-weight: 700; font-size: 15px; line-height: 1.6; border-radius: 999px; padding: 6px 20px; }
+  .nt-headmsg-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 42px; color: #0b5a34; margin: 16px 0 0; }
+  .nt-headmsg-title-mob { display: none; }
+  .nt-headmsg-title-desk { display: inline; }
+  .nt-headmsg-title::after { content: ""; display: block; width: 110px; height: 5px; border-radius: 999px; background: linear-gradient(90deg, #c9a227, #e8c766); margin-top: 16px; }
+  .nt-headmsg-quote { display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 58px; line-height: .55; color: #c9a227; margin: 26px 0 10px; }
+  .nt-headmsg p { font-size: 19px; line-height: 1.9; color: #334735; margin: 0 0 12px; }
+  .nt-headmsg-sign { border-top: 0; padding-top: 0; margin-top: 30px; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 24px; color: #0b5a34; }
+  .nt-headmsg-sign small { font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; font-weight: 500; font-size: 15px; color: #a07d1c; margin-top: 2px; }
+}
 
 /* Class boxes */
 .nt-classboxes { margin-top: 24px; text-align: left; }
