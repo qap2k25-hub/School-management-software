@@ -113,6 +113,24 @@ function GoalText({ text }: { text: string }) {
   );
 }
 
+// Desktop hero slogan with the mockup's gold highlight — only when
+// the institution's own DB slogan contains the phrase (both
+// spellings); otherwise the slogan renders plain, as in admin.
+function HeroSlogan({ text }: { text: string }) {
+  const phrase = ['সহিহ সুন্নাহ্', 'সহীহ সুন্নাহ্', 'সহিহ সুন্নাহ', 'সহীহ সুন্নাহ'].find((p) =>
+    text.includes(p),
+  );
+  if (!phrase) return <>{text}</>;
+  const at = text.indexOf(phrase);
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="nt-dhero-hl">{phrase}</span>
+      {text.slice(at + phrase.length)}
+    </>
+  );
+}
+
 function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <>
@@ -248,6 +266,31 @@ export default function NewHomepage() {
     .split(/\n|–|—| - /)
     .map((s) => s.trim())
     .filter(Boolean);
+  // Desktop hero (approved computer design 4, 2026-12-20): dark
+  // emerald panel, slogan left, institution picture in a glass
+  // frame right. Only when a picture exists — the institution's
+  // heroImage on a customer domain, the assembly photo on QAP's
+  // own domain; no picture keeps the previous hero. Stat cards are
+  // derived from DB data (class range / session / city from the
+  // address), never institution-specific hardcoding.
+  const desktopHeroImage =
+    identity.known && !identity.isCustomer ? TEMPLATE_HERO : showHeroImage ? heroImage : '';
+  const heroCity = (info?.address || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .pop();
+  const shortClass = (label: string) => label.replace(/\s*শ্রেণি$/, '');
+  const heroStats = [
+    classes.length > 0
+      ? {
+          value: `${shortClass(coreClassLabel(classes[0]))} – ${shortClass(coreClassLabel(classes[classes.length - 1]))}`,
+          label: 'শ্রেণি পর্যন্ত',
+        }
+      : null,
+    info?.session ? { value: toBn(info.session), label: 'শিক্ষাবর্ষে ভর্তি' } : null,
+    heroCity ? { value: heroCity, label: 'ক্যাম্পাস' } : null,
+  ].filter(Boolean) as { value: string; label: string }[];
 
   const classGroups = [
     { title: 'প্লে ও নার্সারি', desc: 'ছোট্ট সোনামণিদের জন্য আনন্দময় শুরু', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
@@ -294,9 +337,11 @@ export default function NewHomepage() {
         {info?.session ? <span>· শিক্ষাবর্ষ {toBn(info.session)}</span> : null}
       </Link>
 
-      {/* Hero — assembly photo + DB slogan */}
+      {/* Hero — phone/tablet: picture + DB slogan glass card as
+          approved before. Desktop (>=1024px) with a picture: the
+          approved computer design 4 panel below replaces it. */}
       <section
-        className={showHeroImage ? 'nt-hero nt-hero-img' : 'nt-hero'}
+        className={`${showHeroImage ? 'nt-hero nt-hero-img' : 'nt-hero'}${desktopHeroImage ? ' nt-hero-d4' : ''}`}
         style={{
           backgroundImage:
             identity.known && !identity.isCustomer
@@ -314,6 +359,55 @@ export default function NewHomepage() {
               </span>
             ))}
           </h1>
+        )}
+        {desktopHeroImage && (
+          <div className="nt-dhero">
+            <div className="nt-dhero-pattern" aria-hidden="true" />
+            <div className="nt-dhero-ring nt-dhero-ring-1" aria-hidden="true" />
+            <div className="nt-dhero-ring nt-dhero-ring-2" aria-hidden="true" />
+            <div className="nt-dhero-left">
+              <span className="nt-dhero-badge">
+                <i aria-hidden="true" />
+                ভর্তি চলছে{info?.session ? ` · শিক্ষাবর্ষ ${toBn(info.session)}` : ''}
+              </span>
+              {info?.slogan ? (
+                <h1 className="nt-dhero-title">
+                  <HeroSlogan text={info.slogan} />
+                </h1>
+              ) : null}
+              {(info?.instituteName || info?.address) && (
+                <p className="nt-dhero-sub">
+                  {[info?.instituteName, info?.address].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              <div className="nt-dhero-btns">
+                <Link href={withTemplate('/admission')} className="nt-dhero-btn nt-dhero-btn-gold">
+                  ভর্তির আবেদন করুন
+                  {icArrow}
+                </Link>
+                <Link href={withTemplate('/#notices')} className="nt-dhero-btn nt-dhero-btn-glass">
+                  {icBell}
+                  নোটিশ দেখুন
+                </Link>
+              </div>
+              {heroStats.length > 0 && (
+                <div className="nt-dhero-stats">
+                  {heroStats.map((s) => (
+                    <div key={s.label} className="nt-dhero-stat">
+                      <b>{s.value}</b>
+                      <span>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="nt-dhero-right">
+              <div className="nt-dhero-frame">
+                <img src={desktopHeroImage} alt={info?.instituteName || ''} />
+                {heroCity ? <div className="nt-dhero-cap">{heroCity}</div> : null}
+              </div>
+            </div>
+          </div>
         )}
       </section>
 
