@@ -2224,7 +2224,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
    halved for phone, scaled up with clamp on larger screens).
    Light gradient, dot pattern, gold/green glow blobs, rings,
    frosted glass card, dark green high-contrast text. */
-.nt-goal-sec { position: relative; overflow: hidden; padding: 32px 20px 36px; background: linear-gradient(180deg, #ffffff 0%, #f4fbf6 55%, #fdf8ea 100%); text-align: center; }
+.nt-goal-sec { position: relative; overflow: hidden; padding: 32px 20px 36px; background: linear-gradient(180deg, #fff8e7 0%, #fdf3da 100%); text-align: center; }
 .nt-goal-dots { position: absolute; inset: 0; opacity: .5; background-image: radial-gradient(rgba(10,107,69,.16) 1.1px, transparent 1.3px); background-size: 17px 17px; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 42%); mask-image: linear-gradient(180deg, #000 0%, transparent 42%); pointer-events: none; }
 .nt-goal-blob { position: absolute; border-radius: 50%; filter: blur(25px); pointer-events: none; }
 .nt-goal-blob-gold { width: 210px; height: 210px; right: -80px; top: -90px; background: radial-gradient(circle, rgba(242,201,76,.75), rgba(242,201,76,0) 70%); }
@@ -2352,7 +2352,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 @media (min-width: 1024px) {
   .nt-principal-sec { max-width: none; padding: 0; }
   .nt-principal-sec .nt-founder-wrap, .nt-principal-sec .nt-founder-img-wrap { display: none; }
-  .nt-pdesk { display: block; position: relative; overflow: hidden; text-align: left; padding: clamp(48px, 4.4vw, 64px) clamp(40px, 5.6vw, 90px) clamp(56px, 5vw, 76px); background: linear-gradient(140deg, #0a4a32, #062e1f 58%, #04241a); background-image: radial-gradient(circle at 25% 25%, rgba(212,175,55,.5) 2px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(212,175,55,.4) 2px, transparent 3px), linear-gradient(140deg, #0a4a32, #062e1f 58%, #04241a); background-size: 56px 56px, 56px 56px, cover; }
+  .nt-pdesk { display: block; position: relative; overflow: hidden; text-align: left; padding: clamp(48px, 4.4vw, 64px) clamp(40px, 5.6vw, 90px) clamp(56px, 5vw, 76px); background: linear-gradient(135deg, #052e22, #064e3b 60%, #083f30); background-image: radial-gradient(circle at 25% 25%, rgba(212,175,55,.5) 2px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(212,175,55,.4) 2px, transparent 3px), linear-gradient(135deg, #052e22, #064e3b 60%, #083f30); background-size: 56px 56px, 56px 56px, cover; }
   .nt-pdesk-ring { position: absolute; border: 3px solid rgba(212,175,55,.35); border-radius: 50%; pointer-events: none; }
   .nt-pdesk-ring-1 { width: 420px; height: 420px; top: -160px; left: -130px; }
   .nt-pdesk-ring-2 { width: 260px; height: 260px; bottom: -90px; right: 320px; }
@@ -2463,7 +2463,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 @media (max-width: 420px) { .nt-social-row { gap: 9px; } .nt-social-link { width: 48px; height: 48px; } .nt-social-link svg { width: 24px; height: 24px; } }
 
 /* Footer */
-.nt-footer { background: #101410; color: #c9cfc2; padding: 36px 20px calc(26px + env(safe-area-inset-bottom)); margin-top: 20px; }
+.nt-footer { background: linear-gradient(180deg, #064e3b, #04231a); color: #c9cfc2; padding: 36px 20px calc(26px + env(safe-area-inset-bottom)); margin-top: 0; }
 .nt-footer-inner { max-width: 1020px; margin: auto; display: flex; flex-wrap: wrap; gap: 28px; }
 .nt-footer-brand { flex: 1 1 240px; min-width: 0; }
 .nt-footer-brand .nt-logo { margin-bottom: 10px; }
@@ -2481,7 +2481,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 /* Attached to the dark footer (same background, no gap) so the badge
    reads as the footer's bottom line and cannot be missed; on the
    cream page background below the footer it went unnoticed. */
-.nt-visitor { display: flex; justify-content: center; background: #101410; margin-top: -1px; padding: 6px 16px calc(34px + env(safe-area-inset-bottom)); }
+.nt-visitor { display: flex; justify-content: center; background: #04231a; margin-top: -1px; padding: 6px 16px calc(34px + env(safe-area-inset-bottom)); }
 .nt-visitor-badge { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; background: linear-gradient(145deg, #0b6b4f, #064e3b); color: #fff; border: 2px solid #d9a441; border-radius: 999px; padding: 12px 26px; font-family: 'Noto Serif Bengali', serif; font-size: clamp(17px, 4.6vw, 22px); font-weight: 700; line-height: 1.5; box-shadow: 0 14px 30px rgba(6,78,59,.28); white-space: nowrap; }
 .nt-visitor-dot { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.25); animation: nt-visitor-pulse 1.8s ease-in-out infinite; }
 @keyframes nt-visitor-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(74,222,128,.35); } 50% { box-shadow: 0 0 0 7px rgba(74,222,128,.12); } }
@@ -2643,3 +2643,67 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-swipe-title { font-size: 26px; }
   .nt-swipe-in { padding: 18px; }
 }
+
+/* Straight edges + 2-3 colour combination + Arabic calligraphy
+   (approved straight-calligraphy-1 mockup, 2026-12-20, based on
+   color-combo-1): section backgrounds alternate emerald / cream /
+   ivory / mint, every section edge is a straight horizontal cut
+   with a thin gold line (no waves), and faint Arabic calligraphy
+   sits only in the principal section's empty background areas.
+   Existing section designs/content are unchanged. */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/amiri/v30/J7acnpd8CGxBHp2VkaY6zp5yGw.woff2) format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+/* Full-bleed alternating section backgrounds: the section itself
+   stays centred at 1020px, the colour layer spans the viewport. */
+.nt-sec.nt-bg-cream, .nt-sec.nt-bg-ivory, .nt-sec.nt-bg-mint { position: relative; z-index: 0; }
+.nt-sec.nt-bg-cream::before, .nt-sec.nt-bg-ivory::before, .nt-sec.nt-bg-mint::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none;
+}
+.nt-sec.nt-bg-cream::before { background: linear-gradient(180deg, #fff8e7, #fdeed3); }
+.nt-sec.nt-bg-ivory::before { background: linear-gradient(180deg, #fdfbf3, #f7f3e6); }
+.nt-sec.nt-bg-mint::before { background: linear-gradient(180deg, #e6f4ec, #d8efe1); }
+/* Straight gold edge line at the bottom of every homepage section */
+.nt-hero::after, .nt-goal-sec::after, .nt-principal-sec::after,
+.nt-sec.nt-bg-cream::after, .nt-sec.nt-bg-ivory::after, .nt-sec.nt-bg-mint::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 3;
+  background: linear-gradient(90deg, #a87c0a, #f2c94c 30%, #ffe9a8 50%, #f2c94c 70%, #a87c0a);
+  box-shadow: 0 2px 8px rgba(0,0,0,.18); pointer-events: none;
+}
+.nt-sec.nt-bg-cream::after, .nt-sec.nt-bg-ivory::after, .nt-sec.nt-bg-mint::after {
+  left: 50%; right: auto; width: 100vw; transform: translateX(-50%);
+}
+.nt-principal-sec { position: relative; overflow: hidden; }
+/* Arabic calligraphy watermark — principal section only */
+.nt-callig { position: absolute; z-index: 1; font-family: 'Amiri', serif; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+@media (min-width: 1024px) {
+  .nt-pdesk-row { z-index: 2; }
+  .nt-callig { color: #f2c94c; }
+  .nt-callig-quran { font-size: clamp(190px, 21vw, 340px); opacity: .075; left: 38%; top: 50%; transform: translate(-50%, -50%); }
+  .nt-callig-bismillah { font-size: clamp(42px, 4.6vw, 74px); opacity: .13; left: clamp(190px, 21vw, 340px); top: 8px; }
+  .nt-callig-noor { font-size: clamp(74px, 8vw, 130px); opacity: .10; right: 44px; top: 2px; }
+  .nt-callig-ilm { font-size: clamp(84px, 9.4vw, 150px); opacity: .10; left: 36px; bottom: 6px; }
+}
+@media (max-width: 1023.98px) {
+  /* Mobile principal background is light cream: faint emerald/gold
+     calligraphy in the empty corners, behind the card and photo. */
+  .nt-pmob { z-index: 2; }
+  .nt-callig-quran { font-size: clamp(120px, 34vw, 210px); opacity: .07; color: #064e3b; left: 50%; top: 34%; transform: translate(-50%, -50%); }
+  .nt-callig-bismillah { font-size: clamp(30px, 8vw, 44px); opacity: .16; color: #b98a1e; right: 14px; top: 6px; }
+  .nt-callig-noor { font-size: clamp(44px, 12vw, 72px); opacity: .10; color: #064e3b; left: 10px; top: 2px; }
+  .nt-callig-ilm { font-size: clamp(52px, 14vw, 84px); opacity: .10; color: #064e3b; right: 12px; bottom: 2px; }
+}
+
+/* Swipe/student sections clip their overflow, so their colour layer
+   goes on the section itself at full width instead of ::before. */
+.nt-sec.nt-swipe-sec.nt-bg-cream, .nt-sec.nt-student-comments.nt-bg-mint { max-width: none; }
+.nt-sec.nt-swipe-sec.nt-bg-cream { background: linear-gradient(180deg, #fff8e7, #fdeed3); }
+.nt-sec.nt-student-comments.nt-bg-mint { background: linear-gradient(180deg, #e6f4ec, #d8efe1); }
+.nt-sec.nt-swipe-sec.nt-bg-cream::before, .nt-sec.nt-student-comments.nt-bg-mint::before { display: none; }
+.nt-sec.nt-swipe-sec.nt-bg-cream::after, .nt-sec.nt-student-comments.nt-bg-mint::after { left: 0; right: 0; width: auto; transform: none; }
