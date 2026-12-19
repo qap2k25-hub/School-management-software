@@ -676,6 +676,10 @@ export interface Settings {
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি — designed card picture (path or
   // uploaded data URL); '' = CSS founder card fallback.
   principalCardImage?: string;
+  // প্রতিষ্ঠানের লোগো — header/footer/login logo + favicon (path or
+  // uploaded data URL); '' = initial placeholder on a customer
+  // domain, QAP's logo file on QAP's own domain.
+  logoImage?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1107,6 +1111,11 @@ export interface PublicInfo {
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি (designed card picture, path or data
   // URL); ''/missing = CSS founder card fallback.
   principalCardImage?: string;
+  // প্রতিষ্ঠানের লোগো (path or data URL); ''/missing = initial
+  // placeholder on a customer domain, QAP's logo on QAP's domain.
+  logoImage?: string;
+  // True only on a customer institution's own domain.
+  isCustomerDomain?: boolean;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;

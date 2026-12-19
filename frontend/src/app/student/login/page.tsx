@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -59,7 +60,7 @@ export default function StudentLoginPage() {
     <div className={styles.wrap}>
       <div className={styles.card}>
         <div className={styles.header}>
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <div>
             <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
             <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>

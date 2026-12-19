@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import Link from 'next/link';
 import { api, type ApiResult, type PublicDirector, type PublicDivisionInfo, type PublicEvent, type PublicInfo, type PublicNotice, type PublicTestimonial } from '@/lib/api';
 import { useAuth } from '@/components/AuthProvider';
@@ -526,7 +527,7 @@ function ClassicHomePage() {
       <link rel="preload" as="image" href="/qap-hero-bg.webp" />
       <header className="pub-topbar">
         <a className="pub-brand" href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <span>
             <b>{instituteName}</b>
             <small>{instituteNameEn}</small>
@@ -652,7 +653,7 @@ function ClassicHomePage() {
       <section className="pub-hero reveal" id="top">
         <div className="pub-hero-stars" aria-hidden="true" />
         <div className="pub-hero-arc" aria-hidden="true" />
-        <img className="pub-hero-logo" src="/qap-logo.webp" alt="QAP logo" />
+        <InstitutionLogo className="pub-hero-logo" />
         <h1 className="pub-hero-slogan">
           <span className="slogan-line">{info?.slogan ? t(info.slogan) : '—'}</span>
         </h1>

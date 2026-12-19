@@ -7,6 +7,7 @@ import AppFrame from '@/components/AppFrame';
 import PwaRegister from '@/components/PwaRegister';
 import DisableZoom from '@/components/DisableZoom';
 import { LanguageProvider } from '@/lib/i18n';
+import { resolveLogoSrc } from '@/lib/institutionLogo';
 
 // Zoom lock: the site must behave like a native app (no pinch-zoom), most
 // importantly when installed as a PWA. maximumScale + userScalable:false is
@@ -41,6 +42,7 @@ export const viewport: Viewport = { themeColor: '#0b3d5c', maximumScale: 1, user
 interface SeoInfo {
   instituteName?: string;
   instituteNameEn?: string;
+  logoImage?: string;
   address?: string;
   phone?: string;
   email?: string;
@@ -84,6 +86,9 @@ interface SeoIdentity {
   nameEn: string;
   nameBn: string;
   baseUrl: string;
+  // Favicon source: the institution's own logo; a customer without
+  // one gets the neutral initial placeholder, never QAP's icon.
+  logoSrc: string;
 }
 
 async function fetchSeoIdentity(): Promise<SeoIdentity> {
@@ -104,14 +109,18 @@ async function fetchSeoIdentity(): Promise<SeoIdentity> {
       nameEn,
       nameBn,
       baseUrl: /^[a-z0-9.-]+$/.test(domain) ? `https://${domain}` : OWN_BASE_URL,
+      logoSrc: resolveLogoSrc({ logoImage: info?.logoImage, isCustomer, nameEn, nameBn }),
     };
   }
+  const nameEn = info?.instituteNameEn || 'Quest Academy Pabna';
+  const nameBn = info?.instituteName || '';
   return {
     info,
     isCustomer,
-    nameEn: info?.instituteNameEn || 'Quest Academy Pabna',
-    nameBn: info?.instituteName || '',
+    nameEn,
+    nameBn,
     baseUrl: OWN_BASE_URL,
+    logoSrc: resolveLogoSrc({ logoImage: info?.logoImage, isCustomer, nameEn, nameBn }),
   };
 }
 
@@ -120,7 +129,7 @@ const digitsOnly = (v: string) =>
   v.replace(/[০-৯]/g, (c) => BN_DIGITS[c] || c).replace(/[^0-9+]/g, '');
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { info, isCustomer, nameEn, nameBn, baseUrl } = await fetchSeoIdentity();
+  const { info, isCustomer, nameEn, nameBn, baseUrl, logoSrc } = await fetchSeoIdentity();
   // The "(QAP)" short name is QAP's own — a customer institution's
   // title/description/keywords carry only its own name.
   const shortSuffix = isCustomer ? '' : ' (QAP)';
@@ -143,7 +152,13 @@ export async function generateMetadata(): Promise<Metadata> {
     // PWA — installable as an app from the browser (no Play Store needed).
     manifest: '/manifest.json',
     appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: isCustomer ? nameEn : 'QAP' },
-    icons: { apple: '/icons/apple-touch-icon.png' },
+    // Favicon follows the institution: its own logo (or the neutral
+    // initial placeholder on a customer domain). QAP with no uploaded
+    // logo keeps its existing PNG icons.
+    icons:
+      isCustomer || (info?.logoImage || '').trim()
+        ? { icon: logoSrc, apple: logoSrc }
+        : { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
   };
 }
 

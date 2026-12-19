@@ -12,6 +12,7 @@
 // with 2+ ON, a বিভাগসমূহ dropdown links to each ON division page
 // (names from the DB division infos).
 import { useEffect, useRef, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import Link from 'next/link';
 import { api, type PublicDivisionInfo } from '@/lib/api';
 import { usePublicInfo } from '@/lib/usePublicInfo';
@@ -108,7 +109,7 @@ export default function NewHeader({ active }: { active?: string }) {
     <header className="nt-header">
       <div className="nt-head">
         <Link href={withTemplate('/')} className="nt-brand" aria-label={info?.instituteName || ''}>
-          <img src="/qap-logo.webp" alt="" className="nt-logo" />
+          <InstitutionLogo className="nt-logo" alt="" />
           <span className="nt-brand-text">
             <span className="nt-inst">{info?.instituteName || ' '}</span>
             {info?.instituteNameEn ? (
@@ -253,7 +254,7 @@ export function NewFooter() {
     <footer className="nt-footer">
       <div className="nt-footer-inner">
         <div className="nt-footer-brand">
-          <img src="/qap-logo.webp" alt="" className="nt-logo" />
+          <InstitutionLogo className="nt-logo" alt="" />
           <b>{info?.instituteName || ''}</b>
           {info?.instituteNameEn ? <small>{info.instituteNameEn}</small> : null}
           {info?.address ? <p>{info.address}</p> : null}

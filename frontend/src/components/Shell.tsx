@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useBootstrap } from '@/components/BootstrapProvider';
@@ -602,7 +603,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           ✕
         </button>
         <div className="brand">
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <b className="brand-short">QAP</b>
         </div>
         {showDivisionSwitcher && (

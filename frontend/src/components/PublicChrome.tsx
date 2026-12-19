@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { useLang } from '@/lib/i18n';
 import { toBn, waHref } from '@/lib/utils';
 import { usePublicInfo } from '@/lib/usePublicInfo';
@@ -18,7 +19,7 @@ export function PublicTopbar({ instituteName, instituteNameEn }: { instituteName
   return (
     <header className="pub-topbar">
       <Link className="pub-brand" href="/">
-        <img src="/qap-logo.webp" alt="QAP logo" />
+        <InstitutionLogo />
         <span>
           <b>{instituteName}</b>
           <small>{nameEn}</small>
@@ -70,7 +71,7 @@ export function PublicFooter({
     <footer className="pub-footer">
       <div className="pub-footer-inner">
         <div className="pub-footer-brand">
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <b>{instituteName}</b>
           <small>{nameEn}</small>
           <div className="pub-social">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import { api, type BannerSettings, type GeneratedBannerAdmin, type PublicBanner } from '@/lib/api';
 import GeneratedBanner from '@/components/GeneratedBanner';
 import { useLang } from '@/lib/i18n';
@@ -104,7 +105,7 @@ export default function PublicAdmissionBanner() {
           <div className="ad-banner" role="region" aria-label={t('নতুন ব্যাচে ভর্তি চলছে!')}>
             <button type="button" className="ad-close" aria-label={t('বন্ধ করুন')} onClick={() => setBannerOpen(false)}>✕</button>
             <div className="ad-left">
-              <img className="ad-logo" src="/qap-logo.webp" alt="QAP logo" />
+              <InstitutionLogo className="ad-logo" />
               <div className="ad-text">
                 <span className="ad-line1">{t(bLine1)}</span>
                 <span className="ad-badge">{t(bBadge)}</span>

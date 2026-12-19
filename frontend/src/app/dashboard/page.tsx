@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import InstitutionLogo from '@/components/InstitutionLogo';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { api, type DashboardData } from '@/lib/api';
@@ -91,7 +92,7 @@ function DashboardInner() {
       {err && <div className="err">{err}</div>}
       <div className="dash-hero">
         <div className="dash-hero-brand">
-          <img src="/qap-logo.webp" alt="QAP logo" />
+          <InstitutionLogo />
           <div>
             <div className="dash-hero-name">
               {bootstrap?.settings?.instituteName || '—'}
