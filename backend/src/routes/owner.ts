@@ -18,6 +18,8 @@ import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
 import { normalizeDomain } from '../lib/institution';
 import { provisionTenantDatabase } from '../lib/provision';
+import { clientForDatabase } from '../lib/tenant';
+import { seedDemoData, parseDivisionSwitches } from '../lib/demoSeed';
 
 export const ownerRouter = Router();
 const ownerOnly = requireOwner;
@@ -449,5 +451,31 @@ ownerRouter.post('/api/owner/institutions/:id/provision-database', ownerOnly, as
   const payment = await prisma.institutionPayment.findUnique({
     where: { institutionId_month: { institutionId: id, month } },
   });
-  res.json(ok({ ...institutionOut(updated as InstitutionRow, (payment as PaymentRow | null) || null), createdSchema: result.createdSchema }));
+  res.json(ok({
+    ...institutionOut(updated as InstitutionRow, (payment as PaymentRow | null) || null),
+    createdSchema: result.createdSchema,
+    demoSeed: result.demoSeed,
+    demoSeedError: result.demoSeedError,
+  }));
+}));
+
+// Seed demo data into an already-provisioned institution (2026-12-19).
+// New institutions get demo data automatically at provisioning; this
+// button covers institutions provisioned before that (Madrasah
+// Ihyaus Sunnah) and retries after a seed failure. Fill-only-where-
+// blank (lib/demoSeed.ts): real data the institution already entered
+// is never overwritten or deleted.
+ownerRouter.post('/api/owner/institutions/:id/seed-demo', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  if (inst.isOwn) throw new Error('নিজের প্রতিষ্ঠানে ডেমো ডেটা বসানো যাবে না।');
+  if (!inst.databaseUrl) throw new Error('আগে এই প্রতিষ্ঠানের আলাদা ডেটাবেস চালু করুন।');
+  const summary = await seedDemoData(clientForDatabase(inst.databaseUrl), {
+    institutionName: inst.name,
+    coreDivision: inst.coreDivision,
+    divisions: parseDivisionSwitches(inst.divisions),
+  });
+  res.json(ok({ demoSeed: summary }));
 }));

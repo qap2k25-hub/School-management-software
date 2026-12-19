@@ -68,7 +68,9 @@ export const ownerApi = {
   updateInstitution: (id: number, body: Record<string, unknown>) =>
     api.patch<OwnerInstitution>(`/api/owner/institutions/${id}`, body),
   provisionDatabase: (id: number, body: { databaseUrl: string; adminName: string; adminUsername: string; adminPassword: string }) =>
-    api.post<OwnerInstitution & { createdSchema: boolean }>(`/api/owner/institutions/${id}/provision-database`, body),
+    api.post<OwnerInstitution & { createdSchema: boolean; demoSeed: Record<string, number> | null; demoSeedError: string }>(`/api/owner/institutions/${id}/provision-database`, body),
+  seedDemo: (id: number) =>
+    api.post<{ demoSeed: Record<string, number> }>(`/api/owner/institutions/${id}/seed-demo`, {}),
   markPayment: (id: number, month: string, paid: boolean) =>
     api.post<OwnerInstitution>(`/api/owner/institutions/${id}/payment`, { month, paid }),
   payments: (month: string) =>
