@@ -2224,7 +2224,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
    halved for phone, scaled up with clamp on larger screens).
    Light gradient, dot pattern, gold/green glow blobs, rings,
    frosted glass card, dark green high-contrast text. */
-.nt-goal-sec { position: relative; overflow: hidden; padding: 32px 20px 38px; background: linear-gradient(180deg, #ffffff 0%, #f4fbf6 55%, #fdf8ea 100%); text-align: center; }
+.nt-goal-sec { position: relative; overflow: hidden; padding: 32px 20px 36px; background: linear-gradient(180deg, #ffffff 0%, #f4fbf6 55%, #fdf8ea 100%); text-align: center; }
 .nt-goal-dots { position: absolute; inset: 0; opacity: .5; background-image: radial-gradient(rgba(10,107,69,.16) 1.1px, transparent 1.3px); background-size: 17px 17px; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 42%); mask-image: linear-gradient(180deg, #000 0%, transparent 42%); pointer-events: none; }
 .nt-goal-blob { position: absolute; border-radius: 50%; filter: blur(25px); pointer-events: none; }
 .nt-goal-blob-gold { width: 210px; height: 210px; right: -80px; top: -90px; background: radial-gradient(circle, rgba(242,201,76,.75), rgba(242,201,76,0) 70%); }
@@ -2239,31 +2239,12 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-goal-hl { color: #0a7a4b; position: relative; white-space: nowrap; z-index: 0; }
 .nt-goal-hl::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0.14em; height: 6px; border-radius: 3px; background: rgba(242,201,76,.55); z-index: -1; }
 .nt-goal-sub { font-size: clamp(14.5px, 2.4vw, 17px); color: #5b6b62; line-height: 1.7; margin: 0 0 19px; }
-.nt-goal-card { background: rgba(255,255,255,.72); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255,255,255,.95); border-radius: 18px; padding: 24px 22px 22px; box-shadow: 0 12px 25px rgba(6,61,40,.14), 0 2px 7px rgba(6,61,40,.07), inset 0 1px 0 #fff; }
+.nt-goal-card { background: rgba(255,255,255,.72); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border: 1px solid rgba(255,255,255,.95); border-radius: 18px; padding: 26px 22px; box-shadow: 0 12px 25px rgba(6,61,40,.14), 0 2px 7px rgba(6,61,40,.07), inset 0 1px 0 #fff; }
 .nt-goal-text { font-size: clamp(17px, 2.6vw, 20px); line-height: 1.95; color: #0a2e1f; font-weight: 600; margin: 0; }
 .nt-goal-text b { color: #8a5f00; background: linear-gradient(transparent 62%, rgba(242,201,76,.5) 62%); padding: 0 2px; }
-.nt-goal-chips { display: flex; gap: 8px; margin-top: 20px; }
-.nt-goal-chip { flex: 1; min-width: 0; background: #fff; border: 1px solid #e3efe6; border-radius: 12px; padding: 12px 4px 10px; box-shadow: 0 5px 12px rgba(6,61,40,.08); }
-.nt-goal-ic { width: 32px; height: 32px; margin: 0 auto 6px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-.nt-goal-ic svg { width: 17px; height: 17px; }
-.nt-goal-ic-green { background: linear-gradient(145deg, #e9f7ee, #cdeed9); }
-.nt-goal-ic-gold { background: linear-gradient(145deg, #fdf3d7, #f7e3a1); }
-.nt-goal-chip p { font-weight: 700; font-size: clamp(12.5px, 2vw, 15px); color: #063d27; line-height: 1.55; margin: 0; }
-.nt-goal-btns { display: flex; gap: 9px; margin-top: 21px; }
-.nt-goal-btn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px 4px; border-radius: 10px; font-weight: 700; font-size: clamp(15px, 2.6vw, 18px); line-height: 1.6; text-decoration: none; }
-.nt-goal-btn svg { width: 15px; height: 15px; flex: none; }
-.nt-goal-btn-primary { background: linear-gradient(180deg, #12a05f, #067a45); color: #fff; box-shadow: 0 9px 17px rgba(6,122,69,.35), inset 0 1px 0 rgba(255,255,255,.45); }
-.nt-goal-btn-ghost { background: #fff; color: #065f3a; border: 1.5px solid #0a7a4b; box-shadow: 0 7px 14px rgba(6,61,40,.12); }
 @media (min-width: 768px) {
-  .nt-goal-sec { padding: 48px 32px 56px; }
-  .nt-goal-card { border-radius: 24px; padding: 36px 44px 34px; }
-  .nt-goal-chips { gap: 14px; margin-top: 28px; }
-  .nt-goal-chip { border-radius: 16px; padding: 18px 8px 14px; }
-  .nt-goal-ic { width: 44px; height: 44px; border-radius: 14px; }
-  .nt-goal-ic svg { width: 23px; height: 23px; }
-  .nt-goal-btns { gap: 14px; margin-top: 28px; }
-  .nt-goal-btn { padding: 16px 8px; border-radius: 14px; }
-  .nt-goal-btn svg { width: 18px; height: 18px; }
+  .nt-goal-sec { padding: 48px 32px 52px; }
+  .nt-goal-card { border-radius: 24px; padding: 38px 44px; }
   .nt-goal-blob-gold { width: 340px; height: 340px; right: -120px; top: -140px; }
   .nt-goal-blob-green { width: 360px; height: 360px; left: -140px; bottom: -170px; }
   .nt-goal-ring-1 { width: 110px; height: 110px; right: 48px; top: 36px; }
