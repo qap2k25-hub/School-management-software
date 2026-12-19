@@ -48,6 +48,35 @@ async function fetchSeo<T>(apiBase: string, path: string, host: string): Promise
   }
 }
 
+// Homepage template for THIS domain, resolved server-side so the
+// first HTML already renders the institution's own design — no
+// classic-theme flash on refresh while a client fetch is in flight
+// (2026-12-19). The ?template= override reaches here as the
+// x-template-override header set by middleware, so preview checking
+// is flash-free too. no-store: an owner-panel template change shows
+// on the very next page load, same as the old client fetch. Any
+// failure falls back to 'classic'; the client hook re-checks and
+// corrects, so the site can never break because of this.
+export async function fetchHomepageTemplate(): Promise<'classic' | 'green-gold'> {
+  const h = headers();
+  const override = (h.get('x-template-override') || '').trim();
+  if (override === 'green-gold' || override === 'classic') return override;
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  const host = requestHost();
+  try {
+    const res = await fetch(apiBase + '/api/public/template', {
+      headers: host ? { 'x-institution-host': host } : undefined,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return 'classic';
+    const json = (await res.json()) as { ok?: boolean; data?: { template?: string } };
+    return json.ok && json.data?.template === 'green-gold' ? 'green-gold' : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
 export interface SeoIdentity {
   info: SeoInfo | null;
   isCustomer: boolean;

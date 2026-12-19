@@ -13,7 +13,15 @@
 // is how the new design is checked before it goes live. Internal links
 // in the new template carry the override along (templateSuffix) so
 // navigating to a class/faculty page keeps showing the new design.
-import { useEffect, useState } from 'react';
+//
+// No-flash (2026-12-19): the root layout resolves the template
+// server-side (host + ?template= via middleware header) and passes it
+// through HomepageTemplateProvider, so the first render — server and
+// client alike — is already the institution's own design. The client
+// fetch below only re-checks in the background (owner-panel change,
+// or the server fetch having failed); it never resets a known
+// template back to 'classic' on failure.
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type PublicClassInfo, type PublicInfo } from '@/lib/api';
 import { classBn } from '@/lib/utils';
 
@@ -48,28 +56,48 @@ export function withTemplate(path: string): string {
 
 let cache: HomepageTemplate | null = null;
 
+const ServerTemplateContext = createContext<HomepageTemplate | null>(null);
+
+// Fed by the root layout with the server-resolved template. Also
+// seeds the module cache so client-side navigation between template
+// pages never re-flashes.
+export function HomepageTemplateProvider({
+  initialTemplate,
+  children,
+}: {
+  initialTemplate: HomepageTemplate;
+  children: ReactNode;
+}) {
+  cache = initialTemplate;
+  return createElement(ServerTemplateContext.Provider, { value: initialTemplate }, children);
+}
+
 export function useHomepageTemplate(): HomepageTemplate {
+  const serverTemplate = useContext(ServerTemplateContext);
   const [template, setTemplate] = useState<HomepageTemplate>(
-    () => urlOverride() || cache || 'classic',
+    () => serverTemplate || cache || 'classic',
   );
   useEffect(() => {
-    if (urlOverride()) return; // override wins, no fetch needed
-    if (cache) {
-      setTemplate(cache);
+    const override = urlOverride();
+    if (override) {
+      // Normally already applied server-side; this only covers
+      // client-side navigation that gained/lost the override.
+      cache = override;
+      setTemplate(override);
       return;
     }
     let cancelled = false;
     api
       .publicTemplate()
       .then((r) => {
-        if (cancelled) return;
+        if (cancelled || !r.ok) return; // keep the server-rendered template
         const next: HomepageTemplate =
-          r.ok && r.data?.template === 'green-gold' ? 'green-gold' : 'classic';
+          r.data?.template === 'green-gold' ? 'green-gold' : 'classic';
         cache = next;
         setTemplate(next);
       })
       .catch(() => {
-        if (!cancelled) setTemplate('classic');
+        /* keep the server-rendered template */
       });
     return () => {
       cancelled = true;

@@ -6,7 +6,8 @@ import AppFrame from '@/components/AppFrame';
 import PwaRegister from '@/components/PwaRegister';
 import DisableZoom from '@/components/DisableZoom';
 import { LanguageProvider } from '@/lib/i18n';
-import { fetchSeoIdentity } from '@/lib/seoIdentity';
+import { fetchHomepageTemplate, fetchSeoIdentity } from '@/lib/seoIdentity';
+import { HomepageTemplateProvider } from '@/lib/homepageTemplate';
 
 // Zoom lock: the site must behave like a native app (no pinch-zoom), most
 // importantly when installed as a PWA. maximumScale + userScalable:false is
@@ -87,7 +88,13 @@ export async function generateMetadata(): Promise<Metadata> {
 const THEME_SCRIPT = `(function(){try{document.documentElement.classList.add('js');var t=localStorage.getItem('qap-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { info, isCustomer, nameEn, nameBn, baseUrl } = await fetchSeoIdentity();
+  // Template resolved server-side (host/?template=) so the first
+  // paint is already the institution's design — no classic flash on
+  // refresh for green-gold institutions (2026-12-19).
+  const [{ info, isCustomer, nameEn, nameBn, baseUrl }, initialTemplate] = await Promise.all([
+    fetchSeoIdentity(),
+    fetchHomepageTemplate(),
+  ]);
   const jsonLd: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
@@ -144,7 +151,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LanguageProvider>
           <AuthProvider>
             <BootstrapProvider>
-              <AppFrame>{children}</AppFrame>
+              <HomepageTemplateProvider initialTemplate={initialTemplate}>
+                <AppFrame>{children}</AppFrame>
+              </HomepageTemplateProvider>
             </BootstrapProvider>
           </AuthProvider>
         </LanguageProvider>
