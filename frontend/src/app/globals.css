@@ -2130,6 +2130,59 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-hero-img .nt-hero-slogan::before { content: ""; display: block; width: 34px; height: 3px; border-radius: 3px; background: #f6c945; margin: 0 auto 9px; }
 }
 
+/* Mobile hero — approved design (2026-12-20,
+   mobile-hero-design2-v2-1.html at 780px = 2x phone width; values
+   halved for phone, container capped and centred on tablet).
+   Dark emerald panel with Islamic eight-point star pattern,
+   institution picture first in a gold-foil glass frame with
+   floating chips, then badge, DB slogan with gold highlight,
+   ornamental divider, gold + glass buttons, icon stat cards.
+   Phone/tablet only (<1024px); desktop keeps design 4. */
+.nt-mhero { display: none; }
+@media (max-width: 1023px) {
+  .nt-hero.nt-hero-d4 { display: block; min-height: 0; padding: 0; text-align: left; box-shadow: none; background: none !important; }
+  .nt-hero-d4 > .nt-hero-slogan { display: none; }
+  .nt-mhero { position: relative; display: block; overflow: hidden; padding: 24px 21px 29px; background: radial-gradient(320px 220px at 92% -6%, rgba(242,201,76,.34), transparent 62%), radial-gradient(300px 260px at -12% 104%, rgba(46,184,120,.42), transparent 62%), radial-gradient(210px 160px at 50% 46%, rgba(255,255,255,.07), transparent 70%), linear-gradient(155deg, #03271a 0%, #05402a 42%, #065f3a 72%, #0a7a4b 100%); }
+  .nt-mhero-geo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .16; pointer-events: none; }
+  .nt-mhero-orb { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(2px); }
+  .nt-mhero-orb-1 { width: 115px; height: 115px; right: -45px; top: 165px; background: radial-gradient(circle, rgba(255,217,77,.5), transparent 68%); }
+  .nt-mhero-orb-2 { width: 95px; height: 95px; left: -40px; bottom: 60px; background: radial-gradient(circle, rgba(88,224,160,.45), transparent 68%); }
+  .nt-mhero-ring { position: absolute; border: 1.5px solid rgba(242,201,76,.45); border-radius: 50%; pointer-events: none; }
+  .nt-mhero-ring-1 { width: 160px; height: 160px; right: -75px; top: -85px; }
+  .nt-mhero-ring-1b { width: 120px; height: 120px; right: -55px; top: -65px; border-color: rgba(255,255,255,.22); }
+  .nt-mhero-ring-2 { width: 90px; height: 90px; left: -48px; bottom: 18px; border-color: rgba(255,255,255,.25); }
+  .nt-mhero-rel { position: relative; max-width: 620px; margin: 0 auto; }
+  .nt-mhero-goldwrap { position: relative; padding: 2px; border-radius: 20px; background: linear-gradient(145deg, #ffe9a8, #d9a92c 30%, #8a6d1f 55%, #f2c94c 80%, #ffe9a8); box-shadow: 0 17px 37px rgba(0,0,0,.5), 0 0 22px rgba(242,201,76,.22); }
+  .nt-mhero-frame { position: relative; padding: 6px; background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.06)); border-radius: 19px; box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
+  .nt-mhero-frame img { width: 100%; display: block; aspect-ratio: 696 / 520; object-fit: cover; object-position: center 16%; border-radius: 14px; }
+  .nt-mhero-frame::after { content: ""; position: absolute; inset: 6px; border-radius: 14px; background: linear-gradient(115deg, rgba(255,255,255,.20) 0%, transparent 34%); pointer-events: none; }
+  .nt-mhero-cap { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; align-items: center; gap: 5px; background: rgba(4,48,31,.68); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,233,168,.65); border-radius: 999px; padding: 5px 12px; color: #fff; font-weight: 700; font-size: 12px; line-height: 1.6; box-shadow: 0 6px 14px rgba(0,0,0,.35); }
+  .nt-mhero-cap i { width: 5px; height: 5px; border-radius: 50%; background: #ffd94d; box-shadow: 0 0 0 3px rgba(255,217,77,.25); flex: none; }
+  .nt-mhero-addr { position: absolute; right: 16px; bottom: 16px; z-index: 2; background: rgba(255,255,255,.88); border-radius: 999px; padding: 5px 11px; color: #05402a; font-weight: 700; font-size: 12px; line-height: 1.6; box-shadow: 0 6px 14px rgba(0,0,0,.3); }
+  .nt-mhero-badgewrap { margin-top: 22px; }
+  .nt-mhero-badge { display: inline-flex; align-items: center; gap: 5px; background: linear-gradient(180deg, rgba(255,233,168,.22), rgba(255,255,255,.08)); color: #ffe9a8; border: 1px solid rgba(242,201,76,.65); font-weight: 700; font-size: 13px; padding: 5px 13px; border-radius: 999px; line-height: 1.6; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 5px 12px rgba(0,0,0,.25); }
+  .nt-mhero-badge i { width: 6px; height: 6px; border-radius: 50%; background: #ffd94d; box-shadow: 0 0 0 3px rgba(255,217,77,.22); flex: none; }
+  .nt-mhero-title { font-family: 'Noto Serif Bengali', serif; font-size: clamp(26px, 6.9vw, 34px); line-height: 1.62; color: #fff; font-weight: 900; text-shadow: 0 2px 11px rgba(0,0,0,.35); margin: 13px 0 7px; }
+  .nt-mhero-title .nt-dhero-hl { color: #ffd94d; background: linear-gradient(transparent 64%, rgba(242,201,76,.38) 64%); padding: 0 3px; border-radius: 3px; }
+  .nt-mhero-divider { display: flex; align-items: center; gap: 8px; margin: 3px 0 11px; }
+  .nt-mhero-divider::before, .nt-mhero-divider::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, rgba(242,201,76,.75)); }
+  .nt-mhero-divider::after { background: linear-gradient(90deg, rgba(242,201,76,.75), transparent); }
+  .nt-mhero-divider span { color: #ffd94d; font-size: 12px; line-height: 1; }
+  .nt-mhero-sub { font-size: 13.5px; color: rgba(255,255,255,.88); line-height: 1.7; margin: 0 0 17px; }
+  .nt-mhero-btns { display: flex; gap: 8px; }
+  .nt-mhero-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: clamp(13.5px, 3.7vw, 16px); line-height: 1.6; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+  .nt-mhero-btn svg { width: 16px; height: 16px; flex: none; }
+  .nt-mhero-btn-gold { flex: 1.15; background: linear-gradient(180deg, #ffe9a8, #f2c94c 55%, #d9a92c); color: #04301f; padding: 10px 6px; box-shadow: 0 8px 17px rgba(217,169,44,.45), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -2px 0 rgba(138,109,31,.45); }
+  .nt-mhero-btn-glass { flex: 1; background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.08)); color: #fff; padding: 9px 6px; border: 1.5px solid rgba(255,255,255,.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 7px 15px rgba(0,0,0,.28); }
+  .nt-mhero-stats { display: flex; gap: 7px; margin-top: 14px; }
+  .nt-mhero-stat { flex: 1; position: relative; min-width: 0; background: linear-gradient(165deg, rgba(255,255,255,.17), rgba(255,255,255,.05)); border: 1px solid rgba(255,233,168,.4); border-radius: 12px; padding: 10px 4px 9px; text-align: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 16px rgba(0,0,0,.25); }
+  .nt-mhero-stat::before { content: ""; position: absolute; top: 0; left: 24%; right: 24%; height: 2px; border-radius: 99px; background: linear-gradient(90deg, transparent, #ffd94d, transparent); }
+  .nt-mhero-stat-ic { display: flex; justify-content: center; margin-bottom: 3px; }
+  .nt-mhero-stat-ic svg { width: 16px; height: 16px; }
+  .nt-mhero-stat b { display: block; font-size: clamp(13px, 3.8vw, 17px); color: #ffd94d; line-height: 1.5; white-space: nowrap; }
+  .nt-mhero-stat span { font-size: 11.5px; color: rgba(255,255,255,.9); line-height: 1.5; }
+}
+
 /* Desktop hero — approved computer design 4 (2026-12-20,
    desktop-hero-design-4.html at 1600px): dark emerald gradient +
    dot pattern + gold rings, slogan left with gold highlight, gold
