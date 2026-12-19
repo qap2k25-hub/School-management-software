@@ -2119,10 +2119,15 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-hero-img .nt-hero-slogan { background: rgba(20,83,45,.55); }
 .nt-hero-img .nt-hero-goal { background: rgba(20,83,45,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 22px; padding: 12px 18px; }
 @media (max-width: 767px) {
-  /* Phone: show the whole picture width at the top (signboard text
-     fully readable, nothing cropped sideways), slogan below it over
-     the green continuation. */
-  .nt-hero.nt-hero-img { min-height: 0; padding-top: 58vw; background-size: 100% auto; background-position: center top; background-color: #14532d; }
+  /* Phone (approved mockup 2026-12-19, hero-mobile-slogan-mockup-v1):
+     the picture fills the top of the hero (anchored left/top, taller
+     than 16:9 so the building sits right and the signboard is never
+     cut), and the slogan sits on the left of the picture in a dark
+     green glass card with a gold border. Goal text and buttons stay
+     below the picture over the green continuation, as before. */
+  .nt-hero.nt-hero-img { min-height: 0; padding-top: calc(78vw + 2px); background-size: auto 78vw; background-position: left top; background-color: #14532d; }
+  .nt-hero-img .nt-hero-slogan { position: absolute; left: 8px; top: 17vw; width: min(40vw, 250px); background: rgba(9,58,34,.58); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); border: 1.5px solid rgba(246,201,69,.75); border-radius: 16px; padding: 14px 12px 13px; box-shadow: 0 14px 34px rgba(0,0,0,.35); font-size: clamp(13px, 4vw, 19px); font-weight: 800; line-height: 1.62; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
+  .nt-hero-img .nt-hero-slogan::before { content: ""; display: block; width: 34px; height: 3px; border-radius: 3px; background: #f6c945; margin: 0 auto 9px; }
 }
 
 /* Sections */
