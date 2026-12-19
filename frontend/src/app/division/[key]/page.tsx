@@ -195,13 +195,16 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
 
       {/* Banner — photo only, no overlaid text on any division
           (2026-12-08). The photo is the division's bannerImg (else its
-          card img) from the DB; with neither set, no banner shows. */}
+          card img) from the DB; with neither set, no banner shows. A
+          designed desktop/mobile pair keeps the cropped photo band; a
+          single uploaded/demo banner card shows in full (height auto)
+          so its text is never clipped at any width. */}
       {loading ? (
         <section className="pub-section" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
           <span className="skel skel-banner" />
         </section>
       ) : bannerImg ? (
-        <section className="div-banner">
+        <section className={bannerMobile ? 'div-banner' : 'div-banner div-banner-full'}>
           {bannerMobile ? (
             <picture>
               <source media="(max-width: 767px)" srcSet={bannerMobile} />
