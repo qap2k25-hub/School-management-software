@@ -60,6 +60,55 @@ const icMega = (
     <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
   </svg>
 );
+// Goal section icons — exact shapes from the approved mockup
+// (goal-section-premium-1.html, chosen 2026-12-19).
+const icBook = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#067a45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+  </svg>
+);
+const icShield = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#8a5f00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+const icTarget = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#067a45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" fill="#d9a92c" stroke="none" />
+  </svg>
+);
+const icArrow = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12h14" />
+    <path d="m13 6 6 6-6 6" />
+  </svg>
+);
+const icBell = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+);
+
+// Goal text with the mockup's gold marker highlight — only when the
+// institution's own DB goal text contains the phrase; otherwise the
+// text renders plain, exactly as written in admin.
+function GoalText({ text }: { text: string }) {
+  const phrase = 'কুরআন ও সহিহ সুন্নাহর';
+  const at = text.indexOf(phrase);
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <b>{phrase}</b>
+      {text.slice(at + phrase.length)}
+    </>
+  );
+}
 
 function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
@@ -263,14 +312,63 @@ export default function NewHomepage() {
             ))}
           </h1>
         )}
-        {info?.goalText ? <p className="nt-hero-goal">{info.goalText}</p> : null}
-        <div className="nt-hero-btns">
-          <Link href={withTemplate('/admission')} className="nt-btn nt-btn-primary">
-            ভর্তির আবেদন করুন
-          </Link>
-          <Link href={withTemplate('/#notices')} className="nt-btn nt-btn-ghost">
-            নোটিশ দেখুন
-          </Link>
+      </section>
+
+      {/* Goal section — approved premium design 1 (2026-12-19,
+          goal-section-premium-1.html): light gradient with dot
+          pattern + gold/green glow + rings, badge, heading with
+          gold underline, frosted glass card holding the DB goal
+          text, three icon cards, admission/notice buttons. Goal
+          text stays DB/admin-editable; empty goal hides only the
+          card, buttons keep showing as before. */}
+      <section className="nt-goal-sec">
+        <div className="nt-goal-dots" aria-hidden="true" />
+        <div className="nt-goal-blob nt-goal-blob-gold" aria-hidden="true" />
+        <div className="nt-goal-blob nt-goal-blob-green" aria-hidden="true" />
+        <div className="nt-goal-ring nt-goal-ring-1" aria-hidden="true" />
+        <div className="nt-goal-ring nt-goal-ring-2" aria-hidden="true" />
+        <div className="nt-goal-wrap">
+          <span className="nt-goal-badge">
+            <i aria-hidden="true" />
+            আমাদের অঙ্গীকার
+          </span>
+          <h2 className="nt-goal-title">
+            আমাদের <span className="nt-goal-hl">লক্ষ্য</span>
+          </h2>
+          <p className="nt-goal-sub">কুরআন ও সুন্নাহর আলোকে গড়ে উঠুক প্রতিটি শিক্ষার্থী</p>
+          <div className="nt-goal-card">
+            {info?.goalText ? (
+              <>
+                <p className="nt-goal-text">
+                  <GoalText text={info.goalText} />
+                </p>
+                <div className="nt-goal-chips">
+                  <div className="nt-goal-chip">
+                    <div className="nt-goal-ic nt-goal-ic-green">{icBook}</div>
+                    <p>কুরআন ও সুন্নাহ</p>
+                  </div>
+                  <div className="nt-goal-chip">
+                    <div className="nt-goal-ic nt-goal-ic-gold">{icShield}</div>
+                    <p>তাকওয়া</p>
+                  </div>
+                  <div className="nt-goal-chip">
+                    <div className="nt-goal-ic nt-goal-ic-green">{icTarget}</div>
+                    <p>আখিরাতকেন্দ্রিক</p>
+                  </div>
+                </div>
+              </>
+            ) : null}
+            <div className="nt-goal-btns">
+              <Link href={withTemplate('/admission')} className="nt-goal-btn nt-goal-btn-primary">
+                ভর্তির আবেদন করুন
+                {icArrow}
+              </Link>
+              <Link href={withTemplate('/#notices')} className="nt-goal-btn nt-goal-btn-ghost">
+                {icBell}
+                নোটিশ দেখুন
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
