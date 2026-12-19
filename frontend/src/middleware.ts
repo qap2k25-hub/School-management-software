@@ -22,6 +22,15 @@ export function middleware(request: NextRequest) {
   // so it can tell which institution this domain belongs to.
   const headers = new Headers(request.headers);
   headers.set('x-institution-host', host);
+  // Forward a valid ?template= preview override so the root layout
+  // can render that design server-side on the first paint instead of
+  // flashing the assigned template first (2026-12-19).
+  const templateOverride = request.nextUrl.searchParams.get('template');
+  if (templateOverride === 'green-gold' || templateOverride === 'classic') {
+    headers.set('x-template-override', templateOverride);
+  } else {
+    headers.delete('x-template-override');
+  }
   return NextResponse.next({ request: { headers } });
 }
 
