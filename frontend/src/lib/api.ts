@@ -1094,6 +1094,15 @@ export interface PublicDivisionSwitches {
   quran: boolean;
   computer: boolean;
   coreDivision: string;
+  // Owner-panel feature switches (only explicit false = OFF).
+  features?: {
+    attendance: boolean;
+    result: boolean;
+    chat: boolean;
+    sheet: boolean;
+    onlineAdmission: boolean;
+    sms: boolean;
+  };
 }
 
 export interface PublicInfo {
@@ -1116,6 +1125,8 @@ export interface PublicInfo {
   logoImage?: string;
   // True only on a customer institution's own domain.
   isCustomerDomain?: boolean;
+  // Student ID prefix for this institution ('QAP' on QAP's domain).
+  idPrefix?: string;
   admissionFormFee?: number;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -1820,6 +1831,8 @@ export interface Bootstrap {
   pinLockOn: boolean;
   mode: string;
   settings: Settings;
+  isCustomerDomain?: boolean;
+  idPrefix?: string;
   classes: string[];
   classesByDivision?: Record<string, ClassInfo[]>;
   feeSetup: Record<string, number>;

@@ -8,7 +8,7 @@ import { useBootstrap } from '@/components/BootstrapProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { NavIcons } from '@/components/graphics';
 import { useLang, useFmt } from '@/lib/i18n';
-import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { MONTHS_BN, toBn } from '@/lib/utils';
 
@@ -296,7 +296,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // switch list. Fail-open (all ON) until/unless the fetch succeeds, so
   // the admin is never locked out (e.g. preview -> production backend
   // without the endpoint yet).
-  const { switches: divisionSwitches, loaded: divisionSwitchesLoaded } = useDivisionSwitches();
+  const { switches: divisionSwitches, features, loaded: divisionSwitchesLoaded } = useDivisionSwitches();
   const enabledDivisions = ADMIN_DIVISIONS.filter((d) => divisionSwitches[d.key]);
   // Rakibul's rule (2026-12-12): with exactly one division ON there is
   // nothing to switch, so the whole division label/box is hidden and the
@@ -573,7 +573,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const isSuper = user?.role === 'SUPER_ADMIN';
   const isAdmin = user?.role === 'ADMIN';
   const visibleEntry = (e: NavEntry) => {
-    if (e.type !== 'link') return true;
+    // Owner-panel feature switches hide their menus (2026-12-19).
+    if (e.type === 'group') {
+      if (e.key === 'attendance') return features.attendance;
+      if (e.key === 'exams') return features.result;
+      return true;
+    }
+    if (e.href === '/chats') return features.chat;
+    if (e.href === '/sheets') return features.sheet;
     if (e.href === '/users') return isSuper;
     if (e.href === '/fee-discounts') return isSuper;
     if (e.href === '/settings') return !isAdmin;
@@ -604,7 +611,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </button>
         <div className="brand">
           <InstitutionLogo />
-          <b className="brand-short">QAP</b>
+          <b className="brand-short">{bootstrap?.isCustomerDomain ? (bootstrap.idPrefix || '') : 'QAP'}</b>
         </div>
         {showDivisionSwitcher && (
         <div className="div-switcher" ref={divisionSwitcherRef}>
@@ -625,7 +632,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             onDragStart={(event) => event.preventDefault()}
             aria-haspopup="listbox"
             aria-expanded={switcherOpen}
-            aria-label={`${t(currentDiv.label)} — ${t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}`}
+            aria-label={`${t(divisionLabel(currentDiv.key, divisionSwitches.coreDivision))} — ${t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}`}
             title={t('বিভাগ বদলাতে ৫ সেকেন্ড চেপে ধরুন')}
           >
             <span className="div-switcher-hold-progress" aria-hidden="true" />
@@ -634,7 +641,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               aria-hidden="true"
               style={{ backgroundColor: currentDiv.colour }}
             />
-            <span className="div-switcher-name">{t(currentDiv.label)}</span>
+            <span className="div-switcher-name">{t(divisionLabel(currentDiv.key, divisionSwitches.coreDivision))}</span>
           </button>
           {switcherOpen && (
             <div className="div-switcher-opts" role="listbox" aria-label={t('বিভাগ')}>
@@ -663,7 +670,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     aria-hidden="true"
                     style={{ backgroundColor: d.colour }}
                   />
-                  <span className="div-switcher-name">{t(d.label)}</span>
+                  <span className="div-switcher-name">{t(divisionLabel(d.key, divisionSwitches.coreDivision))}</span>
                   {d.key === effectiveDivision && (
                     <span className="div-switcher-check" aria-hidden="true">
                       ✓
@@ -774,7 +781,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   </button>
                   {isOpen && (
                     <div className="nav-sub">
-                      {ADMISSION_GROUP_SUBS.map((s) => {
+                      {ADMISSION_GROUP_SUBS.filter((s) => features.onlineAdmission || s.href !== '/admissions').map((s) => {
                         const href = s.add
                           ? `${s.href}?division=${effectiveDivision}&add=1`
                           : DIVISION_SCOPED_HREFS.includes(s.href)
@@ -939,7 +946,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                   </button>
                   {isOpen && (
                     <div className="nav-sub">
-                      {FACULTY_GROUP_SUBS.map((s) => {
+                      {FACULTY_GROUP_SUBS.filter((s) => features.attendance || s.href !== '/faculty-attendance').map((s) => {
                         const href = DIVISION_SCOPED_HREFS.includes(s.href)
                           ? `${s.href}?division=${effectiveDivision}`
                           : s.href;
@@ -1007,7 +1014,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <div style={{ marginTop: 20, fontSize: 12, color: '#9fb0c8' }}>
           {t('স্কুল ম্যানেজমেন্ট সফটওয়্যার')}
           <br />
-          {bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + ' (QAP)' : ''}
+          {bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (bootstrap.isCustomerDomain ? '' : ' (QAP)') : ''}
         </div>
       </aside>
       <div className="main">

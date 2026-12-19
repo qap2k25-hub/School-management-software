@@ -15,16 +15,23 @@ import type { DivisionKey } from '@/lib/divisions';
 // the admin is never locked out and the public site never breaks.
 // `loaded` tells callers whether real switch values have arrived (the
 // division page only redirects an OFF division once loaded is true).
+export const ALL_FEATURES_ON = {
+  attendance: true, result: true, chat: true, sheet: true, onlineAdmission: true, sms: true,
+};
+export type FeatureSwitches = typeof ALL_FEATURES_ON;
+
 export const ALL_DIVISIONS_ON: PublicDivisionSwitches = {
   coaching: true,
   madrasa: true,
   quran: true,
   computer: true,
   coreDivision: 'madrasa',
+  features: ALL_FEATURES_ON,
 };
 
 export function useDivisionSwitches(): {
   switches: PublicDivisionSwitches;
+  features: FeatureSwitches;
   loaded: boolean;
 } {
   const [switches, setSwitches] = useState<PublicDivisionSwitches>(ALL_DIVISIONS_ON);
@@ -43,6 +50,14 @@ export function useDivisionSwitches(): {
           quran: d.quran !== false,
           computer: d.computer !== false,
           coreDivision: typeof d.coreDivision === 'string' ? d.coreDivision : 'madrasa',
+          features: {
+            attendance: d.features?.attendance !== false,
+            result: d.features?.result !== false,
+            chat: d.features?.chat !== false,
+            sheet: d.features?.sheet !== false,
+            onlineAdmission: d.features?.onlineAdmission !== false,
+            sms: d.features?.sms !== false,
+          },
         });
         setLoaded(true);
       });
@@ -63,7 +78,7 @@ export function useDivisionSwitches(): {
     };
   }, []);
 
-  return { switches, loaded };
+  return { switches, features: switches.features ?? ALL_FEATURES_ON, loaded };
 }
 
 // The division to fall back to when the selected one is switched OFF:

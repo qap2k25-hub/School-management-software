@@ -209,7 +209,7 @@ function StaffPageInner() {
               <input
                 value={form.employeeId}
                 onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-                placeholder="QAP-S-01"
+                placeholder="S-01"
               />
             </div>
             <div>

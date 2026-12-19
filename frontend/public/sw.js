@@ -22,13 +22,10 @@
 // data arrives later via /api/* with the session. If the /student shell
 // ever embeds per-student data, remove /student from this cache. POSTs
 // and authenticated API responses are never cached.
-const CACHE_NAME = 'qap-202612081434';
+const CACHE_NAME = 'app-20261219-perinst';
 const APP_SHELL = [
   '/offline.html',
-  '/manifest.json',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
+  '/manifest.webmanifest',
   '/qap-logo.webp',
 ];
 
@@ -94,7 +91,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/splash/') ||
-    url.pathname === '/manifest.json' ||
+    url.pathname === '/manifest.webmanifest' ||
     /\.(png|webp|jpg|jpeg|gif|svg|ico|css|js|woff2?)$/.test(url.pathname);
   if (isStatic) {
     event.respondWith(
@@ -130,9 +127,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/qap-logo.webp',
-      badge: '/qap-logo.webp',
-      tag: 'qap-class-chat',
+      // Institution's own logo from the payload; QAP's logo only on
+      // QAP's own domain, never on a customer institution's.
+      icon: data.icon || (self.location.hostname === 'questacademypabna.vercel.app' ? '/qap-logo.webp' : undefined),
+      badge: data.icon || (self.location.hostname === 'questacademypabna.vercel.app' ? '/qap-logo.webp' : undefined),
+      tag: 'class-chat',
       renotify: true,
       data: { url },
     }),

@@ -8,10 +8,13 @@ import { getClassesByDivision, sortClassNames, classRowOut } from '../lib/classe
 import { studentOut, teacherOut, subjectOut } from '../lib/serializers';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildLedger, buildRoutineData, getDashboard, getActiveDiscounts, getAdmissionChargeMap } from '../services/qap';
 import { requireRole } from '../lib/auth';
+import { resolveInstitution, isCustomerInstitution, idPrefixFor } from '../lib/institution';
 
 export const metaRouter = Router();
 
-metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
+metaRouter.get('/api/bootstrap', asyncHandler(async (req, res) => {
+  const inst = await resolveInstitution(req).catch(() => null);
+  const isCustomerDomain = isCustomerInstitution(inst);
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
   const [feeSetupRows, feeCategories, expenseCategories, subjects, teachers, students, routineRows, classes] = await Promise.all([
@@ -29,7 +32,16 @@ metaRouter.get('/api/bootstrap', asyncHandler(async (_req, res) => {
     mode: 'postgres',
     // Institution identity/contact/slogan/social/form-fee/proration —
     // all from the Setting table (admin Settings page), no code values.
-    settings: siteSettingsFromMap(settings),
+    settings: (() => {
+      const site = siteSettingsFromMap(settings);
+      if (isCustomerDomain && inst) {
+        if (!site.instituteName) site.instituteName = inst.name;
+        if (!site.instituteNameEn) site.instituteNameEn = inst.name;
+      }
+      return site;
+    })(),
+    isCustomerDomain,
+    idPrefix: idPrefixFor(inst),
     // Legacy shape: coaching class names. New clients use
     // classesByDivision (name + Bengali label + order per division).
     classes: classes.coaching.map((c) => c.name),

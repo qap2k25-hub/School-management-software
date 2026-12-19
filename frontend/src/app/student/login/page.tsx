@@ -22,6 +22,9 @@ export default function StudentLoginPage() {
   // the digits (e.g. 0007). The full hyphenated ID ("QAP-0007") is
   // composed at submit time — the backend expects that format.
   const [idDigits, setIdDigits] = useState('');
+  // ID prefix is this institution's own (QAP on QAP's domain, the
+  // customer institution's initials on its domain — from the API).
+  const idPrefix = info?.idPrefix || 'QAP';
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,7 @@ export default function StudentLoginPage() {
     }
     setBusy(true);
     setErr('');
-    const r = await api.studentLogin({ uniqueId: `QAP-${idDigits}`, password });
+    const r = await api.studentLogin({ uniqueId: `${idPrefix}-${idDigits}`, password });
     setBusy(false);
     if (!r.ok) {
       setErr(r.error);
@@ -63,7 +66,7 @@ export default function StudentLoginPage() {
           <InstitutionLogo />
           <div>
             <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
-            <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>
+            {!info?.isCustomerDomain && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
           </div>
         </div>
         <div className={styles.body}>
@@ -75,7 +78,7 @@ export default function StudentLoginPage() {
           </label>
           <div className={styles.idField}>
             <span className={styles.idPrefix} aria-hidden="true">
-              QAP-
+              {idPrefix}-
             </span>
             <input
               id="student-unique-id"

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { api, type AdmissionInput, type PublicClassDetail, type PublicInfo } from '@/lib/api';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { isValidUpazila } from '@/lib/bd-districts';
 import { DistrictUpazilaFields } from '@/components/DistrictUpazilaFields';
 import { useLang } from '@/lib/i18n';
@@ -239,6 +240,7 @@ const STEPS: { n: number; label: string; icon: ReactNode }[] = [
 
 function AdmissionPageInner() {
   const { t } = useLang();
+  const { features, loaded: featuresLoaded } = useDivisionSwitches();
   const searchParams = useSearchParams();
   const [info, setInfo] = useState<PublicInfo | null>(null);
   const [classes, setClasses] = useState<PublicClassDetail[]>([]);
@@ -492,6 +494,13 @@ function AdmissionPageInner() {
       <PublicTopbar instituteName={instituteName} />
 
       <div className="adm-wrap">
+        {featuresLoaded && !features.onlineAdmission ? (
+          <div className="adm-inner" style={{ textAlign: 'center', padding: '48px 20px' }}>
+            <h1>{t('অনলাইন ভর্তি এখন বন্ধ আছে')}</h1>
+            <p>{t('ভর্তির জন্য প্রতিষ্ঠানের অফিসে যোগাযোগ করুন।')}</p>
+            {phone !== '—' && <p><a href={`tel:${phone}`}>{phone}</a></p>}
+          </div>
+        ) : (
         <div className="adm-inner">
           <div className="adm-head">
             <h1>{t('ভর্তি ফরম')}</h1>
@@ -499,15 +508,19 @@ function AdmissionPageInner() {
               {t('Admission Application')} — {t('Session')} {info?.session || '—'}
             </p>
             <span className="adm-class-chip">
-              {className} — {t('আদর্শ কোচিং বিভাগ')}
+              {className}{info?.isCustomerDomain ? '' : ` — ${t('আদর্শ কোচিং বিভাগ')}`}
             </span>
+            {!info?.isCustomerDomain && (
             <a className="adm-blank-btn" href={BLANK_FORM_URL} download>
               <Svg size={22}>{icPrinter}</Svg>
               {t('খালি ফরম ডাউনলোড করুন (প্রিন্ট করে হাতে পূরণ)')}
             </a>
+            )}
+            {!info?.isCustomerDomain && (
             <a className="adm-print-link" href={BLANK_FORM_URL} target="_blank" rel="noreferrer">
               {t('প্রিন্ট ভিউ')}
             </a>
+            )}
             <p className="adm-offline-note">
               {t('ইন্টারনেট ছাড়া ভর্তি করাতে চাইলে ফরমটি ডাউনলোড ও প্রিন্ট করে হাতে পূরণ করুন, তারপর অফিসে জমা দিন।')}
             </p>
@@ -1245,6 +1258,7 @@ function AdmissionPageInner() {
             </>
           )}
         </div>
+        )}
       </div>
 
       {showPreview && (

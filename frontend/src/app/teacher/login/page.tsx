@@ -58,7 +58,7 @@ export default function TeacherLoginPage() {
           <InstitutionLogo />
           <div>
             <div className={styles.headerName}>{info?.instituteName ? t(info.instituteName) : '—'}</div>
-            <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>
+            {!info?.isCustomerDomain && <div className={styles.headerSub}>{t('আদর্শ কোচিং বিভাগ')}</div>}
           </div>
         </div>
         <div className={styles.body}>

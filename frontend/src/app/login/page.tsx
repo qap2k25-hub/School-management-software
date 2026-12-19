@@ -104,7 +104,7 @@ export default function LoginPage() {
           <InstitutionLogo />
           <div>
             <b>{info?.instituteName ? t(info.instituteName) : '—'}</b>
-            <small>{t('আদর্শ কোচিং বিভাগ')}</small>
+            {!info?.isCustomerDomain && <small>{t('আদর্শ কোচিং বিভাগ')}</small>}
           </div>
         </div>
         {mode === 'setup' ? (

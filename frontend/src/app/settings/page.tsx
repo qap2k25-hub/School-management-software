@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, type ClassInfo, type ClassTemplate, type FeeSetupRow, type Settings } from '@/lib/api';
-import { ADMIN_DIVISIONS, type DivisionKey } from '@/lib/divisions';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
 import { useDivisionSwitches, fallbackDivision } from '@/lib/divisionSwitches';
 import { clearClassCache, useSelectedDivisionKey } from '@/lib/useClasses';
 import { useAuth } from '@/components/AuthProvider';
@@ -489,7 +489,7 @@ export default function SettingsPage() {
               className={divisionKey === d.key ? 'btn small' : 'btn small secondary'}
               onClick={() => { setDivisionTouched(true); setDivisionKey(d.key); }}
             >
-              {t(d.label)}
+              {t(divisionLabel(d.key, divisionSwitches.coreDivision))}
             </button>
           ))}
         </div>

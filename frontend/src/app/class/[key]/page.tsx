@@ -121,6 +121,9 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
   // itself on a 404, so the page never breaks before the images are
   // uploaded).
   const [bannerImgOk, setBannerImgOk] = useState(true);
+  // The baked class-banner images are QAP's own design — a customer
+  // institution gets the gradient + its own class name instead.
+  const showBannerImg = bannerImgOk && !!info && !info.isCustomerDomain;
   useEffect(() => {
     setBannerImgOk(true);
   }, [params.key]);
@@ -247,8 +250,8 @@ export default function ClassDetailPage({ params }: { params: { key: string } })
             HTML text is overlaid on it). When no image exists for a
             class yet, the navy→green gradient + name/subjects fallback
             (approved demo look) shows instead. */}
-        <div className={'cls-banner' + (bannerImgOk ? ' cls-banner-imgonly' : '')}>
-          {bannerImgOk ? (
+        <div className={'cls-banner' + (showBannerImg ? ' cls-banner-imgonly' : '')}>
+          {showBannerImg ? (
             <img
               className="cls-banner-img"
               src={`/class-banners/${key}.png`}

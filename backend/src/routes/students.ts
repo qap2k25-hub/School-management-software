@@ -1,6 +1,7 @@
 // Students + ledger.
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { idPrefixForRequest } from '../lib/institution';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num, todayDhaka, normalizeClass, divisionKeyForProgram, normalizeDivisionKey, DIVISION_PROGRAMS, sanitizeWaivedMonths } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
@@ -67,7 +68,7 @@ studentsRouter.post('/api/students', asyncHandler(async (req, res) => {
   // madrasa Five student is not priced at coaching Five's fee.
   const fees = feeSetupMap(await prisma.feeSetup.findMany(), divisionKey);
   const monthlyFee = (d.monthlyFee !== undefined && d.monthlyFee !== '' && d.monthlyFee !== null) ? num(d.monthlyFee) : (fees[className] || 0);
-  const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }));
+  const uniqueId = nextUniqueId(await prisma.student.findMany({ select: { uniqueId: true } }), await idPrefixForRequest(req));
   // One-time admission charge snapshot (2026-12-13): optional
   // admissionHeads [{nameBn,nameEn,amount}] from the add-student form.
   // Validated BEFORE creating the student; a non-empty set (even ৳0)

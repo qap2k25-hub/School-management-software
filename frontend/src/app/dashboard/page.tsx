@@ -101,7 +101,7 @@ function DashboardInner() {
               {bootstrap?.settings?.address || '—'}
               {divisionLabel ? ` · ${t(divisionLabel)}` : ''}
             </div>
-            <div className="dash-hero-en">{bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + ' (QAP)' : ''}</div>
+            <div className="dash-hero-en">{bootstrap?.settings?.instituteNameEn ? bootstrap.settings.instituteNameEn + (bootstrap.isCustomerDomain ? '' : ' (QAP)') : ''}</div>
           </div>
         </div>
         <div className="dash-hero-decor" aria-hidden="true">

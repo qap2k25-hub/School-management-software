@@ -486,7 +486,9 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: url(/qap-logo-watermark.png) center / 260px no-repeat;
+  /* Watermark image comes from the page (--chat-watermark): the
+     institution's own logo; QAP's only on QAP's domain. */
+  background: var(--chat-watermark, none) center / 260px no-repeat;
   opacity: 0.2;
   pointer-events: none;
   z-index: 0;

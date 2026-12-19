@@ -235,7 +235,15 @@ export default function NewHomepage() {
       </Link>
 
       {/* Hero — assembly photo + DB slogan */}
-      <section className="nt-hero" style={{ backgroundImage: `linear-gradient(rgba(255,253,245,.28), rgba(255,253,245,.40)), url(${TEMPLATE_HERO})` }}>
+      <section
+        className="nt-hero"
+        style={{
+          backgroundImage:
+            info && !info.isCustomerDomain
+              ? `linear-gradient(rgba(255,253,245,.28), rgba(255,253,245,.40)), url(${TEMPLATE_HERO})`
+              : 'linear-gradient(135deg, #14532d, #166534 55%, #b45309)',
+        }}
+      >
         {sloganLines.length > 0 && (
           <h1 className="nt-hero-slogan">
             {sloganLines.map((line, i) => (
