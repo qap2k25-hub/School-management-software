@@ -260,8 +260,23 @@ export default function NewHomepage() {
   // 2026-12-20): photo + message combined. A demo/placeholder
   // director name is never shown publicly — only the title line.
   const principalPhoto = principalCardImage || principal?.photo || '';
+  // Name/title/address from admin Settings (প্রিন্সিপালের নাম/পদবি/
+  // ঠিকানা) win; blank falls back to the first director. A demo
+  // name (setting or director) is never shown publicly.
+  const settingPrincipalName = (info?.principalName || '').trim();
   const principalName =
-    principal && !/ডেমো|demo/i.test(principal.name) ? principal.name.trim() : '';
+    settingPrincipalName && !/ডেমো|demo/i.test(settingPrincipalName)
+      ? settingPrincipalName
+      : principal && !/ডেমো|demo/i.test(principal.name)
+        ? principal.name.trim()
+        : '';
+  const principalTitle =
+    (info?.principalTitle || '').trim() ||
+    (principalName && principal?.role ? principal.role.trim() : 'প্রিন্সিপাল');
+  const principalAddress = (info?.principalAddress || '').trim();
+  const principalSigLine = [principalTitle, info?.instituteName, principalAddress]
+    .filter(Boolean)
+    .join(', ');
   const principalParas = principalMessage
     .split(/\n+/)
     .map((para) => para.replace(/[\u200b\ufeff]/g, '').trim())
@@ -594,11 +609,7 @@ export default function NewHomepage() {
                   ))}
                   <div className="nt-pmob-sig">
                     {principalName ? <div className="nt-pmob-signame">{principalName}</div> : null}
-                    <div className="nt-pmob-sigtitle">
-                      {principalName && principal?.role
-                        ? [principal.role, info?.instituteName].filter(Boolean).join(', ')
-                        : ['প্রিন্সিপাল', info?.instituteName].filter(Boolean).join(', ')}
-                    </div>
+                    <div className="nt-pmob-sigtitle">{principalSigLine}</div>
                   </div>
                 </div>
               )}
@@ -631,11 +642,9 @@ export default function NewHomepage() {
                       {principalName || 'প্রিন্সিপাল'}
                     </div>
                     <div className="nt-pdesk-sig-role">
-                      {principalName && principal?.role
-                        ? [principal.role, info?.instituteName]
-                            .filter(Boolean)
-                            .join(', ')
-                        : info?.instituteName || ''}
+                      {principalName
+                        ? principalSigLine
+                        : [info?.instituteName, principalAddress].filter(Boolean).join(', ')}
                     </div>
                   </div>
                 </div>

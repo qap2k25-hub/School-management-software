@@ -673,6 +673,11 @@ export interface Settings {
   goalText?: string;
   // প্রতিষ্ঠান প্রধানের বাণী (new homepage template principal card).
   principalMessage?: string;
+  // প্রিন্সিপালের নাম/পদবি/ঠিকানা (admin Settings); blank name/title
+  // fall back to the first director, blank address is omitted.
+  principalName?: string;
+  principalTitle?: string;
+  principalAddress?: string;
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি — designed card picture (path or
   // uploaded data URL); '' = CSS founder card fallback.
   principalCardImage?: string;
@@ -1120,6 +1125,11 @@ export interface PublicInfo {
   goalText?: string;
   // প্রতিষ্ঠান প্রধানের বাণী (new homepage template); '' hides the card.
   principalMessage?: string;
+  // প্রিন্সিপালের নাম/পদবি/ঠিকানা (admin Settings); blank name/title
+  // fall back to the first director, blank address is omitted.
+  principalName?: string;
+  principalTitle?: string;
+  principalAddress?: string;
   // প্রতিষ্ঠান প্রধানের কার্ড ছবি (designed card picture, path or data
   // URL); ''/missing = CSS founder card fallback.
   principalCardImage?: string;
