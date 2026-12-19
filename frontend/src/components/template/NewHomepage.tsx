@@ -604,6 +604,60 @@ export default function NewHomepage() {
               )}
             </div>
           </div>
+          {/* Desktop principal design (approved ORIGINAL computer
+              design 2, 2026-12-20): dark emerald split, message
+              left, photo in a glass frame right. >=1024px only;
+              mobile design above is unchanged. */}
+          <div className="nt-pdesk">
+            <span className="nt-pdesk-ring nt-pdesk-ring-1" aria-hidden="true" />
+            <span className="nt-pdesk-ring nt-pdesk-ring-2" aria-hidden="true" />
+            <div className="nt-pdesk-row">
+              <div className="nt-pdesk-txt">
+                <span className="nt-pdesk-badge">✦ প্রিন্সিপালের বার্তা</span>
+                <h2 className="nt-pdesk-title">
+                  প্রিন্সিপালের <span>বাণী</span>
+                </h2>
+                <span className="nt-pdesk-under" aria-hidden="true" />
+                {principalSalam ? (
+                  <div className="nt-pdesk-salam">{principalSalam}</div>
+                ) : null}
+                {principalBodyParas.map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+                <div className="nt-pdesk-sig">
+                  <span className="nt-pdesk-sig-bar" aria-hidden="true" />
+                  <div>
+                    <div className="nt-pdesk-sig-name">
+                      {principalName || 'প্রিন্সিপাল'}
+                    </div>
+                    <div className="nt-pdesk-sig-role">
+                      {principalName && principal?.role
+                        ? [principal.role, info?.instituteName]
+                            .filter(Boolean)
+                            .join(', ')
+                        : info?.instituteName || ''}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="nt-pdesk-right">
+                <div className="nt-pdesk-frame">
+                  <div className="nt-pdesk-photo">
+                    {principalPhoto ? (
+                      <img src={principalPhoto} alt={principalName || 'প্রিন্সিপাল'} />
+                    ) : (
+                      <span className="nt-pdesk-fallback" aria-hidden="true">
+                        {(principalName || 'প্র').trim().charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  {info?.instituteName ? (
+                    <div className="nt-pdesk-cap">{info.instituteName}</div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
           <div className={principalCardImage ? 'nt-founder-img-wrap' : 'nt-founder-wrap'}>
             {principalCardImage ? (
               <div className="nt-founder-img-box">
