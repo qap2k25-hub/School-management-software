@@ -2344,36 +2344,35 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-headmsg-sign small { font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; font-weight: 500; font-size: 15px; color: #a07d1c; margin-top: 2px; }
 }
 
-/* Principal desktop design (approved ORIGINAL computer design 2,
-   2026-12-20): dark emerald split — message left, photo in a glass
-   frame right, gold dot pattern + rings. Desktop only (>=1024px);
-   below that the stacked card/message render exactly as before. */
+/* Principal desktop design (approved principal-bg2-desktop-3 wide
+   card, 2026-12-20): light cream sun-ray + mosque dome/minaret/arch
+   line-art, centred badge/heading, one wide white glass card with
+   arch photo left inside the card and the message right. The cream
+   here is a deeper sand than the goal section above so the colour
+   alternation still reads. Desktop only (>=1024px); mobile design
+   above is unchanged. Mockup was 1600px wide, values clamped. */
 .nt-pdesk { display: none; }
 @media (min-width: 1024px) {
   .nt-principal-sec { max-width: none; padding: 0; }
   .nt-principal-sec .nt-founder-wrap, .nt-principal-sec .nt-founder-img-wrap { display: none; }
-  .nt-pdesk { display: block; position: relative; overflow: hidden; text-align: left; padding: clamp(48px, 4.4vw, 64px) clamp(40px, 5.6vw, 90px) clamp(56px, 5vw, 76px); background: linear-gradient(135deg, #052e22, #064e3b 60%, #083f30); background-image: radial-gradient(circle at 25% 25%, rgba(212,175,55,.5) 2px, transparent 3px), radial-gradient(circle at 75% 75%, rgba(212,175,55,.4) 2px, transparent 3px), linear-gradient(135deg, #052e22, #064e3b 60%, #083f30); background-size: 56px 56px, 56px 56px, cover; }
-  .nt-pdesk-ring { position: absolute; border: 3px solid rgba(212,175,55,.35); border-radius: 50%; pointer-events: none; }
-  .nt-pdesk-ring-1 { width: 420px; height: 420px; top: -160px; left: -130px; }
-  .nt-pdesk-ring-2 { width: 260px; height: 260px; bottom: -90px; right: 320px; }
-  .nt-pdesk-row { position: relative; display: flex; gap: clamp(40px, 4.4vw, 64px); align-items: center; max-width: 1420px; margin: 0 auto; }
+  .nt-pdesk { display: block; position: relative; overflow: hidden; text-align: center; padding: clamp(36px, 2.8vw, 44px) clamp(32px, 4.4vw, 70px) clamp(48px, 4vw, 64px); background: radial-gradient(1100px 560px at 50% -80px, rgba(243,217,123,.55), transparent 65%), repeating-conic-gradient(from -90deg at 50% -180px, rgba(212,175,55,.10) 0deg 5deg, transparent 5deg 13deg), linear-gradient(180deg, #fdf3d3 0%, #f7e7bd 42%, #e9f2e4 100%); }
+  .nt-pdesk-deco { position: absolute; left: 0; right: 0; width: 100%; z-index: 0; pointer-events: none; }
+  .nt-pdesk-deco-top { top: 0; height: 470px; }
+  .nt-pdesk-deco-bottom { bottom: 0; height: 170px; }
+  .nt-pdesk-rel { position: relative; z-index: 2; }
+  .nt-pdesk-badge { display: inline-block; background: #0b5a3c; color: #ffe9a8; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.6; padding: 8px 28px; border-radius: 999px; font-weight: 700; box-shadow: 0 10px 24px rgba(11,90,60,.28); }
+  .nt-pdesk-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: clamp(42px, 3.75vw, 60px); color: #083d28; margin: 18px 0 6px; line-height: 1.35; }
+  .nt-pdesk-under { display: block; width: 160px; height: 8px; background: linear-gradient(90deg, #d4af37, #f3d97b); border-radius: 99px; margin: 0 auto 34px; }
+  .nt-pdesk-card { max-width: 1400px; margin: 0 auto; padding: clamp(36px, 3.3vw, 52px) clamp(36px, 3.5vw, 56px); display: flex; gap: clamp(36px, 3.5vw, 56px); align-items: center; text-align: left; background: rgba(255,255,255,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 2px solid rgba(212,175,55,.6); border-radius: 40px; box-shadow: 0 20px 44px rgba(8,61,40,.16); }
+  .nt-pdesk-photo { width: clamp(300px, 27.5vw, 440px); height: clamp(400px, 35vw, 560px); flex: none; border-radius: 250px 250px 36px 36px; overflow: hidden; border: 6px solid #d4af37; box-shadow: 0 0 0 10px rgba(255,251,238,.75), 0 24px 50px rgba(8,61,40,.28); background: #fdf3d8; }
+  .nt-pdesk-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; display: block; }
+  .nt-pdesk-fallback { display: grid; place-items: center; height: 100%; font-family: 'Noto Serif Bengali', serif; font-size: 140px; font-weight: 900; color: #0b5a3c; }
   .nt-pdesk-txt { flex: 1; min-width: 0; }
-  .nt-pdesk-badge { display: inline-block; background: rgba(212,175,55,.16); border: 2px solid #d4af37; color: #ffe9a8; font-size: clamp(15px, 1.6vw, 20px); line-height: 1.6; padding: 7px 26px; border-radius: 999px; font-weight: 700; }
-  .nt-pdesk-title { font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: clamp(40px, 4.6vw, 64px); color: #fff; margin: 20px 0 8px; line-height: 1.35; }
-  .nt-pdesk-title span { color: #f3d97b; }
-  .nt-pdesk-under { display: block; width: 160px; height: 8px; background: linear-gradient(90deg, #d4af37, #f3d97b); border-radius: 99px; margin-bottom: 30px; }
-  .nt-pdesk-salam { font-size: clamp(19px, 2vw, 26px); font-weight: 700; color: #ffe9a8; line-height: 1.7; margin-bottom: 16px; }
-  .nt-pdesk-txt p { font-size: clamp(17px, 1.75vw, 23px); line-height: 1.85; color: #eef7ef; text-align: justify; margin: 0 0 18px; }
-  .nt-pdesk-sig { margin-top: 28px; display: flex; align-items: center; gap: 20px; }
-  .nt-pdesk-sig-bar { width: 7px; align-self: stretch; min-height: 72px; background: linear-gradient(180deg, #d4af37, #f3d97b); border-radius: 99px; flex: none; }
-  .nt-pdesk-sig-name { font-family: 'Noto Serif Bengali', serif; font-size: clamp(24px, 2.6vw, 36px); font-weight: 800; color: #fff; line-height: 1.45; }
-  .nt-pdesk-sig-role { font-size: clamp(15px, 1.6vw, 20px); color: #ffe9a8; font-weight: 700; line-height: 1.65; }
-  .nt-pdesk-right { width: clamp(340px, 32vw, 480px); flex: none; }
-  .nt-pdesk-frame { background: rgba(255,255,255,.08); border: 2px solid rgba(212,175,55,.6); border-radius: 44px; padding: 18px; backdrop-filter: blur(8px); box-shadow: 0 30px 60px rgba(0,0,0,.45); }
-  .nt-pdesk-photo { height: clamp(420px, 42vw, 600px); border-radius: 32px; overflow: hidden; background: rgba(255,255,255,.06); }
-  .nt-pdesk-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; display: block; }
-  .nt-pdesk-fallback { display: grid; place-items: center; height: 100%; font-family: 'Noto Serif Bengali', serif; font-size: 140px; font-weight: 900; color: #ffe9a8; }
-  .nt-pdesk-cap { text-align: center; color: #ffe9a8; font-size: clamp(16px, 1.7vw, 22px); font-weight: 700; line-height: 1.65; padding: 16px 6px 4px; }
+  .nt-pdesk-salam { font-size: clamp(21px, 1.9vw, 30px); font-weight: 700; color: #0b5a3c; line-height: 1.65; margin-bottom: 16px; }
+  .nt-pdesk-txt p { font-size: clamp(17px, 1.7vw, 27px); line-height: 1.8; color: #173a2b; text-align: justify; margin: 0 0 18px; }
+  .nt-pdesk-sig { margin-top: 26px; border-top: 2px dashed rgba(212,175,55,.7); padding-top: 22px; }
+  .nt-pdesk-sig-name { font-family: 'Noto Serif Bengali', serif; font-size: clamp(24px, 2.2vw, 35px); font-weight: 800; color: #083d28; line-height: 1.5; }
+  .nt-pdesk-sig-role { font-size: clamp(16px, 1.5vw, 24px); color: #8a6d1f; font-weight: 700; line-height: 1.65; }
 }
 
 /* Class boxes */
@@ -2683,12 +2682,13 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 /* Arabic calligraphy watermark — principal section only */
 .nt-callig { position: absolute; z-index: 1; font-family: 'Amiri', serif; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 @media (min-width: 1024px) {
-  .nt-pdesk-row { z-index: 2; }
-  .nt-callig { color: #f2c94c; }
-  .nt-callig-quran { font-size: clamp(190px, 21vw, 340px); opacity: .075; left: 38%; top: 50%; transform: translate(-50%, -50%); }
-  .nt-callig-bismillah { font-size: clamp(42px, 4.6vw, 74px); opacity: .13; left: clamp(190px, 21vw, 340px); top: 8px; }
-  .nt-callig-noor { font-size: clamp(74px, 8vw, 130px); opacity: .10; right: 44px; top: 2px; }
-  .nt-callig-ilm { font-size: clamp(84px, 9.4vw, 150px); opacity: .10; left: 36px; bottom: 6px; }
+  /* Desktop principal background is now light cream (wide-card
+     design): calligraphy stays faint emerald/gold in the empty
+     corners, behind the glass card. */
+  .nt-callig-quran { font-size: clamp(190px, 21vw, 340px); opacity: .06; color: #064e3b; left: 50%; top: 46%; transform: translate(-50%, -50%); }
+  .nt-callig-bismillah { font-size: clamp(42px, 4.6vw, 74px); opacity: .15; color: #b98a1e; left: 44px; top: 8px; }
+  .nt-callig-noor { font-size: clamp(74px, 8vw, 130px); opacity: .09; color: #064e3b; right: 44px; top: 2px; }
+  .nt-callig-ilm { font-size: clamp(84px, 9.4vw, 150px); opacity: .09; color: #064e3b; left: 36px; bottom: 6px; }
 }
 @media (max-width: 1023.98px) {
   /* Mobile principal background is light cream: faint emerald/gold

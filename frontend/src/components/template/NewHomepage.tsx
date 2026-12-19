@@ -615,62 +615,74 @@ export default function NewHomepage() {
               )}
             </div>
           </div>
-          {/* Desktop principal design (approved ORIGINAL computer
-              design 2, 2026-12-20): dark emerald split, message
-              left, photo in a glass frame right. >=1024px only;
-              mobile design above is unchanged. */}
+          {/* Desktop principal design (approved principal-bg2-desktop-3
+              wide card, 2026-12-20): light cream sun-ray + mosque
+              line-art background, centred badge/heading, one wide
+              white glass card with arch photo left inside the card
+              and the message right. >=1024px only; mobile design
+              above is unchanged. */}
           <div className="nt-pdesk">
-            <span className="nt-pdesk-ring nt-pdesk-ring-1" aria-hidden="true" />
-            <span className="nt-pdesk-ring nt-pdesk-ring-2" aria-hidden="true" />
-            <div className="nt-pdesk-row">
-              <div className="nt-pdesk-txt">
-                <span className="nt-pdesk-badge">✦ প্রিন্সিপালের বার্তা</span>
-                <h2 className="nt-pdesk-title">
-                  প্রিন্সিপালের <span>বাণী</span>
-                </h2>
-                <span className="nt-pdesk-under" aria-hidden="true" />
-                {principalSalam ? (
-                  <div className="nt-pdesk-salam">{principalSalam}</div>
-                ) : null}
-                {principalBodyParas.map((para, i) => (
-                  <p key={i}>{para}</p>
-                ))}
-                <div className="nt-pdesk-sig">
-                  <span className="nt-pdesk-sig-bar" aria-hidden="true" />
-                  <div>
-                    <div className="nt-pdesk-sig-name">
-                      {principalName || 'প্রিন্সিপাল'}
-                    </div>
-                    <div className="nt-pdesk-sig-role">
-                      {principalName
-                        ? principalSigLine
-                        : [info?.instituteName, principalAddress].filter(Boolean).join(', ')}
-                    </div>
-                  </div>
+            <svg className="nt-pdesk-deco nt-pdesk-deco-top" viewBox="0 0 1600 470" preserveAspectRatio="xMidYMin slice" fill="none" aria-hidden="true">
+              <g stroke="#0b5a3c" strokeOpacity=".20" strokeWidth="3">
+                <path d="M800 30 v36" /><circle cx="800" cy="20" r="10" />
+                <path d="M800 66 C700 128 630 182 622 282 L978 282 C970 182 900 128 800 66 Z" />
+                <path d="M800 104 C728 150 678 196 674 282 L926 282 C922 196 872 150 800 104 Z" stroke="#b98a1e" strokeOpacity=".35" />
+                <path d="M560 282 h480" />
+                <path d="M240 470 V250 M218 250 h44 M240 250 c-20-32-17-64 0-96 c17 32 20 64 0 96 Z" />
+                <path d="M1360 470 V250 M1338 250 h44 M1360 250 c-20-32-17-64 0-96 c17 32 20 64 0 96 Z" />
+                <path d="M110 470 V360 c0-40 30-62 66-62 c36 0 66 22 66 62 V470" stroke="#b98a1e" strokeOpacity=".30" />
+                <path d="M1358 470 V360 c0-40 30-62 66-62 c36 0 66 22 66 62 V470" stroke="#b98a1e" strokeOpacity=".30" />
+              </g>
+            </svg>
+            <svg className="nt-pdesk-deco nt-pdesk-deco-bottom" viewBox="0 0 1600 170" preserveAspectRatio="xMidYMax slice" fill="none" aria-hidden="true">
+              <g stroke="#0b5a3c" strokeOpacity=".16" strokeWidth="3">
+                <path d="M-10 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" />
+                <path d="M150 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M310 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" />
+                <path d="M470 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M630 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" />
+                <path d="M790 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M950 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" />
+                <path d="M1110 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" stroke="#b98a1e" strokeOpacity=".28" />
+                <path d="M1270 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" />
+                <path d="M1430 170 V100 c0-44 34-70 70-70 c36 0 70 26 70 70 V170" stroke="#b98a1e" strokeOpacity=".28" />
+              </g>
+            </svg>
+            <div className="nt-pdesk-rel">
+              <span className="nt-pdesk-badge">✦ আমাদের অঙ্গীকার</span>
+              <h2 className="nt-pdesk-title">প্রিন্সিপালের বাণী</h2>
+              <span className="nt-pdesk-under" aria-hidden="true" />
+              <div className="nt-pdesk-card">
+                <div className="nt-pdesk-photo">
+                  {principalPhoto ? (
+                    <img src={principalPhoto} alt={principalName || 'প্রিন্সিপাল'} />
+                  ) : (
+                    <span className="nt-pdesk-fallback" aria-hidden="true">
+                      {(principalName || 'প্র').trim().charAt(0)}
+                    </span>
+                  )}
                 </div>
-              </div>
-              <div className="nt-pdesk-right">
-                <div className="nt-pdesk-frame">
-                  <div className="nt-pdesk-photo">
-                    {principalPhoto ? (
-                      <img src={principalPhoto} alt={principalName || 'প্রিন্সিপাল'} />
-                    ) : (
-                      <span className="nt-pdesk-fallback" aria-hidden="true">
-                        {(principalName || 'প্র').trim().charAt(0)}
-                      </span>
-                    )}
-                  </div>
-                  {info?.instituteName ? (
-                    <div className="nt-pdesk-cap">{info.instituteName}</div>
+                <div className="nt-pdesk-txt">
+                  {principalSalam ? (
+                    <div className="nt-pdesk-salam">{principalSalam}</div>
                   ) : null}
+                  {principalBodyParas.map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                  <div className="nt-pdesk-sig">
+                    {principalName ? (
+                      <div className="nt-pdesk-sig-name">{principalName}</div>
+                    ) : null}
+                    <div className="nt-pdesk-sig-role">{principalSigLine}</div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
           {/* Faint Arabic calligraphy watermark in the principal
               section's empty background areas only (approved
-              straight-calligraphy-1 mockup, 2026-12-20): gold on the
-              desktop emerald, faint emerald/gold on the mobile cream. */}
+              straight-calligraphy-1 mockup, 2026-12-20): faint
+              emerald/gold on the cream, desktop and mobile alike. */}
           <span className="nt-callig nt-callig-quran" lang="ar" dir="rtl" aria-hidden="true">القرآن</span>
           <span className="nt-callig nt-callig-bismillah" lang="ar" dir="rtl" aria-hidden="true">بسم الله</span>
           <span className="nt-callig nt-callig-noor" lang="ar" dir="rtl" aria-hidden="true">النور</span>
