@@ -29,6 +29,7 @@ import {
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
+import EventSwipeCards from './EventSwipeCards';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -72,9 +73,11 @@ function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
 // footer (2026-12-15): today's unique visitor count (Dhaka day). The
 // browser keeps a random visitor id in localStorage, so the same
 // person entering again today is counted once; a new day starts
-// again. The count refreshes every minute. Hidden until the backend
-// answers (and stays hidden if it cannot, e.g. preview on the old
-// backend) — never a broken badge.
+// again. The count refreshes every minute. The badge itself always
+// renders (2026-12-15 fix: hiding it until the backend answered made
+// it invisible on the user's phone — slow/failed fetch or the
+// scroll-reveal opacity left nothing to see); only the number waits,
+// shown as "…" until the backend answers, with a quick retry.
 function LiveVisitor() {
   const [count, setCount] = useState<number | null>(null);
 
@@ -93,9 +96,17 @@ function LiveVisitor() {
     } catch {
       visitorId = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
     }
+    let retry: number | undefined;
     const load = () => {
       api.publicVisitor(visitorId).then((r) => {
-        if (!cancelled && r.ok && typeof r.data.count === 'number') setCount(r.data.count);
+        if (cancelled) return;
+        if (r.ok && typeof r.data.count === 'number') {
+          setCount(r.data.count);
+        } else {
+          // Backend slow/asleep: try again soon instead of leaving
+          // the number blank until the next minute tick.
+          retry = window.setTimeout(load, 5000);
+        }
       });
     };
     load();
@@ -103,15 +114,15 @@ function LiveVisitor() {
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      if (retry) window.clearTimeout(retry);
     };
   }, []);
 
-  if (count === null) return null;
   return (
     <div className="nt-visitor">
       <span className="nt-visitor-badge">
         <span className="nt-visitor-dot" aria-hidden="true" />
-        Live Visitor: {toBn(count)} জন
+        Live Visitor: {count === null ? '…' : `${toBn(count)} জন`}
       </span>
     </div>
   );
@@ -418,28 +429,13 @@ export default function NewHomepage() {
         </section>
       )}
 
-      {/* Photo gallery */}
-      {(
-        <section className="nt-sec">
-          <SectionHead eyebrow="ফটো গ্যালারি" title="আমাদের ক্যাম্পাসের ছবি" />
-          <div className="nt-gallery">
-            {events.length === 0 &&
-              ['শ্রেণিকক্ষের ছবি শীঘ্রই', 'খেলাধুলার ছবি শীঘ্রই', 'অনুষ্ঠানের ছবি শীঘ্রই', 'পুরস্কার বিতরণীর ছবি শীঘ্রই'].map((t) => (
-                <div key={t} className="nt-gitem nt-gallery-ph">📷<br />{t}</div>
-              ))}
-            {events.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                className="nt-gitem"
-                onClick={() => setLightbox(e)}
-                aria-label={e.title || 'ছবি বড় করে দেখুন'}
-              >
-                <img src={e.image} alt={e.title || ''} loading="lazy" />
-                {e.title ? <span className="nt-gitem-title">{e.title}</span> : null}
-              </button>
-            ))}
-          </div>
+      {/* Event photo swipe cards — in place of the old photo gallery
+          (2026-12-17); only event photos from the DB
+          (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
+      {events.length > 0 && (
+        <section className="nt-sec nt-swipe-sec">
+          <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
+          <EventSwipeCards events={events} onOpen={setLightbox} />
         </section>
       )}
 

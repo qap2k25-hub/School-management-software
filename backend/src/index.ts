@@ -34,6 +34,7 @@ import { publicRouter } from './routes/public';
 import { studentRouter } from './routes/student';
 import { teacherRouter } from './routes/teacher';
 import { attendanceRouter } from './routes/attendance';
+import { admsRouter } from './routes/adms';
 import { resultsRouter } from './routes/results';
 import { chatRouter } from './routes/chat';
 import { sheetsRouter } from './routes/sheets';
@@ -41,6 +42,8 @@ import { feeDiscountsRouter } from './routes/feeDiscounts';
 import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
+import { resolveInstitution, isCustomerInstitution } from './lib/institution';
+import { clientForDatabase, runWithTenant } from './lib/tenant';
 import { notFound, errorMiddleware, ok } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
@@ -53,6 +56,25 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000,ht
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
 
+// Tenant routing: a customer institution's domain runs the whole
+// request against ITS OWN database (lib/tenant.ts). Owner panel and
+// the ADMS device endpoints always stay on the central database.
+// QAP/default domains and unprovisioned institutions are untouched.
+// Resolution failure must never break QAP traffic: fall through to
+// the central database.
+app.use(async (req, _res, next) => {
+  try {
+    if (req.path.startsWith('/api/owner') || req.path.startsWith('/iclock')) return next();
+    const inst = await resolveInstitution(req);
+    if (isCustomerInstitution(inst) && inst!.databaseUrl) {
+      return runWithTenant(clientForDatabase(inst!.databaseUrl), () => next());
+    }
+    return next();
+  } catch {
+    return next();
+  }
+});
+
 app.get('/', (_req, res) => res.json(ok({ message: 'QAP School Management API.', mode: 'postgres' })));
 app.get('/api/health', (_req, res) => res.json(ok({ status: 'ok', mode: 'postgres' })));
 
@@ -63,6 +85,10 @@ app.use(studentRouter);
 app.use(teacherRouter);
 app.use(chatRouter);
 app.use(sheetsRouter);
+// ZKTeco ADMS device endpoints live at root /iclock/* (the device can
+// only be given a server address, no path); SN-allowlist guarded in
+// the router. Its admin settings route carries its own admin guard.
+app.use(admsRouter);
 
 // Global guard: every other /api/* path requires a logged-in session.
 // (req.path here is relative to /api, e.g. "/students", "/auth/status".)

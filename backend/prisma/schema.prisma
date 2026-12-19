@@ -598,6 +598,7 @@ model RoutineMeta {
 
 model User {
   id           Int       @id @default(autoincrement())
+  institutionId Int?     // null = own institution (QAP); set = that institution's admin only
   name         String
   username     String    @unique
   passwordHash String
@@ -1268,6 +1269,7 @@ model Institution {
   name         String
   domain       String   @default("")
   coreDivision String   @default("madrasa") // 'madrasa' | 'school' | 'kindergarten' — the core division's display name type
+  databaseUrl  String   @default("") // tenant DB connection string (catalog only, never sent to clients); "" = central DB
   homepageTemplate String @default("classic") // 'classic' | 'green-gold' — homepage design template, assigned per institution from the owner panel
   divisions    String   @default("{}") // JSON: {coaching,madrasa,quran,computer: boolean}
   features     String   @default("{}") // JSON: {attendance,result,chat,sheet,onlineAdmission,sms: boolean}

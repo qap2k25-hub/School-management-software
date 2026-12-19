@@ -13,8 +13,11 @@
 // picked up by a MutationObserver.
 import { useEffect } from 'react';
 
-const SELECTOR =
-  '.nt-page section, .nt-page main, .nt-page .nt-banner, .nt-page .nt-footer, .nt-page .nt-visitor';
+// NOTE: .nt-visitor is deliberately NOT in this list (2026-12-15):
+// the badge arrives async at the very page bottom, and the reveal
+// opacity:0 could leave it invisible — the user reported "Live
+// visitor তো নাই" on live. The badge must always show.
+const SELECTOR = '.nt-page section, .nt-page main, .nt-page .nt-banner, .nt-page .nt-footer';
 
 export default function Reveal() {
   useEffect(() => {

@@ -14,6 +14,7 @@ import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
+import { resolveInstitution, isCustomerInstitution } from '../lib/institution';
 
 export const publicRouter = Router();
 
@@ -29,8 +30,8 @@ const PUBLIC_HOMEPAGE_TEMPLATES = ['classic', 'green-gold'];
 // yet) every division reports ON, so nothing is hidden by default. A
 // missing/malformed flag also counts as ON: only an explicit false in
 // the owner panel hides a division.
-publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
-  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+publicRouter.get('/api/public/divisions', asyncHandler(async (req, res) => {
+  const own = await resolveInstitution(req);
   let stored: Record<string, unknown> = {};
   if (own) {
     try {
@@ -56,8 +57,8 @@ publicRouter.get('/api/public/divisions', asyncHandler(async (_req, res) => {
 // homepage) or 'green-gold'. No own row yet, or an unknown stored
 // value, reports 'classic' so the site never breaks. no-store: a
 // template change in the owner panel shows on the next page load.
-publicRouter.get('/api/public/template', asyncHandler(async (_req, res) => {
-  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+publicRouter.get('/api/public/template', asyncHandler(async (req, res) => {
+  const own = await resolveInstitution(req);
   const template =
     own && PUBLIC_HOMEPAGE_TEMPLATES.includes(own.homepageTemplate) ? own.homepageTemplate : 'classic';
   res.setHeader('Cache-Control', 'no-store');
@@ -72,13 +73,25 @@ publicRouter.get('/api/public/template', asyncHandler(async (_req, res) => {
 // again from the first visitor. institutionId is the own Institution
 // row (0 before the owner panel creates it), so counts stay separate
 // per institution.
+// Which institution this domain belongs to (2026-12-19). The public
+// site can show the right name/template; no private data here.
+publicRouter.get('/api/public/institution', asyncHandler(async (req, res) => {
+  const inst = await resolveInstitution(req);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(ok(inst ? {
+    id: inst.id, name: inst.name, domain: inst.domain,
+    coreDivision: inst.coreDivision, homepageTemplate: inst.homepageTemplate,
+    isOwn: inst.isOwn, matchedByDomain: inst.matchedByDomain,
+  } : null));
+}));
+
 publicRouter.post('/api/public/visitor', asyncHandler(async (req, res) => {
   const visitorId = s(req.body?.visitorId);
   if (!/^[A-Za-z0-9-]{8,64}$/.test(visitorId)) {
     res.status(400).json(fail('ভিজিটর আইডি সঠিক নয়।'));
     return;
   }
-  const own = await prisma.institution.findFirst({ where: { isOwn: true } });
+  const own = await resolveInstitution(req);
   const institutionId = own?.id ?? 0;
   const date = todayDhaka();
   const visitorKey = crypto.createHash('sha256').update(visitorId).digest('hex');
@@ -92,7 +105,24 @@ publicRouter.post('/api/public/visitor', asyncHandler(async (req, res) => {
   res.json(ok({ date, count }));
 }));
 
-publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
+
+// Customer-domain guard: a customer institution WITHOUT its own
+// database must NEVER show QAP's notices/teachers/events/fees — it
+// gets its own name/template/divisions and empty lists. Once its
+// databaseUrl is provisioned, queries already route to ITS database
+// (lib/tenant.ts), so its own data is served normally.
+async function customerGuard(req: import('express').Request) {
+  const inst = await resolveInstitution(req);
+  return isCustomerInstitution(inst) && !inst!.databaseUrl ? inst : null;
+}
+
+publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
+  const customer = await customerGuard(req);
+  if (customer) {
+    const empty = siteSettingsFromMap({});
+    res.json(ok({ ...empty, instituteName: customer.name, classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
+    return;
+  }
   const settings = await getSettingsMap(prisma);
   const meta = await getRoutineMeta(prisma);
   const [feeSetupRows, coreFeeSetupRows, teachers, coachingClasses, coreClassList] = await Promise.all([
@@ -146,7 +176,8 @@ publicRouter.get('/api/public/info', asyncHandler(async (_req, res) => {
   }));
 }));
 
-publicRouter.get('/api/public/notices', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/notices', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   // Oldest first, so the board reads like the approved v4 template
   // (notice numbers increase down the list, নং ০১ at the top).
   const rows = await prisma.notice.findMany({
@@ -161,7 +192,8 @@ publicRouter.get('/api/public/notices', asyncHandler(async (_req, res) => {
 
 // Public testimonials for the homepage bottom section (10 Minute School
 // style). Only active ones, in admin order. No private fields.
-publicRouter.get('/api/public/testimonials', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/testimonials', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   const rows = await prisma.testimonial.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -176,7 +208,8 @@ publicRouter.get('/api/public/testimonials', asyncHandler(async (_req, res) => {
 // board). Only active ones, in admin order. The mobile is shown publicly
 // with a WhatsApp link and the qualifications are shown when a card is
 // tapped — the same as the teachers section.
-publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/directors', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   const rows = await prisma.director.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -193,7 +226,8 @@ publicRouter.get('/api/public/directors', asyncHandler(async (_req, res) => {
 // School's gallery wall, and tapping a photo opens a popup with the title,
 // date and description. An empty list hides the homepage events section
 // (the DB is the only source — no placeholder images in code).
-publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/events', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   const rows = await prisma.event.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -212,6 +246,7 @@ publicRouter.get('/api/public/events', asyncHandler(async (_req, res) => {
 // Only active ones, in admin order. With no rows for a division the
 // section is hidden (the DB is the only source).
 publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   const division = s(req.query.division);
   const rows = await prisma.admissionStep.findMany({
     where: { active: true, ...(division ? { division } : {}) },
@@ -231,6 +266,7 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
 // hidden (the DB is the only source). (The admission steps have their
 // own endpoint above; teachers and routine are separate too.)
 publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [] })); return; }
   const division = s(req.query.division);
   const [info, allInfos, docs, courses, features] = await Promise.all([
     division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
@@ -285,6 +321,7 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
 // /class-customize. With no row for a class its page shows "not found"
 // (the DB is the only source).
 publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
   const classKey = s(req.query.class);
   const where = classKey ? { key: classKey } : {};
   const details = await prisma.classDetail.findMany({
@@ -363,7 +400,8 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
 // panel). Returns the single active banner, or null when none is active —
 // the homepage then shows the built-in HTML admission banner instead.
 // The image is a base64 data URL stored in the Banner row.
-publicRouter.get('/api/public/banners/active', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/banners/active', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok(null)); return; }
   const b = await prisma.banner.findFirst({
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -380,7 +418,8 @@ publicRouter.get('/api/public/banners/active', asyncHandler(async (_req, res) =>
 // Public active generated banner (ব্যানার জেনারেটর). Returns the single
 // active generated banner, or null when none is active or its end date has
 // passed — the site then falls back to the uploaded/HTML banner.
-publicRouter.get('/api/public/generated-banner/active', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/generated-banner/active', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok(null)); return; }
   const b = await prisma.generatedBanner.findFirst({
     where: { active: true, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] },
     orderBy: [{ id: 'desc' }],
@@ -392,6 +431,7 @@ publicRouter.get('/api/public/generated-banner/active', asyncHandler(async (_req
 // downloadable (the admin's per-notice toggle). Otherwise 404, so a
 // non-downloadable notice can never be fetched as a PDF.
 publicRouter.get('/api/public/notices/:id', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.status(404).json(fail('নোটিশ পাওয়া যায়নি।')); return; }
   const id = parseInt(s(req.params.id), 10);
   if (Number.isNaN(id)) throw new Error('সঠিক নম্বর দিন।');
   const n = await prisma.notice.findUnique({ where: { id } });
@@ -405,6 +445,7 @@ publicRouter.get('/api/public/notices/:id', asyncHandler(async (req, res) => {
 // Visitor message submit — public, no login. The admin reads and answers
 // these in the inbox (/messages). Name, phone and message are all required.
 publicRouter.post('/api/public/messages', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.status(403).json(fail('এই প্রতিষ্ঠানের অনলাইন সেবা এখনো চালু হয়নি।')); return; }
   const d = req.body || {};
   const name = s(d.name);
   const phone = s(d.phone);
@@ -452,6 +493,7 @@ function normBehavior(v: unknown): string | null {
 }
 
 publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.status(403).json(fail('এই প্রতিষ্ঠানের অনলাইন সেবা এখনো চালু হয়নি।')); return; }
   const d = req.body || {};
   const classKey = s(d.classKey).toLowerCase();
   if (!classKey) throw new Error('শ্রেণি নির্বাচন করুন।');
@@ -613,7 +655,8 @@ publicRouter.post('/api/public/admissions', asyncHandler(async (req, res) => {
   res.json(ok({ id: created.id, amount: created.amount }));
 }));
 
-publicRouter.get('/api/public/routine', asyncHandler(async (_req, res) => {
+publicRouter.get('/api/public/routine', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok(buildRoutineData([], {}))); return; }
   const meta = await getRoutineMeta(prisma);
   const rows = await prisma.routineCell.findMany();
   res.json(ok(buildRoutineData(rows, meta)));
