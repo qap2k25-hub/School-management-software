@@ -396,6 +396,21 @@ export default function SettingsPage() {
             </button>
           ) : null}
         </p>
+        <div className="row">
+          <div>
+            <label>{t('প্রিন্সিপালের নাম (প্রথম পাতায়)')}</label>
+            <input value={s.principalName || ''} onChange={(e) => setS({ ...s, principalName: e.target.value })} />
+          </div>
+          <div>
+            <label>{t('প্রিন্সিপালের পদবি (প্রথম পাতায়)')}</label>
+            <input value={s.principalTitle || ''} onChange={(e) => setS({ ...s, principalTitle: e.target.value })} />
+          </div>
+        </div>
+        <label>{t('প্রিন্সিপালের ঠিকানা (প্রথম পাতায়)')}</label>
+        <input value={s.principalAddress || ''} onChange={(e) => setS({ ...s, principalAddress: e.target.value })} />
+        <p className="muted">
+          {t('এই নাম, পদবি ও ঠিকানা প্রথম পাতায় প্রিন্সিপালের বাণীর নিচে দেখাবে। নাম বা পদবি খালি রাখলে পরিচালকের তথ্য থেকে দেখাবে; ঠিকানা খালি রাখলে ঠিকানা দেখাবে না।')}
+        </p>
         <label>{t('প্রতিষ্ঠান প্রধানের বাণী (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
         <textarea rows={5} value={s.principalMessage || ''} onChange={(e) => setS({ ...s, principalMessage: e.target.value })} />
         <label>{t('প্রতিষ্ঠান প্রধানের কার্ড ছবি (নতুন টেমপ্লেটের প্রথম পাতায়)')}</label>
