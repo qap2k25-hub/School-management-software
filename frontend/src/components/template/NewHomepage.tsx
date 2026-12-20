@@ -259,6 +259,7 @@ export default function NewHomepage() {
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
   const [lightbox, setLightbox] = useState<PublicEvent | null>(null);
+  const [showAllEvents, setShowAllEvents] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -291,13 +292,16 @@ export default function NewHomepage() {
   }, [multi]);
 
   useEffect(() => {
-    if (!lightbox) return;
+    if (!lightbox && !showAllEvents) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'Escape') {
+        setLightbox(null);
+        setShowAllEvents(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox]);
+  }, [lightbox, showAllEvents]);
 
   const classes = coreClassesOf(info);
   const principal = directors[0] || null;
@@ -394,9 +398,16 @@ export default function NewHomepage() {
   // Event design 3 (featured + list, approved 2026-12-20) and the
   // map section below it. Map query prefers the DB map pin, else
   // the institution address — never another institution's data.
-  const shownEvents = events.slice(0, 5);
-  const featuredEvent = shownEvents[0] || null;
-  const listedEvents = shownEvents.slice(1);
+  const featuredEvent = events[0] || null;
+  // Right/below list is always 3 cards when enough events exist
+  // (approved event-design3-more mockups, 2026-12-20): first two
+  // normal, third is a collage "আরো ইভেন্ট দেখুন" card when 2+
+  // events remain after them. One remaining event shows as a
+  // normal third card; fewer events simply show what exists.
+  const listedEvents = events.slice(1, 3);
+  const remainingEvents = events.slice(3);
+  const moreEvents = remainingEvents.length >= 2 ? remainingEvents : [];
+  const thirdEvent = remainingEvents.length === 1 ? remainingEvents[0] : null;
   const mapAddress = (info?.address || '').replace(/^ঠিকানা\s*:\s*/, '').trim();
   // Admin-pasted Google Maps location (Settings -> যোগাযোগ): a share
   // link or plain "lat,lng". Coordinates are pulled out of full Maps
@@ -948,6 +959,59 @@ export default function NewHomepage() {
                     <span className="nt-event-chev" aria-hidden="true">›</span>
                   </button>
                 ))}
+                {thirdEvent && (
+                  <button
+                    type="button"
+                    className="nt-event-row"
+                    onClick={() => setLightbox(thirdEvent)}
+                  >
+                    <span className="nt-event-thumb">
+                      <img src={thirdEvent.image} alt={thirdEvent.title || ''} loading="lazy" />
+                    </span>
+                    <span className="nt-event-row-main">
+                      {thirdEvent.eventDate ? (
+                        <span className="nt-event-date">📅 {fmtDateBn(thirdEvent.eventDate)}</span>
+                      ) : null}
+                      {thirdEvent.title ? (
+                        <span className="nt-event-row-title">{thirdEvent.title}</span>
+                      ) : null}
+                      {thirdEvent.description ? (
+                        <span className="nt-event-row-desc">{thirdEvent.description}</span>
+                      ) : null}
+                    </span>
+                    <span className="nt-event-chev" aria-hidden="true">›</span>
+                  </button>
+                )}
+                {moreEvents.length > 0 && (
+                  <button
+                    type="button"
+                    className="nt-event-more"
+                    onClick={() => setShowAllEvents(true)}
+                    aria-label="আরো ইভেন্ট দেখুন"
+                  >
+                    <span
+                      className="nt-event-more-collage"
+                      style={{
+                        gridTemplateColumns: `repeat(${Math.min(moreEvents.length, 3)}, 1fr)`,
+                      }}
+                      aria-hidden="true"
+                    >
+                      {moreEvents.slice(0, 3).map((e) => (
+                        <img key={e.id} src={e.image} alt="" loading="lazy" />
+                      ))}
+                    </span>
+                    <span className="nt-event-more-shade" aria-hidden="true" />
+                    <span className="nt-event-more-txt">
+                      <span className="nt-event-badge">
+                        + আরো {toBn(moreEvents.length)}টি ইভেন্ট
+                      </span>
+                      <span className="nt-event-more-big">আরো ইভেন্ট দেখুন</span>
+                      <span className="nt-event-more-sub">
+                        বাকি সব ইভেন্টের ছবি একসাথে দেখতে ট্যাপ করুন ›
+                      </span>
+                    </span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1077,6 +1141,49 @@ export default function NewHomepage() {
       <NewFooter />
 
       <LiveVisitor />
+
+      {showAllEvents && (
+        <div
+          className="nt-event-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="সব ইভেন্ট"
+          onClick={() => setShowAllEvents(false)}
+        >
+          <div className="nt-event-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="nt-event-modal-head">
+              <span>আমাদের ইভেন্টসমূহ</span>
+              <button
+                type="button"
+                className="nt-event-modal-x"
+                aria-label="বন্ধ করুন"
+                onClick={() => setShowAllEvents(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="nt-event-modal-grid">
+              {events.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  className="nt-event-modal-card"
+                  onClick={() => {
+                    setShowAllEvents(false);
+                    setLightbox(e);
+                  }}
+                >
+                  <img src={e.image} alt={e.title || ''} loading="lazy" />
+                  {e.eventDate ? (
+                    <span className="nt-event-date">📅 {fmtDateBn(e.eventDate)}</span>
+                  ) : null}
+                  {e.title ? <span className="nt-event-modal-title">{e.title}</span> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {lightbox && (
         <div
