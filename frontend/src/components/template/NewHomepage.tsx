@@ -94,6 +94,45 @@ const icPinGold = (
   </svg>
 );
 
+// Division card icons — exact shapes from the approved split-card
+// mockup (division-card-desktop-3.html / division-card-mobile-3.html,
+// chosen 2026-12-20 for both computer and mobile).
+const icDivBook = (
+  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M32 14c-5-4-12-6-20-6v40c8 0 15 2 20 6 5-4 12-6 20-6V8c-8 0-15 2-20 6z" fill="currentColor" opacity=".22" />
+    <path d="M32 14c-5-4-12-6-20-6v40c8 0 15 2 20 6 5-4 12-6 20-6V8c-8 0-15 2-20 6zm0 0v40" stroke="currentColor" strokeWidth="3.4" strokeLinejoin="round" />
+    <path d="M18 17c4 0 7 .8 10 2.4M18 26c4 0 7 .8 10 2.4M46 17c-4 0-7 .8-10 2.4M46 26c-4 0-7 .8-10 2.4" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+const icDivQuran = (
+  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M32 10l4.5 8.5L46 20l-6.8 6.8L40.8 36 32 31.4 23.2 36l1.6-9.2L18 20l9.5-1.5z" fill="currentColor" opacity=".25" />
+    <path d="M14 44c6-2.6 12-2.6 18 1 6-3.6 12-3.6 18-1v6c-6-2.6-12-2.6-18 1-6-3.6-12-3.6-18-1z" stroke="currentColor" strokeWidth="3.4" strokeLinejoin="round" />
+    <path d="M20 56l12-7 12 7M32 49v7" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="32" cy="23" r="4.4" fill="currentColor" />
+  </svg>
+);
+const icDivCap = (
+  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <path d="M32 14L4 28l28 14 24-12v16" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M16 36v14c0 4 7 8 16 8s16-4 16-8V36" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M56 44v10" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" />
+  </svg>
+);
+const icDivMonitor = (
+  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <rect x="8" y="12" width="48" height="34" rx="4" stroke="currentColor" strokeWidth="3.6" />
+    <path d="M24 56h16M32 46v10" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" />
+    <path d="M26 23l-6 6 6 6M38 23l6 6-6 6" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const DIVISION_ICONS: Record<string, React.ReactNode> = {
+  madrasa: icDivBook,
+  quran: icDivQuran,
+  coaching: icDivCap,
+  computer: icDivMonitor,
+};
+
 // Goal text with the mockup's gold marker highlight — only when the
 // institution's own DB goal text contains the phrase; otherwise the
 // text renders plain, exactly as written in admin.
@@ -521,6 +560,38 @@ export default function NewHomepage() {
         )}
       </section>
 
+      {/* Divisions — split-card design 3 (approved
+          division-card-desktop-3.html / division-card-mobile-3.html,
+          chosen 2026-12-20 for computer AND mobile), placed directly
+          above the goal section at Rakibul's order. Only owner-enabled
+          divisions with DB name/subtitle show (2+ ON — single-division
+          sites never show the word বিভাগ). */}
+      {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
+        <section className="nt-sec nt-divsec">
+          <SectionHead eyebrow="আমাদের বিভাগসমূহ" title="বিভাগসমূহ" />
+          <div className="nt-divgrid">
+            {onDivisions.map((k) => {
+              const d = divisionInfos.find((x) => x.division === k);
+              if (!d?.name) return null;
+              return (
+                <Link key={k} href={`/division/${k}`} className="nt-divcard">
+                  <span className="nt-divcard-panel">
+                    <span className="nt-divcard-icon">
+                      {DIVISION_ICONS[k] || icDivBook}
+                    </span>
+                  </span>
+                  <span className="nt-divcard-body">
+                    <span className="nt-divcard-name">{d.name}</span>
+                    {d.sub ? <span className="nt-divcard-desc">{d.sub}</span> : null}
+                    <span className="nt-divcard-btn">বিস্তারিত দেখুন →</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Goal section — approved premium design 1 (2026-12-19,
           goal-section-premium-1.html): light gradient with dot
           pattern + gold/green glow + rings, badge, heading with
@@ -785,28 +856,6 @@ export default function NewHomepage() {
               {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
             </button>
           )}
-        </section>
-      )}
-
-      {/* Divisions (only when 2+ are ON — single-division sites never
-          show the word বিভাগ) */}
-      {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
-        <section className="nt-sec nt-bg-ivory">
-          <SectionHead eyebrow="আমাদের বিভাগসমূহ" title="বিভাগসমূহ" />
-          <div className="nt-cards nt-cards-2">
-            {onDivisions.map((k) => {
-              const d = divisionInfos.find((x) => x.division === k);
-              if (!d?.name) return null;
-              return (
-                <Link key={k} href={`/division/${k}`} className="nt-card nt-division-card">
-                  {d.img ? <img src={d.img} alt="" className="nt-division-img" /> : null}
-                  <span className="nt-card-name">{d.name}</span>
-                  {d.sub ? <span className="nt-card-desc">{d.sub}</span> : null}
-                  <span className="nt-card-go">বিস্তারিত দেখুন →</span>
-                </Link>
-              );
-            })}
-          </div>
         </section>
       )}
 
