@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ownerApi, CORE_DIVISION_BN, PACKAGE_BN, DIVISION_BN, FEATURE_BN,
-  type OwnerInstitution, type DivisionKey, type FeatureKey, type InstitutionAdmin,
+  INSTITUTION_TYPE_BN, INSTITUTION_TYPE_EN,
+  type OwnerInstitution, type DivisionKey, type FeatureKey, type InstitutionAdmin, type InstitutionType,
 } from '@/lib/ownerApi';
 import { money, monthLabelBn, monthInput } from '@/lib/utils';
 import { OwnerHeader, Switch, OwnerError } from '@/components/owner/ui';
@@ -190,6 +191,49 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
                 </div>
               </div>
             </div>
+          </div>
+
+          <h2 className="own-section-title">
+            প্রতিষ্ঠানের ধরন <span className="hint">Institution type</span>
+          </h2>
+          <div className="own-card own-mb">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
+              {(['salafi_qawmi', 'alia_coaching_cadet'] as InstitutionType[]).map((value) => {
+                const current = (inst.type || 'alia_coaching_cadet') === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={current}
+                    onClick={() => {
+                      if (!current) patch({ type: value }, { ...inst, type: value });
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      borderRadius: 16,
+                      padding: '16px 18px',
+                      cursor: busy ? 'wait' : 'pointer',
+                      fontFamily: 'inherit',
+                      color: 'var(--own-text)',
+                      background: current ? 'rgba(232, 193, 90, 0.14)' : 'rgba(255,255,255,0.03)',
+                      border: current ? '2px solid var(--own-gold)' : '1px solid var(--own-border)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.5 }}>
+                      {INSTITUTION_TYPE_BN[value]} {current ? '✓' : ''}
+                    </div>
+                    <div className="own-switch-sub">{INSTITUTION_TYPE_EN[value]}</div>
+                    {current ? (
+                      <div style={{ color: 'var(--own-gold2)', fontWeight: 800, fontSize: 13, marginTop: 6 }}>
+                        বর্তমানে এই ধরন
+                      </div>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="own-note">ধরন বদলালে বিভাগের সুইচ বা টেমপ্লেট নিজে থেকে বদলাবে না — সেগুলো নিচের সুইচ দিয়ে বদলান।</p>
           </div>
 
           <h2 className="own-section-title">

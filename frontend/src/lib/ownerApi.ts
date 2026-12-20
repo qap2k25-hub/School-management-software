@@ -11,6 +11,9 @@ export interface OwnerUser {
 }
 
 export type DivisionKey = 'coaching' | 'madrasa' | 'quran' | 'computer';
+// Institution structure type (2026-12-20): Salafi/Qawmi madrasas vs
+// Alia madrasa / coaching / cadet — one codebase, two structures.
+export type InstitutionType = 'salafi_qawmi' | 'alia_coaching_cadet';
 export type FeatureKey = 'attendance' | 'result' | 'chat' | 'sheet' | 'onlineAdmission' | 'sms';
 
 export interface OwnerInstitution {
@@ -22,6 +25,7 @@ export interface OwnerInstitution {
   features: Record<FeatureKey, boolean>;
   package: string; // 'basic' | 'premium' | 'custom'
   homepageTemplate?: string; // 'classic' | 'green-gold'
+  type?: InstitutionType;
   databaseProvisioned?: boolean; // own database connected
   monthlyRent: number;
   isOwn: boolean;
@@ -70,7 +74,7 @@ export const ownerApi = {
 
   summary: () => api.get<OwnerSummary>('/api/owner/summary'),
   institutions: () => api.get<OwnerInstitution[]>('/api/owner/institutions'),
-  createInstitution: (body: { name: string; domain: string; coreDivision: string; monthlyRent: number; package: string }) =>
+  createInstitution: (body: { name: string; domain: string; coreDivision: string; type: InstitutionType; monthlyRent: number; package: string }) =>
     api.post<OwnerInstitution>('/api/owner/institutions', body),
   institution: (id: number) => api.get<OwnerInstitution>(`/api/owner/institutions/${id}`),
   updateInstitution: (id: number, body: Record<string, unknown>) =>
@@ -93,6 +97,16 @@ export const CORE_DIVISION_BN: Record<string, string> = {
   madrasa: 'মাদ্রাসা বিভাগ',
   school: 'স্কুল বিভাগ',
   kindergarten: 'কিন্ডারগার্টেন বিভাগ',
+};
+
+export const INSTITUTION_TYPE_BN: Record<InstitutionType, string> = {
+  salafi_qawmi: 'সালাফি/কওমি',
+  alia_coaching_cadet: 'আলিয়া/কোচিং/ক্যাডেট',
+};
+
+export const INSTITUTION_TYPE_EN: Record<InstitutionType, string> = {
+  salafi_qawmi: 'Salafi/Qawmi',
+  alia_coaching_cadet: 'Alia/Coaching/Cadet',
 };
 
 export const PACKAGE_BN: Record<string, string> = {

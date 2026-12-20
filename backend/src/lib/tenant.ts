@@ -54,6 +54,10 @@ export function ensureTenantSchema(client: PrismaClient): Promise<void> {
       await client.$executeRawUnsafe(
         'ALTER TABLE "Event" ADD COLUMN IF NOT EXISTS "images" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]',
       );
+      // Institution structure type (2026-12-20).
+      await client.$executeRawUnsafe(
+        `ALTER TABLE "Institution" ADD COLUMN IF NOT EXISTS "type" TEXT NOT NULL DEFAULT 'alia_coaching_cadet'`,
+      );
     })().catch(() => {
       ensuredClients.delete(client);
     });
