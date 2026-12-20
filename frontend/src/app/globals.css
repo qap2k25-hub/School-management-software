@@ -2707,3 +2707,73 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-sec.nt-student-comments.nt-bg-mint { background: linear-gradient(180deg, #e6f4ec, #d8efe1); }
 .nt-sec.nt-swipe-sec.nt-bg-cream::before, .nt-sec.nt-student-comments.nt-bg-mint::before { display: none; }
 .nt-sec.nt-swipe-sec.nt-bg-cream::after, .nt-sec.nt-student-comments.nt-bg-mint::after { left: 0; right: 0; width: auto; transform: none; }
+
+/* Division split cards — approved division-card-desktop-3 /
+   division-card-mobile-3 mockups (chosen 2026-12-20 for computer
+   AND mobile), section placed directly above the goal section.
+   Left dark emerald panel with gold dot pattern + gold circle icon,
+   right white body with title/subtitle/gold pill button. Section
+   background is the mockup cream-to-mint gradient (hero dark above,
+   goal cream below — the mint tail + straight gold edge keep the
+   neighbours distinct). */
+.nt-sec.nt-divsec { position: relative; z-index: 0; max-width: 1180px; }
+.nt-sec.nt-divsec::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
+  width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, #fffaf0, #fdf3da 55%, #e9f4ec);
+}
+.nt-sec.nt-divsec::after {
+  content: ""; position: absolute; bottom: 0; height: 4px; z-index: 3;
+  left: 50%; width: 100vw; transform: translateX(-50%);
+  background: linear-gradient(90deg, #a87c0a, #f2c94c 30%, #ffe9a8 50%, #f2c94c 70%, #a87c0a);
+  box-shadow: 0 2px 8px rgba(0,0,0,.18); pointer-events: none;
+}
+.nt-divgrid { margin-top: 26px; display: grid; grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 768px) {
+  .nt-divgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 24px; margin-top: 34px; }
+}
+.nt-divcard {
+  display: flex; background: #fff; text-align: left; text-decoration: none;
+  border: 1.5px solid rgba(212,175,55,.7); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 14px 30px rgba(8,61,40,.14);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.nt-divcard:hover { transform: translateY(-3px); box-shadow: 0 20px 40px rgba(8,61,40,.2); }
+.nt-divcard-panel {
+  flex: 0 0 96px; position: relative; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(170deg, #0b6b47, #04231a);
+}
+.nt-divcard-panel::after {
+  content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image: radial-gradient(rgba(243,217,123,.3) 1.2px, transparent 1.5px);
+  background-size: 16px 16px;
+}
+.nt-divcard-icon {
+  position: relative; z-index: 1; width: 60px; height: 60px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #f7e08a, #d4af37 70%);
+  color: #064e3b; padding: 14px; box-shadow: 0 8px 18px rgba(0,0,0,.35);
+  display: flex; align-items: center; justify-content: center;
+}
+.nt-divcard-icon svg { width: 100%; height: 100%; }
+.nt-divcard-body { display: block; padding: 22px 20px; min-width: 0; }
+.nt-divcard-name {
+  display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 800;
+  font-size: clamp(19px, 2.4vw, 25px); color: #083d28; line-height: 1.5;
+}
+.nt-divcard-desc { display: block; font-size: 14.5px; color: #4a6355; line-height: 1.75; margin: 8px 0 16px; }
+.nt-divcard-btn {
+  display: inline-block; font-weight: 700; font-size: 14.5px; line-height: 1.6;
+  border-radius: 999px; padding: 7px 20px 9px; color: #083d28;
+  background: linear-gradient(90deg, #f3d97b, #d4af37);
+}
+@media (min-width: 1024px) {
+  .nt-divcard-panel { flex-basis: 118px; }
+  .nt-divcard-icon { width: 66px; height: 66px; padding: 15px; }
+  .nt-divcard-body { padding: 28px 26px; }
+}
+@media (max-width: 380px) {
+  .nt-divcard-panel { flex-basis: 84px; }
+  .nt-divcard-icon { width: 54px; height: 54px; padding: 12px; }
+  .nt-divcard-body { padding: 18px 16px; }
+  .nt-divcard-name { font-size: 18px; }
+}
