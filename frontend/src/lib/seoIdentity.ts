@@ -38,7 +38,11 @@ async function fetchSeo<T>(apiBase: string, path: string, host: string): Promise
   try {
     const res = await fetch(apiBase + path, {
       headers: host ? { 'x-institution-host': host } : undefined,
-      next: { revalidate: 300 },
+      // no-store (2026-12-20): identity must never be stale. With a
+      // 300s data cache, a newly connected custom domain kept serving
+      // the pre-alias QAP title/OG/manifest until the cache expired —
+      // a customer domain must show only its own institution, always.
+      cache: 'no-store',
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return null;
