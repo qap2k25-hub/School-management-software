@@ -15,12 +15,25 @@ export interface ResolvedInstitution {
   domain: string;
   coreDivision: string;
   homepageTemplate: string;
+  type: string;
   divisions: string;
   features: string;
   isOwn: boolean;
   status: string;
   matchedByDomain: boolean;
   databaseUrl: string;
+}
+
+// Institution structure type (Rakibul, 2026-12-20): one codebase,
+// two structures. Salafi/Qawmi madrasas (e.g. Madrasah Ihyaus
+// Sunnah) vs Alia madrasa / coaching / cadet (e.g. QAP, Ekdanta
+// Cadet). Chosen in the owner panel at creation; drives structure
+// defaults (divisions/template/demo seed).
+export const INSTITUTION_TYPES = ['salafi_qawmi', 'alia_coaching_cadet'] as const;
+export type InstitutionType = (typeof INSTITUTION_TYPES)[number];
+
+export function normalizeInstitutionType(raw: unknown): InstitutionType {
+  return raw === 'salafi_qawmi' ? 'salafi_qawmi' : 'alia_coaching_cadet';
 }
 
 export function normalizeDomain(raw: unknown): string {

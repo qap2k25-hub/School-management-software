@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/graphics';
 import { useLang, useFmt } from '@/lib/i18n';
 import { ADMIN_DIVISIONS, adminDivisionByKey } from '@/lib/divisions';
 import { DivisionCheckboxes } from '@/components/DivisionCheckboxes';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { money, monthInput, todayStr } from '@/lib/utils';
 
 interface TeacherForm {
@@ -75,6 +76,7 @@ function TeachersPageInner() {
   // teachers (a teacher in several divisions appears in each).
   // Without the param, behaves exactly as before (all teachers).
   const division = adminDivisionByKey(useSearchParams().get('division'));
+  const { switches } = useDivisionSwitches();
   const [list, setList] = useState<Teacher[]>([]);
   const [form, setForm] = useState<TeacherForm | null>(null);
   const [editRow, setEditRow] = useState<number | null>(null);
@@ -179,7 +181,13 @@ function TeachersPageInner() {
       <button
         className="btn"
         onClick={() => {
-          setForm({ ...empty, divisions: [division ? division.key : 'coaching'] });
+          setForm({
+            ...empty,
+            // Default = first division switched ON for this institution
+            // (2026-12-20; was always coaching, which hid new teachers
+            // on a madrasa with coaching off).
+            divisions: [division ? division.key : (ADMIN_DIVISIONS.find((d) => switches[d.key])?.key ?? 'coaching')],
+          });
           setEditRow(null);
           setLoginActive(false);
         }}

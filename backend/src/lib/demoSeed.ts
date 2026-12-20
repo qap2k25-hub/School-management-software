@@ -30,6 +30,7 @@ export interface DemoSeedInput {
   institutionName: string;
   coreDivision: string; // 'madrasa' | 'school' | 'kindergarten'
   divisions: Record<string, boolean>; // owner switches
+  type?: string; // 'salafi_qawmi' | 'alia_coaching_cadet' (2026-12-20)
 }
 
 export type DemoSeedSummary = Record<string, number>;
@@ -139,7 +140,14 @@ export async function seedDemoData(
     if (n > 0) summary[key] = (summary[key] || 0) + n;
   };
   const onDivisions = DIVISION_KEYS.filter((k) => input.divisions[k]);
-  const divisions = onDivisions.length > 0 ? onDivisions : (['madrasa'] as DivisionKey[]);
+  // Structure type (2026-12-20): owner switches decide what is on;
+  // with no switch on, a Salafi/Qawmi institution seeds madrasa+quran,
+  // Alia/coaching/cadet seeds the core madrasa division.
+  const divisions = onDivisions.length > 0
+    ? onDivisions
+    : input.type === 'salafi_qawmi'
+      ? (['madrasa', 'quran'] as DivisionKey[])
+      : (['madrasa'] as DivisionKey[]);
   const today = dhakaToday();
   const instName = (input.institutionName || '').trim();
 

@@ -1272,6 +1272,7 @@ model Institution {
   coreDivision String   @default("madrasa") // 'madrasa' | 'school' | 'kindergarten' — the core division's display name type
   databaseUrl  String   @default("") // tenant DB connection string (catalog only, never sent to clients); "" = central DB
   homepageTemplate String @default("classic") // 'classic' | 'green-gold' — homepage design template, assigned per institution from the owner panel
+  type         String   @default("alia_coaching_cadet") // 'salafi_qawmi' | 'alia_coaching_cadet' — institution structure type (2026-12-20), chosen in owner panel
   divisions    String   @default("{}") // JSON: {coaching,madrasa,quran,computer: boolean}
   features     String   @default("{}") // JSON: {attendance,result,chat,sheet,onlineAdmission,sms: boolean}
   package      String   @default("basic") // 'basic' | 'premium' | 'custom'

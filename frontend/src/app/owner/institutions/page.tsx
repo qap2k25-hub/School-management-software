@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ownerApi, type OwnerInstitution } from '@/lib/ownerApi';
+import { ownerApi, INSTITUTION_TYPE_BN, INSTITUTION_TYPE_EN, type OwnerInstitution, type InstitutionType } from '@/lib/ownerApi';
 import { toBn, money } from '@/lib/utils';
 import {
   OwnerHeader, OwnerTopNav, PaymentBadge, DivisionPills, OwnerError, initialOf,
@@ -16,7 +16,7 @@ export default function OwnerInstitutionsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', domain: '', coreDivision: 'madrasa', monthlyRent: '', package: 'basic' });
+  const [form, setForm] = useState<{ name: string; domain: string; coreDivision: string; type: InstitutionType; monthlyRent: string; package: string }>({ name: '', domain: '', coreDivision: 'madrasa', type: 'alia_coaching_cadet', monthlyRent: '', package: 'basic' });
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +46,7 @@ export default function OwnerInstitutionsPage() {
       name: form.name.trim(),
       domain: form.domain.trim(),
       coreDivision: form.coreDivision,
+      type: form.type,
       monthlyRent: Math.max(0, parseInt(form.monthlyRent.replace(/[^\d]/g, ''), 10) || 0),
       package: form.package,
     });
@@ -95,6 +96,7 @@ export default function OwnerInstitutionsPage() {
                     <div className="own-row-name">{inst.name}{inst.isOwn ? ' (QAP)' : ''}</div>
                     <div className="own-row-sub">
                       {inst.domain || 'ডোমেইন দেওয়া হয়নি'}
+                      {' · '}{INSTITUTION_TYPE_BN[inst.type || 'alia_coaching_cadet']} ({INSTITUTION_TYPE_EN[inst.type || 'alia_coaching_cadet']})
                     </div>
                   </div>
                   <PaymentBadge inst={inst} />
@@ -115,6 +117,17 @@ export default function OwnerInstitutionsPage() {
               <input id="inst-domain" className="own-input" value={form.domain}
                 onChange={(e) => setForm({ ...form, domain: e.target.value })}
                 placeholder="example.edu.bd" autoCapitalize="none" />
+              <label className="own-label" htmlFor="inst-type">প্রতিষ্ঠানের ধরন (Institution type)</label>
+              <select id="inst-type" className="own-select" value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value as InstitutionType })}>
+                <option value="salafi_qawmi">সালাফি/কওমি (Salafi/Qawmi)</option>
+                <option value="alia_coaching_cadet">আলিয়া/কোচিং/ক্যাডেট (Alia/Coaching/Cadet)</option>
+              </select>
+              <p className="own-note">
+                {form.type === 'salafi_qawmi'
+                  ? 'সালাফি/কওমি: মাদ্রাসা + নূরানী বিভাগ চালু, কোচিং + কম্পিউটার বন্ধ, সবুজ-সোনালি টেমপ্লেট দিয়ে শুরু হবে।'
+                  : 'আলিয়া/কোচিং/ক্যাডেট: বর্তমান ডিফল্ট কাঠামো দিয়ে শুরু হবে।'}
+              </p>
               <label className="own-label" htmlFor="inst-core">মূল বিভাগের নাম</label>
               <select id="inst-core" className="own-select" value={form.coreDivision}
                 onChange={(e) => setForm({ ...form, coreDivision: e.target.value })}>
