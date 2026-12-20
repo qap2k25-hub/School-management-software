@@ -303,7 +303,7 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
                 style={{ width: 190, maxWidth: '100%' }}
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                placeholder="example.edu.bd"
+                placeholder="example.com, example.vercel.app"
                 autoCapitalize="none"
                 aria-label="ডোমেইন"
               />
