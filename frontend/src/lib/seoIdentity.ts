@@ -107,7 +107,8 @@ export async function fetchSeoIdentity(): Promise<SeoIdentity> {
     // label until the institution's own name is set.
     const nameEn = info?.instituteNameEn || institution?.name || 'Educational Institution';
     const nameBn = info?.instituteName && info.instituteName !== nameEn ? info.instituteName : '';
-    const domain = (institution?.domain || host).trim().toLowerCase();
+    // Domain field may hold a comma list (primary first, aliases after) — canonical/base uses the primary.
+    const domain = (institution?.domain || host).split(',')[0].trim().toLowerCase();
     return {
       info,
       isCustomer,
