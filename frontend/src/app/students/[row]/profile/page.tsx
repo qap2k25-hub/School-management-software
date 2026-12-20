@@ -264,7 +264,7 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   const infoVisibleGroups = infoExpanded ? infoGroups : infoGroups.slice(0, 3);
 
   // Notices come oldest-first from the API — show the LATEST 4 first.
-  const noticesOrdered = [...notices].reverse();
+  const noticesOrdered = notices; // API already returns latest first
   const noticesShown = noticesExpanded ? noticesOrdered : noticesOrdered.slice(0, 4);
 
   return (

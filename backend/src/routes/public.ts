@@ -195,11 +195,13 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
 
 publicRouter.get('/api/public/notices', asyncHandler(async (req, res) => {
   if (await customerGuard(req)) { res.json(ok([])); return; }
-  // Oldest first, so the board reads like the approved v4 template
-  // (notice numbers increase down the list, নং ০১ at the top).
+  // Latest first (Rakibul, 2026-12-20): the newest notice sits at the
+  // top of the homepage board and every other public list. Date is the
+  // admin-set notice date (YYYY-MM-DD); id breaks same-date ties so the
+  // most recently created notice wins. Undated notices fall to the end.
   const rows = await prisma.notice.findMany({
     where: { active: true },
-    orderBy: { id: 'asc' },
+    orderBy: [{ date: 'desc' }, { id: 'desc' }],
   });
   res.json(ok(rows.map((n) => ({
     id: n.id, title: n.title, body: n.body, date: s(n.date),
