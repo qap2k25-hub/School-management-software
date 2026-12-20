@@ -3,8 +3,7 @@
 // New homepage template (green-gold) — design from
 // preview-qap-full-v76.html: red admission banner strip, assembly-photo
 // hero with the DB slogan in a glass box, goal text, principal's
-// message card, notice board, classes in three cards (Play+Nursery /
-// One–Five / Six–Ten), photo gallery with lightbox, guardians' and
+// message card, notice board, event swipe cards, guardians' and
 // students' words, contact + map + social row, footer. Every value
 // comes from the DB (publicInfo / notices / testimonials / directors /
 // events) — an empty section is hidden, nothing is hardcoded.
@@ -23,7 +22,6 @@ import { usePublicInfo } from '@/lib/usePublicInfo';
 import { fmtDateBn, telHref, toBn } from '@/lib/utils';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import {
-  classKeyFromName,
   coreClassLabel,
   coreClassesOf,
   withTemplate,
@@ -376,16 +374,6 @@ export default function NewHomepage() {
     heroCity ? { value: heroCity, label: 'ক্যাম্পাস', icon: icPinGold } : null,
   ].filter(Boolean) as { value: string; label: string; icon: React.ReactNode }[];
 
-  const classGroups = [
-    { title: 'প্লে ও নার্সারি', desc: 'ছোট্ট সোনামণিদের জন্য আনন্দময় শুরু', names: ['Play', 'Nursery'], cls: 'nt-classbox' },
-    { title: 'প্রথম থেকে পঞ্চম শ্রেণি', desc: 'প্রাথমিক স্তরে মজবুত ভিত্তি গড়ে তোলা', names: ['One', 'Two', 'Three', 'Four', 'Five'], cls: 'nt-classbox nt-classbox-2' },
-    { title: 'ষষ্ঠ থেকে দশম শ্রেণি', desc: 'মাধ্যমিক স্তরে দাখিল পরীক্ষার পূর্ণ প্রস্তুতি', names: ['Six', 'Seven', 'Eight', 'Nine', 'Ten'], cls: 'nt-classbox nt-classbox-3' },
-  ]
-    .map((g) => ({ ...g, rows: classes.filter((c) => g.names.includes(c.className)) }))
-    .filter((g) => g.rows.length > 0);
-  // Classes outside Play–Ten (added later in admin) still get pills.
-  const groupedNames = new Set(classGroups.flatMap((g) => g.rows.map((c) => c.className)));
-  const otherClasses = classes.filter((c) => !groupedNames.has(c.className));
 
   const guardianWords = testimonials.filter((t) => /অভিভাবক/.test(t.classLabel || ''));
   const studentWords = testimonials.filter((t) => !/অভিভাবক/.test(t.classLabel || ''));
@@ -882,63 +870,6 @@ export default function NewHomepage() {
               {showAllNotices ? 'কম দেখুন' : `আরও দেখুন (${toBn(notices.length - 2)})`}
             </button>
           )}
-        </section>
-      )}
-
-      {/* Classes in three cards */}
-      {classes.length > 0 && (
-        <section className="nt-sec nt-bg-cream" id="classes">
-          <SectionHead eyebrow="শ্রেণিসমূহ" title="আমাদের শ্রেণিসমূহ" />
-          <div className="nt-classboxes">
-            {classGroups.map((g) => (
-              <div key={g.title} className={g.cls}>
-                <h4>{g.title}</h4>
-                <p className="nt-classbox-desc">{g.desc}</p>
-                <div className="nt-pills">
-                  {g.rows.map((c) => (
-                    <Link
-                      key={c.className}
-                      href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
-                      className="nt-pill"
-                    >
-                      {coreClassLabel(c)} →
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {otherClasses.length > 0 && (
-              <div className="nt-classbox">
-                <h4>অন্যান্য শ্রেণি</h4>
-                <div className="nt-pills">
-                  {otherClasses.map((c) => (
-                    <Link
-                      key={c.className}
-                      href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
-                      className="nt-pill"
-                    >
-                      {coreClassLabel(c)}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Numbered class list (v76) */}
-      {classes.length > 0 && (
-        <section className="nt-sec nt-sec-tight nt-bg-mint">
-          <SectionHead eyebrow="শ্রেণিসমূহ" title={`${coreClassLabel(classes[0])} থেকে ${coreClassLabel(classes[classes.length - 1])}`} />
-          <div className="nt-numbered">
-            {classes.map((c, i) => (
-              <Link key={c.className} href={withTemplate(`/class/${classKeyFromName(c.className)}`)}>
-                <span className="nt-num">{toBn(i + 1)}</span>
-                {coreClassLabel(c)}
-              </Link>
-            ))}
-          </div>
         </section>
       )}
 
