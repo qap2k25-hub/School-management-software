@@ -43,7 +43,7 @@ import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, type FeatureKey, type ResolvedInstitution } from './lib/institution';
-import { clientForDatabase, runWithTenant } from './lib/tenant';
+import { clientForDatabase, ensureTenantSchema, runWithTenant } from './lib/tenant';
 import { notFound, errorMiddleware, ok, fail } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
@@ -83,7 +83,9 @@ app.use(async (req, res, next) => {
       return;
     }
     if (isCustomerInstitution(inst) && inst!.databaseUrl) {
-      return runWithTenant(clientForDatabase(inst!.databaseUrl), () => next());
+      const client = clientForDatabase(inst!.databaseUrl);
+      await ensureTenantSchema(client);
+      return runWithTenant(client, () => next());
     }
     return next();
   } catch {

@@ -19,15 +19,18 @@ interface EventForm {
   title: string;
   eventDate: string;
   description: string;
-  image: string;
+  // Multiple photos per event (2026-12-20); the first is the cover.
+  images: string[];
   active: boolean;
 }
+
+const MAX_PHOTOS = 6;
 
 const empty: EventForm = {
   title: '',
   eventDate: '',
   description: '',
-  image: '',
+  images: [],
   active: true,
 };
 
@@ -59,35 +62,58 @@ export default function EventsPage() {
     load();
   }, []);
 
-  const pickFile = async (file: File | undefined) => {
-    if (!file || !form) return;
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      setErr(t('ছবিটি JPG, PNG বা WebP হতে হবে।'));
+  const pickFiles = async (files: FileList | null) => {
+    if (!files || !form) return;
+    const picked = Array.from(files);
+    if (form.images.length + picked.length > MAX_PHOTOS) {
+      setErr(t('একটি ইভেন্টে সর্বোচ্চ ৬টি ছবি দেওয়া যাবে।'));
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
-      return;
+    const added: string[] = [];
+    for (const file of picked) {
+      if (!ACCEPTED_TYPES.includes(file.type)) {
+        setErr(t('ছবিটি JPG, PNG বা WebP হতে হবে।'));
+        return;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
+        return;
+      }
+      try {
+        added.push(await fileToDataUrl(file));
+      } catch {
+        setErr(t('ছবিটি পড়া যায়নি।'));
+        return;
+      }
     }
-    try {
-      const dataUrl = await fileToDataUrl(file);
-      setForm({ ...form, image: dataUrl });
-      setFileName(file.name);
-      setErr('');
-    } catch {
-      setErr(t('ছবিটি পড়া যায়নি।'));
-    }
+    setForm({ ...form, images: [...form.images, ...added] });
+    setFileName(picked.map((f) => f.name).join(', '));
+    setErr('');
+  };
+
+  const removePhoto = (index: number) => {
+    if (!form) return;
+    setForm({ ...form, images: form.images.filter((_, i) => i !== index) });
+  };
+
+  const makeCover = (index: number) => {
+    if (!form || index === 0) return;
+    const images = [...form.images];
+    const [photo] = images.splice(index, 1);
+    images.unshift(photo);
+    setForm({ ...form, images });
   };
 
   const save = async () => {
     if (!form) return;
-    if (!form.image) {
+    if (form.images.length === 0) {
       setErr(t('ইভেন্টের ছবি আপলোড করুন।'));
       return;
     }
+    const body = { ...form, image: form.images[0] };
     const r = editRow
-      ? await api.updateEvent(editRow, form)
-      : await api.createEvent(form);
+      ? await api.updateEvent(editRow, body)
+      : await api.createEvent(body);
     if (!r.ok) {
       setErr(r.error);
       return;
@@ -133,7 +159,7 @@ export default function EventsPage() {
       title: e.title || '',
       eventDate: e.eventDate || '',
       description: e.description || '',
-      image: e.image || '',
+      images: e.images && e.images.length ? e.images : (e.image ? [e.image] : []),
       active: e.active,
     });
     setEditRow(e.row);
@@ -205,42 +231,53 @@ export default function EventsPage() {
             </label>
           </div>
           <div style={{ marginTop: 12 }}>
-            <label>{t('ছবি')} *</label>
-            {form.image ? (
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <img
-                  src={form.image}
-                  alt=""
-                  style={{ width: 168, height: 108, objectFit: 'cover', borderRadius: 12, border: '1px solid #c9d4e2' }}
-                />
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <label className="btn small" style={{ cursor: 'pointer' }}>
-                    {t('ছবি বদলান')}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      style={{ display: 'none' }}
-                      onChange={(e) => pickFile(e.target.files?.[0])}
-                    />
-                  </label>
-                  <button type="button" className="btn small secondary" onClick={() => { setForm({ ...form, image: '' }); setFileName(''); }}>
-                    {t('ছবি মুছুন')}
-                  </button>
-                </div>
+            <label>{t('ছবিসমূহ')} *</label>
+            {form.images.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                {form.images.map((img, i) => (
+                  <div key={i} style={{ width: 132, maxWidth: 'calc(50% - 5px)' }}>
+                    <div style={{ position: 'relative' }}>
+                      <img
+                        src={img}
+                        alt=""
+                        style={{ width: '100%', height: 86, objectFit: 'cover', borderRadius: 12, border: i === 0 ? '2px solid #b8860b' : '1px solid #c9d4e2', display: 'block', boxSizing: 'border-box' }}
+                      />
+                      {i === 0 && (
+                        <span style={{ position: 'absolute', top: 6, left: 6, background: '#b8860b', color: '#fff', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999 }}>
+                          {t('কভার')}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                      {i !== 0 && (
+                        <button type="button" className="btn small secondary" onClick={() => makeCover(i)}>
+                          {t('কভার করুন')}
+                        </button>
+                      )}
+                      <button type="button" className="btn small danger" onClick={() => removePhoto(i)}>
+                        {t('ছবি মুছুন')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : (
+            )}
+            {form.images.length < MAX_PHOTOS && (
               <label className="btn small secondary" style={{ cursor: 'pointer' }}>
-                {t('ছবি বেছে নিন')}
+                {form.images.length ? t('আরো ছবি যোগ করুন') : t('ছবি বেছে নিন')}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
+                  multiple
                   style={{ display: 'none' }}
-                  onChange={(e) => pickFile(e.target.files?.[0])}
+                  onChange={(e) => { pickFiles(e.target.files); e.target.value = ''; }}
                 />
               </label>
             )}
             {fileName && <div className="muted" style={{ marginTop: 6 }}>{fileName}</div>}
             <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>
+              {t('একটি ইভেন্টে সর্বোচ্চ ৬টি ছবি দেওয়া যাবে। প্রথম ছবিটাই কভার হিসেবে দেখাবে।')}
+              {' '}
               {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB। আড়াআড়ি (landscape) ছবি ভালো দেখায়।')}
             </div>
           </div>
@@ -274,7 +311,7 @@ export default function EventsPage() {
                 )}
                 <div style={{ minWidth: 0 }}>
                   <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title || t('নাম নেই')}</b>
-                  <span className="muted">{e.eventDate || t('তারিখ নেই')}{!e.active ? ` · ${t('নিষ্ক্রিয়')}` : ''}</span>
+                  <span className="muted">{e.eventDate || t('তারিখ নেই')}{e.images && e.images.length > 1 ? ` · 📷 ${e.images.length}` : ''}{!e.active ? ` · ${t('নিষ্ক্রিয়')}` : ''}</span>
                   {e.description && (
                     <span className="muted" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>{e.description}</span>
                   )}

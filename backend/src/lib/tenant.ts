@@ -38,6 +38,30 @@ const cache: Map<string, PrismaClient> =
   globalForTenants.tenantClients ?? new Map<string, PrismaClient>();
 globalForTenants.tenantClients = cache;
 
+// Existing tenant databases are not auto-migrated when the schema
+// grows (only fresh provisioning applies TENANT_SCHEMA_SQL), so
+// additive columns are healed in place the first time a tenant
+// client is used. Each statement must be idempotent
+// (ADD COLUMN IF NOT EXISTS). Cached per client; a failure clears
+// the cache so the next request retries, and never blocks traffic.
+const ensuredClients = new WeakMap<PrismaClient, Promise<void>>();
+
+export function ensureTenantSchema(client: PrismaClient): Promise<void> {
+  let pending = ensuredClients.get(client);
+  if (!pending) {
+    pending = (async () => {
+      // Multiple photos per event (2026-12-20).
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "Event" ADD COLUMN IF NOT EXISTS "images" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]',
+      );
+    })().catch(() => {
+      ensuredClients.delete(client);
+    });
+    ensuredClients.set(client, pending);
+  }
+  return pending;
+}
+
 export function clientForDatabase(databaseUrl: string): PrismaClient {
   const hit = cache.get(databaseUrl);
   if (hit) {
