@@ -263,8 +263,8 @@ export default function StudentProfilePage({ params }: { params: { row: string }
   // Collapsed by default: first 3 groups (12 rows); "আরও দেখুন" shows all 6.
   const infoVisibleGroups = infoExpanded ? infoGroups : infoGroups.slice(0, 3);
 
-  // Notices come oldest-first from the API — show the LATEST 4 first.
-  const noticesOrdered = [...notices].reverse();
+  // Notices come latest-first from the API — show the LATEST 4 first.
+  const noticesOrdered = notices; // API already returns latest first
   const noticesShown = noticesExpanded ? noticesOrdered : noticesOrdered.slice(0, 4);
 
   return (
