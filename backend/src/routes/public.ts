@@ -252,11 +252,12 @@ publicRouter.get('/api/public/events', asyncHandler(async (req, res) => {
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   });
   res.json(ok(rows
-    .filter((e) => s(e.image))
+    .filter((e) => s(e.image) || (e.images && e.images.length))
     .map((e) => ({
       id: e.id, title: s(e.title), eventDate: s(e.eventDate),
       description: e.description === null ? null : s(e.description),
-      image: s(e.image),
+      image: s(e.image) || (e.images && e.images[0]) || '',
+      images: e.images && e.images.length ? e.images : (s(e.image) ? [s(e.image)] : []),
     }))));
 }));
 

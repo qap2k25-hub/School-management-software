@@ -2409,6 +2409,17 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-lightbox img { max-width: 100%; max-height: 82vh; border-radius: 18px; }
 .nt-lightbox-x { position: absolute; top: 18px; right: 18px; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #14532d; font-size: 22px; font-weight: 900; border: 0; cursor: pointer; }
 .nt-lightbox-title { color: #fff; font-weight: 700; margin-top: 14px; line-height: 1.6; text-align: center; }
+.nt-lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.92); color: #14532d; font-size: 28px; font-weight: 900; border: 0; cursor: pointer; display: grid; place-items: center; z-index: 2; }
+.nt-lightbox-prev { left: 14px; }
+.nt-lightbox-next { right: 14px; }
+.nt-lightbox-foot { display: grid; justify-items: center; gap: 8px; }
+.nt-lightbox-dots { display: flex; gap: 7px; justify-content: center; }
+.nt-lightbox-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.4); }
+.nt-lightbox-dots span.on { background: #d4af37; }
+.nt-lightbox-count { color: rgba(255,255,255,.85); font-size: 13px; font-weight: 700; }
+.nt-event-count { position: absolute; top: 8px; right: 8px; background: rgba(6,40,24,.78); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.nt-event-modal-card { position: relative; }
+@media (max-width: 640px) { .nt-lightbox-nav { width: 40px; height: 40px; font-size: 24px; } .nt-lightbox-prev { left: 8px; } .nt-lightbox-next { right: 8px; } }
 @media (max-width: 640px) { .nt-gallery { grid-template-columns: 1fr 1fr; gap: 11px; } .nt-gitem-title { font-size: 13px; } }
 
 /* Testimonials */

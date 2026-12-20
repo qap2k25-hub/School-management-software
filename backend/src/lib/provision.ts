@@ -13,7 +13,7 @@
 import { PrismaClient } from '@prisma/client';
 import { TENANT_SCHEMA_SQL } from './tenantSchema';
 import { hashPassword } from './auth';
-import { withPoolParams } from './tenant';
+import { ensureTenantSchema, withPoolParams } from './tenant';
 import { seedDemoData, parseDivisionSwitches, type DemoSeedSummary } from './demoSeed';
 
 export interface ProvisionInput {
@@ -56,6 +56,8 @@ export async function provisionTenantDatabase(
       }
       createdSchema = true;
     }
+    // Existing tenant DBs predate newer columns; heal before seeding.
+    await ensureTenantSchema(client);
     const existing = await client.institution.findFirst({ where: { isOwn: true } });
     if (existing && input.domain && existing.domain && existing.domain !== input.domain) {
       throw new Error('এই ডেটাবেস অন্য প্রতিষ্ঠানের — ব্যবহার করা যাবে না।');
