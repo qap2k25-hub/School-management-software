@@ -2708,14 +2708,15 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 .nt-sec.nt-swipe-sec.nt-bg-cream::before, .nt-sec.nt-student-comments.nt-bg-mint::before { display: none; }
 .nt-sec.nt-swipe-sec.nt-bg-cream::after, .nt-sec.nt-student-comments.nt-bg-mint::after { left: 0; right: 0; width: auto; transform: none; }
 
-/* Division split cards — approved division-card-desktop-3 /
-   division-card-mobile-3 mockups (chosen 2026-12-20 for computer
-   AND mobile), section placed directly above the goal section.
-   Left dark emerald panel with gold dot pattern + gold circle icon,
-   right white body with title/subtitle/gold pill button. Section
-   background is the mockup cream-to-mint gradient (hero dark above,
-   goal cream below — the mint tail + straight gold edge keep the
-   neighbours distinct). */
+/* Division unique-4 colourful-logo cards — approved
+   division-mobile-unique-4-v3 / division-desktop-unique-4-v3
+   mockups (chosen 2026-12-20 for mobile AND computer; replaces
+   split-card design 3). White cards side by side (2-in-row on
+   mobile too), round badge overlapping top centre with the
+   colourful book / Quran image, faint Arabic calligraphy
+   watermark (Amiri, loaded above) in each card background.
+   Section above the goal section; cream-to-mint gradient with
+   straight gold edge. */
 .nt-sec.nt-divsec { position: relative; z-index: 0; max-width: 1180px; }
 .nt-sec.nt-divsec::before {
   content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
@@ -2728,52 +2729,81 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   background: linear-gradient(90deg, #a87c0a, #f2c94c 30%, #ffe9a8 50%, #f2c94c 70%, #a87c0a);
   box-shadow: 0 2px 8px rgba(0,0,0,.18); pointer-events: none;
 }
-.nt-divgrid { margin-top: 26px; display: grid; grid-template-columns: 1fr; gap: 18px; }
-@media (min-width: 768px) {
-  .nt-divgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 24px; margin-top: 34px; }
+.nt-divgrid {
+  margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; align-items: stretch;
 }
 .nt-divcard {
-  display: flex; background: #fff; text-align: left; text-decoration: none;
-  border: 1.5px solid rgba(212,175,55,.7); border-radius: 20px; overflow: hidden;
-  box-shadow: 0 14px 30px rgba(8,61,40,.14);
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  text-align: center; text-decoration: none; min-width: 0;
+  background: linear-gradient(180deg, #ffffff, #fffaf0);
+  border: 1.5px solid rgba(212,175,55,.8); border-radius: 20px;
+  box-shadow: 0 14px 28px rgba(8,61,40,.16);
+  padding: 50px 14px 22px;
   transition: transform .18s ease, box-shadow .18s ease;
 }
 .nt-divcard:hover { transform: translateY(-3px); box-shadow: 0 20px 40px rgba(8,61,40,.2); }
-.nt-divcard-panel {
-  flex: 0 0 96px; position: relative; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(170deg, #0b6b47, #04231a);
+.nt-divcallig {
+  position: absolute; font-family: 'Amiri', serif; font-weight: 700;
+  color: #0b6b47; pointer-events: none; z-index: 0; line-height: 1.4; white-space: nowrap;
 }
-.nt-divcard-panel::after {
-  content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
-  background-image: radial-gradient(rgba(243,217,123,.3) 1.2px, transparent 1.5px);
-  background-size: 16px 16px;
-}
-.nt-divcard-icon {
-  position: relative; z-index: 1; width: 60px; height: 60px; border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #f7e08a, #d4af37 70%);
-  color: #064e3b; padding: 14px; box-shadow: 0 8px 18px rgba(0,0,0,.35);
+.nt-divcallig-big { font-size: 58px; opacity: .07; top: 46%; left: 50%; transform: translate(-50%,-50%) rotate(-8deg); }
+.nt-divcallig-small { font-size: 26px; color: #b8860b; opacity: .10; }
+.nt-divcallig-tl { top: 28px; left: 8px; transform: rotate(-6deg); }
+.nt-divcallig-br { bottom: 4px; right: 9px; transform: rotate(-6deg); }
+.nt-divcard > *:not(.nt-divcallig):not(.nt-divbadge) { position: relative; z-index: 1; }
+.nt-divbadge {
+  position: absolute; top: -36px; left: 50%; transform: translateX(-50%);
+  width: 74px; height: 74px; border-radius: 50%; overflow: hidden; z-index: 2;
+  border: 3px solid #fdf3da; outline: 1.5px solid rgba(212,175,55,.9);
+  box-shadow: 0 10px 20px rgba(8,61,40,.4); background: #04231a;
   display: flex; align-items: center; justify-content: center;
 }
-.nt-divcard-icon svg { width: 100%; height: 100%; }
-.nt-divcard-body { display: block; padding: 22px 20px; min-width: 0; }
+.nt-divbadge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nt-divbadge-icon { color: #f3d97b; padding: 16px; background: linear-gradient(170deg, #0b6b47, #04231a); }
+.nt-divbadge-icon svg { width: 100%; height: 100%; }
 .nt-divcard-name {
   display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 800;
-  font-size: clamp(19px, 2.4vw, 25px); color: #083d28; line-height: 1.5;
+  font-size: 17.5px; color: #083d28; line-height: 1.5;
 }
-.nt-divcard-desc { display: block; font-size: 14.5px; color: #4a6355; line-height: 1.75; margin: 8px 0 16px; }
+.nt-divcard-desc { display: block; font-size: 13px; color: #4a6355; line-height: 1.7; margin: 8px 0 16px; }
 .nt-divcard-btn {
-  display: inline-block; font-weight: 700; font-size: 14.5px; line-height: 1.6;
-  border-radius: 999px; padding: 7px 20px 9px; color: #083d28;
-  background: linear-gradient(90deg, #f3d97b, #d4af37);
+  margin-top: auto; display: inline-block; font-weight: 700; font-size: 13px; line-height: 1.6;
+  border-radius: 999px; padding: 6px 14px 8px; color: #fff; white-space: nowrap;
+  background: linear-gradient(90deg, #0b6b47, #064e3b);
+  box-shadow: 0 8px 18px rgba(6,78,59,.3);
+}
+@media (min-width: 768px) {
+  .nt-divgrid { gap: 28px; margin-top: 64px; }
+  .nt-divcard { border-radius: 28px; padding: 76px 30px 34px; }
+  .nt-divbadge { width: 116px; height: 116px; top: -56px; border-width: 5px; outline-width: 2.5px; }
+  .nt-divbadge-icon { padding: 26px; }
+  .nt-divcallig-big { font-size: 104px; }
+  .nt-divcallig-small { font-size: 44px; }
+  .nt-divcallig-tl { top: 40px; left: 16px; }
+  .nt-divcallig-br { bottom: 8px; right: 18px; }
+  .nt-divcard-name { font-size: 25px; }
+  .nt-divcard-desc { font-size: 15.5px; margin: 10px 0 24px; }
+  .nt-divcard-btn { font-size: 15px; padding: 8px 24px 10px; }
 }
 @media (min-width: 1024px) {
-  .nt-divcard-panel { flex-basis: 118px; }
-  .nt-divcard-icon { width: 66px; height: 66px; padding: 15px; }
-  .nt-divcard-body { padding: 28px 26px; }
+  .nt-divgrid { gap: 44px; margin-top: 82px; }
+  .nt-divcard { border-radius: 36px; padding: 104px 44px 44px; }
+  .nt-divbadge { width: 156px; height: 156px; top: -76px; border-width: 6px; outline-width: 3px; }
+  .nt-divbadge-icon { padding: 34px; }
+  .nt-divcallig-big { font-size: 150px; }
+  .nt-divcallig-small { font-size: 60px; }
+  .nt-divcallig-tl { top: 54px; left: 22px; }
+  .nt-divcallig-br { bottom: 10px; right: 24px; }
+  .nt-divcard-name { font-size: 30px; }
+  .nt-divcard-desc { font-size: 17px; max-width: 400px; margin: 12px 0 32px; }
+  .nt-divcard-btn { font-size: 16.5px; padding: 10px 30px 12px; }
 }
-@media (max-width: 380px) {
-  .nt-divcard-panel { flex-basis: 84px; }
-  .nt-divcard-icon { width: 54px; height: 54px; padding: 12px; }
-  .nt-divcard-body { padding: 18px 16px; }
-  .nt-divcard-name { font-size: 18px; }
+@media (max-width: 360px) {
+  .nt-divgrid { gap: 10px; }
+  .nt-divcard { padding: 46px 10px 18px; border-radius: 17px; }
+  .nt-divbadge { width: 66px; height: 66px; top: -32px; }
+  .nt-divcard-name { font-size: 16px; }
+  .nt-divcard-desc { font-size: 12px; }
+  .nt-divcard-btn { font-size: 12px; padding: 5px 11px 7px; }
 }
