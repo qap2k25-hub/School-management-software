@@ -483,3 +483,66 @@ ownerRouter.post('/api/owner/institutions/:id/seed-demo', ownerOnly, asyncHandle
   });
   res.json(ok({ demoSeed: summary }));
 }));
+
+// Institution admin accounts + password reset (2026-12-20).
+// Rakibul (owner) can reset a customer institution admin's forgotten
+// password from the owner panel. Owner-login guarded; the new
+// password is only bcrypt-hashed into that institution's OWN
+// database (tenant DB when provisioned, central otherwise) — it is
+// never logged or returned. Existing sessions of that admin are
+// deleted so the old login stops working everywhere.
+async function institutionAdminClient(inst: InstitutionRow) {
+  return inst.databaseUrl ? clientForDatabase(inst.databaseUrl) : prisma;
+}
+
+function adminWhere(inst: InstitutionRow) {
+  // Tenant DB: every User row belongs to that institution.
+  // Central DB: own institution admins have institutionId null,
+  // a not-yet-provisioned customer's admins carry its id.
+  if (inst.databaseUrl) return { role: { in: ['SUPER_ADMIN', 'ADMIN'] } };
+  return {
+    role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+    institutionId: inst.isOwn ? null : inst.id,
+  };
+}
+
+ownerRouter.get('/api/owner/institutions/:id/admins', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  const client = await institutionAdminClient(inst as InstitutionRow);
+  const admins = await client.user.findMany({
+    where: adminWhere(inst as InstitutionRow),
+    select: { id: true, name: true, username: true, role: true, active: true },
+    orderBy: [{ role: 'asc' }, { username: 'asc' }],
+  });
+  res.json(ok({ admins }));
+}));
+
+ownerRouter.post('/api/owner/institutions/:id/admins/reset-password', ownerOnly, asyncHandler(async (req, res) => {
+  await ensureSeed();
+  const id = rowParam(req);
+  const inst = await prisma.institution.findUnique({ where: { id } });
+  if (!inst) throw new Error('প্রতিষ্ঠান পাওয়া যায়নি।');
+  const body = (req.body || {}) as Record<string, unknown>;
+  const username = s(body.username).toLowerCase();
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (!username) throw new Error('অ্যাডমিন ইউজারনেম বেছে নিন।');
+  if (newPassword.length < 8) throw new Error('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।');
+  const client = await institutionAdminClient(inst as InstitutionRow);
+  const admin = await client.user.findFirst({
+    where: { ...adminWhere(inst as InstitutionRow), username },
+    select: { id: true, username: true },
+  });
+  if (!admin) throw new Error('এই প্রতিষ্ঠানে এই ইউজারনেমের অ্যাডমিন পাওয়া যায়নি।');
+  await client.user.update({
+    where: { id: admin.id },
+    data: { passwordHash: await hashPassword(newPassword), active: true },
+  });
+  await client.session.deleteMany({ where: { userId: admin.id } });
+  const owner = (req as unknown as { owner: OwnerUser }).owner;
+  // Audit line only — never the password or its hash.
+  console.log(`[owner] admin password reset institution=${id} admin=${admin.username} byOwner=${owner.username} at=${new Date().toISOString()}`);
+  res.json(ok({ reset: true, username: admin.username }));
+}));
