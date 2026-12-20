@@ -2819,7 +2819,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none;
 }
 .nt-sec.nt-event-sec::before { background: linear-gradient(180deg, #dff2e6, #cdeed9); }
-.nt-sec.nt-mapsec::before { background: linear-gradient(180deg, #e9f4ec, #fdf3da); }
+.nt-sec.nt-mapsec::before { background: linear-gradient(180deg, #fff8e7, #fdeed3); }
 .nt-sec.nt-event-sec::after, .nt-sec.nt-mapsec::after {
   content: ""; position: absolute; bottom: 0; height: 4px; z-index: 3;
   left: 50%; width: 100vw; transform: translateX(-50%);

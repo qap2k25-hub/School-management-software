@@ -119,6 +119,7 @@ metaRouter.post('/api/settings', requireRole('SUPER_ADMIN'), asyncHandler(async 
     nagadNumber: SETTING_KEYS.nagadNumber,
     mapLat: SETTING_KEYS.mapLat,
     mapLng: SETTING_KEYS.mapLng,
+    mapLink: SETTING_KEYS.mapLink,
     admissionFee: 'ভর্তি ফি',
     smsSenderId: 'SMS সেন্ডার আইডি', smsFeeTemplate: 'SMS ফি টেমপ্লেট',
     smsCheckInTemplate: 'SMS চেক-ইন টেমপ্লেট', smsCheckOutTemplate: 'SMS চেক-আউট টেমপ্লেট',

@@ -398,7 +398,25 @@ export default function NewHomepage() {
   const featuredEvent = shownEvents[0] || null;
   const listedEvents = shownEvents.slice(1);
   const mapAddress = (info?.address || '').replace(/^ঠিকানা\s*:\s*/, '').trim();
-  const mapQuery = hasMap ? `${lat},${lng}` : mapAddress;
+  // Admin-pasted Google Maps location (Settings -> যোগাযোগ): a share
+  // link or plain "lat,lng". Coordinates are pulled out of full Maps
+  // URLs (@lat,lng / ?q=lat,lng / !3d..!4d..); a short share link
+  // (maps.app.goo.gl) carries no coordinates, so the embed falls back
+  // to the pin/address while the "দেখুন" button opens the pasted link.
+  const mapLink = (info?.mapLink || '').trim();
+  const mapLinkCoords = (() => {
+    if (!mapLink) return '';
+    const m =
+      mapLink.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) ||
+      mapLink.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+      mapLink.match(/[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) ||
+      mapLink.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    return m ? `${m[1]},${m[2]}` : '';
+  })();
+  const mapQuery = mapLinkCoords || (hasMap ? `${lat},${lng}` : mapAddress);
+  const mapOpenUrl = /^https?:\/\//i.test(mapLink)
+    ? mapLink
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
   return (
     <div className="nt-page">
@@ -936,76 +954,6 @@ export default function NewHomepage() {
         </section>
       )}
 
-      {/* Map + contact — below the events (approved event-design-3
-          mockups, 2026-12-20); replaces the old bottom contact
-          section so there is only one contact/map block. All
-          values from this institution's DB settings. */}
-      {(mapQuery || info?.phone || info?.email) && (
-        <section className="nt-sec nt-mapsec" id="contact">
-          <SectionHead eyebrow="যোগাযোগ" title="আমাদের অবস্থান" />
-          <div className="nt-mapgrid">
-            <div className="nt-mapframe">
-              {mapQuery ? (
-                <iframe
-                  title="মানচিত্র"
-                  src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-              ) : (
-                <div className="nt-map-placeholder">
-                  <span className="nt-map-pin" aria-hidden="true">{icPin}</span>
-                  {info?.instituteName ? <b>{info.instituteName}</b> : null}
-                </div>
-              )}
-            </div>
-            <div className="nt-mapcontact">
-              <span className="nt-mapcontact-callig" aria-hidden="true">النور</span>
-              {info?.instituteName ? <h3>{info.instituteName}</h3> : null}
-              {mapAddress ? (
-                <p className="nt-maprow">
-                  <span className="nt-contact-icon" aria-hidden="true">{icPin}</span>
-                  <span>{mapAddress}</span>
-                </p>
-              ) : null}
-              {info?.phone ? (
-                <p className="nt-maprow">
-                  <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
-                  <a href={telHref(info.phone)}>{info.phone}</a>
-                </p>
-              ) : null}
-              {info?.email ? (
-                <p className="nt-maprow">
-                  <span className="nt-contact-icon" aria-hidden="true">{icMail}</span>
-                  <a href={`mailto:${info.email}`}>{info.email}</a>
-                </p>
-              ) : null}
-              {mapQuery ? (
-                <div className="nt-mapbtns">
-                  <a
-                    className="nt-mapbtn nt-mapbtn-gold"
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Google Maps-এ দেখুন
-                  </a>
-                  <a
-                    className="nt-mapbtn nt-mapbtn-green"
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    দিকনির্দেশনা →
-                  </a>
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <NewSocialRow />
-        </section>
-      )}
-
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (
         <section className="nt-sec nt-bg-ivory">
@@ -1053,6 +1001,78 @@ export default function NewHomepage() {
           <div className="nt-swipe-hint">← ডানে-বামে সোয়াইপ করুন →</div>
         </section>
       )}
+
+      {/* Map + contact — below the students’ words (Rakibul,
+          2026-12-20); originally below the events (approved
+          event-design-3 mockups, 2026-12-20); replaces the old bottom contact
+          section so there is only one contact/map block. All
+          values from this institution's DB settings. */}
+      {(mapQuery || info?.phone || info?.email) && (
+        <section className="nt-sec nt-mapsec" id="contact">
+          <SectionHead eyebrow="যোগাযোগ" title="আমাদের অবস্থান" />
+          <div className="nt-mapgrid">
+            <div className="nt-mapframe">
+              {mapQuery ? (
+                <iframe
+                  title="মানচিত্র"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              ) : (
+                <div className="nt-map-placeholder">
+                  <span className="nt-map-pin" aria-hidden="true">{icPin}</span>
+                  {info?.instituteName ? <b>{info.instituteName}</b> : null}
+                </div>
+              )}
+            </div>
+            <div className="nt-mapcontact">
+              <span className="nt-mapcontact-callig" aria-hidden="true">النور</span>
+              {info?.instituteName ? <h3>{info.instituteName}</h3> : null}
+              {mapAddress ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icPin}</span>
+                  <span>{mapAddress}</span>
+                </p>
+              ) : null}
+              {info?.phone ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
+                  <a href={telHref(info.phone)}>{info.phone}</a>
+                </p>
+              ) : null}
+              {info?.email ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icMail}</span>
+                  <a href={`mailto:${info.email}`}>{info.email}</a>
+                </p>
+              ) : null}
+              {mapQuery ? (
+                <div className="nt-mapbtns">
+                  <a
+                    className="nt-mapbtn nt-mapbtn-gold"
+                    href={mapOpenUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Google Maps-এ দেখুন
+                  </a>
+                  <a
+                    className="nt-mapbtn nt-mapbtn-green"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    দিকনির্দেশনা →
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </div>
+          <NewSocialRow />
+        </section>
+      )}
+
 
       <NewFooter />
 

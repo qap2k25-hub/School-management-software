@@ -1025,6 +1025,8 @@ const EN: Record<string, string> = {
   'মোবাইল ৩ — সম্পর্ক': 'Mobile 3 — Relation',
   'ম্যাপ অক্ষাংশ (latitude)': 'Map Latitude',
   'ম্যাপ দ্রাঘিমাংশ (longitude)': 'Map Longitude',
+  'ম্যাপ লোকেশন (Google Maps লিংক)': 'Map Location (Google Maps Link)',
+  'Google Maps-এ প্রতিষ্ঠানের জায়গায় পিন বসিয়ে Share → Copy link করে সেই লিংক এখানে পেস্ট করুন। অথবা শুধু অক্ষাংশ,দ্রাঘিমাংশ (যেমন 24.057,89.353) লিখলেও হবে। খালি রাখলে নিচের অক্ষাংশ/দ্রাঘিমাংশ, তা না থাকলে ঠিকানা দিয়ে ম্যাপ খুলবে।': 'In Google Maps, drop a pin on the institution, tap Share → Copy link and paste that link here. Plain latitude,longitude (e.g. 24.057,89.353) also works. If blank, the latitude/longitude below is used, otherwise the address.',
   'যুক্ত কার্ডগুলো': 'Linked Cards',
   'যুক্ত হচ্ছে…': 'Linking…',
   'যে বিভাগে ঢুকবেন, সেই বিভাগের পেজের সবকিছু এখান থেকে বদলানো যায় — উপর থেকে নিচ পর্যন্ত, একটার পর একটা। ভর্তি প্রক্রিয়ার ধাপগুলো ': 'Everything on the page of the division you enter can be changed here — from top to bottom, one after another. The admission process steps are on the ',
