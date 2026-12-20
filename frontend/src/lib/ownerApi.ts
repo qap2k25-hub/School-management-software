@@ -42,6 +42,14 @@ export interface OwnerSummary {
   paymentStatus: OwnerInstitution[];
 }
 
+export interface InstitutionAdmin {
+  id: number;
+  name: string;
+  username: string;
+  role: string;
+  active: boolean;
+}
+
 export interface OwnerPayments {
   month: string;
   institutions: OwnerInstitution[];
@@ -69,6 +77,10 @@ export const ownerApi = {
     api.patch<OwnerInstitution>(`/api/owner/institutions/${id}`, body),
   provisionDatabase: (id: number, body: { databaseUrl: string; adminName: string; adminUsername: string; adminPassword: string }) =>
     api.post<OwnerInstitution & { createdSchema: boolean; demoSeed: Record<string, number> | null; demoSeedError: string }>(`/api/owner/institutions/${id}/provision-database`, body),
+  admins: (id: number) =>
+    api.get<{ admins: InstitutionAdmin[] }>(`/api/owner/institutions/${id}/admins`),
+  resetAdminPassword: (id: number, username: string, newPassword: string) =>
+    api.post<{ reset: boolean; username: string }>(`/api/owner/institutions/${id}/admins/reset-password`, { username, newPassword }),
   seedDemo: (id: number) =>
     api.post<{ demoSeed: Record<string, number> }>(`/api/owner/institutions/${id}/seed-demo`, {}),
   markPayment: (id: number, month: string, paid: boolean) =>
