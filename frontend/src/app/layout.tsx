@@ -54,6 +54,9 @@ export async function generateMetadata(): Promise<Metadata> {
     ? `${nameEn}${shortSuffix} — ${nameBn}। ${info?.address || ''}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`
     : `${nameEn}${shortSuffix}। ভর্তি, বেতন, রুটিন, শিক্ষক ও নোটিশ।`;
   return {
+    // Relative metadata URLs resolve against THIS institution's own
+    // primary domain (customer .com, never the QAP domain).
+    metadataBase: new URL(baseUrl),
     title,
     description,
     keywords: [nameEn, ...(isCustomer ? [] : ['QAP']), ...(nameBn ? [nameBn] : [])],
