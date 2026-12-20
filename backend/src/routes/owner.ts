@@ -16,7 +16,7 @@ import {
 import { s, intNum } from '../lib/helpers';
 import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
-import { parseDomains } from '../lib/institution';
+import { parseDomains, INSTITUTION_TYPES, normalizeInstitutionType } from '../lib/institution';
 import { provisionTenantDatabase } from '../lib/provision';
 import { clientForDatabase } from '../lib/tenant';
 import { seedDemoData, parseDivisionSwitches } from '../lib/demoSeed';
@@ -139,6 +139,10 @@ function parseSwitches(raw: string, keys: readonly string[], defaults: SwitchMap
 }
 
 const divisionDefaults: SwitchMap = { coaching: false, madrasa: true, quran: false, computer: false };
+// Structure defaults by institution type (Rakibul, 2026-12-20):
+// Salafi/Qawmi starts with madrasa+quran on, coaching+computer off,
+// green-gold template; Alia/coaching/cadet keeps the defaults above.
+const salafiDivisionDefaults: SwitchMap = { coaching: false, madrasa: true, quran: true, computer: false };
 const featureDefaults: SwitchMap = {
   attendance: true, result: true, chat: false, sheet: true, onlineAdmission: true, sms: false,
 };
@@ -179,6 +183,7 @@ async function ensureSeed(): Promise<void> {
       name: nameRow ? s(nameRow.value) : '',
       domain: 'questacademypabna.vercel.app',
       coreDivision: 'madrasa',
+      type: 'alia_coaching_cadet',
       divisions: JSON.stringify({ coaching: true, madrasa: true, quran: true, computer: true }),
       features: JSON.stringify({
         attendance: true, result: true, chat: true, sheet: true, onlineAdmission: true, sms: true,
@@ -192,7 +197,7 @@ async function ensureSeed(): Promise<void> {
 }
 
 type InstitutionRow = {
-  id: number; name: string; domain: string; coreDivision: string; homepageTemplate: string;
+  id: number; name: string; domain: string; coreDivision: string; homepageTemplate: string; type?: string;
   divisions: string; features: string; package: string; monthlyRent: number;
   isOwn: boolean; status: string; createdAt: Date; updatedAt: Date; databaseUrl?: string;
 };
@@ -208,6 +213,7 @@ function institutionOut(inst: InstitutionRow, payment?: PaymentRow | null) {
     domain: inst.domain,
     coreDivision: inst.coreDivision,
     homepageTemplate: HOMEPAGE_TEMPLATES.includes(inst.homepageTemplate) ? inst.homepageTemplate : 'classic',
+    type: normalizeInstitutionType(inst.type),
     divisions: parseSwitches(inst.divisions, DIVISION_KEYS, divisionDefaults),
     features: parseSwitches(inst.features, FEATURE_KEYS, featureDefaults),
     package: inst.package,
@@ -294,7 +300,11 @@ ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, 
   if (!name) throw new Error('প্রতিষ্ঠানের নাম দিন।');
   const coreDivision = CORE_DIVISIONS.includes(s(body.coreDivision)) ? s(body.coreDivision) : 'madrasa';
   const pkg = PACKAGES.includes(s(body.package)) ? s(body.package) : 'basic';
-  let homepageTemplate = 'classic';
+  if (body.type !== undefined && !INSTITUTION_TYPES.includes(s(body.type) as never)) {
+    throw new Error('সঠিক প্রতিষ্ঠানের ধরন দিন (salafi_qawmi / alia_coaching_cadet)।');
+  }
+  const type = normalizeInstitutionType(body.type);
+  let homepageTemplate = type === 'salafi_qawmi' ? 'green-gold' : 'classic';
   if (body.homepageTemplate !== undefined) {
     if (!HOMEPAGE_TEMPLATES.includes(s(body.homepageTemplate))) {
       throw new Error('সঠিক হোমপেজ টেমপ্লেট দিন (classic / green-gold)।');
@@ -307,7 +317,8 @@ ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, 
       domain: await checkedDomain(body.domain),
       coreDivision,
       homepageTemplate,
-      divisions: JSON.stringify({ ...divisionDefaults }),
+      type,
+      divisions: JSON.stringify({ ...(type === 'salafi_qawmi' ? salafiDivisionDefaults : divisionDefaults) }),
       features: JSON.stringify({ ...featureDefaults }),
       package: pkg,
       monthlyRent: Math.max(0, intNum(body.monthlyRent)),
@@ -348,6 +359,12 @@ ownerRouter.patch('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (
     data.coreDivision = s(body.coreDivision);
   }
   if (body.package !== undefined && PACKAGES.includes(s(body.package))) data.package = s(body.package);
+  if (body.type !== undefined) {
+    if (!INSTITUTION_TYPES.includes(s(body.type) as never)) {
+      throw new Error('সঠিক প্রতিষ্ঠানের ধরন দিন (salafi_qawmi / alia_coaching_cadet)।');
+    }
+    data.type = s(body.type);
+  }
   if (body.homepageTemplate !== undefined) {
     if (!HOMEPAGE_TEMPLATES.includes(s(body.homepageTemplate))) {
       throw new Error('সঠিক হোমপেজ টেমপ্লেট দিন (classic / green-gold)।');
@@ -375,6 +392,12 @@ ownerRouter.patch('/api/owner/institutions/:id', ownerOnly, asyncHandler(async (
   }
 
   const updated = await prisma.institution.update({ where: { id }, data });
+  // Keep the tenant database's own Institution row in sync (best effort).
+  if (data.type !== undefined && inst.databaseUrl) {
+    await clientForDatabase(inst.databaseUrl).institution
+      .updateMany({ data: { type: data.type as string } })
+      .catch(() => undefined);
+  }
   const month = dhakaMonth();
   const payment = await prisma.institutionPayment.findUnique({
     where: { institutionId_month: { institutionId: id, month } },
@@ -441,6 +464,7 @@ ownerRouter.post('/api/owner/institutions/:id/provision-database', ownerOnly, as
     domain: inst.domain,
     coreDivision: inst.coreDivision,
     homepageTemplate: inst.homepageTemplate,
+    type: normalizeInstitutionType((inst as InstitutionRow).type),
     divisions: inst.divisions,
     features: inst.features,
     adminName: s(body.adminName),
@@ -480,6 +504,7 @@ ownerRouter.post('/api/owner/institutions/:id/seed-demo', ownerOnly, asyncHandle
     institutionName: inst.name,
     coreDivision: inst.coreDivision,
     divisions: parseDivisionSwitches(inst.divisions),
+    type: normalizeInstitutionType((inst as InstitutionRow).type),
   });
   res.json(ok({ demoSeed: summary }));
 }));

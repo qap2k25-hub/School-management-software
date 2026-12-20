@@ -22,6 +22,7 @@ export interface ProvisionInput {
   domain: string;
   coreDivision: string;
   homepageTemplate: string;
+  type?: string;
   divisions: string;
   features: string;
   adminName: string;
@@ -62,6 +63,13 @@ export async function provisionTenantDatabase(
     if (existing && input.domain && existing.domain && existing.domain !== input.domain) {
       throw new Error('এই ডেটাবেস অন্য প্রতিষ্ঠানের — ব্যবহার করা যাবে না।');
     }
+    if (existing && input.type) {
+      // Keep the tenant row's structure type in sync with the catalog.
+      await client.institution.update({
+        where: { id: existing.id },
+        data: { type: input.type === 'salafi_qawmi' ? 'salafi_qawmi' : 'alia_coaching_cadet' },
+      }).catch(() => undefined);
+    }
     if (!existing) {
       await client.institution.create({
         data: {
@@ -69,6 +77,7 @@ export async function provisionTenantDatabase(
           domain: input.domain,
           coreDivision: input.coreDivision,
           homepageTemplate: input.homepageTemplate,
+          type: input.type === 'salafi_qawmi' ? 'salafi_qawmi' : 'alia_coaching_cadet',
           divisions: input.divisions,
           features: input.features,
           package: 'basic',
@@ -102,6 +111,7 @@ export async function provisionTenantDatabase(
         institutionName: input.institutionName,
         coreDivision: input.coreDivision,
         divisions: parseDivisionSwitches(input.divisions),
+        type: input.type,
       });
     } catch (e) {
       demoSeedError = e instanceof Error ? e.message : 'ডেমো ডেটা বসানো যায়নি।';

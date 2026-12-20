@@ -8,13 +8,13 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
 import { asyncHandler, fail, ok } from './common';
-import { s, num, todayDhaka, teacherInDivision } from '../lib/helpers';
+import { s, num, todayDhaka, parseTeacherDivisions } from '../lib/helpers';
 import { siteSettingsFromMap } from '../lib/siteSettings';
 import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
-import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor } from '../lib/institution';
+import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor, normalizeInstitutionType } from '../lib/institution';
 
 export const publicRouter = Router();
 
@@ -128,7 +128,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
   const customer = isCustomerDomain && !inst!.databaseUrl ? inst : null;
   if (customer) {
     const empty = siteSettingsFromMap({});
-    res.json(ok({ ...empty, instituteName: customer.name, instituteNameEn: customer.name, isCustomerDomain, idPrefix: idPrefixFor(inst), classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
+    res.json(ok({ ...empty, instituteName: customer.name, instituteNameEn: customer.name, isCustomerDomain, institutionType: normalizeInstitutionType(customer.type), idPrefix: idPrefixFor(inst), classes: [], coreClasses: [], teachers: [], rangeDays: 0, rangeStart: '' }));
     return;
   }
   const settings = await getSettingsMap(prisma);
@@ -161,6 +161,7 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
     // numbers/form fee/proration — Setting table, admin-editable.
     ...site,
     isCustomerDomain,
+    institutionType: normalizeInstitutionType(inst?.type),
     idPrefix: idPrefixFor(inst),
     // Coaching classes from the DB class list, in admin order, with
     // the Bengali label the homepage/footer/routine render.
@@ -181,12 +182,17 @@ publicRouter.get('/api/public/info', asyncHandler(async (req, res) => {
       monthlyFee: coreFees[c.name] || 0,
       admissionFee: coreAdmissionByClass[c.name] || 0,
     })),
-    // Public teachers section (coaching division page): only teachers
-    // whose division set includes coaching. Photo, qualifications and
-    // mobile (the mobile is shown with a WhatsApp link when the name
-    // is tapped). No salary or other private fields.
+    // Public teachers section (শিক্ষকবৃন্দ): teachers of ANY division
+    // switched ON for this institution (fixed 2026-12-20 — it was
+    // coaching-only, so a Salafi/Qawmi madrasa with coaching off
+    // showed no teachers). Photo, qualifications and mobile (the
+    // mobile is shown with a WhatsApp link when the name is tapped).
+    // No salary or other private fields.
     teachers: teachers
-      .filter((t) => teacherInDivision(t.divisions, 'coaching', t.department))
+      .filter((t) => {
+        const enabled = parseDivisions(inst);
+        return parseTeacherDivisions(t.divisions, t.department).some((k) => enabled[k]);
+      })
       .map((t) => ({ name: t.name, nameBn: t.nameBn, designation: t.designation, department: t.department, photo: t.photo, qualifications: t.qualifications, mobile: t.mobile, classes: t.classes.map((c) => c.className) })),
     rangeDays: parseInt(meta['rangeDays'] || '', 10) || 0,
     rangeStart: meta['rangeStart'] || '',
