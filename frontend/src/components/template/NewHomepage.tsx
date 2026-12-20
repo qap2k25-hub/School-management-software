@@ -259,6 +259,18 @@ export default function NewHomepage() {
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
   const [lightbox, setLightbox] = useState<PublicEvent | null>(null);
+  const [lightboxIdx, setLightboxIdx] = useState(0);
+  const lightboxPhotos = lightbox
+    ? (lightbox.images && lightbox.images.length ? lightbox.images : [lightbox.image])
+    : [];
+  const openLightbox = (e: PublicEvent) => {
+    setLightboxIdx(0);
+    setLightbox(e);
+  };
+  const stepLightbox = (dir: 1 | -1) => {
+    if (lightboxPhotos.length < 2) return;
+    setLightboxIdx((i) => (i + dir + lightboxPhotos.length) % lightboxPhotos.length);
+  };
   const [showAllEvents, setShowAllEvents] = useState(false);
 
   useEffect(() => {
@@ -298,6 +310,8 @@ export default function NewHomepage() {
         setLightbox(null);
         setShowAllEvents(false);
       }
+      if (e.key === 'ArrowRight') stepLightbox(1);
+      if (e.key === 'ArrowLeft') stepLightbox(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -921,7 +935,7 @@ export default function NewHomepage() {
             <button
               type="button"
               className="nt-event-featured"
-              onClick={() => setLightbox(featuredEvent)}
+              onClick={() => openLightbox(featuredEvent)}
             >
               <img src={featuredEvent.image} alt={featuredEvent.title || ''} />
               <span className="nt-event-featured-shade">
@@ -942,7 +956,7 @@ export default function NewHomepage() {
                     key={e.id}
                     type="button"
                     className="nt-event-row"
-                    onClick={() => setLightbox(e)}
+                    onClick={() => openLightbox(e)}
                   >
                     <span className="nt-event-thumb">
                       <img src={e.image} alt={e.title || ''} loading="lazy" />
@@ -963,7 +977,7 @@ export default function NewHomepage() {
                   <button
                     type="button"
                     className="nt-event-row"
-                    onClick={() => setLightbox(thirdEvent)}
+                    onClick={() => openLightbox(thirdEvent)}
                   >
                     <span className="nt-event-thumb">
                       <img src={thirdEvent.image} alt={thirdEvent.title || ''} loading="lazy" />
@@ -1170,10 +1184,13 @@ export default function NewHomepage() {
                   className="nt-event-modal-card"
                   onClick={() => {
                     setShowAllEvents(false);
-                    setLightbox(e);
+                    openLightbox(e);
                   }}
                 >
                   <img src={e.image} alt={e.title || ''} loading="lazy" />
+                  {e.images && e.images.length > 1 ? (
+                    <span className="nt-event-count">📷 {toBn(e.images.length)}</span>
+                  ) : null}
                   {e.eventDate ? (
                     <span className="nt-event-date">📅 {fmtDateBn(e.eventDate)}</span>
                   ) : null}
@@ -1192,12 +1209,58 @@ export default function NewHomepage() {
           aria-modal="true"
           aria-label={lightbox.title || 'ছবি'}
           onClick={() => setLightbox(null)}
+          onTouchStart={(e) => {
+            (e.currentTarget as HTMLDivElement).dataset.touchX = String(e.touches[0].clientX);
+          }}
+          onTouchEnd={(e) => {
+            const startX = Number((e.currentTarget as HTMLDivElement).dataset.touchX || 0);
+            const dx = e.changedTouches[0].clientX - startX;
+            if (Math.abs(dx) > 48) stepLightbox(dx < 0 ? 1 : -1);
+          }}
         >
           <button type="button" className="nt-lightbox-x" aria-label="বন্ধ করুন">
             ×
           </button>
-          <img src={lightbox.image} alt={lightbox.title || ''} />
-          {lightbox.title ? <div className="nt-lightbox-title">{lightbox.title}</div> : null}
+          {lightboxPhotos.length > 1 && (
+            <button
+              type="button"
+              className="nt-lightbox-nav nt-lightbox-prev"
+              aria-label="আগের ছবি"
+              onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }}
+            >
+              ‹
+            </button>
+          )}
+          <img
+            src={lightboxPhotos[Math.min(lightboxIdx, lightboxPhotos.length - 1)]}
+            alt={lightbox.title || ''}
+            onClick={(e) => e.stopPropagation()}
+          />
+          {lightboxPhotos.length > 1 && (
+            <button
+              type="button"
+              className="nt-lightbox-nav nt-lightbox-next"
+              aria-label="পরের ছবি"
+              onClick={(e) => { e.stopPropagation(); stepLightbox(1); }}
+            >
+              ›
+            </button>
+          )}
+          <div className="nt-lightbox-foot" onClick={(e) => e.stopPropagation()}>
+            {lightbox.title ? <div className="nt-lightbox-title">{lightbox.title}</div> : null}
+            {lightboxPhotos.length > 1 && (
+              <>
+                <div className="nt-lightbox-dots" aria-hidden="true">
+                  {lightboxPhotos.map((_, i) => (
+                    <span key={i} className={i === lightboxIdx ? 'on' : ''} />
+                  ))}
+                </div>
+                <div className="nt-lightbox-count">
+                  {toBn(lightboxIdx + 1)} / {toBn(lightboxPhotos.length)}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

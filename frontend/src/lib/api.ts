@@ -1254,6 +1254,7 @@ export interface PublicEvent {
   eventDate: string;
   description?: string | null;
   image: string;
+  images?: string[];
 }
 
 export interface EventAdmin {
@@ -1263,6 +1264,7 @@ export interface EventAdmin {
   eventDate: string;
   description?: string | null;
   image: string;
+  images?: string[];
   active: boolean;
   sortOrder: number;
 }
@@ -1272,6 +1274,7 @@ export interface EventInput {
   eventDate: string;
   description?: string | null;
   image: string;
+  images?: string[];
   active: boolean;
   sortOrder?: number;
 }
