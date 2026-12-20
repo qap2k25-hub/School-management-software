@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ownerApi, CORE_DIVISION_BN, PACKAGE_BN, DIVISION_BN, FEATURE_BN,
-  type OwnerInstitution, type DivisionKey, type FeatureKey,
+  type OwnerInstitution, type DivisionKey, type FeatureKey, type InstitutionAdmin,
 } from '@/lib/ownerApi';
 import { money, monthLabelBn, monthInput } from '@/lib/utils';
 import { OwnerHeader, Switch, OwnerError } from '@/components/owner/ui';
@@ -24,6 +24,10 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
   const [adminName, setAdminName] = useState('');
   const [adminUsername, setAdminUsername] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
+  const [admins, setAdmins] = useState<InstitutionAdmin[]>([]);
+  const [resetUsername, setResetUsername] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,6 +42,11 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
     setInst(r.data);
     setRent(String(r.data.monthlyRent));
     setDomain(r.data.domain);
+    const a = await ownerApi.admins(id);
+    if (a.ok) {
+      setAdmins(a.data.admins);
+      setResetUsername((prev) => prev || (a.data.admins[0]?.username ?? ''));
+    }
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
@@ -130,6 +139,21 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
     setNotice(total > 0
       ? `ডেমো ডেটা বসানো হয়েছে (${total}টি নমুনা তথ্য)। ওরা ডেমো দেখে বুঝতে পারবে কোথায় কোন তথ্য বসাতে হবে, তারপর নিজেদের তথ্য বসিয়ে নেবে।`
       : 'সব জায়গায় ইতিমধ্যে তথ্য আছে — নতুন করে ডেমো বসানোর খালি জায়গা পাওয়া যায়নি।');
+  }
+
+  async function resetAdminPassword() {
+    if (!inst || !resetUsername) return;
+    if (resetPassword.length < 8) { setError('নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে। (New password must be at least 8 characters.)'); return; }
+    if (resetPassword !== resetConfirm) { setError('দুইবার দেওয়া পাসওয়ার্ড মিলছে না। (Passwords do not match.)'); return; }
+    if (!window.confirm(`${inst.name}-এর অ্যাডমিন "${resetUsername}"-এর পাসওয়ার্ড বদলে দেবেন?\nReset password for admin "${resetUsername}"?`)) return;
+    setBusy(true);
+    setNotice('');
+    const r = await ownerApi.resetAdminPassword(id, resetUsername, resetPassword);
+    setBusy(false);
+    if (!r.ok) { setError(r.error); return; }
+    setError('');
+    setResetPassword(''); setResetConfirm('');
+    setNotice(`অ্যাডমিন "${r.data.username}"-এর পাসওয়ার্ড বদলে দেওয়া হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করা যাবে। (Password reset done — log in with the new password.)`);
   }
 
   const coreLabel = inst ? (CORE_DIVISION_BN[inst.coreDivision] || 'মাদ্রাসা বিভাগ') : '';
@@ -370,6 +394,52 @@ export default function OwnerInstitutionPage({ params }: { params: { id: string 
               </div>
             </>
           ) : null}
+
+          <h2 className="own-section-title">
+            অ্যাডমিন পাসওয়ার্ড রিসেট <span className="hint">Admin password reset</span>
+          </h2>
+          <div className="own-card own-mb">
+            <p className="own-note" style={{ marginTop: 0 }}>
+              প্রতিষ্ঠানের অ্যাডমিন পাসওয়ার্ড ভুলে গেলে এখান থেকে নতুন পাসওয়ার্ড বসিয়ে দিন।
+              নতুন পাসওয়ার্ড শুধু এই প্রতিষ্ঠানের ডেটাবেসেই যাবে। (Set a new password if the institution admin forgot theirs.)
+            </p>
+            {admins.length ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  <span className="own-row-sub">অ্যাডমিন ইউজারনেম (Admin username)</span>
+                  <select className="own-select" value={resetUsername} disabled={busy}
+                    onChange={(e) => setResetUsername(e.target.value)} aria-label="অ্যাডমিন ইউজারনেম (Admin username)">
+                    {admins.map((a) => (
+                      <option key={a.id} value={a.username}>
+                        {a.username}{a.name && a.name !== a.username ? ` — ${a.name}` : ''} ({a.role})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  <span className="own-row-sub">নতুন পাসওয়ার্ড (New password, কমপক্ষে ৮ অক্ষর)</span>
+                  <input className="own-input" type="password" value={resetPassword} disabled={busy}
+                    onChange={(e) => setResetPassword(e.target.value)} autoComplete="new-password"
+                    placeholder="নতুন পাসওয়ার্ড (New password)" aria-label="নতুন পাসওয়ার্ড (New password)" />
+                </label>
+                <label style={{ display: 'grid', gap: 6 }}>
+                  <span className="own-row-sub">আবার লিখুন (Confirm new password)</span>
+                  <input className="own-input" type="password" value={resetConfirm} disabled={busy}
+                    onChange={(e) => setResetConfirm(e.target.value)} autoComplete="new-password"
+                    placeholder="আবার লিখুন (Confirm)" aria-label="পাসওয়ার্ড আবার লিখুন (Confirm new password)" />
+                </label>
+              </div>
+            ) : (
+              <p className="own-note">এই প্রতিষ্ঠানের কোনো অ্যাডমিন অ্যাকাউন্ট পাওয়া যায়নি। (No admin account found for this institution.)</p>
+            )}
+            {admins.length ? (
+              <button type="button" className="own-btn block" style={{ marginTop: 12 }}
+                disabled={busy || !resetUsername || resetPassword.length < 8 || resetPassword !== resetConfirm}
+                onClick={resetAdminPassword}>
+                পাসওয়ার্ড রিসেট করুন (Reset password)
+              </button>
+            ) : null}
+          </div>
 
           <p className="own-note">সুইচ শুধু মালিকের হাতে — প্রতিষ্ঠান নিজে বদলাতে পারবে না।</p>
 
