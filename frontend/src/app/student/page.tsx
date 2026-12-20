@@ -805,9 +805,9 @@ export default function StudentDashboardPage() {
     },
   ];
 
-  // Notices come oldest-first from the API (homepage board order) — the
-  // dashboard shows the LATEST 4 first; "আরও দেখুন" reveals older ones.
-  const noticesOrdered = [...notices].reverse();
+  // Notices come latest-first from the API — the dashboard shows the
+  // LATEST 4 first; "আরও দেখুন" reveals older ones.
+  const noticesOrdered = notices; // API already returns latest first
   const noticesShown = noticesExpanded ? noticesOrdered : noticesOrdered.slice(0, 4);
 
   return (
