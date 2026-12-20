@@ -3,7 +3,7 @@
 // New homepage template (green-gold) — design from
 // preview-qap-full-v76.html: red admission banner strip, assembly-photo
 // hero with the DB slogan in a glass box, goal text, principal's
-// message card, notice board, event swipe cards, guardians' and
+// message card, notice board, featured event + list, map, guardians' and
 // students' words, contact + map + social row, footer. Every value
 // comes from the DB (publicInfo / notices / testimonials / directors /
 // events) — an empty section is hidden, nothing is hardcoded.
@@ -28,7 +28,6 @@ import {
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
-import EventSwipeCards from './EventSwipeCards';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -392,6 +391,14 @@ export default function NewHomepage() {
   const lat = (info?.mapLat || '').trim();
   const lng = (info?.mapLng || '').trim();
   const hasMap = !!lat && !!lng && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng));
+  // Event design 3 (featured + list, approved 2026-12-20) and the
+  // map section below it. Map query prefers the DB map pin, else
+  // the institution address — never another institution's data.
+  const shownEvents = events.slice(0, 5);
+  const featuredEvent = shownEvents[0] || null;
+  const listedEvents = shownEvents.slice(1);
+  const mapAddress = (info?.address || '').replace(/^ঠিকানা\s*:\s*/, '').trim();
+  const mapQuery = hasMap ? `${lat},${lng}` : mapAddress;
 
   return (
     <div className="nt-page">
@@ -873,13 +880,129 @@ export default function NewHomepage() {
         </section>
       )}
 
-      {/* Event photo swipe cards — in place of the old photo gallery
-          (2026-12-17); only event photos from the DB
-          (আমাদের ইভেন্টসমূহ); hidden when there are none. */}
-      {events.length > 0 && (
-        <section className="nt-sec nt-swipe-sec nt-bg-cream">
+      {/* Events — design 3 featured + list (approved
+          event-design-3 mockups, 2026-12-20), replacing the swipe
+          cards. DB events with photos only; hidden when none.
+          Tap opens the same lightbox as before. */}
+      {featuredEvent && (
+        <section className="nt-sec nt-event-sec">
+          <span className="nt-event-callig" aria-hidden="true">العلم</span>
           <SectionHead eyebrow="What's New" title="আমাদের ইভেন্টসমূহ" />
-          <EventSwipeCards events={events} onOpen={setLightbox} />
+          <div className="nt-event-grid">
+            <button
+              type="button"
+              className="nt-event-featured"
+              onClick={() => setLightbox(featuredEvent)}
+            >
+              <img src={featuredEvent.image} alt={featuredEvent.title || ''} />
+              <span className="nt-event-featured-shade">
+                <span className="nt-event-badge">সর্বশেষ ইভেন্ট</span>
+                {featuredEvent.title ? (
+                  <span className="nt-event-featured-title">{featuredEvent.title}</span>
+                ) : null}
+                <span className="nt-event-featured-meta">
+                  {featuredEvent.eventDate ? `📅 ${fmtDateBn(featuredEvent.eventDate)}` : ''}
+                  {featuredEvent.description ? ` · ${featuredEvent.description}` : ''}
+                </span>
+              </span>
+            </button>
+            {listedEvents.length > 0 && (
+              <div className="nt-event-list">
+                {listedEvents.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    className="nt-event-row"
+                    onClick={() => setLightbox(e)}
+                  >
+                    <span className="nt-event-thumb">
+                      <img src={e.image} alt={e.title || ''} loading="lazy" />
+                    </span>
+                    <span className="nt-event-row-main">
+                      {e.eventDate ? (
+                        <span className="nt-event-date">📅 {fmtDateBn(e.eventDate)}</span>
+                      ) : null}
+                      {e.title ? <span className="nt-event-row-title">{e.title}</span> : null}
+                      {e.description ? (
+                        <span className="nt-event-row-desc">{e.description}</span>
+                      ) : null}
+                    </span>
+                    <span className="nt-event-chev" aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Map + contact — below the events (approved event-design-3
+          mockups, 2026-12-20); replaces the old bottom contact
+          section so there is only one contact/map block. All
+          values from this institution's DB settings. */}
+      {(mapQuery || info?.phone || info?.email) && (
+        <section className="nt-sec nt-mapsec" id="contact">
+          <SectionHead eyebrow="যোগাযোগ" title="আমাদের অবস্থান" />
+          <div className="nt-mapgrid">
+            <div className="nt-mapframe">
+              {mapQuery ? (
+                <iframe
+                  title="মানচিত্র"
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&output=embed`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              ) : (
+                <div className="nt-map-placeholder">
+                  <span className="nt-map-pin" aria-hidden="true">{icPin}</span>
+                  {info?.instituteName ? <b>{info.instituteName}</b> : null}
+                </div>
+              )}
+            </div>
+            <div className="nt-mapcontact">
+              <span className="nt-mapcontact-callig" aria-hidden="true">النور</span>
+              {info?.instituteName ? <h3>{info.instituteName}</h3> : null}
+              {mapAddress ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icPin}</span>
+                  <span>{mapAddress}</span>
+                </p>
+              ) : null}
+              {info?.phone ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
+                  <a href={telHref(info.phone)}>{info.phone}</a>
+                </p>
+              ) : null}
+              {info?.email ? (
+                <p className="nt-maprow">
+                  <span className="nt-contact-icon" aria-hidden="true">{icMail}</span>
+                  <a href={`mailto:${info.email}`}>{info.email}</a>
+                </p>
+              ) : null}
+              {mapQuery ? (
+                <div className="nt-mapbtns">
+                  <a
+                    className="nt-mapbtn nt-mapbtn-gold"
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Google Maps-এ দেখুন
+                  </a>
+                  <a
+                    className="nt-mapbtn nt-mapbtn-green"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    দিকনির্দেশনা →
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </div>
+          <NewSocialRow />
         </section>
       )}
 
@@ -930,49 +1053,6 @@ export default function NewHomepage() {
           <div className="nt-swipe-hint">← ডানে-বামে সোয়াইপ করুন →</div>
         </section>
       )}
-
-      {/* Contact */}
-      <section className="nt-sec nt-bg-cream" id="contact">
-        <SectionHead eyebrow="যোগাযোগ" title="আমাদের ঠিকানা" />
-        <div className="nt-contact">
-          {info?.address ? (
-            <p>
-              <span className="nt-contact-icon" aria-hidden="true">{icPin}</span>
-              {info.address}
-            </p>
-          ) : null}
-          {info?.phone ? (
-            <p>
-              <span className="nt-contact-icon" aria-hidden="true">{icPhone}</span>
-              অফিস: <a href={telHref(info.phone)}>{info.phone}</a>
-            </p>
-          ) : null}
-          {info?.email ? (
-            <p>
-              <span className="nt-contact-icon" aria-hidden="true">{icMail}</span>
-              <a href={`mailto:${info.email}`}>{info.email}</a>
-            </p>
-          ) : null}
-        </div>
-        {hasMap && (
-          <p style={{ textAlign: 'center' }}>
-            <a href={`https://www.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`} target="_blank" rel="noreferrer">
-              Google Maps-এ খুলুন →
-            </a>
-          </p>
-        )}
-        {hasMap && (
-          <div className="nt-mapbox">
-            <iframe
-              title="মানচিত্র"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&output=embed`}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        )}
-        <NewSocialRow />
-      </section>
 
       <NewFooter />
 
