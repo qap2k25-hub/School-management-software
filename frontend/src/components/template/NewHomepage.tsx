@@ -133,6 +133,19 @@ const DIVISION_ICONS: Record<string, React.ReactNode> = {
   computer: icDivMonitor,
 };
 
+// Colourful image logos + Arabic calligraphy watermarks — approved
+// unique-4 design (division-mobile-unique-4-v3 /
+// division-desktop-unique-4-v3, chosen 2026-12-20 for mobile AND
+// computer). Other division types keep their icon in the badge.
+const DIVISION_LOGO_IMAGES: Record<string, string> = {
+  madrasa: '/division-logo-book.svg',
+  quran: '/division-logo-quran.svg',
+};
+const DIVISION_CALLIG: Record<string, { big: string; small: string }> = {
+  madrasa: { big: 'العلم', small: 'الكتاب' },
+  quran: { big: 'القرآن', small: 'النور' },
+};
+
 // Goal text with the mockup's gold marker highlight — only when the
 // institution's own DB goal text contains the phrase; otherwise the
 // text renders plain, exactly as written in admin.
@@ -560,12 +573,16 @@ export default function NewHomepage() {
         )}
       </section>
 
-      {/* Divisions — split-card design 3 (approved
-          division-card-desktop-3.html / division-card-mobile-3.html,
-          chosen 2026-12-20 for computer AND mobile), placed directly
-          above the goal section at Rakibul's order. Only owner-enabled
-          divisions with DB name/subtitle show (2+ ON — single-division
-          sites never show the word বিভাগ). */}
+      {/* Divisions — unique-4 colourful-logo design (approved
+          division-mobile-unique-4-v3.html /
+          division-desktop-unique-4-v3.html, chosen 2026-12-20 for
+          mobile AND computer; replaces split-card design 3).
+          White cards side by side (2-in-row on mobile too), round
+          badge overlapping top centre with the colourful book /
+          Quran image, faint Arabic calligraphy watermark in each
+          card background. Placed directly above the goal section.
+          Only owner-enabled divisions with DB name/subtitle show
+          (2+ ON — single-division sites never show বিভাগ). */}
       {multi && divisionInfos.some((d) => onDivisions.includes(d.division) && d.name) && (
         <section className="nt-sec nt-divsec">
           <SectionHead eyebrow="আমাদের বিভাগসমূহ" title="বিভাগসমূহ" />
@@ -573,18 +590,27 @@ export default function NewHomepage() {
             {onDivisions.map((k) => {
               const d = divisionInfos.find((x) => x.division === k);
               if (!d?.name) return null;
+              const logo = DIVISION_LOGO_IMAGES[k];
+              const callig = DIVISION_CALLIG[k];
               return (
                 <Link key={k} href={`/division/${k}`} className="nt-divcard">
-                  <span className="nt-divcard-panel">
-                    <span className="nt-divcard-icon">
-                      {DIVISION_ICONS[k] || icDivBook}
-                    </span>
+                  {callig ? (
+                    <>
+                      <span className="nt-divcallig nt-divcallig-big" aria-hidden="true">{callig.big}</span>
+                      <span className="nt-divcallig nt-divcallig-small nt-divcallig-tl" aria-hidden="true">{callig.small}</span>
+                      <span className="nt-divcallig nt-divcallig-small nt-divcallig-br" aria-hidden="true">{callig.big}</span>
+                    </>
+                  ) : null}
+                  <span className={`nt-divbadge${logo ? '' : ' nt-divbadge-icon'}`}>
+                    {logo ? (
+                      <img src={logo} alt="" loading="lazy" />
+                    ) : (
+                      DIVISION_ICONS[k] || icDivBook
+                    )}
                   </span>
-                  <span className="nt-divcard-body">
-                    <span className="nt-divcard-name">{d.name}</span>
-                    {d.sub ? <span className="nt-divcard-desc">{d.sub}</span> : null}
-                    <span className="nt-divcard-btn">বিস্তারিত দেখুন →</span>
-                  </span>
+                  <span className="nt-divcard-name">{d.name}</span>
+                  {d.sub ? <span className="nt-divcard-desc">{d.sub}</span> : null}
+                  <span className="nt-divcard-btn">বিস্তারিত দেখুন →</span>
                 </Link>
               );
             })}
