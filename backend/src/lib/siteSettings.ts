@@ -58,6 +58,10 @@ export const SETTING_KEYS = {
   twitterUrl: 'টুইটার লিংক',
   mapLat: 'ম্যাপ অক্ষাংশ',
   mapLng: 'ম্যাপ দ্রাঘিমাংশ',
+  // Google Maps location (ম্যাপ লোকেশন লিংক) — admin pastes a Google
+  // Maps share link or plain "lat,lng" coordinates; the homepage map
+  // embed + buttons use it. Blank = mapLat/mapLng pin, else address.
+  mapLink: 'ম্যাপ লোকেশন লিংক',
   // Admission-month proration policy: from `reducedFromDay` the first
   // month costs `percent`% of the monthly fee; from `officeFromDay`
   // the office decides the amount at approval.
@@ -101,6 +105,7 @@ export interface SiteSettings {
   };
   mapLat: string;
   mapLng: string;
+  mapLink: string;
   proration: ProrationConfig;
 }
 
@@ -136,6 +141,7 @@ export function siteSettingsFromMap(m: Record<string, string>): SiteSettings {
     },
     mapLat: get(SETTING_KEYS.mapLat),
     mapLng: get(SETTING_KEYS.mapLng),
+    mapLink: get(SETTING_KEYS.mapLink),
     proration: {
       reducedFromDay: Math.round(num(m[SETTING_KEYS.prorationReducedFromDay])),
       officeFromDay: Math.round(num(m[SETTING_KEYS.prorationOfficeFromDay])),

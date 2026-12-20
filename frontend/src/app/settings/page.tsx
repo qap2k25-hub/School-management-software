@@ -465,6 +465,15 @@ export default function SettingsPage() {
             <input value={s.nagadNumber || ''} onChange={(e) => setS({ ...s, nagadNumber: e.target.value })} />
           </div>
         </div>
+        <label>{t('ম্যাপ লোকেশন (Google Maps লিংক)')}</label>
+        <input
+          value={s.mapLink || ''}
+          onChange={(e) => setS({ ...s, mapLink: e.target.value })}
+          placeholder="https://maps.app.goo.gl/…"
+        />
+        <p className="muted">
+          {t('Google Maps-এ প্রতিষ্ঠানের জায়গায় পিন বসিয়ে Share → Copy link করে সেই লিংক এখানে পেস্ট করুন। অথবা শুধু অক্ষাংশ,দ্রাঘিমাংশ (যেমন 24.057,89.353) লিখলেও হবে। খালি রাখলে নিচের অক্ষাংশ/দ্রাঘিমাংশ, তা না থাকলে ঠিকানা দিয়ে ম্যাপ খুলবে।')}
+        </p>
         <div className="row">
           <div>
             <label>{t('ম্যাপ অক্ষাংশ (latitude)')}</label>
