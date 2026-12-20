@@ -16,7 +16,7 @@ import {
 import { s, intNum } from '../lib/helpers';
 import { SETTING_KEYS } from '../lib/siteSettings';
 import { ok, asyncHandler, rowParam } from './common';
-import { normalizeDomain } from '../lib/institution';
+import { parseDomains } from '../lib/institution';
 import { provisionTenantDatabase } from '../lib/provision';
 import { clientForDatabase } from '../lib/tenant';
 import { seedDemoData, parseDivisionSwitches } from '../lib/demoSeed';
@@ -274,13 +274,17 @@ ownerRouter.get('/api/owner/institutions', ownerOnly, asyncHandler(async (req, r
 
 // Domain is stored normalized (lowercase, no www./protocol/port) so
 // host matching is exact; one domain can belong to one institution.
+// Comma-separated list allowed (2026-12-20): first = primary domain,
+// rest = aliases (old vercel.app address after buying a domain).
 async function checkedDomain(raw: unknown, exceptId?: number): Promise<string> {
-  const domain = normalizeDomain(s(raw));
-  if (!domain) return '';
+  const domains = parseDomains(s(raw));
+  if (!domains.length) return '';
   const rows = await prisma.institution.findMany();
-  const clash = rows.find((r) => r.id !== exceptId && r.domain && normalizeDomain(r.domain) === domain);
+  const clash = rows.find(
+    (r) => r.id !== exceptId && r.domain && parseDomains(r.domain).some((d) => domains.includes(d)),
+  );
   if (clash) throw new Error('এই ডোমেইন অন্য প্রতিষ্ঠানে দেওয়া আছে।');
-  return domain;
+  return domains.join(',');
 }
 
 ownerRouter.post('/api/owner/institutions', ownerOnly, asyncHandler(async (req, res) => {

@@ -30,6 +30,20 @@ export function normalizeDomain(raw: unknown): string {
   return d.replace(/\.$/, '');
 }
 
+// An institution may answer on more than one domain (2026-12-20):
+// the owner-panel domain field holds a comma-separated list, first
+// entry = primary/canonical (purchased domain), the rest are aliases
+// (e.g. the old *.vercel.app address kept working after a purchased
+// domain is connected). Matching checks every entry.
+export function parseDomains(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const part of String(raw ?? '').split(/[\s,;]+/)) {
+    const d = normalizeDomain(part);
+    if (d && !out.includes(d)) out.push(d);
+  }
+  return out;
+}
+
 export function requestHost(req: Request): string {
   const h =
     (req.headers['x-institution-host'] as string) ||
@@ -43,7 +57,7 @@ export async function resolveInstitution(req: Request): Promise<ResolvedInstitut
   const host = requestHost(req);
   const rows = await centralPrisma.institution.findMany();
   if (host) {
-    const hit = rows.find((r) => r.domain && normalizeDomain(r.domain) === host);
+    const hit = rows.find((r) => r.domain && parseDomains(r.domain).includes(host));
     if (hit) return { ...hit, matchedByDomain: true };
   }
   const own = rows.find((r) => r.isOwn);
