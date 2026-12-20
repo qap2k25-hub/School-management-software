@@ -694,6 +694,9 @@ export interface Settings {
   social?: SocialLinks;
   mapLat?: string;
   mapLng?: string;
+  // Google Maps share link or "lat,lng" pasted in admin Settings;
+  // homepage map embed/buttons prefer it over the pin/address.
+  mapLink?: string;
   proration?: ProrationConfig;
   admissionFee?: number;
   smsSenderId?: string;
@@ -1149,6 +1152,9 @@ export interface PublicInfo {
   social?: SocialLinks;
   mapLat?: string;
   mapLng?: string;
+  // Google Maps share link or "lat,lng" pasted in admin Settings;
+  // homepage map embed/buttons prefer it over the pin/address.
+  mapLink?: string;
   proration?: ProrationConfig;
   classes: PublicClassInfo[];
   // Core (madrasa) division class list Play–Ten for the new template;
