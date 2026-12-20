@@ -254,6 +254,7 @@ export default function NewHomepage() {
   const { keys: onDivisions, multi } = useOnDivisions();
   const [notices, setNotices] = useState<PublicNotice[]>([]);
   const [showAllNotices, setShowAllNotices] = useState(false);
+  const [openNotice, setOpenNotice] = useState<PublicNotice | null>(null);
   const [testimonials, setTestimonials] = useState<PublicTestimonial[]>([]);
   const [directors, setDirectors] = useState<PublicDirector[]>([]);
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -304,18 +305,19 @@ export default function NewHomepage() {
   }, [multi]);
 
   useEffect(() => {
-    if (!lightbox && !showAllEvents) return;
+    if (!lightbox && !showAllEvents && !openNotice) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLightbox(null);
         setShowAllEvents(false);
+        setOpenNotice(null);
       }
       if (e.key === 'ArrowRight') stepLightbox(1);
       if (e.key === 'ArrowLeft') stepLightbox(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox, showAllEvents]);
+  }, [lightbox, showAllEvents, openNotice]);
 
   const classes = coreClassesOf(info);
   const principal = directors[0] || null;
@@ -900,14 +902,20 @@ export default function NewHomepage() {
           <SectionHead eyebrow="নোটিশ বোর্ড" title="সর্বশেষ নোটিশ" />
           <div className="nt-notices">
             {visibleNotices.map((n) => (
-              <Link key={n.id} href={`/notice/${n.id}`} className="nt-notice">
+              <button
+                key={n.id}
+                type="button"
+                className="nt-notice"
+                onClick={() => setOpenNotice(n)}
+                aria-haspopup="dialog"
+              >
                 <span className="nt-notice-main">
                   <span className="nt-notice-date">{fmtDateBn(n.date)}</span>
                   <span className="nt-notice-title">{n.title}</span>
                   <span className="nt-notice-more">বিস্তারিত দেখুন →</span>
                 </span>
                 <span className="nt-notice-icon" aria-hidden="true">{icMega}</span>
-              </Link>
+              </button>
             ))}
           </div>
           {notices.length > 2 && (
@@ -1198,6 +1206,54 @@ export default function NewHomepage() {
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {openNotice && (
+        <div
+          className="nt-notice-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={openNotice.title || 'নোটিশ'}
+          onClick={() => setOpenNotice(null)}
+        >
+          <div className="nt-notice-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="nt-notice-modal-head">
+              <span className="nt-notice-date">{fmtDateBn(openNotice.date)}</span>
+              <button
+                type="button"
+                className="nt-notice-modal-x"
+                aria-label="বন্ধ করুন"
+                onClick={() => setOpenNotice(null)}
+              >
+                ×
+              </button>
+            </div>
+            <h3 className="nt-notice-modal-title">{openNotice.title}</h3>
+            {openNotice.category ? (
+              <span className="nt-notice-modal-cat">{openNotice.category}</span>
+            ) : null}
+            <div className="nt-notice-modal-body">
+              {(openNotice.body || '').trim() || 'বিস্তারিত লেখা নেই।'}
+            </div>
+            {openNotice.downloadable && (
+              <a
+                className="nt-notice-modal-pdf"
+                href={`/notice/${openNotice.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                PDF ডাউনলোড
+              </a>
+            )}
+            <button
+              type="button"
+              className="nt-notice-modal-close"
+              onClick={() => setOpenNotice(null)}
+            >
+              বন্ধ করুন
+            </button>
           </div>
         </div>
       )}
