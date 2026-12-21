@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type PublicDivisionSwitches } from '@/lib/api';
 import type { DivisionKey } from '@/lib/divisions';
 
@@ -29,36 +29,65 @@ export const ALL_DIVISIONS_ON: PublicDivisionSwitches = {
   features: ALL_FEATURES_ON,
 };
 
+// Only an explicit false hides a division/feature; anything else is ON.
+export function normalizeDivisionSwitches(
+  d: PublicDivisionSwitches,
+): PublicDivisionSwitches {
+  return {
+    coaching: d.coaching !== false,
+    madrasa: d.madrasa !== false,
+    quran: d.quran !== false,
+    computer: d.computer !== false,
+    coreDivision: typeof d.coreDivision === 'string' ? d.coreDivision : 'madrasa',
+    features: {
+      attendance: d.features?.attendance !== false,
+      result: d.features?.result !== false,
+      chat: d.features?.chat !== false,
+      sheet: d.features?.sheet !== false,
+      onlineAdmission: d.features?.onlineAdmission !== false,
+      sms: d.features?.sms !== false,
+    },
+  };
+}
+
+// SSR seed (2026-12-21): the homepage server page passes the
+// server-fetched switches so division cards/menus render correctly
+// in the first HTML. Context only — never a module variable, which
+// the server would share across institutions.
+const DivisionSwitchesSeedContext =
+  createContext<PublicDivisionSwitches | null>(null);
+
+export function DivisionSwitchesProvider({
+  initial,
+  children,
+}: {
+  initial: PublicDivisionSwitches | null;
+  children: ReactNode;
+}) {
+  return createElement(
+    DivisionSwitchesSeedContext.Provider,
+    { value: initial },
+    children,
+  );
+}
+
 export function useDivisionSwitches(): {
   switches: PublicDivisionSwitches;
   features: FeatureSwitches;
   loaded: boolean;
 } {
-  const [switches, setSwitches] = useState<PublicDivisionSwitches>(ALL_DIVISIONS_ON);
-  const [loaded, setLoaded] = useState(false);
+  const seed = useContext(DivisionSwitchesSeedContext);
+  const [switches, setSwitches] = useState<PublicDivisionSwitches>(() =>
+    seed ? normalizeDivisionSwitches(seed) : ALL_DIVISIONS_ON,
+  );
+  const [loaded, setLoaded] = useState(!!seed);
 
   useEffect(() => {
     let cancelled = false;
     const load = () => {
       api.publicDivisions().then((r) => {
         if (cancelled || !r.ok || !r.data) return;
-        const d = r.data;
-        setSwitches({
-          // Only an explicit false hides a division; anything else is ON.
-          coaching: d.coaching !== false,
-          madrasa: d.madrasa !== false,
-          quran: d.quran !== false,
-          computer: d.computer !== false,
-          coreDivision: typeof d.coreDivision === 'string' ? d.coreDivision : 'madrasa',
-          features: {
-            attendance: d.features?.attendance !== false,
-            result: d.features?.result !== false,
-            chat: d.features?.chat !== false,
-            sheet: d.features?.sheet !== false,
-            onlineAdmission: d.features?.onlineAdmission !== false,
-            sms: d.features?.sms !== false,
-          },
-        });
+        setSwitches(normalizeDivisionSwitches(r.data));
         setLoaded(true);
       });
     };

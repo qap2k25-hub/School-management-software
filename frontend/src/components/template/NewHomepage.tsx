@@ -29,6 +29,7 @@ import {
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
 import BoardResultsSection from '@/components/BoardResultsSection';
+import type { HomepageInitialData } from '@/lib/homepageInitial';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -249,17 +250,25 @@ function LiveVisitor() {
   );
 }
 
-export default function NewHomepage() {
+export default function NewHomepage({
+  initial,
+}: {
+  initial?: HomepageInitialData;
+}) {
   const info = usePublicInfo();
   const identity = useInstitutionIdentity();
   const { keys: onDivisions, multi } = useOnDivisions();
-  const [notices, setNotices] = useState<PublicNotice[]>([]);
+  const [notices, setNotices] = useState<PublicNotice[]>(initial?.notices ?? []);
   const [showAllNotices, setShowAllNotices] = useState(false);
   const [openNotice, setOpenNotice] = useState<PublicNotice | null>(null);
-  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>([]);
-  const [directors, setDirectors] = useState<PublicDirector[]>([]);
-  const [events, setEvents] = useState<PublicEvent[]>([]);
-  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
+  const [testimonials, setTestimonials] = useState<PublicTestimonial[]>(initial?.testimonials ?? []);
+  const [directors, setDirectors] = useState<PublicDirector[]>(initial?.directors ?? []);
+  const [events, setEvents] = useState<PublicEvent[]>(
+    (initial?.events ?? []).filter((e) => e.image),
+  );
+  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>(
+    initial?.divisionInfos ?? [],
+  );
   const [lightbox, setLightbox] = useState<PublicEvent | null>(null);
   const [lightboxIdx, setLightboxIdx] = useState(0);
   const lightboxPhotos = lightbox
@@ -449,7 +458,7 @@ export default function NewHomepage() {
   return (
     <div className="nt-page">
       <Reveal />
-      <NewHeader active="home" />
+      <NewHeader active="home" initialDivisionInfos={initial?.divisionInfos ?? undefined} />
 
       {/* Red admission banner strip */}
       <Link href={withTemplate('/admission')} className="nt-banner">
@@ -1042,7 +1051,7 @@ export default function NewHomepage() {
       )}
 
       {/* Board exam results (approved mockup v2, 2026-12-21) */}
-      <BoardResultsSection variant="green" />
+      <BoardResultsSection variant="green" initialRows={initial?.boardResults} initialInfos={initial?.divisionInfos} />
 
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (
@@ -1164,7 +1173,7 @@ export default function NewHomepage() {
       )}
 
 
-      <NewFooter />
+      <NewFooter initialDivisionInfos={initial?.divisionInfos ?? undefined} />
 
       <LiveVisitor />
 

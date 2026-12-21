@@ -6,6 +6,7 @@
 // (title/og/favicon/splash) and app/manifest.ts (PWA name/icons).
 import { headers } from 'next/headers';
 import { resolveLogoSrc } from '@/lib/institutionLogo';
+import { cachedServerFetch } from '@/lib/serverFetchCache';
 
 export interface SeoInfo {
   instituteName?: string;
@@ -35,16 +36,31 @@ function requestHost(): string {
 }
 
 async function fetchSeo<T>(apiBase: string, path: string, host: string): Promise<T | null> {
+  return cachedServerFetch(`${host || 'own'}|${path}`, () =>
+    fetchSeoUncached<T>(apiBase, path, host),
+  );
+}
+
+async function fetchSeoUncached<T>(apiBase: string, path: string, host: string): Promise<T | null> {
   try {
-    const res = await fetch(apiBase + path, {
+    // Host in the URL so each institution has its own cache entry —
+    // the data cache must never serve one institution's identity
+    // on another institution's domain.
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await Promise.race([
+      fetch(`${apiBase}${path}${sep}__host=${encodeURIComponent(host || 'own')}`, {
       headers: host ? { 'x-institution-host': host } : undefined,
-      // no-store (2026-12-20): identity must never be stale. With a
-      // 300s data cache, a newly connected custom domain kept serving
-      // the pre-alias QAP title/OG/manifest until the cache expired —
-      // a customer domain must show only its own institution, always.
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
-    });
+      // 2-minute cache, host in the URL above so each institution
+      // has its own entry (2026-12-21). The 2026-12-20 stale-title
+      // incident came from a cache shared across hosts; a newly
+      // connected domain now fetches its own identity fresh, and
+      // an identity edit shows within two minutes.
+        next: { revalidate: 120 },
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), 8000),
+      ),
+    ]);
     if (!res.ok) return null;
     const json = (await res.json()) as { ok?: boolean; data?: T };
     return json.ok && json.data ? json.data : null;
