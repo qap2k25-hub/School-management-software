@@ -489,6 +489,7 @@ export default function ClassCustomizePage() {
             rows={2}
             style={fieldStyle}
           />
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('একই কার্ডের নাম দিলে সেই শ্রেণিগুলো এক কার্ডে আসবে। এক কার্ডে সর্বোচ্চ ৪টি শ্রেণি। ফাঁকা রাখলে নিজে থেকে কার্ডে ভাগ হবে।')}</p>
           <div style={{ marginTop: 12 }}>
             <button type="button" className="btn" onClick={() => addSection(kind)}>{t(labels.add)}</button>
           </div>
@@ -570,13 +571,14 @@ export default function ClassCustomizePage() {
             style={fieldStyle}
           />
           <div style={{ height: 10 }} />
-          <label>{t('ব্যাচ (কোচিং পেজে কোন কার্ডে দেখাবে — যেমন: ক্লাস ৫-৮)')}</label>
+          <label>{t('গ্রুপ / কার্ডের নাম (বিভাগ পেজে কোন কার্ডে দেখাবে — যেমন: ক্লাস প্লে–২)')}</label>
           <input
             value={newClass.group}
             onChange={(e) => setNewClass((v) => ({ ...v, group: e.target.value }))}
-            placeholder={t('ব্যাচের নাম লিখুন')}
+            placeholder={t('কার্ডের নাম লিখুন')}
             style={fieldStyle}
           />
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('একই কার্ডের নাম দিলে সেই শ্রেণিগুলো এক কার্ডে আসবে। এক কার্ডে সর্বোচ্চ ৪টি শ্রেণি। ফাঁকা রাখলে নিজে থেকে কার্ডে ভাগ হবে।')}</p>
           <div style={{ marginTop: 12 }}>
             <button type="button" className="btn" onClick={addClass}>{t('শ্রেণি যোগ করুন')}</button>
           </div>
@@ -609,8 +611,9 @@ export default function ClassCustomizePage() {
           style={fieldStyle}
         />
         <div style={{ height: 10 }} />
-        <label>{t('ব্যাচ (কোচিং পেজের কার্ড — যেমন: ক্লাস ৫-৮ বা এসএসসি)')}</label>
-        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} placeholder={t('ব্যাচের নাম লিখুন')} style={fieldStyle} />
+        <label>{t('গ্রুপ / কার্ডের নাম (বিভাগ পেজে কোন কার্ডে দেখাবে — যেমন: ক্লাস প্লে–২)')}</label>
+        <input value={detail.group} onChange={(e) => setDetail((v) => ({ ...v, group: e.target.value }))} placeholder={t('কার্ডের নাম লিখুন')} style={fieldStyle} />
+        <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>{t('একই কার্ডের নাম দিলে সেই শ্রেণিগুলো এক কার্ডে আসবে। এক কার্ডে সর্বোচ্চ ৪টি শ্রেণি। ফাঁকা রাখলে নিজে থেকে কার্ডে ভাগ হবে।')}</p>
         <div style={{ height: 10 }} />
         <label>{t('যেভাবে পেমেন্ট করবেন (পেজের নিচের লেখা)')}</label>
         <textarea value={detail.paymentInfo} onChange={(e) => setDetail((v) => ({ ...v, paymentInfo: e.target.value }))} rows={2} style={fieldStyle} />
