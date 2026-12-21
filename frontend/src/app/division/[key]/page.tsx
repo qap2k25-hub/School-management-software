@@ -183,6 +183,48 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       ? `${allDynamicClasses[0].name} থেকে ${allDynamicClasses[allDynamicClasses.length - 1].name} পর্যন্ত`
       : '';
 
+  // Madrasa (academic/kitab) division "কোর্স ও শ্রেণি" level cards
+  // (approved mockup division-class-boxes-v2, 2026-12-21): gradient
+  // cards per level with pill class buttons, data from the admin class
+  // list (/class-customize). The level name is the class's `group`
+  // field when the admin has set one; classes with no group (or the old
+  // coaching batch names from demo seeding) fall into the default
+  // levels by class key — প্রাথমিক (play–five), মাধ্যমিক (six–ten),
+  // উচ্চ (anything above, e.g. আলিম/দাওরায়ে হাদিস added later). So the
+  // admin can rename levels, move a class to another level, add/remove
+  // classes (e.g. start from Class One) and set fees — all from the
+  // admin, no code change.
+  const LEGACY_BATCH_GROUPS = ['ক্লাস ৫-৮', 'এসএসসি'];
+  const defaultLevel = (classKey: string): string => {
+    if (['play', 'nursery', 'one', 'two', 'three', 'four', 'five'].includes(classKey))
+      return t('প্রাথমিক স্তর');
+    if (['six', 'seven', 'eight', 'nine', 'ten'].includes(classKey)) return t('মাধ্যমিক স্তর');
+    return t('উচ্চ স্তর');
+  };
+  const madrasaGroups = (() => {
+    if (key !== 'madrasa' || !classList || classList.length === 0) return null;
+    const map = new Map<string, PublicClassDetail[]>();
+    classList
+      .filter((c) => c.active !== false)
+      .forEach((c) => {
+        const g = c.group?.trim();
+        const level = g && !LEGACY_BATCH_GROUPS.includes(g) ? g : defaultLevel(c.key);
+        const arr = map.get(level) || [];
+        arr.push(c);
+        map.set(level, arr);
+      });
+    const groups = [...map.entries()].map(([name, items]) => ({ name, items }));
+    return groups.length > 0 ? groups : null;
+  })();
+  const madrasaClasses = madrasaGroups ? madrasaGroups.flatMap((g) => g.items) : [];
+  const madrasaSubLine =
+    madrasaClasses.length > 1
+      ? `${madrasaClasses[0].name} থেকে ${madrasaClasses[madrasaClasses.length - 1].name} পর্যন্ত`
+      : '';
+  // Pill label: mockup shows প্লে/নার্সারি without the শ্রেণি suffix.
+  const pillName = (c: PublicClassDetail): string =>
+    c.key === 'play' || c.key === 'nursery' ? c.name.replace(/\s*শ্রেণি$/, '') : c.name;
+
   const loading = !divLoaded;
 
   return (
@@ -331,6 +373,55 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
               </div>
             </>
           ) : null
+        ) : key === 'madrasa' && classList === null ? (
+          <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+            <span className="skel skel-title" />
+            <div className="skel-row">
+              <span className="skel skel-card" />
+              <span className="skel skel-card" />
+            </div>
+          </div>
+        ) : madrasaGroups ? (
+          <>
+            <h2 className="divclass-heading">{t('কোর্স ও শ্রেণি')}</h2>
+            <div className="divclass-wrap">
+              {madrasaSubLine && <p className="divclass-sub">{madrasaSubLine}</p>}
+              <div className="divclass-cards">
+                {madrasaGroups.map((g, gi) => {
+                  const fees = g.items.map((c) => c.fee).filter((f) => f > 0);
+                  return (
+                    <div key={g.name} className={`divclass-card divclass-c${(gi % 3) + 1}`}>
+                      <h3 className="divclass-title">{g.name}</h3>
+                      {g.items.length > 1 && (
+                        <p className="divclass-range">
+                          {g.items[0].name} – {g.items[g.items.length - 1].name}
+                        </p>
+                      )}
+                      <p className="divclass-fee">
+                        {fees.length > 0
+                          ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}`
+                          : t('মাসিক বেতন অ্যাডমিন থেকে নির্ধারিত')}
+                      </p>
+                      <div className="divclass-pills">
+                        {g.items.map((c, ci) => (
+                          <Link
+                            key={c.key}
+                            href={`/class/${c.key}`}
+                            className={`divclass-pill${g.items.length % 2 === 1 && ci === g.items.length - 1 ? ' divclass-pill-wide' : ''}`}
+                          >
+                            <span>{pillName(c)}</span>
+                            <span className="divclass-chev" aria-hidden="true">
+                              {icChevron}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
         ) : coursesToShow.length > 0 ? (
           <>
             <h2>{t('কোর্স ও শ্রেণি')}</h2>
