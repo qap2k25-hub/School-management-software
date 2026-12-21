@@ -3091,49 +3091,53 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 }
 
 /* Madrasa division "কোর্স ও শ্রেণি" level cards — approved mockup
-   division-class-boxes-v4 (2026-12-21), QAP premium style: pure black
+   division-class-boxes-v6 (2026-12-21), QAP proportions: pure black
    page, slate-bordered outer panel, big dark-gradient cards (navy to
-   muted emerald/teal, last card navy to gold), at most four pill class
-   buttons per card. Desktop/tablet: 2 columns filling the full width;
-   mobile: stacked. Values verified against the v4 mockup HTML. */
-.divclass-heading { font-size: 34px !important; font-weight: 600; line-height: 1.4; margin: 0 0 20px !important; }
-.divclass-wrap { background: #0b0b0b; border: 1px solid #232838; border-radius: 24px; padding: 34px 30px 30px; }
-.divclass-sub { text-align: center; color: #b0b0b0; font-size: 17px; margin: 0 0 24px; line-height: 1.55; }
-.divclass-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.divclass-card { position: relative; overflow: hidden; border-radius: 28px; padding: 34px 32px 30px; color: #fff; box-shadow: 0 18px 38px rgba(0,0,0,.45); }
-.divclass-c1, .divclass-c3 { background: linear-gradient(150deg, #141c47 0%, #193a6b 42%, #157347 72%, #1cab55 100%); }
-.divclass-c2, .divclass-c4 { background: linear-gradient(150deg, #141c47 0%, #193a6b 42%, #8a6d1f 72%, #d4af37 100%); }
-.divclass-title { position: relative; z-index: 1; margin: 0; font-size: 34px; line-height: 1.35; font-weight: 800; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
-.divclass-range { position: relative; z-index: 1; margin: 8px 0 0; font-size: 17px; color: rgba(255,255,255,.88); line-height: 1.55; }
-.divclass-fee { position: relative; z-index: 1; margin: 6px 0 0; font-size: 16px; color: rgba(255,255,255,.92); line-height: 1.55; }
-.divclass-pills { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
-.divclass-pill { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; background: rgba(8,12,32,.55); border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 18px; font-weight: 700; line-height: 1.45; padding: 12px 10px; border-radius: 999px; text-align: center; text-decoration: none; white-space: nowrap; }
-.divclass-pill:hover { background: rgba(8,12,32,.72); }
+   emerald/teal, last card navy to gold), monthly fee line from the DB
+   class fees, at most four pill class buttons per card. Desktop/tablet:
+   2 columns; mobile: stacked. Values verified against the v6 mockup
+   HTML (section padding/max-width stay the page's .pub-section). */
+.divclass-heading { font-size: 34px !important; font-weight: 400; line-height: 1.4; margin: 0 0 18px !important; }
+.divclass-wrap { background: linear-gradient(180deg, #05080e, #020409); border: 1px solid rgba(148,163,184,.34); border-radius: 36px; padding: 34px 36px 38px; }
+.divclass-sub { text-align: center; color: #d7dee8; font-size: 19px; margin: 0 0 30px; line-height: 1.5; }
+.divclass-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.divclass-card { position: relative; overflow: hidden; display: flex; flex-direction: column; border-radius: 38px; padding: 34px 36px 32px; color: #fff; }
+.divclass-c1 { background: linear-gradient(135deg, #0a1e52 0%, #0c2f66 38%, #075e4d 74%, #16a34a 118%); }
+.divclass-c2 { background: linear-gradient(135deg, #0a1e52 0%, #0d3268 38%, #076052 74%, #0d9488 118%); }
+.divclass-c3 { background: linear-gradient(135deg, #091c4c 0%, #0c2d62 38%, #075e46 74%, #16a34a 118%); }
+.divclass-c4 { background: linear-gradient(135deg, #0a1e52 0%, #1c2f66 42%, #7a5b14 82%, #d9a420 118%); }
+.divclass-title { position: relative; z-index: 1; margin: 0; font-size: 36px; line-height: 1.35; font-weight: 400; color: #fff; -webkit-text-stroke: .7px #fff; }
+.divclass-range { position: relative; z-index: 1; margin: 9px 0 0; font-size: 18px; color: #f1f5f9; line-height: 1.5; }
+.divclass-fee { position: relative; z-index: 1; margin: 15px 0 0; font-size: 18px; color: #f1f5f9; line-height: 1.5; }
+.divclass-pills { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: auto; padding-top: 26px; }
+.divclass-pill { display: flex; align-items: center; justify-content: center; gap: 12px; height: 58px; background: rgba(0,18,28,.46); border: 1px solid rgba(255,255,255,.48); color: #fff; font-size: 19px; font-weight: 400; line-height: 1.4; padding: 0 10px; border-radius: 999px; text-align: center; text-decoration: none; white-space: nowrap; -webkit-text-stroke: .45px #fff; }
+.divclass-pill:hover { background: rgba(0,18,28,.68); }
 .divclass-pill:active { transform: scale(.98); }
 .divclass-pill-wide { grid-column: 1 / -1; }
-.divclass-chev { display: inline-flex; flex-shrink: 0; }
-.divclass-chev svg { width: 16px; height: 16px; display: block; }
+.divclass-chev { display: inline-flex; flex-shrink: 0; -webkit-text-stroke: 0; }
+.divclass-chev svg { width: 18px; height: 18px; display: block; }
 @media (max-width: 1024px) {
-  .divclass-wrap { padding: 28px 24px 26px; border-radius: 22px; }
-  .divclass-card { padding: 30px 26px 26px; border-radius: 26px; }
-  .divclass-title { font-size: 30px; }
-  .divclass-range { font-size: 16px; }
-  .divclass-pill { font-size: 17px; min-height: 52px; padding: 11px 8px; }
+  .divclass-wrap { padding: 30px 28px 32px; border-radius: 32px; }
+  .divclass-cards { gap: 20px; }
+  .divclass-card { padding: 30px 28px 28px; border-radius: 34px; }
+  .divclass-title { font-size: 32px; }
+  .divclass-pill { font-size: 17.5px; height: 56px; }
 }
 @media (max-width: 640px) {
-  .divclass-heading { font-size: 28px !important; margin-bottom: 16px !important; }
-  .divclass-wrap { border-radius: 20px; padding: 22px 16px 20px; }
-  .divclass-sub { font-size: 15px; margin-bottom: 18px; }
-  .divclass-cards { grid-template-columns: 1fr; gap: 16px; }
-  .divclass-card { border-radius: 24px; padding: 26px 22px 24px; }
-  .divclass-title { font-size: 29px; }
-  .divclass-range, .divclass-fee { font-size: 16px; margin-top: 6px; }
-  .divclass-pills { gap: 10px; margin-top: 20px; }
-  .divclass-pill { font-size: 16.5px; min-height: 52px; padding: 11px 6px; gap: 7px; }
+  .divclass-heading { font-size: 27px !important; margin-bottom: 15px !important; }
+  .divclass-wrap { border-radius: 30px; padding: 23px 14px 20px; }
+  .divclass-sub { font-size: 16.5px; margin-bottom: 21px; }
+  .divclass-cards { grid-template-columns: 1fr; gap: 18px; }
+  .divclass-card { border-radius: 34px; padding: 27px 24px 25px; }
+  .divclass-title { font-size: 32px; }
+  .divclass-range { font-size: 17px; margin-top: 8px; }
+  .divclass-fee { font-size: 17px; margin-top: 14px; }
+  .divclass-pills { gap: 12px; padding-top: 24px; }
+  .divclass-pill { font-size: 18px; height: 54px; gap: 11px; padding: 0 6px; }
 }
 @media (max-width: 380px) {
-  .divclass-pill { font-size: 15.5px; }
-  .divclass-card { padding: 24px 18px 22px; }
+  .divclass-pill { font-size: 16px; }
+  .divclass-card { padding: 25px 18px 23px; }
 }
 
 /* ---- Body font: Kalpurush (Rakibul, 2026-12-21) ----
@@ -3189,4 +3193,80 @@ body, .nt-page {
 }
 .nt-headmsg-sign small {
   font-family: 'QAPBody', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+}
+
+/* ---- Green-gold header v5/v6 (Rakibul, 2026-12-21) ----
+   Approved mockups header-redesign-v5/v6: cream top bar, real logo +
+   institution name from the DB on ONE line (mobile font scales with
+   the screen, the line never breaks), gold call pill with only the
+   call + horn (megaphone) icons (tel: institution phone from DB),
+   small green hamburger opening the v6 menu card (nav options +
+   student/teacher/admin login). Green nav strip stays below. */
+.nt-head { gap: 14px; padding: calc(14px + env(safe-area-inset-top)) 22px 14px; background: #fffdf4; }
+.nt-brand { flex: 1; min-width: 0; gap: 14px; }
+.nt-head .nt-logo { width: 64px; height: 64px; border: 2px solid #d9b23c; background: #fdf3d7; }
+.nt-inst { font-size: 27px; line-height: 1.35; color: #07532f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-eng { font-size: 16px; line-height: 1.4; color: #7a857c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-callbtn { margin-left: 0; width: auto; height: auto; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, #ffd83d, #f2b705); border: 2px solid #d9a420; color: #07532f; padding: 11px 20px; border-radius: 999px; box-shadow: 0 6px 14px rgba(217,164,32,.35); }
+.nt-callbtn svg { width: 23px; height: 23px; flex: none; }
+.nt-burger { width: 40px; height: 40px; flex: none; border: none; border-radius: 12px; background: linear-gradient(180deg, #0b6b3e, #054d2a); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: 0 6px 14px rgba(5,77,42,.35); cursor: pointer; padding: 0; }
+.nt-burger span { display: block; width: 18px; height: 2.5px; border-radius: 3px; background: #fff; transition: transform .18s ease, opacity .18s ease; }
+.nt-burger.open span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+.nt-burger.open span:nth-child(2) { opacity: 0; }
+.nt-burger.open span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+.nt-navbar { background: linear-gradient(180deg, #0a5c36, #064e2c); gap: 6px; padding: 9px 22px; }
+.nt-nav-link { font-size: 20px; line-height: 1.5; padding: 3px 16px; font-weight: 400; }
+.nt-nav-link.on { background: #f6c90e; color: #07532f; -webkit-text-stroke: .35px #07532f; }
+/* Hamburger menu card (v6) — fixed under the burger, width capped to
+   the screen so it never overflows phone/tablet/desktop. */
+.nt-menu { position: fixed; z-index: 90; width: min(330px, calc(100vw - 20px)); max-height: calc(100dvh - 90px); overflow-y: auto; background: #fff; border-radius: 18px; box-shadow: 0 22px 48px rgba(0,0,0,.30); border: 1px solid #e4e9e2; font-family: 'QAPKalpurush', 'Noto Sans Bengali', sans-serif; }
+.nt-menu-head { background: #064e2c; color: #fff; font-size: 18px; line-height: 1.5; padding: 9px 18px; display: flex; justify-content: space-between; align-items: center; }
+.nt-menu-head button { background: none; border: 0; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 4px; font-family: inherit; }
+.nt-menu-back { margin-right: 8px; }
+.nt-menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px; }
+.nt-menu-grid a, .nt-menu-grid button { border: 1.5px solid #dfe7df; border-radius: 12px; padding: 8px 12px; font-size: 18px; line-height: 1.45; display: flex; justify-content: center; align-items: center; background: #f7faf7; color: #123; text-decoration: none; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.nt-menu-grid a.on { background: #f6c90e; border-color: #d9a420; color: #07532f; -webkit-text-stroke: .3px #07532f; }
+.nt-menu-sec { font-size: 15px; color: #7a857c; padding: 12px 18px 2px; line-height: 1.5; border-top: 1px solid #eef1ec; }
+.nt-menu-login { display: flex; align-items: center; gap: 13px; padding: 12px 18px; color: #123; text-decoration: none; font-size: 20px; line-height: 1.45; border-top: 1px solid #eef1ec; }
+.nt-menu-login .ic { width: 42px; height: 42px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.nt-menu-login .ic svg { width: 22px; height: 22px; }
+.nt-menu-login .ic.g { background: #e2f4e7; }
+.nt-menu-login .ic.y { background: #fdf0c4; }
+.nt-menu-login .ic.b { background: #e1ecfb; }
+.nt-menu-login .arr { margin-left: auto; color: #9db3a4; font-size: 22px; }
+@media (max-width: 900px) {
+  .nt-inst { font-size: 21px; }
+  .nt-head .nt-logo { width: 54px; height: 54px; }
+  .nt-burger { width: 38px; height: 38px; }
+  .nt-callbtn { padding: 9px 16px; }
+  .nt-callbtn svg { width: 20px; height: 20px; }
+  .nt-nav-link { font-size: 18px; padding: 3px 12px; }
+}
+@media (max-width: 640px) {
+  .nt-head { gap: 7px; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; }
+  .nt-brand { gap: 7px; }
+  .nt-head .nt-logo { width: 40px; height: 40px; }
+  .nt-inst { font-size: min(15.5px, 3.85vw); line-height: 1.4; letter-spacing: -.2px; }
+  .nt-eng { display: block; font-size: min(10.5px, 2.7vw); }
+  .nt-callbtn { padding: 7px 12px; gap: 7px; }
+  .nt-callbtn svg { width: 17px; height: 17px; }
+  .nt-burger { width: 34px; height: 34px; border-radius: 10px; gap: 3.5px; }
+  .nt-burger span { width: 15px; height: 2.2px; }
+  .nt-burger.open span:nth-child(1) { transform: translateY(5.7px) rotate(45deg); }
+  .nt-burger.open span:nth-child(3) { transform: translateY(-5.7px) rotate(-45deg); }
+  .nt-navbar { padding: 8px 6px; gap: 0; justify-content: space-between; }
+  .nt-nav-link { font-size: 15px; padding: 2px 7px; }
+  .nt-menu { width: min(300px, calc(100vw - 20px)); }
+  .nt-menu-login { font-size: 18px; padding: 11px 15px; }
+  .nt-menu-grid a, .nt-menu-grid button { font-size: 17px; padding: 7px 10px; }
+}
+@media (max-width: 360px) {
+  .nt-head { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  .nt-head .nt-logo { width: 34px; height: 34px; }
+  .nt-inst { font-size: 3.55vw; }
+  .nt-eng { font-size: 2.5vw; }
+  .nt-callbtn { padding: 6px 9px; gap: 5px; }
+  .nt-callbtn svg { width: 15px; height: 15px; }
+  .nt-burger { width: 30px; height: 30px; }
+  .nt-nav-link { font-size: 13.5px; padding: 2px 5px; }
 }

@@ -184,12 +184,12 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       : '';
 
   // Madrasa (academic/kitab) division "কোর্স ও শ্রেণি" level cards
-  // (approved mockup division-class-boxes-v4, 2026-12-21): gradient
+  // (approved mockup division-class-boxes-v6, 2026-12-21): gradient
   // cards per level with pill class buttons, data from the admin class
   // list (/class-customize). The level name is the class's `group`
   // field when the admin has set one; classes with no group (or the old
   // coaching batch names from demo seeding) fall into the default
-  // levels by class key, at most four classes per card (v4 premium
+  // levels by class key, at most four classes per card (v6 premium
   // mockup) — ক্লাস প্লে–২, ক্লাস ৩–৬, ক্লাস ৭–১০, উচ্চ স্তর
   // (anything above, e.g. আলিম/দাওরায়ে হাদিস added later). So the
   // admin can rename levels, move a class to another level, add/remove
@@ -214,7 +214,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         arr.push(c);
         map.set(level, arr);
       });
-    // At most four classes per card (v4): a larger admin group is
+    // At most four classes per card (v6): a larger admin group is
     // split into consecutive cards of four, keeping its name.
     const groups = [...map.entries()].flatMap(([name, items]) => {
       const chunks: { name: string; items: PublicClassDetail[] }[] = [];
@@ -402,6 +402,11 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
                       {g.items.length > 1 && (
                         <p className="divclass-range">
                           {g.items[0].name} – {g.items[g.items.length - 1].name}
+                        </p>
+                      )}
+                      {g.items.some((c) => c.fee > 0) && (
+                        <p className="divclass-fee">
+                          {t('মাসিক বেতন')} {feeRangeNum(g.items.map((c) => c.fee).filter((f) => f > 0))}
                         </p>
                       )}
                       <div className="divclass-pills">
