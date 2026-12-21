@@ -3089,3 +3089,48 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .br-div-sub { font-size: 13px; }
   .br-exam { font-size: 15px; padding: 2px 10px; }
 }
+
+/* Madrasa division "কোর্স ও শ্রেণি" level cards — approved mockup
+   division-class-boxes-v2 (2026-12-21): dark-green panel with gold
+   border, gradient level cards (navy→green / navy→green / navy→gold),
+   pill class buttons; odd last pill spans full width. Mobile: cards
+   stacked; tablet: 2 columns; desktop: 3 columns. */
+.divclass-heading { font-size: 32px !important; line-height: 1.35; margin: 0 0 18px !important; }
+.divclass-wrap { background: linear-gradient(180deg, #071a10 0%, #0a2417 100%); border: 1.5px solid rgba(212,175,55,.45); border-radius: 28px; padding: 26px 26px 30px; }
+.divclass-sub { text-align: center; color: #d7e8dc; font-size: 18px; margin: 0 0 24px; line-height: 1.6; }
+.divclass-cards { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+.divclass-card { position: relative; overflow: hidden; border-radius: 30px; padding: 28px 24px 26px; color: #fff; box-shadow: 0 16px 36px rgba(0,0,0,.35); }
+.divclass-card::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 90% 0%, rgba(255,255,255,.18), transparent 45%); pointer-events: none; }
+.divclass-c1 { background: linear-gradient(140deg, #12275e 0%, #0e4d5c 45%, #0fae4e 100%); }
+.divclass-c2 { background: linear-gradient(140deg, #12275e 0%, #14532d 50%, #1a9e57 100%); }
+.divclass-c3 { background: linear-gradient(140deg, #12275e 0%, #3d3a6e 45%, #c99a1e 100%); }
+.divclass-title { position: relative; z-index: 1; margin: 0; font-size: 34px; line-height: 1.4; font-weight: 800; color: #fff; }
+.divclass-range { position: relative; z-index: 1; margin: 10px 0 0; font-size: 18px; color: #eaf4ee; line-height: 1.6; }
+.divclass-fee { position: relative; z-index: 1; margin: 8px 0 0; font-size: 18px; color: #ffe9a8; line-height: 1.6; }
+.divclass-pills { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 24px; }
+.divclass-pill { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(4,26,18,.55); border: 1.5px solid rgba(255,255,255,.45); color: #fff; font-size: 19px; font-weight: 700; line-height: 1.5; padding: 14px 8px; border-radius: 999px; text-align: center; text-decoration: none; white-space: nowrap; }
+.divclass-pill:hover { background: rgba(4,26,18,.75); }
+.divclass-pill:active { transform: scale(.98); }
+.divclass-pill-wide { grid-column: 1 / -1; }
+.divclass-chev { display: inline-flex; flex-shrink: 0; }
+.divclass-chev svg { width: 18px; height: 18px; display: block; }
+@media (min-width: 768px) {
+  .divclass-cards { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 1024px) {
+  .divclass-cards { grid-template-columns: 1fr 1fr 1fr; gap: 22px; }
+  .divclass-heading { font-size: 38px !important; }
+}
+@media (max-width: 640px) {
+  .divclass-heading { font-size: 30px !important; margin-bottom: 16px !important; }
+  .divclass-wrap { border-radius: 24px; padding: 20px 14px 22px; }
+  .divclass-sub { font-size: 16.5px; margin-bottom: 18px; }
+  .divclass-card { border-radius: 28px; padding: 26px 20px 24px; }
+  .divclass-title { font-size: 32px; }
+  .divclass-range, .divclass-fee { font-size: 17px; }
+  .divclass-pills { gap: 12px; margin-top: 20px; }
+  .divclass-pill { font-size: 17.5px; padding: 13px 6px; }
+}
+@media (max-width: 380px) {
+  .divclass-pill { font-size: 16px; padding: 12px 4px; gap: 5px; }
+}
