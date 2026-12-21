@@ -104,7 +104,7 @@ export function DesignedBanner({
       ))}
       <div className="dbn-left">
         <span className="dbn-badge">{design.badge}</span>
-        <h1 className="dbn-title">
+        <h1 className={`dbn-title${design.titleTop.length > 12 ? ' dbn-title-long' : ''}`}>
           {design.titleTop}
           <span className="dbn-title-light">{design.titleBottom}</span>
         </h1>
@@ -221,28 +221,113 @@ const CLASS_DESIGNS: ClassDesignRow[] = [
   { keys: ['dawra', 'dawrah', 'dawra-e-hadith', 'hadith'], nameMatch: /দাওরা/, c1: '#111827', c2: '#030712', acc: '#b45309', light: '#fbbf24', titleTop: 'দাওরায়ে', titleBottom: 'হাদিস', sub: 'সিহাহ সিত্তাহ অধ্যয়ন', subjects: ['বুখারি', 'মুসলিম', 'তিরমিজি', 'আবু দাউদ', 'নাসাঈ', 'ইবনে মাজাহ', 'মুয়াত্তা', 'তাহাবি', 'মিশকাত'], books: ['বুখারি ও মুসলিম', 'তিরমিজি ও আবু দাউদ', 'নাসাঈ ও ইবনে মাজাহ', 'আদব ও আখলাক'] },
 ];
 
+// ---- Auto-generated banner for a NEW class added in admin ----------
+// Rakibul (2026-12-21): adding a class in admin must auto-generate a
+// suitable banner card — no manual design step. The 14 known classes
+// keep their exact v3 design; any other key/name is classified by
+// level (early / primary / secondary / dakhil / alim / dawra /
+// quran-hifz / computer / general, from Bengali or English words and
+// numbers in the key or DB name), gets that level's highlighted
+// subjects + sub-line as the fallback (DB subjects still win), and a
+// theme (colour set + pattern + shape) chosen deterministically by
+// hashing the class key/name within the level's pool — the same new
+// class always renders the same design on every device, and different
+// new classes normally get different designs.
+interface LevelDesign {
+  pool: number[];
+  sub: string;
+  subjects: string[];
+  bottom: string;
+}
+const LEVEL_DESIGNS: Record<string, LevelDesign> = {
+  early: { pool: [0, 1, 2, 3], sub: 'খেলার ছলে শেখার শুরু', bottom: 'শ্রেণি', subjects: ['বাংলা', 'ইংরেজি', 'গণিত', 'আরবি', 'কোরআন', 'ছবি আঁকা', 'দোয়া', 'ছড়া', 'খেলাধুলা'] },
+  primary: { pool: [2, 3, 4, 5, 6], sub: 'পড়া-লেখার শক্ত ভিত্তি', bottom: 'শ্রেণি', subjects: ['বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান', 'আরবি', 'কোরআন', 'বিশ্ব পরিচিতি', 'আকাইদ', 'ফিকহ'] },
+  secondary: { pool: [7, 8, 9, 10, 11], sub: 'গভীর মনোযোগে অধ্যয়ন', bottom: 'শ্রেণি', subjects: ['বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান', 'আরবি', 'কোরআন', 'তথ্য প্রযুক্তি', 'আকাইদ', 'ফিকহ'] },
+  dakhil: { pool: [10, 11, 9], sub: 'দাখিল পরীক্ষার প্রস্তুতি', bottom: 'শ্রেণি', subjects: ['কোরআন', 'হাদিস', 'আরবি', 'বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান', 'আকাইদ', 'ফিকহ'] },
+  alim: { pool: [12, 13, 10], sub: 'উচ্চতর কিতাবি শিক্ষা', bottom: 'শ্রেণি', subjects: ['কোরআন', 'হাদিস', 'আরবি', 'ফিকহ', 'বাংলা', 'ইংরেজি', 'তথ্য প্রযুক্তি', 'আকাইদ', 'বালাগাত'] },
+  dawra: { pool: [13, 12], sub: 'সিহাহ সিত্তাহ অধ্যয়ন', bottom: 'হাদিস', subjects: ['বুখারি', 'মুসলিম', 'তিরমিজি', 'আবু দাউদ', 'নাসাঈ', 'ইবনে মাজাহ', 'মুয়াত্তা', 'তাহাবি', 'মিশকাত'] },
+  quran: { pool: [1, 6, 12], sub: 'সহিহ তিলাওয়াত ও পবিত্র কোরআন মুখস্থকরণ', bottom: 'বিভাগ', subjects: ['কায়দা', 'আমপারা', 'নাজেরা', 'হিফজ', 'তাজবিদ', 'দোয়া', 'মাসনুন দোয়া', 'আদব', 'আখলাক'] },
+  computer: { pool: [8, 5, 0], sub: 'কম্পিউটার দক্ষতা অর্জন', bottom: 'কোর্স', subjects: ['কম্পিউটার', 'টাইপিং', 'ইন্টারনেট', 'ওয়ার্ড', 'এক্সেল', 'পাওয়ারপয়েন্ট', 'ইমেইল', 'গ্রাফিক্স', 'প্রোগ্রামিং'] },
+  general: { pool: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], sub: 'জ্ঞান ও আমলের সমন্বয়', bottom: 'শ্রেণি', subjects: ['কোরআন', 'হাদিস', 'আরবি', 'বাংলা', 'ইংরেজি', 'গণিত', 'বিজ্ঞান', 'আকাইদ', 'ফিকহ'] },
+};
+
+function classLevel(key: string, name: string): string {
+  const s = `${key} ${name}`.toLowerCase();
+  if (/hifz|nazera|quran|qaida|কায়দা|নাজেরা|হিফজ|কোরআন|তাজবিদ/.test(s)) return 'quran';
+  if (/dawra|hadith|takmil|দাওরা|হাদিস|তাকমিল/.test(s)) return 'dawra';
+  if (/alim|fazil|kamil|hsc|আলিম|ফাজিল|কামিল|উচ্চ মাধ্যমিক/.test(s)) return 'alim';
+  if (/computer|ict|কম্পিউটার/.test(s)) return 'computer';
+  if (/play|nursery|kg|pre|শিশু|প্লে|নার্সারি/.test(s)) return 'early';
+  // Numeric level: English/Bengali digits or class words in key/name.
+  const bnDigits = '০১২৩৪৫৬৭৮৯';
+  const digit = s.match(/[0-9]/) || s.match(/[০-৯]/);
+  let num = digit ? (bnDigits.includes(digit[0]) ? bnDigits.indexOf(digit[0]) : Number(digit[0])) : NaN;
+  // Two-digit classes (11/12) read as alim level.
+  const two = s.match(/\b(11|12)\b/) || s.match(/১১|১২/);
+  if (two) num = 11;
+  if (Number.isNaN(num)) {
+    const words: [RegExp, number][] = [
+      [/প্রথম|\bone\b/, 1], [/দ্বিতীয়|\btwo\b/, 2], [/তৃতীয়|\bthree\b/, 3],
+      [/চতুর্থ|\bfour\b/, 4], [/পঞ্চম|\bfive\b/, 5], [/ষষ্ঠ|\bsix\b/, 6],
+      [/সপ্তম|\bseven\b/, 7], [/অষ্টম|\beight\b/, 8], [/নবম|\bnine\b/, 9],
+      [/দশম|\bten\b/, 10],
+    ];
+    const hit = words.find(([re]) => re.test(s));
+    if (hit) num = hit[1];
+  }
+  if (!Number.isNaN(num)) {
+    if (num <= 2) return 'primary';
+    if (num <= 5) return 'primary';
+    if (num <= 8) return 'secondary';
+    if (num <= 10) return 'dakhil';
+    return 'alim';
+  }
+  return 'general';
+}
+
+// Stable hash (FNV-1a) of the class identity — deterministic theme
+// selection for auto-generated cards, no randomness, no DB field.
+function stableHash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
 export function classBannerDesign(classKey: string, className: string): BannerDesign {
   const key = (classKey || '').trim().toLowerCase();
   const name = (className || '').trim();
   let idx = CLASS_DESIGNS.findIndex((d) => d.keys.includes(key));
   if (idx < 0 && name) idx = CLASS_DESIGNS.findIndex((d) => d.nameMatch.test(name));
-  const row = CLASS_DESIGNS[idx >= 0 ? idx : 0];
-  const i = idx >= 0 ? idx : 0;
-  // DB class name wins for the title when it is not the curated one
-  // (e.g. an admin-renamed class); শ্রেণি stays the second line.
-  const dbTop = name.replace(/\s*শ্রেণি\s*$/, '').trim();
+  if (idx >= 0) {
+    const row = CLASS_DESIGNS[idx];
+    return {
+      variant: '', c1: row.c1, c2: row.c2, acc: row.acc, light: row.light,
+      shape: `dbn-shape${idx % 4}`, pattern: `dbn-design${idx}`,
+      badge: 'ভর্তি চলছে',
+      titleTop: row.titleTop, titleBottom: row.titleBottom, sub: row.sub,
+      subjects: row.subjects, goldFrom: 6, ribbon: 'সব বিষয় একসাথে',
+      books: row.books, calli: CALLI.slice(0, 5),
+    };
+  }
+  // New/unknown class: auto-generate from its level + identity.
+  const level = LEVEL_DESIGNS[classLevel(key, name)];
+  const themeIdx = level.pool[stableHash(key || name) % level.pool.length];
+  const theme = CLASS_DESIGNS[themeIdx];
+  // Title from the DB name: a trailing শ্রেণি/বিভাগ/কোর্স becomes the
+  // big second line; otherwise the level's word does.
+  const suffix = name.match(/^(.*?)\s+(শ্রেণি|বিভাগ|কোর্স)$/);
+  const titleTop = (suffix ? suffix[1] : name).trim() || theme.titleTop;
+  const titleBottom = suffix ? suffix[2] : level.bottom;
   return {
-    variant: '', c1: row.c1, c2: row.c2, acc: row.acc, light: row.light,
-    shape: `dbn-shape${i % 4}`, pattern: `dbn-design${i}`,
+    variant: '', c1: theme.c1, c2: theme.c2, acc: theme.acc, light: theme.light,
+    shape: `dbn-shape${themeIdx % 4}`, pattern: `dbn-design${themeIdx}`,
     badge: 'ভর্তি চলছে',
-    titleTop: idx >= 0 ? row.titleTop : dbTop || row.titleTop,
-    titleBottom: row.titleBottom,
-    sub: row.sub,
-    subjects: row.subjects,
-    goldFrom: 6,
-    ribbon: 'সব বিষয় একসাথে',
-    books: row.books,
-    calli: CALLI.slice(0, 5),
+    titleTop, titleBottom, sub: level.sub,
+    subjects: level.subjects, goldFrom: 6, ribbon: 'সব বিষয় একসাথে',
+    books: booksFromSubjects(level.subjects), calli: CALLI.slice(0, 5),
   };
 }
 

@@ -3472,3 +3472,8 @@ body, .nt-page {
   .dbn-n1 { font-size: clamp(11px, 3.5vw, 13.5px); white-space: normal; }
   .dbn-n2 { font-size: clamp(8.4px, 2.45vw, 9.5px); line-height: 1.45; }
 }
+/* Auto-generated card with a long admin class name: shrink the title
+   line so it never clips (known classes keep the mockup size). */
+.dbn-title-long { font-size: 38px; }
+@media (max-width: 1024px) { .dbn-title-long { font-size: 30px; } }
+@media (max-width: 760px) { .dbn-title-long { font-size: clamp(14px, 4.4vw, 17px); } }
