@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
     ? `${proto === 'http' ? 'http' : 'https'}://${host}`
     : FALLBACK_BASE;
   return {
-    rules: { userAgent: '*', allow: '/' },
+    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/owner', '/login', '/dashboard', '/student', '/teacher'] },
     sitemap: `${base}/sitemap.xml`,
   };
 }
