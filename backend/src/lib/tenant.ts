@@ -58,6 +58,67 @@ export function ensureTenantSchema(client: PrismaClient): Promise<void> {
       await client.$executeRawUnsafe(
         `ALTER TABLE "Institution" ADD COLUMN IF NOT EXISTS "type" TEXT NOT NULL DEFAULT 'alia_coaching_cadet'`,
       );
+      // Board exam results (2026-12-21): new table, healed into
+      // existing tenant databases (fresh provisioning gets it from
+      // this same path on first use). Demo rows (ডেমো-labelled,
+      // approved mockup numbers) are seeded ONCE per tenant so the
+      // homepage section shows and the admin sees where real
+      // results go; the Setting marker stops re-seeding after the
+      // admin edits/deletes them. Central DB (QAP) is not seeded.
+      await client.$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS "BoardResult" (
+          "id" SERIAL NOT NULL,
+          "division" TEXT NOT NULL DEFAULT 'madrasa',
+          "examType" TEXT NOT NULL DEFAULT '',
+          "year" INTEGER NOT NULL DEFAULT 0,
+          "students" INTEGER NOT NULL DEFAULT 0,
+          "scholarship" TEXT NOT NULL DEFAULT '',
+          "gradeAPlus" INTEGER NOT NULL DEFAULT 0,
+          "gradeA" INTEGER NOT NULL DEFAULT 0,
+          "gradeAMinus" INTEGER NOT NULL DEFAULT 0,
+          "gradeB" INTEGER NOT NULL DEFAULT 0,
+          "gradeC" INTEGER NOT NULL DEFAULT 0,
+          "gradeF" INTEGER NOT NULL DEFAULT 0,
+          "active" BOOLEAN NOT NULL DEFAULT true,
+          "sortOrder" INTEGER NOT NULL DEFAULT 0,
+          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT "BoardResult_pkey" PRIMARY KEY ("id")
+        )`,
+      );
+      const seeded = await client.$queryRawUnsafe<{ key: string }[]>(
+        `SELECT "key" FROM "Setting" WHERE "key" = 'boardResultsDemoSeeded'`,
+      ).catch(() => []);
+      if (!seeded.length) {
+        const existing = await client.$queryRawUnsafe<{ n: number }[]>(
+          `SELECT COUNT(*)::int AS n FROM "BoardResult"`,
+        ).catch(() => [{ n: 1 }]);
+        if (!existing[0]?.n) {
+          await client.$executeRawUnsafe(
+            `INSERT INTO "BoardResult"
+               ("division","examType","year","students","scholarship",
+                "gradeAPlus","gradeA","gradeAMinus","gradeB","gradeC","gradeF","active","sortOrder")
+             VALUES
+               ('madrasa','ডেমো: দাওরায়ে হাদিস',2026,18,'মুমতাজ-০৫',9,6,3,0,0,0,true,1),
+               ('madrasa','ডেমো: দাওরায়ে হাদিস',2025,15,'মুমতাজ-০৪',7,5,3,0,0,0,true,2),
+               ('madrasa','ডেমো: দাওরায়ে হাদিস',2024,15,'মুমতাজ-০৩',5,6,2,1,0,1,true,3),
+               ('madrasa','ডেমো: দাওরায়ে হাদিস',2023,12,'মুমতাজ-০২',4,5,3,0,0,0,true,4),
+               ('madrasa','ডেমো: মিশকাত',2026,20,'মুমতাজ-০৬',10,7,3,0,0,0,true,5),
+               ('madrasa','ডেমো: মিশকাত',2025,17,'মুমতাজ-০৪',8,6,3,0,0,0,true,6),
+               ('madrasa','ডেমো: দাখিল',2026,35,'ট্যালেন্টপুল-০২, সাধারণ-০৩',20,9,4,2,0,0,true,7),
+               ('madrasa','ডেমো: দাখিল',2025,32,'ট্যালেন্টপুল-০১, সাধারণ-০২',17,10,3,2,0,0,true,8),
+               ('quran','ডেমো: হিফজ',2026,22,'ট্যালেন্টপুল-০৩',12,7,3,0,0,0,true,9),
+               ('quran','ডেমো: হিফজ',2025,19,'ট্যালেন্টপুল-০২',9,7,3,0,0,0,true,10),
+               ('quran','ডেমো: নূরানী সমাপনী',2026,40,'সাধারণ-০৫',22,12,6,0,0,0,true,11),
+               ('quran','ডেমো: নূরানী সমাপনী',2025,36,'সাধারণ-০৪',19,11,6,0,0,0,true,12)`,
+          );
+        }
+        await client.$executeRawUnsafe(
+          `INSERT INTO "Setting" ("key","value","updatedAt")
+           VALUES ('boardResultsDemoSeeded','1',CURRENT_TIMESTAMP)
+           ON CONFLICT ("key") DO NOTHING`,
+        ).catch(() => undefined);
+      }
     })().catch(() => {
       ensuredClients.delete(client);
     });
