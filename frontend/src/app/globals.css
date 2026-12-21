@@ -3139,3 +3139,43 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .divclass-pill { font-size: 16.5px; }
   .divclass-card { padding: 30px 20px 26px; }
 }
+
+/* ---- Body font: Kalpurush (Rakibul, 2026-12-21) ----
+   All non-headline, non-bold text uses Kalpurush (OmicronLab / Avro
+   Free Bangla Font Project, SIL OFL). Kalpurush ships a single
+   regular weight, so this composite family maps weights 100-500 to
+   Kalpurush and 600-900 to Hind Siliguri — bold text therefore keeps
+   its previous font automatically, wherever the weight comes from
+   (b/strong, Tailwind font-bold, or a CSS rule). Headlines keep
+   their current fonts: green-gold headline classes already specify
+   Noto Serif Bengali, and other headings are bold, so they resolve
+   to Hind Siliguri above. Amiri calligraphy and banner-generator
+   designs keep their own fonts. */
+@font-face {
+  font-family: 'QAPBody';
+  font-style: normal;
+  font-weight: 100 500;
+  font-display: swap;
+  src: url('https://fonts.maateen.me/kalpurush/Kalpurush-v0.258.woff2') format('woff2'),
+       url('https://fonts.maateen.me/kalpurush/Kalpurush-v0.258.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'QAPBody';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwOs5juQtsyLLR5jN4cxBEoREP-4uE.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'QAPBody';
+  font-style: normal;
+  font-weight: 700 900;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwOs5juQtsyLLR5jN4cxBEoRCf_4uE.ttf') format('truetype');
+}
+body, .nt-page {
+  font-family: 'QAPBody', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+}
+.nt-headmsg-sign small {
+  font-family: 'QAPBody', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+}
