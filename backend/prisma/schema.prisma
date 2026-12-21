@@ -982,6 +982,28 @@ model BoardResult {
   updatedAt   DateTime @updatedAt
 }
 
+// Video gallery (2026-12-21, approved mockup
+// video-gallery-v1.html): homepage section below the events —
+// featured latest video big + 4 small, "আরো ভিডিও" expands the
+// rest, tap opens a modal YouTube/Facebook embed. The admin pastes
+// the link in /video-gallery; platform is derived server-side from
+// the URL host. thumbnail is an optional custom cover (base64 data
+// URL, ≤1MB); without it YouTube's own thumbnail is used.
+// duration is an optional admin label, e.g. "১২:৪৫". Empty table
+// hides the homepage section.
+model VideoGallery {
+  id        Int      @id @default(autoincrement())
+  title     String   @default("") // admin label, e.g. "বার্ষিক মাহফিল ও পুরস্কার বিতরণী"
+  url       String   @default("") // YouTube / Facebook video link (validated on save)
+  platform  String   @default("youtube") // youtube | facebook (derived from the URL host)
+  thumbnail String   @default("") // optional custom cover: data:image/(jpeg|png|webp);base64,... (max ~1MB)
+  duration  String   @default("") // optional label, e.g. "১২:৪৫"
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 // Online admission applications (ভর্তির আবেদন ফরম, paper form 2026-12-07).
 // Submitted from the public two-step form (/admission?class=<key>): step 1
 // collects the paper form's fields, step 2 takes the payment (form fee
