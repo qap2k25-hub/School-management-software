@@ -40,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     enabledDivisions = [];
   }
 
-  const pages = ['', ...enabledDivisions.map((k) => `/division/${k}`), '/notices'];
+  const pages = ['', ...enabledDivisions.map((k) => `/division/${k}`), '/faculty', '/notices', '/admission'];
   return pages.map((p) => ({
     url: `${base}${p}`,
     lastModified: new Date(),
