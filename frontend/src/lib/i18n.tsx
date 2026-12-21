@@ -571,7 +571,6 @@ const EN: Record<string, string> = {
   'বোর্ড ফলাফল': 'Board Results',
   'বোর্ড পরীক্ষার ফলাফল': 'Board Exam Results',
   'নতুন ফলাফল': 'New Result',
-  'পরীক্ষার ধরন': 'Exam Type',
   'পরীক্ষার ধরনের নাম লিখুন।': 'Write the exam type name.',
   'যেমন: দাওরায়ে হাদিস': 'e.g. Dawra-e-Hadith',
   'সাল': 'Year',
