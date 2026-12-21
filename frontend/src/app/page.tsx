@@ -16,6 +16,7 @@ import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions'
 import { useHomepageTemplate } from '@/lib/homepageTemplate';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import NewHomepage from '@/components/template/NewHomepage';
+import BoardResultsSection from '@/components/BoardResultsSection';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -639,7 +640,7 @@ function ClassicHomePage() {
                     </>
                   )}
                   <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
-                  <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('contact'); }}>{t('যোগাযোগ')}</button>
+                  <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('results'); }}>{t('রেজাল্ট')}</button>
                 </div>
               )}
             </div>
@@ -910,6 +911,9 @@ function ClassicHomePage() {
           </div>
         </div>
       )}
+
+      {/* Board exam results (approved mockup v2, 2026-12-21) */}
+      <BoardResultsSection variant="classic" />
 
       {/* Testimonials — above the contact section at the very bottom
           of the homepage (10 Minute School style: black section, orange
