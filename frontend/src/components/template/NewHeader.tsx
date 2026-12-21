@@ -1,8 +1,11 @@
 'use client';
 
 // New homepage template (green-gold) header + footer — design from
-// preview-qap-full-v76.html: cream top bar (logo, institution name
-// BN/EN from DB, round call button, login pill), then a thin deep-green
+// preview-qap-full-v76.html, header updated to the approved v5/v6
+// mockups (2026-12-21): cream top bar (real logo, institution name
+// BN/EN from DB on one line, gold call pill with call + horn icons
+// only, small hamburger opening the menu card with nav options +
+// student/teacher/admin login), then a thin deep-green
 // nav strip with tight gaps: হোম, শ্রেণিসমূহ▾ (Play–Ten dropdown from
 // DB coreClasses), শিক্ষকবৃন্দ, নোটিশ, ভর্তি, রেজাল্ট. NO routine in
 // the nav (each class page carries its own routine at the bottom).
@@ -32,6 +35,35 @@ const icPhone = (
   </svg>
 );
 
+// Horn (megaphone) beside the phone icon in the call pill (v5).
+const icHorn = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m3 11 18-5v12L3 14v-3z" />
+    <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+  </svg>
+);
+
+// Login icons for the hamburger menu card (v6).
+const icStudent = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#07532f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 10 12 5 2 10l10 5 10-5z" />
+    <path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5" />
+    <path d="M22 10v6" />
+  </svg>
+);
+const icTeacher = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#8a6408" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+  </svg>
+);
+const icAdmin = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#1d4e89" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z" />
+    <path d="m9 11.5 2 2 4-4.5" />
+  </svg>
+);
+
 export function useOnDivisions(): { keys: string[]; multi: boolean } {
   const { switches } = useDivisionSwitches();
   const keys = DIVISION_ORDER.filter((k) => switches[k] !== false);
@@ -48,6 +80,12 @@ export default function NewHeader({
   const info = usePublicInfo();
   const { keys: onDivisions, multi } = useOnDivisions();
   const [openMenu, setOpenMenu] = useState<'classes' | 'divisions' | null>(null);
+  // Hamburger menu card (v6): nav options + logins; 'classes' swaps
+  // the nav grid for the class grid inside the same card.
+  const [hamOpen, setHamOpen] = useState(false);
+  const [hamView, setHamView] = useState<'main' | 'classes'>('main');
+  const [hamPos, setHamPos] = useState<{ left: number; top: number }>({ left: 8, top: 110 });
+  const headRef = useRef<HTMLDivElement | null>(null);
   // Dropdown is position:fixed (the nav strip scrolls horizontally, so
   // an absolute dropdown would be clipped by its overflow).
   const [dropPos, setDropPos] = useState<{ left: number; top: number }>({ left: 8, top: 110 });
@@ -82,22 +120,55 @@ export default function NewHeader({
     setOpenMenu(menu);
   };
 
-  // Close a dropdown on any tap outside the nav.
+  // Close a dropdown / the hamburger card on any tap outside it.
   useEffect(() => {
-    if (!openMenu) return;
-    const onScroll = () => setOpenMenu(null);
+    if (!openMenu && !hamOpen) return;
+    const onScroll = () => {
+      setOpenMenu(null);
+      setHamOpen(false);
+    };
     const onDoc = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+      const t = e.target as Node;
+      if (navRef.current && !navRef.current.contains(t)) setOpenMenu(null);
+      if (
+        headRef.current &&
+        !headRef.current.contains(t) &&
+        !(t as HTMLElement).closest?.('.nt-menu')
+      ) {
+        setHamOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
         setOpenMenu(null);
+        setHamOpen(false);
       }
     };
     document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll);
     };
-  }, [openMenu]);
+  }, [openMenu, hamOpen]);
+
+  const toggleHam = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (hamOpen) {
+      setHamOpen(false);
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    const w = Math.min(330, window.innerWidth - 20);
+    setHamPos({
+      left: Math.max(10, Math.min(r.right - w, window.innerWidth - w - 10)),
+      top: r.bottom + 8,
+    });
+    setHamView('main');
+    setOpenMenu(null);
+    setHamOpen(true);
+  };
 
   const divisionName = (key: string) =>
     divisionInfos.find((d) => d.division === key)?.name || '';
@@ -115,7 +186,7 @@ export default function NewHeader({
 
   return (
     <header className="nt-header">
-      <div className="nt-head">
+      <div className="nt-head" ref={headRef}>
         <Link href={withTemplate('/')} className="nt-brand" aria-label={info?.instituteName || ''}>
           <InstitutionLogo className="nt-logo" alt="" />
           <span className="nt-brand-text">
@@ -126,17 +197,129 @@ export default function NewHeader({
           </span>
         </Link>
         {info?.phone ? (
-          <a className="nt-callbtn" href={telHref(info.phone)} aria-label="কল করুন" title="কল করুন">
+          <a
+            className="nt-callbtn"
+            href={telHref(info.phone)}
+            aria-label="ভর্তি হতে কল করুন"
+            title="ভর্তি হতে কল করুন"
+          >
             {icPhone}
+            {icHorn}
           </a>
         ) : null}
-        <Link href="/student/login" className="nt-student-login">
-          শিক্ষার্থী লগইন
-        </Link>
-        <Link href="/login" className="nt-login">
-          লগইন
-        </Link>
+        <button
+          type="button"
+          className={'nt-burger' + (hamOpen ? ' open' : '')}
+          aria-expanded={hamOpen}
+          aria-label={hamOpen ? 'মেনু বন্ধ করুন' : 'মেনু'}
+          onClick={toggleHam}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
       </div>
+
+      {hamOpen && (
+        <div
+          className="nt-menu"
+          role="dialog"
+          aria-label="মেনু"
+          style={{ left: hamPos.left, top: hamPos.top }}
+        >
+          <div className="nt-menu-head">
+            <span>
+              {hamView === 'classes' && (
+                <button
+                  type="button"
+                  className="nt-menu-back"
+                  aria-label="ফিরুন"
+                  onClick={() => setHamView('main')}
+                >
+                  ‹
+                </button>
+              )}
+              {hamView === 'classes' ? 'শ্রেণিসমূহ' : 'মেনু'}
+            </span>
+            <button type="button" aria-label="বন্ধ করুন" onClick={() => setHamOpen(false)}>
+              ✕
+            </button>
+          </div>
+          {hamView === 'classes' ? (
+            <div className="nt-menu-grid">
+              {classes.map((c) => (
+                <Link
+                  key={c.className}
+                  href={withTemplate(`/class/${classKeyFromName(c.className)}`)}
+                  onClick={() => setHamOpen(false)}
+                >
+                  {coreClassLabel(c)}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="nt-menu-grid">
+                <Link
+                  href={withTemplate('/')}
+                  className={active === 'home' ? 'on' : ''}
+                  onClick={() => setHamOpen(false)}
+                >
+                  হোম
+                </Link>
+                <button type="button" onClick={() => setHamView('classes')}>
+                  শ্রেণিসমূহ
+                </button>
+                <Link
+                  href={withTemplate('/faculty')}
+                  className={active === 'faculty' ? 'on' : ''}
+                  onClick={() => setHamOpen(false)}
+                >
+                  শিক্ষকবৃন্দ
+                </Link>
+                <Link href={withTemplate('/#notices')} onClick={() => setHamOpen(false)}>
+                  নোটিশ
+                </Link>
+                <Link
+                  href={withTemplate('/admission')}
+                  className={active === 'admission' ? 'on' : ''}
+                  onClick={() => setHamOpen(false)}
+                >
+                  ভর্তি
+                </Link>
+                <Link href={withTemplate('/#results')} onClick={() => setHamOpen(false)}>
+                  রেজাল্ট
+                </Link>
+                {multi &&
+                  onDivisions.map((k) => {
+                    const name = divisionName(k);
+                    return name ? (
+                      <Link key={k} href={`/division/${k}`} onClick={() => setHamOpen(false)}>
+                        {name}
+                      </Link>
+                    ) : null;
+                  })}
+              </div>
+              <div className="nt-menu-sec">লগইন করুন</div>
+              <Link href="/student/login" className="nt-menu-login" onClick={() => setHamOpen(false)}>
+                <span className="ic g">{icStudent}</span>
+                শিক্ষার্থী লগইন
+                <span className="arr" aria-hidden="true">›</span>
+              </Link>
+              <Link href="/teacher/login" className="nt-menu-login" onClick={() => setHamOpen(false)}>
+                <span className="ic y">{icTeacher}</span>
+                শিক্ষক লগইন
+                <span className="arr" aria-hidden="true">›</span>
+              </Link>
+              <Link href="/login" className="nt-menu-login" onClick={() => setHamOpen(false)}>
+                <span className="ic b">{icAdmin}</span>
+                অ্যাডমিন লগইন
+                <span className="arr" aria-hidden="true">›</span>
+              </Link>
+            </>
+          )}
+        </div>
+      )}
 
       <nav className="nt-navbar" ref={navRef} aria-label="প্রধান মেনু">
         {navLink('/', 'হোম', 'home')}
