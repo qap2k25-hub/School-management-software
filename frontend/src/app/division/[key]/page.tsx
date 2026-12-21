@@ -396,7 +396,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
               {madrasaSubLine && <p className="divclass-sub">{madrasaSubLine}</p>}
               <div className="divclass-cards">
                 {madrasaGroups.map((g, gi) => {
-                  const fees = g.items.map((c) => c.fee).filter((f) => f > 0);
                   return (
                     <div key={`${g.name}-${gi}`} className={`divclass-card divclass-c${gi === madrasaGroups.length - 1 && madrasaGroups.length > 1 ? 4 : (gi % 3) + 1}`}>
                       <h3 className="divclass-title">{g.name}</h3>
@@ -405,11 +404,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
                           {g.items[0].name} – {g.items[g.items.length - 1].name}
                         </p>
                       )}
-                      <p className="divclass-fee">
-                        {fees.length > 0
-                          ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}`
-                          : t('মাসিক বেতন অ্যাডমিন থেকে নির্ধারিত')}
-                      </p>
                       <div className="divclass-pills">
                         {g.items.map((c, ci) => (
                           <Link
