@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { telHref } from '@/lib/utils';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
+import type { HomepageInitialData } from '@/lib/homepageInitial';
 
 // Reusable admission banner (thin red strip) — the same banner the homepage
 // shows directly below its header. Rendered on the homepage and on every
@@ -24,7 +25,11 @@ const icPhone = (
   </svg>
 );
 
-export default function PublicAdmissionBanner() {
+export default function PublicAdmissionBanner({
+  initial,
+}: {
+  initial?: HomepageInitialData;
+} = {}) {
   const { t } = useLang();
   const info = usePublicInfo();
   const identity = useInstitutionIdentity();
@@ -32,15 +37,21 @@ export default function PublicAdmissionBanner() {
   const [bannerOpen, setBannerOpen] = useState(true);
   // Uploaded banner from the admin panel (null = none active → the built-in
   // HTML admission banner below is shown instead).
-  const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(null);
+  const [activeBanner, setActiveBanner] = useState<PublicBanner | null>(
+    initial?.activeBanner ?? null,
+  );
   // Generated banner from the banner generator (ব্যানার জেনারেটর). When one
   // is active (and not past its end date — the API already filters that),
   // it takes precedence over the uploaded image and the HTML banner.
-  const [generatedBanner, setGeneratedBanner] = useState<GeneratedBannerAdmin | null>(null);
+  const [generatedBanner, setGeneratedBanner] = useState<GeneratedBannerAdmin | null>(
+    initial?.generatedBanner ?? null,
+  );
   // HTML admission banner text settings from the admin panel (null =
   // not loaded yet / fetch failed → the HTML banner stays hidden until
   // the DB values land; no hardcoded banner text).
-  const [bannerSettings, setBannerSettings] = useState<BannerSettings | null>(null);
+  const [bannerSettings, setBannerSettings] = useState<BannerSettings | null>(
+    initial?.bannerSettings ?? null,
+  );
 
   useEffect(() => {
     let cancelled = false;
