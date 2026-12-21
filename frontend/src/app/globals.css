@@ -2288,7 +2288,7 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
    final values (max-width 920, radius 28, left title, sign divider). */
 .nt-headmsg { max-width: 920px; margin: 14px auto 6px; background: #fff; border: 1px solid #eee5cf; border-top: 0; border-radius: 28px; padding: 16px 20px 18px; box-shadow: 0 16px 36px rgba(20,40,25,.12); text-align: left; }
 .nt-headmsg-title { font-weight: 700; color: #14532d; font-size: clamp(24px, 6vw, 30px); line-height: 1.5; text-align: left; margin: 2px 0 8px; }
-.nt-headmsg p { color: #334155; font-size: 17.5px; line-height: 1.55; text-align: left; margin: 0 0 8px; }
+.nt-headmsg p { color: #334155; font-size: 17.5px; line-height: 1.42; text-align: left; margin: 0 0 6px; }
 .nt-headmsg-sign { margin-top: 16px; border-top: 1px solid #e5e7eb; padding-top: 16px; color: #475569; font-weight: 500; font-size: 17px; line-height: 1.55; }
 .nt-headmsg-sign small { display: block; font-weight: 500; color: #6b7280; font-size: 13.5px; }
 /* Principal section mobile design (approved principal-mobile1-bg-2,
@@ -2338,9 +2338,9 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
   .nt-headmsg-title-mob { display: none; }
   .nt-headmsg-title-desk { display: inline; }
   .nt-headmsg-title::after { content: ""; display: block; width: 110px; height: 5px; border-radius: 999px; background: linear-gradient(90deg, #c9a227, #e8c766); margin-top: 16px; }
-  .nt-headmsg-quote { display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 58px; line-height: .55; color: #c9a227; margin: 26px 0 10px; }
-  .nt-headmsg p { font-size: 19px; line-height: 1.9; color: #334735; margin: 0 0 12px; }
-  .nt-headmsg-sign { border-top: 0; padding-top: 0; margin-top: 30px; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 24px; color: #0b5a34; }
+  .nt-headmsg-quote { display: block; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 58px; line-height: .55; color: #c9a227; margin: 14px 0 6px; }
+  .nt-headmsg p { font-size: 19px; line-height: 1.45; color: #334735; margin: 0 0 8px; }
+  .nt-headmsg-sign { border-top: 0; padding-top: 0; margin-top: 18px; font-family: 'Noto Serif Bengali', serif; font-weight: 900; font-size: 24px; color: #0b5a34; }
   .nt-headmsg-sign small { font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif; font-weight: 500; font-size: 15px; color: #a07d1c; margin-top: 2px; }
 }
 
