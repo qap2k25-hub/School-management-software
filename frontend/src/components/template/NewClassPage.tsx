@@ -1,9 +1,13 @@
 'use client';
 
-// New template (green-gold) class page — design from
-// preview-qap-full-v76.html: wide premium gradient banner (12 colours
-// rotating by class) with the class name/description on the left and
-// the class teacher's circular photo on the right, description, মাসিক
+// New template (green-gold) class page — banner-card design from
+// class-cards-all-v3 (2026-12-21): each of the 14 classes Play–Dawra
+// has its own colour AND pattern, subject mini-cards (6 on phone, 9
+// on desktop; DB subjects when entered, else the curated highlighted
+// list), gold ribbon, book stack, faint Arabic calligraphy and the
+// class teacher's circular photo + name card on the right (teacher
+// record, principal fallback; no monthly fee on the card). Below it:
+// description, মাসিক
 // বেতন, full-width green ভর্তি হোন + outline কল করুন buttons, one
 // premium box of icon rows, then পাঠদানের সিস্টেম / শ্রেণিকক্ষে যা যা
 // থাকছে / ইসলামি শিক্ষার সমন্বয় (dark green) / প্রশ্নোত্তর sections
@@ -20,26 +24,17 @@ import {
 } from '@/lib/api';
 import { usePublicInfo } from '@/lib/usePublicInfo';
 import { money, telHref } from '@/lib/utils';
-import { CORE_CLASS_ORDER, coreClassLabel, withTemplate } from '@/lib/homepageTemplate';
-import NewHeader, { NewFooter, useOnDivisions } from './NewHeader';
+import { coreClassLabel, withTemplate } from '@/lib/homepageTemplate';
+import NewHeader, { NewFooter } from './NewHeader';
 import Reveal from './Reveal';
 import PublicRoutine from '@/components/PublicRoutine';
+import {
+  DesignedBanner,
+  booksFromSubjects,
+  classBannerDesign,
+  classTeacherPerson,
+} from '@/components/DesignedBanner';
 
-// 12 premium banner gradients, rotating by class index (Play = 0).
-const BANNER_GRADIENTS = [
-  'linear-gradient(120deg,#14532d,#166534 55%,#15803d)',
-  'linear-gradient(120deg,#0f172a,#1e3a5f 55%,#2563eb)',
-  'linear-gradient(120deg,#4a044e,#701a75 55%,#a21caf)',
-  'linear-gradient(120deg,#7c2d12,#9a3412 55%,#ea580c)',
-  'linear-gradient(120deg,#083344,#155e75 55%,#0891b2)',
-  'linear-gradient(120deg,#500724,#831843 55%,#db2777)',
-  'linear-gradient(120deg,#1a2e05,#3f6212 55%,#65a30d)',
-  'linear-gradient(120deg,#172554,#1e40af 55%,#7c3aed)',
-  'linear-gradient(120deg,#451a03,#92400e 55%,#d97706)',
-  'linear-gradient(120deg,#022c22,#065f46 55%,#0d9488)',
-  'linear-gradient(120deg,#111827,#374151 55%,#b45309)',
-  'linear-gradient(120deg,#3b0764,#6d28d9 55%,#db2777)',
-];
 
 const ROW_ICONS = [
   // book
@@ -112,7 +107,6 @@ export default function NewClassPage({
   coreClass: PublicClassInfo | null;
 }) {
   const info = usePublicInfo();
-  const { multi } = useOnDivisions();
   const [directors, setDirectors] = useState<PublicDirector[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
@@ -128,36 +122,25 @@ export default function NewClassPage({
 
   const className =
     coreClass?.className || classKey.charAt(0).toUpperCase() + classKey.slice(1);
-  const index = (CORE_CLASS_ORDER as readonly string[]).indexOf(className);
-  const gradient = BANNER_GRADIENTS[(index < 0 ? 0 : index) % BANNER_GRADIENTS.length];
   const label = coreClass ? coreClassLabel(coreClass) : detail?.name || className;
   const name = detail?.name || label;
   const description = detail?.description || '';
-  const subjects = (detail?.subjects || '')
-    .split(/[,،]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
   const fee = detail?.fee || coreClass?.monthlyFee || 0;
 
-  // Class teacher: first teacher whose department mentions this class,
-  // else the first director, else the first teacher.
-  const teachers = info?.teachers || [];
-  const matched = teachers.find((t) => {
-    const dept = (t.department || '').toLowerCase();
-    return dept.includes(classKey) || dept.includes(className.toLowerCase());
-  });
-  const director = directors[0] || null;
-  // Prefer a real photo: matched teacher with photo, else the
-  // director (whose photo is set), else any teacher.
-  const teacher =
-    matched?.photo ? matched : director?.photo ? null : matched || teachers.find((t) => t.photo) || teachers[0] || null;
-  const cleanRole = (r: string) =>
-    multi ? r : r.replace(/\s*বিভাগ\s*/g, ' ').trim();
-  const bannerPerson = teacher
-    ? { name: teacher.name, role: cleanRole(teacher.designation || teacher.department || ''), photo: teacher.photo || '' }
-    : director
-      ? { name: director.name, role: cleanRole(director.role), photo: director.photo }
-      : null;
+  // Designed banner card for this class (own colour + pattern).
+  // Subjects: the DB list (detail.subjects, else syllabus subjects)
+  // when the admin has entered them, else the design's curated
+  // highlighted list. No monthly fee on the card.
+  const design = classBannerDesign(classKey, name);
+  const dbSubjects = (detail?.subjects || '')
+    .split(/[,،\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const syllabusSubjects = (detail?.syllabus || []).map((y) => y.subject.trim()).filter(Boolean);
+  const cardSubjects = dbSubjects.length ? dbSubjects : syllabusSubjects;
+  // Class teacher from the teacher records (class list / department),
+  // else the principal (Settings + director/teacher record).
+  const bannerPerson = classTeacherPerson(info, directors, classKey, [className, label, name]);
 
 
   return (
@@ -165,38 +148,12 @@ export default function NewClassPage({
       <Reveal />
       <NewHeader active="classes" />
       <main className="nt-sec nt-class-main">
-        <div className="nt-classbanner" style={{ background: gradient }}>
-          <div className="nt-classbanner-text">
-            <span className="nt-classbanner-badge">ভর্তি চলছে</span>
-            <h1>
-              {name.replace(/\s*শ্রেণি\s*$/, '')}
-              {/শ্রেণি\s*$/.test(name) ? <span className="nt-classbanner-shreni"> শ্রেণি</span> : null}
-            </h1>
-            {detail?.bannerDescription ? <p>{detail.bannerDescription}</p> : null}
-            {subjects.length > 0 && (
-              <div className="nt-classbanner-books">
-                {subjects.map((s) => (
-                  <span key={s}>{s}</span>
-                ))}
-              </div>
-            )}
-          </div>
-          {bannerPerson && (
-            <div className="nt-classbanner-teacher">
-              {bannerPerson.photo ? (
-                <img src={bannerPerson.photo} alt={bannerPerson.name} />
-              ) : (
-                <span className="nt-classbanner-avatar" aria-hidden="true">
-                  {bannerPerson.name.trim().charAt(0)}
-                </span>
-              )}
-              <div className="nt-classbanner-tname">
-                {bannerPerson.name}
-                <small>শ্রেণি শিক্ষক{bannerPerson.role ? ` · ${bannerPerson.role}` : ''}</small>
-              </div>
-            </div>
-          )}
-        </div>
+        <DesignedBanner
+          design={design}
+          person={bannerPerson}
+          subjects={cardSubjects.length ? cardSubjects : undefined}
+          books={cardSubjects.length ? booksFromSubjects(cardSubjects) : undefined}
+        />
 
         <div className="nt-class-intro">
           {description ? <p className="nt-class-desc">{description}</p> : null}
