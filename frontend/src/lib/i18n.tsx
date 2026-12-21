@@ -1008,7 +1008,6 @@ const EN: Record<string, string> = {
   'ক্লাস প্লে–২': 'Class Play–2',
   'ক্লাস ৩–৬': 'Class 3–6',
   'ক্লাস ৭–১০': 'Class 7–10',
-  'উচ্চ স্তর': 'Higher level',
   'ব্যাজ (মাঝের লাল লেখা)': 'Badge (red text in the middle)',
   'ব্যানার আপডেট হয়েছে।': 'Banner updated.',
   'ব্যানার মুছা হয়েছে।': 'Banner deleted.',
