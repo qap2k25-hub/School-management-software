@@ -184,21 +184,22 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       : '';
 
   // Madrasa (academic/kitab) division "কোর্স ও শ্রেণি" level cards
-  // (approved mockup division-class-boxes-v2, 2026-12-21): gradient
+  // (approved mockup division-class-boxes-v4, 2026-12-21): gradient
   // cards per level with pill class buttons, data from the admin class
   // list (/class-customize). The level name is the class's `group`
   // field when the admin has set one; classes with no group (or the old
   // coaching batch names from demo seeding) fall into the default
-  // levels by class key — প্রাথমিক (play–five), মাধ্যমিক (six–ten),
-  // উচ্চ (anything above, e.g. আলিম/দাওরায়ে হাদিস added later). So the
+  // levels by class key, at most four classes per card (v4 premium
+  // mockup) — ক্লাস প্লে–২, ক্লাস ৩–৬, ক্লাস ৭–১০, উচ্চ স্তর
+  // (anything above, e.g. আলিম/দাওরায়ে হাদিস added later). So the
   // admin can rename levels, move a class to another level, add/remove
   // classes (e.g. start from Class One) and set fees — all from the
   // admin, no code change.
   const LEGACY_BATCH_GROUPS = ['ক্লাস ৫-৮', 'এসএসসি'];
   const defaultLevel = (classKey: string): string => {
-    if (['play', 'nursery', 'one', 'two', 'three', 'four', 'five'].includes(classKey))
-      return t('প্রাথমিক স্তর');
-    if (['six', 'seven', 'eight', 'nine', 'ten'].includes(classKey)) return t('মাধ্যমিক স্তর');
+    if (['play', 'nursery', 'one', 'two'].includes(classKey)) return t('ক্লাস প্লে–২');
+    if (['three', 'four', 'five', 'six'].includes(classKey)) return t('ক্লাস ৩–৬');
+    if (['seven', 'eight', 'nine', 'ten'].includes(classKey)) return t('ক্লাস ৭–১০');
     return t('উচ্চ স্তর');
   };
   const madrasaGroups = (() => {
@@ -213,7 +214,14 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         arr.push(c);
         map.set(level, arr);
       });
-    const groups = [...map.entries()].map(([name, items]) => ({ name, items }));
+    // At most four classes per card (v4): a larger admin group is
+    // split into consecutive cards of four, keeping its name.
+    const groups = [...map.entries()].flatMap(([name, items]) => {
+      const chunks: { name: string; items: PublicClassDetail[] }[] = [];
+      for (let i = 0; i < items.length; i += 4)
+        chunks.push({ name, items: items.slice(i, i + 4) });
+      return chunks;
+    });
     return groups.length > 0 ? groups : null;
   })();
   const madrasaClasses = madrasaGroups ? madrasaGroups.flatMap((g) => g.items) : [];
@@ -390,7 +398,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
                 {madrasaGroups.map((g, gi) => {
                   const fees = g.items.map((c) => c.fee).filter((f) => f > 0);
                   return (
-                    <div key={g.name} className={`divclass-card divclass-c${(gi % 3) + 1}`}>
+                    <div key={`${g.name}-${gi}`} className={`divclass-card divclass-c${gi === madrasaGroups.length - 1 && madrasaGroups.length > 1 ? 4 : (gi % 3) + 1}`}>
                       <h3 className="divclass-title">{g.name}</h3>
                       {g.items.length > 1 && (
                         <p className="divclass-range">
