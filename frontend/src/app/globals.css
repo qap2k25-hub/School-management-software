@@ -3176,6 +3176,21 @@ html[data-theme='dark'] .login-brand small { color: #9fb0c8; }
 body, .nt-page {
   font-family: 'QAPBody', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
 }
+/* Division class cards: Kalpurush everywhere, headline and buttons
+   included (Rakibul, 2026-12-21) — direct family so bold weights do
+   not fall back to Hind Siliguri. */
+@font-face {
+  font-family: 'QAPKalpurush';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('https://fonts.maateen.me/kalpurush/Kalpurush-v0.258.woff2') format('woff2'),
+       url('https://fonts.maateen.me/kalpurush/Kalpurush-v0.258.ttf') format('truetype');
+}
+.divclass-heading, .divclass-wrap, .divclass-title, .divclass-sub,
+.divclass-range, .divclass-fee, .divclass-pill {
+  font-family: 'QAPKalpurush', 'Noto Sans Bengali', sans-serif;
+}
 .nt-headmsg-sign small {
   font-family: 'QAPBody', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
 }
