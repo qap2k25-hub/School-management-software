@@ -45,9 +45,17 @@ function passText(r: PublicBoardResult): { text: string; mid: boolean } {
   return { text: toBn(text), mid: pct < 100 };
 }
 
-export default function BoardResultsSection({ variant }: { variant: 'green' | 'classic' }) {
-  const [rows, setRows] = useState<PublicBoardResult[]>([]);
-  const [infos, setInfos] = useState<PublicDivisionInfo[]>([]);
+export default function BoardResultsSection({
+  variant,
+  initialRows,
+  initialInfos,
+}: {
+  variant: 'green' | 'classic';
+  initialRows?: PublicBoardResult[] | null;
+  initialInfos?: PublicDivisionInfo[] | null;
+}) {
+  const [rows, setRows] = useState<PublicBoardResult[]>(initialRows ?? []);
+  const [infos, setInfos] = useState<PublicDivisionInfo[]>(initialInfos ?? []);
   const [div, setDiv] = useState<string>('');
   const [exam, setExam] = useState<string>('');
 

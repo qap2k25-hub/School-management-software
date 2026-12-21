@@ -38,14 +38,22 @@ export function useOnDivisions(): { keys: string[]; multi: boolean } {
   return { keys, multi: keys.length >= 2 };
 }
 
-export default function NewHeader({ active }: { active?: string }) {
+export default function NewHeader({
+  active,
+  initialDivisionInfos,
+}: {
+  active?: string;
+  initialDivisionInfos?: PublicDivisionInfo[];
+}) {
   const info = usePublicInfo();
   const { keys: onDivisions, multi } = useOnDivisions();
   const [openMenu, setOpenMenu] = useState<'classes' | 'divisions' | null>(null);
   // Dropdown is position:fixed (the nav strip scrolls horizontally, so
   // an absolute dropdown would be clipped by its overflow).
   const [dropPos, setDropPos] = useState<{ left: number; top: number }>({ left: 8, top: 110 });
-  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
+  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>(
+    initialDivisionInfos ?? [],
+  );
   const navRef = useRef<HTMLElement | null>(null);
 
   const classes = coreClassesOf(info);
@@ -232,10 +240,16 @@ export function NewSocialRow() {
   );
 }
 
-export function NewFooter() {
+export function NewFooter({
+  initialDivisionInfos,
+}: {
+  initialDivisionInfos?: PublicDivisionInfo[];
+} = {}) {
   const info = usePublicInfo();
   const { keys: onDivisions, multi } = useOnDivisions();
-  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>([]);
+  const [divisionInfos, setDivisionInfos] = useState<PublicDivisionInfo[]>(
+    initialDivisionInfos ?? [],
+  );
   const classes = coreClassesOf(info);
   const year = toBn(new Date().getFullYear());
 
