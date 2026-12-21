@@ -66,9 +66,10 @@ export default function BoardResultsSection({ variant }: { variant: 'green' | 'c
 
   const divisions = useMemo(() => {
     const present = [...new Set(rows.map((r) => r.division))];
-    return DIVISION_ORDER.filter((k) => present.includes(k)).concat(
-      present.filter((k) => !(DIVISION_ORDER as string[]).includes(k)),
-    );
+    return [
+      ...DIVISION_ORDER.filter((k) => present.includes(k)),
+      ...present.filter((k) => !(DIVISION_ORDER as string[]).includes(k)),
+    ] as string[];
   }, [rows]);
   const activeDiv = divisions.includes(div) ? div : divisions[0] || '';
 
