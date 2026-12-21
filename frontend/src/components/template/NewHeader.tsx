@@ -4,7 +4,7 @@
 // preview-qap-full-v76.html: cream top bar (logo, institution name
 // BN/EN from DB, round call button, login pill), then a thin deep-green
 // nav strip with tight gaps: হোম, শ্রেণিসমূহ▾ (Play–Ten dropdown from
-// DB coreClasses), শিক্ষকবৃন্দ, নোটিশ, ভর্তি, যোগাযোগ. NO routine in
+// DB coreClasses), শিক্ষকবৃন্দ, নোটিশ, ভর্তি, রেজাল্ট. NO routine in
 // the nav (each class page carries its own routine at the bottom).
 //
 // Division rule (user, 2026-12-14): if only ONE division is ON in the
@@ -163,7 +163,7 @@ export default function NewHeader({ active }: { active?: string }) {
         {navLink('/faculty', 'শিক্ষকবৃন্দ', 'faculty')}
         {navLink('/#notices', 'নোটিশ', 'notices')}
         {navLink('/admission', 'ভর্তি', 'admission')}
-        {navLink('/#contact', 'যোগাযোগ', 'contact')}
+        {navLink('/#results', 'রেজাল্ট', 'results')}
       </nav>
     </header>
   );
@@ -292,7 +292,7 @@ export function NewFooter() {
             <Link href={withTemplate('/faculty')}>শিক্ষকবৃন্দ</Link>
             <Link href={withTemplate('/#notices')}>নোটিশ</Link>
             <Link href={withTemplate('/admission')}>ভর্তি</Link>
-            <Link href={withTemplate('/#contact')}>যোগাযোগ</Link>
+            <Link href={withTemplate('/#results')}>রেজাল্ট</Link>
             <Link href="/student/login">শিক্ষার্থী লগইন</Link>
             <Link href="/login">লগইন</Link>
           </div>

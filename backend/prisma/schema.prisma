@@ -956,6 +956,32 @@ model Event {
   updatedAt   DateTime @updatedAt
 }
 
+// Board exam results (2026-12-21, approved mockup
+// board-results-madrasah-v2.html): homepage section with division
+// selector -> exam-type tabs -> year cards. Everything is admin
+// data: division key, exam type name (admin adds e.g. দাওরায়ে
+// হাদিস), year, students, scholarship text, grade counts, order,
+// show/hide. Pass % is computed from grades (F = fail), never
+// stored. Empty table hides the homepage section.
+model BoardResult {
+  id          Int      @id @default(autoincrement())
+  division    String   @default("madrasa") // division key: madrasa | quran | coaching | computer
+  examType    String   @default("") // admin-named, e.g. "দাওরায়ে হাদিস"
+  year        Int      @default(0)
+  students    Int      @default(0)
+  scholarship String   @default("") // free text, e.g. "মুমতাজ-০৫"
+  gradeAPlus  Int      @default(0)
+  gradeA      Int      @default(0)
+  gradeAMinus Int      @default(0)
+  gradeB      Int      @default(0)
+  gradeC      Int      @default(0)
+  gradeF      Int      @default(0)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 // Online admission applications (ভর্তির আবেদন ফরম, paper form 2026-12-07).
 // Submitted from the public two-step form (/admission?class=<key>): step 1
 // collects the paper form's fields, step 2 takes the payment (form fee

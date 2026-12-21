@@ -565,6 +565,24 @@ export async function seedDemoData(
     add('events', events.length);
   }
 
+  // Board exam results (2026-12-21): ডেমো rows for the homepage
+  // results section, only when the table is empty. Exam types are
+  // admin-named data — these samples show where real ones go.
+  if ((await client.boardResult.count()) === 0) {
+    const rows = [
+      { division: 'madrasa', examType: 'ডেমো: দাওরায়ে হাদিস', year: 2026, students: 18, scholarship: 'মুমতাজ-০৫', gradeAPlus: 9, gradeA: 6, gradeAMinus: 3, gradeB: 0, gradeC: 0, gradeF: 0 },
+      { division: 'madrasa', examType: 'ডেমো: দাওরায়ে হাদিস', year: 2025, students: 15, scholarship: 'মুমতাজ-০৪', gradeAPlus: 7, gradeA: 5, gradeAMinus: 3, gradeB: 0, gradeC: 0, gradeF: 0 },
+      { division: 'madrasa', examType: 'ডেমো: মিশকাত', year: 2026, students: 20, scholarship: 'মুমতাজ-০৬', gradeAPlus: 10, gradeA: 7, gradeAMinus: 3, gradeB: 0, gradeC: 0, gradeF: 0 },
+      { division: 'madrasa', examType: 'ডেমো: দাখিল', year: 2026, students: 35, scholarship: 'ট্যালেন্টপুল-০২, সাধারণ-০৩', gradeAPlus: 20, gradeA: 9, gradeAMinus: 4, gradeB: 2, gradeC: 0, gradeF: 0 },
+      { division: 'quran', examType: 'ডেমো: হিফজ', year: 2026, students: 22, scholarship: 'ট্যালেন্টপুল-০৩', gradeAPlus: 12, gradeA: 7, gradeAMinus: 3, gradeB: 0, gradeC: 0, gradeF: 0 },
+      { division: 'quran', examType: 'ডেমো: নূরানী সমাপনী', year: 2026, students: 40, scholarship: 'সাধারণ-০৫', gradeAPlus: 22, gradeA: 12, gradeAMinus: 6, gradeB: 0, gradeC: 0, gradeF: 0 },
+    ];
+    await client.boardResult.createMany({
+      data: rows.map((r, i) => ({ ...r, active: true, sortOrder: i + 1 })),
+    });
+    add('boardResults', rows.length);
+  }
+
   if ((await client.testimonial.count()) === 0) {
     const rows = [
       {

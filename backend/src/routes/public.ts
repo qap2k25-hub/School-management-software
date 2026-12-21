@@ -267,6 +267,30 @@ publicRouter.get('/api/public/events', asyncHandler(async (req, res) => {
     }))));
 }));
 
+
+// Public board exam results for the homepage results section
+// (division selector -> exam-type tabs -> year cards, approved
+// mockup board-results-madrasah-v2.html, 2026-12-21). Only active
+// rows of divisions switched ON; empty list hides the section.
+// Pass % is computed on the frontend from the grade counts.
+publicRouter.get('/api/public/board-results', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
+  const switches = parseDivisions(await resolveInstitution(req));
+  const rows = await prisma.boardResult.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { year: 'desc' }, { id: 'asc' }],
+  });
+  res.json(ok(rows
+    .filter((r) => switches[s(r.division)] !== false)
+    .map((r) => ({
+      id: r.id, division: s(r.division), examType: s(r.examType),
+      year: num(r.year), students: num(r.students), scholarship: s(r.scholarship),
+      gradeAPlus: num(r.gradeAPlus), gradeA: num(r.gradeA), gradeAMinus: num(r.gradeAMinus),
+      gradeB: num(r.gradeB), gradeC: num(r.gradeC), gradeF: num(r.gradeF),
+      sortOrder: num(r.sortOrder),
+    }))));
+}));
+
 // Public admission steps for a division's "ভর্তি প্রক্রিয়া" section
 // (Ten Minute School checklist card: white card, green circled checkmarks).
 // Only active ones, in admin order. With no rows for a division the

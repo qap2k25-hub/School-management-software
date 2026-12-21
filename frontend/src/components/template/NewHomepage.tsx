@@ -28,6 +28,7 @@ import {
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
+import BoardResultsSection from '@/components/BoardResultsSection';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1039,6 +1040,9 @@ export default function NewHomepage() {
           </div>
         </section>
       )}
+
+      {/* Board exam results (approved mockup v2, 2026-12-21) */}
+      <BoardResultsSection variant="green" />
 
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (

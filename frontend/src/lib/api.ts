@@ -191,6 +191,7 @@ export const api = {
   publicTestimonials: () => call<PublicTestimonial[]>('/api/public/testimonials'),
   publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
   publicEvents: () => call<PublicEvent[]>('/api/public/events'),
+  publicBoardResults: () => call<PublicBoardResult[]>('/api/public/board-results'),
   publicAdmissionSteps: (division: string) =>
     call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
   publicDivisionContent: (division: string) =>
@@ -244,6 +245,15 @@ export const api = {
   updateEvent: (id: number, body: Partial<EventInput>) =>
     call<{ row: number }>(`/api/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteEvent: (id: number) => call<{ deleted: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
+  // ---- Board exam results (admin) ----
+  // Homepage results section: division -> exam-type tabs -> year
+  // cards. Exam type is admin-named free text (add/edit/delete).
+  listBoardResults: () => call<BoardResultAdmin[]>('/api/board-results'),
+  createBoardResult: (body: BoardResultInput) =>
+    call<{ row: number; id: number }>('/api/board-results', { method: 'POST', body: JSON.stringify(body) }),
+  updateBoardResult: (id: number, body: Partial<BoardResultInput>) =>
+    call<{ row: number }>(`/api/board-results/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteBoardResult: (id: number) => call<{ deleted: boolean }>(`/api/board-results/${id}`, { method: 'DELETE' }),
 
   // ---- Admission steps (admin) ----
   // The "ভর্তি প্রক্রিয়া" steps on every public division page (Ten Minute
@@ -1275,6 +1285,46 @@ export interface EventInput {
   description?: string | null;
   image: string;
   images?: string[];
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Board exam results — homepage section (division selector ->
+// exam-type tabs -> year cards, approved mockup 2026-12-21).
+// Pass % is computed from grade counts (F = fail).
+export interface PublicBoardResult {
+  id: number;
+  division: string;
+  examType: string;
+  year: number;
+  students: number;
+  scholarship: string;
+  gradeAPlus: number;
+  gradeA: number;
+  gradeAMinus: number;
+  gradeB: number;
+  gradeC: number;
+  gradeF: number;
+  sortOrder: number;
+}
+
+export interface BoardResultAdmin extends PublicBoardResult {
+  row: number;
+  active: boolean;
+}
+
+export interface BoardResultInput {
+  division: string;
+  examType: string;
+  year: number;
+  students: number;
+  scholarship: string;
+  gradeAPlus: number;
+  gradeA: number;
+  gradeAMinus: number;
+  gradeB: number;
+  gradeC: number;
+  gradeF: number;
   active: boolean;
   sortOrder?: number;
 }
