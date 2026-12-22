@@ -13,7 +13,7 @@
 import { PrismaClient } from '@prisma/client';
 import { TENANT_SCHEMA_SQL } from './tenantSchema';
 import { hashPassword } from './auth';
-import { ensureTenantSchema, withPoolParams } from './tenant';
+import { ensureTenantSchema, markDemoDirectorCleanupDone, withPoolParams } from './tenant';
 import { seedDemoData, parseDivisionSwitches, type DemoSeedSummary } from './demoSeed';
 
 export interface ProvisionInput {
@@ -116,6 +116,12 @@ export async function provisionTenantDatabase(
     } catch (e) {
       demoSeedError = e instanceof Error ? e.message : 'ডেমো ডেটা বসানো যায়নি।';
     }
+    // A brand-new institution keeps its seeded demo director
+    // (intentional demo content): set the one-time cleanup marker
+    // so the tenant heal never deletes it (lib/tenant.ts,
+    // 2026-12-22). Existing databases are NOT marked here — their
+    // heal performs the cleanup itself.
+    if (createdSchema) await markDemoDirectorCleanupDone(client);
     return { createdSchema, demoSeed, demoSeedError };
   } finally {
     await client.$disconnect().catch(() => undefined);

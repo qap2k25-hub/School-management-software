@@ -35,6 +35,10 @@ interface GroupCard {
   colorTo: string;
   feeMode: FeeMode;
   feeText: string;
+  // Demo card (seeded / pre-existing) vs main card: editing a demo
+  // card converts that same card to main server-side; a card created
+  // here is main from the start. Never sent back on save (below).
+  isDemo: boolean;
   active: boolean;
 }
 
@@ -58,6 +62,7 @@ const blankCard = (division: string, sortOrder: number): GroupCard => ({
   colorTo: PRESETS[0].to,
   feeMode: 'auto',
   feeText: '',
+  isDemo: false,
   active: true,
 });
 
@@ -88,20 +93,26 @@ function normalize(raw: any, index: number): GroupCard {
     sortOrder: Number(raw?.sortOrder ?? raw?.order ?? raw?.position ?? index) || 0,
     colorFrom: String(raw?.colorFrom ?? raw?.colorStart ?? raw?.gradientFrom ?? colourPair[0] ?? PRESETS[0].from),
     colorTo: String(raw?.colorTo ?? raw?.colorEnd ?? raw?.gradientTo ?? colourPair[1] ?? PRESETS[0].to),
-    // Backend stores one fee string: '' = auto from class fees, any
-    // text = custom (public page prefixes মাসিক বেতন). 'hidden' has no
-    // stored form yet — feeMode is sent for when the backend honours it.
-    feeMode: feeModeRaw === 'hidden' || feeModeRaw === 'none' || raw?.showFee === false
-      ? 'hidden'
-      : feeModeRaw === 'custom' || feeModeRaw === 'text' || String(raw?.fee ?? '').trim()
-        ? 'custom'
-        : 'auto',
-    feeText: String(raw?.fee ?? raw?.feeText ?? raw?.feeLabel ?? ''),
+    // The backend stores feeMode ('auto' | 'hidden' | 'custom') and
+    // returns it — trust it exactly, so 'hidden' stays hidden after a
+    // reload. Inference from the fee text is only a fallback for a
+    // response with no valid feeMode at all (older backend).
+    feeMode: feeModeRaw === 'auto' || feeModeRaw === 'hidden' || feeModeRaw === 'custom'
+      ? feeModeRaw
+      : feeModeRaw === 'none' || raw?.showFee === false
+        ? 'hidden'
+        : feeModeRaw === 'text' || String(raw?.feeText ?? raw?.fee ?? '').trim()
+          ? 'custom'
+          : 'auto',
+    feeText: String(raw?.feeText ?? raw?.fee ?? raw?.feeLabel ?? ''),
+    isDemo: raw?.isDemo === true || raw?.is_demo === true,
     active: raw?.active ?? raw?.visible ?? raw?.isVisible ?? true,
   };
 }
 
 function payload(card: GroupCard) {
+  // isDemo is deliberately NOT sent: a created card is main, and the
+  // server converts a demo card to main on any edit of that card.
   return {
     name: card.name.trim(),
     division: card.division,
@@ -169,6 +180,17 @@ export default function ClassGroupCardsPage() {
   const bn = (n: number | string) => toBn(n, lang === 'en' ? 'en' : 'bn');
   const className = (key: string) => classes.find((c) => c.key === key)?.name || key;
 
+  // The editor's sortOrder is the card's POSITION among its division's
+  // cards (0,1,2… for the ক্রম select); the stored sortOrder can be
+  // sparse (see save). Convert when a card enters the editor.
+  const draftFrom = (card: GroupCard, list: GroupCard[]): GroupCard => {
+    const siblings = list
+      .filter((c) => c.division === card.division)
+      .sort((x, y) => x.sortOrder - y.sortOrder);
+    const pos = siblings.findIndex((c) => c.id === card.id);
+    return { ...card, classKeys: [...card.classKeys], sortOrder: pos >= 0 ? pos : card.sortOrder };
+  };
+
   const load = async (keepDraftId?: number | null) => {
     const [rCards, rClasses] = await Promise.all([cgApi.list(), api.listClassDetails()]);
     if (rClasses.ok) {
@@ -185,7 +207,8 @@ export default function ClassGroupCardsPage() {
       setCards(list);
       if (keepDraftId !== undefined) {
         const found = list.find((c: GroupCard) => c.id === keepDraftId);
-        setDraft(found ? { ...found, classKeys: [...found.classKeys] } : list[0] ? { ...list[0], classKeys: [...list[0].classKeys] } : null);
+        const pick = found || list[0];
+        setDraft(pick ? draftFrom(pick, list) : null);
       }
     } else {
       setErr(rCards.error);
@@ -201,7 +224,7 @@ export default function ClassGroupCardsPage() {
   const editCard = (card: GroupCard) => {
     setErr('');
     setMsg('');
-    setDraft({ ...card, classKeys: [...card.classKeys] });
+    setDraft(draftFrom(card, cards));
   };
 
   const newCard = () => {
@@ -221,7 +244,7 @@ export default function ClassGroupCardsPage() {
         return;
       }
     }
-    setDraft(cards[0] ? { ...cards[0], classKeys: [...cards[0].classKeys] } : null);
+    setDraft(cards[0] ? draftFrom(cards[0], cards) : null);
   };
 
   // Cards of one division in display order (order is per division).
@@ -247,27 +270,34 @@ export default function ClassGroupCardsPage() {
     setSaving(true);
     setErr('');
     setMsg('');
-    // Renumber this division with the draft inserted at its chosen
-    // position, so sortOrder stays a clean 0,1,2… sequence.
+    // Save ONLY this card. Its stored sortOrder is picked to sit at
+    // the chosen position among the division's other cards (sparse
+    // values are fine — lists sort by sortOrder, then id). The other
+    // cards are never re-saved: a PUT would convert a demo sibling to
+    // main even though the admin never edited it, and creating a new
+    // card must leave every existing card exactly as it was.
     const siblings = divisionCards(draft.division, draft.id);
     const pos = Math.max(0, Math.min(draft.sortOrder, siblings.length));
-    const ordered = [...siblings.slice(0, pos), draft, ...siblings.slice(pos)];
-    let savedId = draft.id;
-    for (let i = 0; i < ordered.length; i += 1) {
-      const card = { ...ordered[i], sortOrder: i };
-      const isDraft = card === draft || (draft.id != null && card.id === draft.id) || (draft.id == null && i === pos);
-      if (!isDraft && card.id != null && cards.find((c) => c.id === card.id)?.sortOrder === i) continue;
-      const r = card.id != null
-        ? await cgApi.update(card.id, payload(card))
-        : await cgApi.create(payload(card));
-      if (!r.ok) {
-        setErr(r.error);
-        setSaving(false);
-        await load(draft.id);
-        return;
-      }
-      if (isDraft && card.id == null) savedId = r.data?.id ?? r.data?.row ?? r.data?.card?.id ?? null;
+    let storedOrder = 0;
+    if (siblings.length === 0) storedOrder = 0;
+    else if (pos === 0) storedOrder = siblings[0].sortOrder - 1;
+    else if (pos >= siblings.length) storedOrder = siblings[siblings.length - 1].sortOrder + 1;
+    else {
+      const prev = siblings[pos - 1].sortOrder;
+      const next = siblings[pos].sortOrder;
+      storedOrder = next - prev > 1 ? prev + Math.floor((next - prev) / 2) : prev;
     }
+    const body = payload({ ...draft, sortOrder: storedOrder });
+    const r = draft.id != null
+      ? await cgApi.update(draft.id, body)
+      : await cgApi.create(body);
+    if (!r.ok) {
+      setErr(r.error);
+      setSaving(false);
+      await load(draft.id);
+      return;
+    }
+    const savedId = draft.id ?? r.data?.id ?? r.data?.row ?? r.data?.card?.id ?? null;
     setSaving(false);
     setMsg(t('কার্ড সংরক্ষিত হয়েছে — ওয়েবসাইটে এই ক্রমেই দেখাবে।'));
     await load(savedId);
@@ -298,22 +328,33 @@ export default function ClassGroupCardsPage() {
   };
 
   const moveCard = async (card: GroupCard, dir: -1 | 1) => {
+    if (card.id == null) return;
     const siblings = divisionCards(card.division);
     const i = siblings.findIndex((c) => c.id === card.id);
     const j = i + dir;
     if (i < 0 || j < 0 || j >= siblings.length) return;
-    const reordered = [...siblings];
-    [reordered[i], reordered[j]] = [reordered[j], reordered[i]];
-    for (let k = 0; k < reordered.length; k += 1) {
-      const c = reordered[k];
-      if (c.id == null || c.sortOrder === k) continue;
-      const r = await cgApi.update(c.id, payload({ ...c, sortOrder: k }));
-      if (!r.ok) {
-        setErr(r.error);
-        await load(draft?.id);
-        return;
-      }
+    // Move only this card (one PUT): give it a sortOrder just past its
+    // neighbour. Re-saving the neighbour too would convert a demo
+    // neighbour to main without the admin editing it. In a dense
+    // 0,1,2… run the tie with the far card is broken by id, which
+    // normally follows creation/position order.
+    const neighbour = siblings[j];
+    let storedOrder: number;
+    if (dir < 0) {
+      const before = siblings[j - 1];
+      if (!before) storedOrder = neighbour.sortOrder - 1;
+      else if (neighbour.sortOrder - before.sortOrder > 1) {
+        storedOrder = before.sortOrder + Math.floor((neighbour.sortOrder - before.sortOrder) / 2);
+      } else storedOrder = before.sortOrder;
+    } else {
+      const after = siblings[j + 1];
+      if (!after) storedOrder = neighbour.sortOrder + 1;
+      else if (after.sortOrder - neighbour.sortOrder > 1) {
+        storedOrder = neighbour.sortOrder + Math.floor((after.sortOrder - neighbour.sortOrder) / 2);
+      } else storedOrder = after.sortOrder;
     }
+    const r = await cgApi.update(card.id, payload({ ...card, sortOrder: storedOrder }));
+    if (!r.ok) setErr(r.error);
     await load(draft?.id);
   };
 
@@ -383,6 +424,7 @@ export default function ClassGroupCardsPage() {
         <div className="agc-panel">
           <h2>{t('আমার তৈরি কার্ডসমূহ')}</h2>
           <div className="agc-hint">{t('↑ ↓ দিয়ে কার্ডের ক্রম বদলান — ওয়েবসাইটে এই ক্রমেই দেখাবে।')}</div>
+          <div className="agc-hint">{t('নতুন কার্ড তৈরি করলে আগের কার্ডগুলো যেমন আছে তেমনই থাকবে।')}</div>
           {loading ? (
             <div className="agc-empty">{t('লোড হচ্ছে…')}</div>
           ) : cards.length === 0 ? (
@@ -401,11 +443,29 @@ export default function ClassGroupCardsPage() {
                       className="agc-swatchmini"
                       style={{ background: `linear-gradient(135deg, ${card.colorFrom}, ${card.colorTo})` }}
                     />
-                    <div>
-                      <div className="agc-name">{card.name}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="agc-name" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ overflowWrap: 'anywhere' }}>{card.name}</span>
+                        {card.isDemo && (
+                          <span
+                            style={{
+                              background: '#fff3cd', color: '#7a5a00', border: '1px solid #f0d48a',
+                              borderRadius: 999, padding: '1px 10px', fontSize: 13, lineHeight: 1.6,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {t('ডেমো')}
+                          </span>
+                        )}
+                      </div>
                       <div className="agc-meta">
                         {t(divisionLabel(card.division as DivisionKey, switches.coreDivision))} · {bn(card.classKeys.length)}{t('টি শ্রেণি')} · {t('ক্রম')} {bn(idx + 1)}
                       </div>
+                      {card.isDemo && (
+                        <div style={{ fontSize: 13.5, lineHeight: 1.6, color: '#7a5a00', marginTop: 2 }}>
+                          {t('এডিট করলে এই কার্ডই মেইন কার্ড হবে')}
+                        </div>
+                      )}
                     </div>
                     <div className="agc-order">
                       <button type="button" className="agc-iconbtn" disabled={idx <= 0} onClick={() => moveCard(card, -1)} aria-label={t('উপরে তুলুন')}>↑</button>
@@ -444,6 +504,27 @@ export default function ClassGroupCardsPage() {
                   : `${t('কার্ড সম্পাদনা')} — ${draft.name || t('নামহীন')}`}
               </h2>
               <div className="agc-hint">{t('যা বদলাবেন, ডান পাশে (মোবাইলে নিচে) সাথে সাথে প্রিভিউতে দেখতে পাবেন।')}</div>
+              {draft.isDemo && (
+                <div
+                  style={{
+                    background: '#fff8e1', border: '1.5px solid #f0d48a', borderRadius: 12,
+                    padding: '10px 14px', fontSize: 15, lineHeight: 1.65, color: '#5c4700',
+                    marginBottom: 14, display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap',
+                  }}
+                >
+                  <span
+                    style={{
+                      background: '#f5b301', color: '#231a00', borderRadius: 999,
+                      padding: '0 10px', fontSize: 13.5, lineHeight: 1.7, whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t('ডেমো')}
+                  </span>
+                  <span style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    {t('এডিট করলে এই কার্ডই মেইন কার্ড হবে')} — {t('নতুন কার্ড তৈরি করলে আগের কার্ডগুলো যেমন আছে তেমনই থাকবে।')}
+                  </span>
+                </div>
+              )}
 
               <label className="agc-label" htmlFor="agc-name">{t('কার্ডের নাম')}</label>
               <input

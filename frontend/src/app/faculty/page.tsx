@@ -14,6 +14,7 @@ import { usePublicInfo } from '@/lib/usePublicInfo';
 import { phoneDisplayBn, waHref } from '@/lib/utils';
 import NewHeader, { NewFooter, useOnDivisions } from '@/components/template/NewHeader';
 import Reveal from '@/components/template/Reveal';
+import { LocationSection, StudentsSection } from '@/components/SharedHomeSections';
 
 export default function FacultyPage() {
   const info = usePublicInfo();
@@ -147,6 +148,11 @@ export default function FacultyPage() {
           </div>
         )}
       </main>
+      {/* Page end (2026-12-22): students' words, then location
+          last — the homepage's same sections/data. Each hides
+          itself when its DB data is empty. */}
+      <StudentsSection />
+      <LocationSection />
       <NewFooter />
     </div>
   );

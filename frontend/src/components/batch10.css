@@ -906,3 +906,248 @@ span.afp-f > .afp-line { min-width: 40px; }
   font-size: 15px; font-weight: 400; margin: 0; text-align: center;
   text-decoration: underline; color: #0f2f4a; line-height: 1.5;
 }
+
+/* ================================================================
+   Batch-10 next (2026-12-22): desktop homepage hero v10 Final
+   (v10-, homepage-desktop-premium-v10.html) + board-results
+   one-line dropdown selectors (brs-, result-page-board-results-
+   v2.html). Append-only.
+   ================================================================ */
+
+/* ---------- Desktop hero v10 Final (computer >=1024 only) ----------
+   Mobile/tablet hero (.nt-mhero) is untouched: .nt-dhero stays
+   display:none below 1024px (globals.css), and every rule here
+   is inside the >=1024px query. Values are the mockup's. */
+@media (min-width: 1024px) {
+  .nt-page .nt-hero.nt-hero-d4 {
+    background: linear-gradient(100deg, #03170e 0%, #04261a 46%, #06351f 72%, #0a4a2c 100%) !important;
+  }
+  .nt-page .nt-dhero.v10-hero {
+    display: block; position: relative; overflow: hidden;
+    max-width: none; margin: 0; padding: 54px 0 50px; min-height: 684px;
+    color: #fff; box-sizing: border-box;
+  }
+  /* Building: full height on the right, complete and sharp; its
+     left edge melts wide and smooth into the green (smoothstep
+     mask stops, the v7 blend). object-position right/top keeps
+     the whole building + signboard in frame. */
+  .v10-hero .v10-building {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 62%; z-index: 1;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.08) 7%, rgba(0,0,0,.3) 14%, rgba(0,0,0,.55) 21%, rgba(0,0,0,.82) 28%, #000 34%);
+            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.08) 7%, rgba(0,0,0,.3) 14%, rgba(0,0,0,.55) 21%, rgba(0,0,0,.82) 28%, #000 34%);
+  }
+  .v10-hero .v10-building img {
+    width: 100%; height: 100%; display: block;
+    object-fit: cover; object-position: 100% 0%;
+  }
+  .v10-hero .v10-wash {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(to right, rgba(3,23,14,.40) 0%, rgba(3,23,14,.30) 30%, rgba(3,23,14,.16) 46%, rgba(3,23,14,.05) 58%, transparent 68%);
+  }
+  /* Light graphics, green area only — masked out before the building. */
+  .v10-hero .v10-gfx {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 42%, rgba(0,0,0,.55) 52%, transparent 62%);
+            mask-image: linear-gradient(to right, #000 0%, #000 42%, rgba(0,0,0,.55) 52%, transparent 62%);
+  }
+  .v10-gfx .v10-glow {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(560px 380px at 12% 0%, rgba(217,164,32,.14), transparent 65%),
+      radial-gradient(720px 520px at 30% 42%, rgba(46,160,96,.16), transparent 68%),
+      radial-gradient(420px 300px at 4% 100%, rgba(217,164,32,.08), transparent 65%);
+  }
+  .v10-gfx .v10-pattern { position: absolute; left: -40px; top: 0; width: 860px; height: 100%; opacity: .16; }
+  .v10-gfx .v10-dots {
+    position: absolute; left: 26px; top: 22px; width: 190px; height: 120px;
+    background-image: radial-gradient(rgba(255,211,77,.5) 1.6px, transparent 1.7px);
+    background-size: 19px 19px; opacity: .55;
+    -webkit-mask-image: linear-gradient(135deg, #000, transparent 78%);
+            mask-image: linear-gradient(135deg, #000, transparent 78%);
+  }
+  .v10-gfx .v10-dots2 {
+    position: absolute; left: 470px; bottom: 26px; width: 170px; height: 95px;
+    background-image: radial-gradient(rgba(255,211,77,.45) 1.6px, transparent 1.7px);
+    background-size: 19px 19px; opacity: .5;
+    -webkit-mask-image: linear-gradient(-45deg, #000, transparent 78%);
+            mask-image: linear-gradient(-45deg, #000, transparent 78%);
+  }
+  .v10-gfx .v10-arch { position: absolute; right: 560px; top: 64px; opacity: .5; }
+  .v10-gfx .v10-arch2 { position: absolute; left: -70px; bottom: -150px; opacity: .35; }
+  .v10-gfx .v10-corner { position: absolute; left: 22px; bottom: 20px; opacity: .65; }
+  .v10-gfx .v10-cal {
+    position: absolute; font-family: 'Amiri', serif; line-height: 1; white-space: nowrap;
+    color: rgba(255,211,77,.10);
+  }
+  .v10-gfx .v10-cal1 { left: 34%; top: -46px; font-size: 170px; color: rgba(217,164,32,.09); }
+  .v10-gfx .v10-cal2 { left: 24px; bottom: 88px; font-size: 64px; color: rgba(180,235,200,.08); }
+  .v10-gfx .v10-cal3 { left: 392px; top: 26px; font-size: 52px; color: rgba(255,211,77,.10); }
+  .v10-gfx .v10-flourish { position: absolute; left: 120px; bottom: 34px; opacity: .7; }
+  .v10-hero .v10-wrap {
+    position: relative; z-index: 3; max-width: 1200px; margin: auto;
+    padding: 0 32px; box-sizing: border-box;
+  }
+  .v10-hero .v10-copy { max-width: 560px; }
+  .v10-hero .v10-pill {
+    display: inline-block; border: 1px solid rgba(255,211,77,.5); color: #ffe9a8;
+    border-radius: 999px; padding: 5px 18px; font-size: 16px; line-height: 1.6;
+    margin-bottom: 20px; background: rgba(4,38,24,.45);
+  }
+  .v10-hero .v10-title {
+    font-family: 'Noto Serif Bengali', serif; font-weight: 900;
+    font-size: 42px; line-height: 1.38; max-width: 522px; margin: 0; color: #fff;
+    text-shadow: 0 2px 18px rgba(3,23,14,.55); overflow-wrap: anywhere;
+  }
+  .v10-hero .v10-title .nt-dhero-hl { color: #ffd34d; background: none; padding: 0; }
+  .v10-hero .v10-sub {
+    color: #dcefe2; font-size: 18.5px; line-height: 1.7;
+    margin: 16px 0 24px; max-width: 518px;
+    text-shadow: 0 1px 10px rgba(3,23,14,.6); overflow-wrap: anywhere;
+  }
+  .v10-hero .v10-btns { display: flex; gap: 14px; flex-wrap: wrap; }
+  .v10-hero .v10-btn {
+    display: inline-block; padding: 13px 30px; border-radius: 999px;
+    font-size: 18px; line-height: 1.6; text-decoration: none; white-space: nowrap;
+  }
+  .v10-hero .v10-btn-gold {
+    background: linear-gradient(180deg, #ffd34d, #f5b301); color: #231a00;
+    box-shadow: 0 10px 24px rgba(245,179,1,.35);
+  }
+  .v10-hero .v10-btn-ghost {
+    border: 1.5px solid rgba(255,255,255,.55); color: #fff;
+    background: rgba(4,38,24,.35);
+  }
+  .v10-hero .v10-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    margin-top: 30px; max-width: 540px;
+  }
+  .v10-hero .v10-stat {
+    border: 1px solid rgba(255,255,255,.22); background: rgba(4,38,24,.42);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    border-radius: 16px; padding: 14px 18px; min-width: 0; box-sizing: border-box;
+  }
+  .v10-hero .v10-stat b {
+    display: block; color: #ffd34d; font-size: 24px; line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .v10-hero .v10-stat span { color: #cfe3d6; font-size: 15px; line-height: 1.6; }
+  .v10-hero .v10-tag {
+    position: absolute; right: 36px; bottom: 26px; z-index: 4;
+    background: rgba(4,40,26,.88); color: #ffe9a8;
+    border: 1px solid rgba(217,164,32,.55); border-radius: 999px;
+    padding: 6px 20px; font-size: 16px; line-height: 1.6; white-space: nowrap;
+  }
+}
+/* Narrower computers (1024–1279): same v10 layout, copy column and
+   type step down so text never runs under the sharp building. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .nt-page .nt-dhero.v10-hero { min-height: 620px; padding: 48px 0 44px; }
+  /* Wider, slightly shorter building frame so the whole building
+     + signboard stay complete and sharp at this width too. */
+  .v10-hero .v10-building {
+    width: 76%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.1) 6%, rgba(0,0,0,.38) 12%, rgba(0,0,0,.68) 18%, rgba(0,0,0,.92) 23%, #000 27%);
+            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.1) 6%, rgba(0,0,0,.38) 12%, rgba(0,0,0,.68) 18%, rgba(0,0,0,.92) 23%, #000 27%);
+  }
+  .v10-hero .v10-building img { object-position: 88% 0%; }
+  .v10-hero .v10-copy { max-width: 480px; }
+  .v10-hero .v10-title { font-size: 35px; max-width: 470px; }
+  .v10-hero .v10-sub { font-size: 17px; max-width: 462px; }
+  .v10-hero .v10-stats { max-width: 480px; }
+  .v10-hero .v10-stat { padding: 12px 14px; }
+  .v10-hero .v10-stat b { font-size: 20px; }
+  .v10-gfx .v10-arch { right: 440px; }
+  .v10-gfx .v10-dots2 { left: 400px; }
+}
+
+/* ---------- Board results: one-line dropdown selectors (brs-) ---------- */
+.br-sec.brs-sec { max-width: 1180px; padding: 44px 20px 56px; box-sizing: border-box; }
+.brs-sec .nt-eyebrow { font-size: 17px; letter-spacing: 2.6px; color: #b8860b; }
+.brs-sec .brs-title {
+  font-size: clamp(34px, 5vw, 52px); color: #0b5a38; line-height: 1.35; margin-top: 10px;
+}
+.brs-sec .br-sub { font-size: 21px; line-height: 1.7; color: #5c665e; max-width: 760px; margin: 12px auto 30px; }
+.brs-selectors {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+  max-width: 980px; margin: 0 auto; text-align: left;
+}
+.brs-field { position: relative; min-width: 0; }
+.brs-label {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 20px; line-height: 1.5; color: #0b5a38; font-weight: 700; margin-bottom: 9px;
+}
+.brs-num {
+  background: #d9a92c; color: #fff; width: 27px; height: 27px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; flex: none;
+}
+.brs-line {
+  width: 100%; box-sizing: border-box; background: #fff;
+  border: 1.8px solid #b9d2bd; border-radius: 14px; min-height: 58px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px 10px 18px; font-size: 21px; line-height: 1.5;
+  font-family: inherit; color: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(11,90,56,.06);
+}
+.brs-val { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.brs-chev {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: #0b5a38; color: #ffd94d;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px; line-height: 1; transition: transform .15s ease;
+}
+.brs-field.open .brs-line {
+  border-color: #0b5a38; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  box-shadow: 0 0 0 3px rgba(217,169,44,.35);
+}
+.brs-field.open .brs-chev { transform: rotate(180deg); }
+.brs-line:focus-visible, .brs-opt:focus-visible {
+  outline: 3px solid rgba(217,169,44,.65); outline-offset: 2px;
+}
+.brs-drop {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
+  background: #fff; border: 1.8px solid #0b5a38; border-top: 1px solid #e3ead9;
+  border-radius: 0 0 14px 14px; box-shadow: 0 16px 34px rgba(11,90,56,.20);
+  overflow: hidden; max-height: 320px; overflow-y: auto;
+}
+.brs-opt {
+  width: 100%; box-sizing: border-box; background: none; border: 0;
+  border-bottom: 1px solid #eef2e4; cursor: pointer; font-family: inherit;
+  display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 13px 18px; font-size: 20px; line-height: 1.55; color: inherit;
+}
+.brs-opt:last-child { border-bottom: none; }
+.brs-opt-label { min-width: 0; overflow-wrap: anywhere; }
+.brs-tick {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  border: 1.8px solid #cfdccf; color: transparent;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1;
+}
+.brs-opt.sel { background: #eaf6ee; color: #0b5a38; font-weight: 700; }
+.brs-opt.sel .brs-tick { background: #0b5a38; border-color: #0b5a38; color: #ffd94d; }
+.brs-hint { text-align: center; color: #8a8f85; font-size: 17px; line-height: 1.7; margin: 14px auto 4px; }
+.brs-sec .brs-grid { margin-top: 22px; }
+.brs-empty {
+  text-align: center; color: #5c665e; font-size: 20px; line-height: 1.7;
+  background: #fff; border: 1.5px solid #e3ead9; border-radius: 22px;
+  padding: 36px 22px; max-width: 760px; margin: 0 auto; box-sizing: border-box;
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .brs-line { font-size: 17.5px; }
+  .brs-opt { font-size: 17.5px; }
+}
+@media (max-width: 700px) {
+  .br-sec.brs-sec { padding: 28px 14px 42px; }
+  .brs-sec .nt-eyebrow { font-size: 15px; letter-spacing: 2.2px; }
+  .brs-sec .br-sub { font-size: 18px; margin-bottom: 24px; }
+  .brs-selectors { grid-template-columns: 1fr; gap: 16px; }
+  .brs-label { font-size: 18px; }
+  .brs-line { font-size: 19px; min-height: 54px; padding: 9px 10px 9px 15px; }
+  .brs-opt { font-size: 18.5px; padding: 12px 15px; }
+  .brs-hint { font-size: 15.5px; }
+  .brs-empty { font-size: 18px; padding: 28px 16px; }
+}
+@media (max-width: 360px) {
+  .brs-line { font-size: 15.5px; padding-left: 12px; }
+  .brs-opt { font-size: 16px; padding: 11px 12px; }
+  .brs-label { font-size: 16.5px; }
+}

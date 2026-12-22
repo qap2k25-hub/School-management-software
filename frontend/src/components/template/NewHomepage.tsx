@@ -12,6 +12,7 @@ import { TEMPLATE_HERO } from './templateHero';
 import Link from 'next/link';
 import {
   api,
+  type BannerSettings,
   type PublicDirector,
   type PublicDivisionInfo,
   type PublicEvent,
@@ -28,7 +29,6 @@ import {
 } from '@/lib/homepageTemplate';
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
-import BoardResultsSection from '@/components/BoardResultsSection';
 import VideoGallerySection from '@/components/VideoGallerySection';
 import type { HomepageInitialData } from '@/lib/homepageInitial';
 // Batch-10 overrides (principal message line-gap) — globals.css
@@ -287,6 +287,13 @@ export default function NewHomepage({
     setLightboxIdx((i) => (i + dir + lightboxPhotos.length) % lightboxPhotos.length);
   };
   const [showAllEvents, setShowAllEvents] = useState(false);
+  // Red admission strip text (admin /banner-settings): stripBadge /
+  // stripText override the auto badge / class-range + session line;
+  // '' keeps the auto behaviour. SSR initial first, then refreshed
+  // from the public banner-settings endpoint.
+  const [bannerSettings, setBannerSettings] = useState<BannerSettings | null>(
+    initial?.bannerSettings ?? null,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -301,6 +308,9 @@ export default function NewHomepage({
     });
     api.publicEvents().then((r) => {
       if (!cancelled && r.ok) setEvents(r.data.filter((e) => e.image));
+    });
+    api.publicBannerSettings().then((r) => {
+      if (!cancelled && r.ok) setBannerSettings(r.data);
     });
     return () => {
       cancelled = true;
@@ -379,9 +389,9 @@ export default function NewHomepage({
     .split(/\n|–|—| - /)
     .map((s) => s.trim())
     .filter(Boolean);
-  // Desktop hero (approved computer design 4, 2026-12-20): dark
-  // emerald panel, slogan left, institution picture in a glass
-  // frame right. Only when a picture exists — the institution's
+  // Desktop hero (v10 Final, approved 2026-12-22): picture right,
+  // melting into the green; slogan/buttons/stats left. Only when
+  // a picture exists — the institution's
   // heroImage on a customer domain, the assembly photo on QAP's
   // own domain; no picture keeps the previous hero. Stat cards are
   // derived from DB data (class range / session / city from the
@@ -464,15 +474,25 @@ export default function NewHomepage({
       <Reveal />
       <NewHeader active="home" initialDivisionInfos={initial?.divisionInfos ?? undefined} />
 
-      {/* Red admission banner strip */}
+      {/* Red admission banner strip — badge/line from admin
+          /banner-settings when set (stripBadge/stripText), else
+          auto: 'ভর্তি চলছে!' + class range + session. */}
       <Link href={withTemplate('/admission')} className="nt-banner">
-        <span className="nt-banner-badge">ভর্তি চলছে!</span>
-        {classes.length > 0 && (
-          <span>
-            {coreClassLabel(classes[0])} থেকে {coreClassLabel(classes[classes.length - 1])} পর্যন্ত
-          </span>
+        <span className="nt-banner-badge">
+          {(bannerSettings?.stripBadge || '').trim() || 'ভর্তি চলছে!'}
+        </span>
+        {(bannerSettings?.stripText || '').trim() ? (
+          <span>{(bannerSettings?.stripText || '').trim()}</span>
+        ) : (
+          <>
+            {classes.length > 0 && (
+              <span>
+                {coreClassLabel(classes[0])} থেকে {coreClassLabel(classes[classes.length - 1])} পর্যন্ত
+              </span>
+            )}
+            {info?.session ? <span>· শিক্ষাবর্ষ {toBn(info.session)}</span> : null}
+          </>
         )}
-        {info?.session ? <span>· শিক্ষাবর্ষ {toBn(info.session)}</span> : null}
       </Link>
 
       {/* Hero — with a picture: phone/tablet (<1024px) the approved
@@ -577,52 +597,108 @@ export default function NewHomepage({
           </div>
         )}
         {desktopHeroImage && (
-          <div className="nt-dhero">
-            <div className="nt-dhero-pattern" aria-hidden="true" />
-            <div className="nt-dhero-ring nt-dhero-ring-1" aria-hidden="true" />
-            <div className="nt-dhero-ring nt-dhero-ring-2" aria-hidden="true" />
-            <div className="nt-dhero-left">
-              <span className="nt-dhero-badge">
-                <i aria-hidden="true" />
-                ভর্তি চলছে{info?.session ? ` · শিক্ষাবর্ষ ${toBn(info.session)}` : ''}
-              </span>
-              {info?.slogan ? (
-                <h1 className="nt-dhero-title">
-                  <HeroSlogan text={info.slogan} />
-                </h1>
-              ) : null}
-              {(info?.instituteName || heroAddress) && (
-                <p className="nt-dhero-sub">
-                  {[info?.instituteName, heroAddress].filter(Boolean).join(' · ')}
-                </p>
-              )}
-              <div className="nt-dhero-btns">
-                <Link href={withTemplate('/admission')} className="nt-dhero-btn nt-dhero-btn-gold">
-                  ভর্তির আবেদন করুন
-                  {icArrow}
-                </Link>
-                <Link href={withTemplate('/#notices')} className="nt-dhero-btn nt-dhero-btn-glass">
-                  {icBell}
-                  নোটিশ দেখুন
-                </Link>
-              </div>
-              {heroStats.length > 0 && (
-                <div className="nt-dhero-stats">
-                  {heroStats.map((s) => (
-                    <div key={s.label} className="nt-dhero-stat">
-                      <b>{s.value}</b>
-                      <span>{s.label}</span>
-                    </div>
-                  ))}
+          /* Desktop hero v10 Final (approved 2026-12-22,
+             homepage-desktop-premium-v10.html; NOT v11): the
+             institution picture (DB heroImage; assembly photo on
+             QAP's own domain) fills the right side full-height
+             and melts wide/smooth into the green on its left
+             edge (CSS mask, building itself complete and sharp);
+             light graphics + a few faint Arabic calligraphy words
+             live ONLY in the green area (masked out before the
+             building). Computer only (>=1024px); the mobile hero
+             above is unchanged. All text/data from the DB. */
+          <div className="nt-dhero v10-hero">
+            <div className="v10-building" aria-hidden="true">
+              <img src={desktopHeroImage} alt="" />
+            </div>
+            <div className="v10-wash" aria-hidden="true" />
+            <div className="v10-gfx" aria-hidden="true">
+              <div className="v10-glow" />
+              <svg className="v10-pattern" viewBox="0 0 860 684" preserveAspectRatio="xMinYMin slice">
+                <defs>
+                  <pattern id="v10Star8" width="92" height="92" patternUnits="userSpaceOnUse">
+                    <g fill="none" stroke="#d9a420" strokeWidth="1.1">
+                      <path d="M46 8 L57 35 L84 46 L57 57 L46 84 L35 57 L8 46 L35 35 Z" />
+                      <rect x="24" y="24" width="44" height="44" />
+                      <rect x="24" y="24" width="44" height="44" transform="rotate(45 46 46)" />
+                      <circle cx="46" cy="46" r="5" />
+                      <circle cx="0" cy="0" r="7" /><circle cx="92" cy="0" r="7" />
+                      <circle cx="0" cy="92" r="7" /><circle cx="92" cy="92" r="7" />
+                    </g>
+                  </pattern>
+                </defs>
+                <rect width="860" height="684" fill="url(#v10Star8)" />
+              </svg>
+              <div className="v10-dots" />
+              <div className="v10-dots2" />
+              <svg className="v10-arch" width="150" height="300" viewBox="0 0 150 300">
+                <g fill="none" stroke="rgba(255,211,77,.55)" strokeWidth="1.4">
+                  <path d="M8 300 V120 Q8 40 75 8 Q142 40 142 120 V300" />
+                  <path d="M22 300 V126 Q22 56 75 26 Q128 56 128 126 V300" stroke="rgba(255,211,77,.3)" />
+                  <circle cx="75" cy="52" r="5" fill="rgba(255,211,77,.55)" stroke="none" />
+                </g>
+              </svg>
+              <svg className="v10-arch2" width="300" height="340" viewBox="0 0 300 340">
+                <g fill="none" stroke="rgba(160,225,185,.5)" strokeWidth="1.3">
+                  <path d="M10 340 V160 Q10 50 150 10 Q290 50 290 160 V340" />
+                  <path d="M34 340 V168 Q34 72 150 36 Q266 72 266 168 V340" stroke="rgba(160,225,185,.28)" />
+                </g>
+              </svg>
+              <svg className="v10-corner" width="92" height="92" viewBox="0 0 92 92">
+                <g fill="none" stroke="rgba(255,211,77,.8)" strokeWidth="1.5">
+                  <path d="M4 88 V30 Q4 4 30 4 H88" />
+                  <path d="M14 88 V36 Q14 14 36 14 H88" stroke="rgba(255,211,77,.4)" />
+                  <path d="M30 30 l7 7 -7 7 -7 -7 Z" fill="rgba(255,211,77,.8)" stroke="none" />
+                </g>
+              </svg>
+              <span className="v10-cal v10-cal1">ٱقْرَأْ</span>
+              <span className="v10-cal v10-cal2">العلم نور</span>
+              <span className="v10-cal v10-cal3">القرآن</span>
+              <svg className="v10-flourish" width="300" height="18" viewBox="0 0 300 18">
+                <g stroke="rgba(255,211,77,.75)" strokeWidth="1.3">
+                  <line x1="0" y1="9" x2="128" y2="9" /><line x1="172" y1="9" x2="300" y2="9" />
+                </g>
+                <path d="M150 2 l7 7 -7 7 -7 -7 Z" fill="rgba(255,211,77,.85)" />
+                <circle cx="134" cy="9" r="2.4" fill="rgba(255,211,77,.85)" />
+                <circle cx="166" cy="9" r="2.4" fill="rgba(255,211,77,.85)" />
+              </svg>
+            </div>
+            <div className="v10-wrap">
+              <div className="v10-copy">
+                <span className="v10-pill">
+                  ● ভর্তি চলছে{info?.session ? ` · শিক্ষাবর্ষ ${toBn(info.session)}` : ''}
+                </span>
+                {info?.slogan ? (
+                  <h1 className="v10-title">
+                    <HeroSlogan text={info.slogan} />
+                  </h1>
+                ) : null}
+                {(info?.instituteName || heroAddress) && (
+                  <p className="v10-sub">
+                    {[info?.instituteName, heroAddress].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <div className="v10-btns">
+                  <Link href={withTemplate('/admission')} className="v10-btn v10-btn-gold">
+                    ভর্তির আবেদন করুন →
+                  </Link>
+                  <Link href={withTemplate('/#notices')} className="v10-btn v10-btn-ghost">
+                    🔔 নোটিশ দেখুন
+                  </Link>
                 </div>
-              )}
-            </div>
-            <div className="nt-dhero-right">
-              <div className="nt-dhero-frame">
-                <img src={desktopHeroImage} alt={info?.instituteName || ''} />
-                {heroCity ? <div className="nt-dhero-cap">{heroCity}</div> : null}
+                {heroStats.length > 0 && (
+                  <div className="v10-stats">
+                    {heroStats.map((s) => (
+                      <div key={s.label} className="v10-stat">
+                        <b>{s.value}</b>
+                        <span>{s.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
+            {heroCity ? <span className="v10-tag">📍 {heroCity} ক্যাম্পাস</span> : null}
           </div>
         )}
       </section>
@@ -1058,8 +1134,7 @@ export default function NewHomepage({
           video-gallery-v1.html, 2026-12-21); hidden when empty. */}
       <VideoGallerySection variant="green" />
 
-      {/* Board exam results (approved mockup v2, 2026-12-21) */}
-      <BoardResultsSection variant="green" initialRows={initial?.boardResults} initialInfos={initial?.divisionInfos} />
+      {/* Board results moved to the /results page (2026-12-22). */}
 
       {/* Guardians' words */}
       {guardiansToShow.length > 0 && (

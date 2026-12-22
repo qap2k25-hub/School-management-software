@@ -18,7 +18,6 @@ import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions'
 import { useHomepageTemplate } from '@/lib/homepageTemplate';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import NewHomepage from '@/components/template/NewHomepage';
-import BoardResultsSection from '@/components/BoardResultsSection';
 import VideoGallerySection from '@/components/VideoGallerySection';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
@@ -657,7 +656,7 @@ function ClassicHomePage({ initial }: { initial: HomepageInitialData }) {
                     </>
                   )}
                   <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('notices'); }}>{t('নোটিশ')}</button>
-                  <button type="button" onClick={() => { setHamOpen(false); setHamGroup(null); scrollToId('results'); }}>{t('রেজাল্ট')}</button>
+                  <Link href="/results" onClick={() => { setHamOpen(false); setHamGroup(null); }}>{t('রেজাল্ট')}</Link>
                 </div>
               )}
             </div>
@@ -933,8 +932,7 @@ function ClassicHomePage({ initial }: { initial: HomepageInitialData }) {
           video-gallery-v1.html, 2026-12-21); hidden when empty. */}
       <VideoGallerySection variant="classic" />
 
-      {/* Board exam results (approved mockup v2, 2026-12-21) */}
-      <BoardResultsSection variant="classic" initialRows={initial.boardResults} initialInfos={initial.divisionInfos} />
+      {/* Board results moved to the /results page (2026-12-22). */}
 
       {/* Testimonials — above the contact section at the very bottom
           of the homepage (10 Minute School style: black section, orange

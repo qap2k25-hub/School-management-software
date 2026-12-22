@@ -112,6 +112,13 @@ export function validateImageValue(v: unknown): string {
 
 // Stored JSON text (or parsed value / { subject: image } map) ->
 // [{ subject, image }]. Read path: never throws, drops malformed rows.
+// Subject names are free admin text (2026-12-22, subject name
+// edit/add/remove in admin): ANY name is accepted — there is no
+// fixed subject list — and the image may be empty (a subject the
+// admin added/renamed before choosing its photo must still save;
+// the public page falls back to a placeholder for image ''). The
+// only limits are a sane count cap and one row per subject name
+// (first wins).
 export function parseSubjectImages(v: unknown): SubjectImage[] {
   const parsed = parseJsonLoose(v);
   const rows: { subject: unknown; image: unknown }[] = [];
@@ -120,6 +127,9 @@ export function parseSubjectImages(v: unknown): SubjectImage[] {
       if (item && typeof item === 'object') {
         const o = item as Record<string, unknown>;
         rows.push({ subject: o.subject ?? o.name ?? o.title, image: o.image ?? o.img ?? o.url ?? o.photo });
+      } else if (typeof item === 'string') {
+        // A bare subject name (no photo yet).
+        rows.push({ subject: item, image: '' });
       }
     }
   } else if (parsed && typeof parsed === 'object') {
@@ -129,11 +139,11 @@ export function parseSubjectImages(v: unknown): SubjectImage[] {
   }
   const out: SubjectImage[] = [];
   for (const r of rows) {
-    const subject = s(r.subject);
+    const subject = s(r.subject).slice(0, 120);
     const image = s(r.image);
-    if (subject && image && !out.some((x) => x.subject === subject)) out.push({ subject, image });
+    if (subject && !out.some((x) => x.subject === subject)) out.push({ subject, image });
   }
-  return out.slice(0, 30);
+  return out.slice(0, 60);
 }
 
 // Write path: validates images, returns canonical JSON text.

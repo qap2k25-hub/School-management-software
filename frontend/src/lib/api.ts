@@ -1560,6 +1560,15 @@ export interface DivisionFeatureInput {
 // the card title (title/sub/detail are backend aliases of
 // name/subtitle/description); classKeys are ClassDetail keys in card
 // order. Empty color/gradient/icon/image/fee = template default/none.
+//
+// Demo/fee (2026-12-22): cards that existed before the flag are
+// demo (isDemo=true); a card created in admin is main, and ANY
+// edit (PUT) of a demo card converts that same card to main
+// server-side. feeMode: 'auto' = fee derived from the classes,
+// 'hidden' = no fee line, 'custom' = show feeText. fee and
+// feeText are the same stored text (feeText is the current name).
+export type ClassGroupCardFeeMode = 'auto' | 'hidden' | 'custom';
+
 export interface PublicClassGroupCard {
   row?: number;
   id: number;
@@ -1576,6 +1585,9 @@ export interface PublicClassGroupCard {
   gradient: string;
   icon: string;
   fee: string;
+  feeText: string;
+  isDemo: boolean;
+  feeMode: ClassGroupCardFeeMode;
   active: boolean;
   sortOrder: number;
 }
@@ -1595,6 +1607,11 @@ export interface ClassGroupCardInput {
   gradient?: string;
   icon?: string;
   fee?: string;
+  feeText?: string;
+  feeMode?: ClassGroupCardFeeMode;
+  // Create: only explicit true makes a demo card (default main).
+  // Update of a demo card always converts it to main server-side.
+  isDemo?: boolean;
   active?: boolean;
   sortOrder?: number;
 }
@@ -1845,6 +1862,10 @@ export interface GeneratedBannerInput extends GeneratedBannerData {
 
 // HTML admission banner text settings — the single row (id=1) edited from
 // /banner-settings and read by the homepage from /api/public/banner-settings.
+// stripBadge/stripText (2026-12-22) are the green-gold red admission
+// strip's badge + line; the backend always returns them ('' = auto:
+// badge 'ভর্তি চলছে!', line = class range + session). Optional here
+// so existing form/default literals stay valid until they add them.
 export interface BannerSettings {
   id: number;
   isActive: boolean;
@@ -1856,6 +1877,8 @@ export interface BannerSettings {
   redLabel: string;
   phone: string;
   showPhoto: boolean;
+  stripBadge?: string;
+  stripText?: string;
 }
 
 export interface BannerSettingsInput {
@@ -1868,6 +1891,8 @@ export interface BannerSettingsInput {
   redLabel?: string;
   phone?: string;
   showPhoto?: boolean;
+  stripBadge?: string;
+  stripText?: string;
 }
 
 export interface NoticeAdmin {

@@ -14,7 +14,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
-import { fetchFacebookThumbnail } from '../lib/videoThumb';
+import { fetchFacebookThumbnail, resolveFacebookCanonicalUrl } from '../lib/videoThumb';
 
 export const videoGalleryRouter = Router();
 
@@ -122,6 +122,12 @@ videoGalleryRouter.get('/api/video-gallery', guard, asyncHandler(async (_req, re
 
 videoGalleryRouter.post('/api/video-gallery', guard, asyncHandler(async (req, res) => {
   const data = fields(req.body || {}, false);
+  // Facebook share/v / fb.watch shortlinks break the homepage
+  // embed (2026-12-22): resolve to the canonical reel/watch URL
+  // server-side and store that. Failure keeps the original link.
+  if (data.platform === 'facebook') {
+    data.url = await resolveFacebookCanonicalUrl(String(data.url || ''));
+  }
   // Facebook cover, same as Facebook shows (2026-12-22): fetched
   // server-side and stored; a custom thumbnail overrides it on
   // the homepage. Failure leaves '' — saving never blocks.
@@ -142,11 +148,22 @@ videoGalleryRouter.put('/api/video-gallery/:row', guard, asyncHandler(async (req
   const cur = await prisma.videoGallery.findUnique({ where: { id: row } });
   if (!cur) throw new Error('ভিডিও পাওয়া যায়নি।');
   const data = fields(req.body || {}, true);
+  // Resolve a Facebook shortlink to its canonical reel/watch URL
+  // (2026-12-22) — including a stored shortlink when any other
+  // field is edited, so old rows heal on their next save. Failure
+  // keeps the original link; saving never blocks.
+  const nextPlatform = String(data.platform ?? cur.platform);
+  if (nextPlatform === 'facebook') {
+    const resolved = await resolveFacebookCanonicalUrl(String(data.url ?? cur.url));
+    // Always store the resolved form when a link was sent (even
+    // when it resolves to the already-stored canonical URL), and
+    // heal a stored shortlink on any other edit.
+    if (data.url !== undefined || resolved !== cur.url) data.url = resolved;
+  }
   // Refresh the Facebook auto-cover when the link changes, and
   // backfill it on any edit of a row saved before auto-covers
   // existed. YouTube needs none (i.ytimg.com cover is derived).
   const nextUrl = String(data.url ?? cur.url);
-  const nextPlatform = String(data.platform ?? cur.platform);
   if (nextPlatform !== 'facebook') data.autoThumbnail = '';
   else if (nextUrl !== cur.url || !cur.autoThumbnail) {
     data.autoThumbnail = await fetchFacebookThumbnail(nextUrl);

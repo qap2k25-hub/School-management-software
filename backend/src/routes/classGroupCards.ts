@@ -43,10 +43,21 @@ export function sanitizeClassKeys(v: unknown): string {
   return JSON.stringify(parseClassKeys(v));
 }
 
+export const FEE_MODES = ['auto', 'hidden', 'custom'] as const;
+export type FeeMode = (typeof FEE_MODES)[number];
+
+// Stored value -> valid fee mode; anything unknown reads as 'auto'
+// (the pre-2026-12-22 behaviour).
+export function normalizeFeeMode(v: unknown): FeeMode {
+  const mode = s(v).toLowerCase();
+  return (FEE_MODES as readonly string[]).includes(mode) ? (mode as FeeMode) : 'auto';
+}
+
 type Row = {
   id: number; division: string; name: string; subtitle: string;
   description: string; classKeys: string; image: string; color: string;
   gradient: string; icon: string; fee: string;
+  isDemo: boolean; feeMode: string;
   active: boolean; sortOrder: number;
 };
 
@@ -67,6 +78,14 @@ export const classGroupCardOut = (r: Row) => ({
   gradient: s(r.gradient),
   icon: s(r.icon),
   fee: s(r.fee),
+  // Custom fee text (feeMode='custom'); same stored column as fee.
+  feeText: s(r.fee),
+  // Demo until edited (2026-12-22): pre-existing cards are demo;
+  // creating a card, or any edit of a demo card, makes it main.
+  isDemo: !!r.isDemo,
+  // 'auto' | 'hidden' | 'custom' — the public page hides the fee
+  // line when 'hidden' and shows feeText when 'custom'.
+  feeMode: normalizeFeeMode(r.feeMode),
   active: r.active,
   sortOrder: num(r.sortOrder),
 });
@@ -108,8 +127,18 @@ function fields(d: Record<string, unknown>, partial: boolean) {
   else if (!partial) patch.gradient = '';
   if (d.icon !== undefined) patch.icon = s(d.icon).slice(0, 60);
   else if (!partial) patch.icon = '';
-  if (d.fee !== undefined) patch.fee = s(d.fee).slice(0, 60);
+  // Custom fee text: feeText is the current admin field name, fee
+  // the stored column / legacy name — accept either, feeText wins.
+  const fee = pick('feeText', 'fee');
+  if (fee !== undefined) patch.fee = s(fee).slice(0, 60);
   else if (!partial) patch.fee = '';
+  if (d.feeMode !== undefined) {
+    const mode = s(d.feeMode).toLowerCase();
+    if (mode && !(FEE_MODES as readonly string[]).includes(mode)) {
+      throw new Error('ফি দেখানোর ধরন সঠিক নয়।');
+    }
+    patch.feeMode = mode || 'auto';
+  } else if (!partial) patch.feeMode = 'auto';
   if (d.active !== undefined) patch.active = !!d.active;
   else if (!partial) patch.active = true;
   if (d.sortOrder !== undefined) patch.sortOrder = num(d.sortOrder);
@@ -127,6 +156,9 @@ classGroupCardsRouter.get('/api/class-group-cards', guard, asyncHandler(async (r
 
 classGroupCardsRouter.post('/api/class-group-cards', guard, asyncHandler(async (req, res) => {
   const data = fields(req.body || {}, false);
+  // A card created in admin is a main card (2026-12-22); only an
+  // explicit isDemo:true creates a demo card.
+  data.isDemo = (req.body || {}).isDemo === true;
   if (data.sortOrder === undefined) {
     const maxOrder = await prisma.classGroupCard.aggregate({
       where: { division: String(data.division) },
@@ -143,6 +175,12 @@ const updateCard = asyncHandler(async (req, res) => {
   const cur = await prisma.classGroupCard.findUnique({ where: { id: row } });
   if (!cur) throw new Error('কার্ড পাওয়া যায়নি।');
   const data = fields(req.body || {}, true);
+  // Any edit of a demo card converts that same card to main
+  // (2026-12-22) — never delete/recreate, and an isDemo:true in
+  // the body cannot keep it demo. A main card may be explicitly
+  // set back to demo with isDemo:true.
+  if (cur.isDemo) data.isDemo = false;
+  else if ((req.body || {}).isDemo !== undefined) data.isDemo = !!(req.body || {}).isDemo;
   const updated = await prisma.classGroupCard.update({ where: { id: row }, data: data as never });
   res.json(ok({ row, card: classGroupCardOut(updated) }));
 });

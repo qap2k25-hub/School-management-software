@@ -729,6 +729,11 @@ model BannerSettings {
   redLabel   String   @default("")
   phone      String   @default("") // display text (Bengali digits OK)
   showPhoto  Boolean  @default(false) // desktop photo on/off (mobile photo is already off via CSS)
+  // Green-gold red admission strip (2026-12-22): admin-editable
+  // badge + line. Empty = the current auto behaviour (badge
+  // 'ভর্তি চলছে!', line = class range + session from settings).
+  stripBadge String   @default("")
+  stripText  String   @default("")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
@@ -889,7 +894,14 @@ model ClassGroupCard {
   color       String   @default("") // accent colour token/hex chosen in admin; '' = template default
   gradient    String   @default("") // gradient token chosen in admin; '' = template default
   icon        String   @default("") // icon token chosen in admin; '' = none
-  fee         String   @default("") // display text, e.g. "৳৫০০"; '' = no fee shown
+  fee         String   @default("") // custom fee display text (feeMode='custom'), e.g. "৳৫০০"; '' = none. API alias: feeText
+  // Demo vs main card (2026-12-22): cards that existed before this
+  // flag are demo (default true); a card created in admin is main,
+  // and ANY edit of a demo card converts that same card to main.
+  isDemo      Boolean  @default(true)
+  // Fee display mode (2026-12-22): 'auto' = derived from the
+  // classes' fees, 'hidden' = no fee line, 'custom' = show `fee`.
+  feeMode     String   @default("auto")
   active      Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())

@@ -25,6 +25,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { SETTING_KEYS, CLASS_TEMPLATE_KEY } from './siteSettings';
 import { DIVISION_PROGRAMS } from './helpers';
+import { DEMO_DIRECTOR_NAME, demoDirectorCleanupDone } from './tenant';
 
 export interface DemoSeedInput {
   institutionName: string;
@@ -609,10 +610,15 @@ export async function seedDemoData(
   }
 
   // ---------- Directors / teachers / staff (only if empty) ----------
-  if ((await client.director.count()) === 0) {
+  // The demo director is seeded only for a brand-new institution.
+  // Once the one-time cleanup marker exists (lib/tenant.ts,
+  // 2026-12-22 — the card was removed from Madrasah Ihyaus
+  // Sunnah's public teachers page), re-running this seed must
+  // never bring it back, even into an emptied Director table.
+  if ((await client.director.count()) === 0 && !(await demoDirectorCleanupDone(client))) {
     await client.director.create({
       data: {
-        name: 'ডেমো পরিচালক',
+        name: DEMO_DIRECTOR_NAME,
         role: 'পরিচালক',
         mobile: '01700000000',
         qualifications: 'ডেমো: এখানে পরিচালকের শিক্ষাগত যোগ্যতা লিখুন (প্রতি লাইনে একটি)।',

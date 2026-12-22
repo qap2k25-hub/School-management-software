@@ -16,7 +16,7 @@ import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
 import { classGroupCardOut } from './classGroupCards';
 import { parseSubjectImages, parseTeacherIds, resolveClassTeachers } from '../lib/classTeachers';
-import { fetchFacebookThumbnail } from '../lib/videoThumb';
+import { fetchFacebookThumbnail, isFacebookShortlink, resolveFacebookCanonicalUrl } from '../lib/videoThumb';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor, normalizeInstitutionType } from '../lib/institution';
 
 export const publicRouter = Router();
@@ -24,6 +24,8 @@ export const publicRouter = Router();
 // Facebook auto-cover backfill retry guard (see video-gallery
 // route below): url -> last attempt time on this instance.
 const fbThumbTriedAt = new Map<string, number>();
+// Same guard for shortlink -> canonical URL backfill.
+const fbCanonicalTriedAt = new Map<string, number>();
 
 const PUBLIC_DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
 const PUBLIC_CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
@@ -308,6 +310,28 @@ publicRouter.get('/api/public/video-gallery', asyncHandler(async (req, res) => {
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
   });
+  // Facebook canonical URL (2026-12-22): rows stored as share/v
+  // or fb.watch shortlinks (saved before canonical resolution, or
+  // whose resolve failed) break the homepage embed, so they are
+  // resolved and rewritten here, featured first, at most 3 per
+  // request, retrying a failing link at most hourly per instance.
+  let canonicalBackfilled = 0;
+  for (const r of rows) {
+    if (canonicalBackfilled >= 3) break;
+    if (r.platform === 'facebook' && isFacebookShortlink(r.url)) {
+      const lastTry = fbCanonicalTriedAt.get(r.url) || 0;
+      if (Date.now() - lastTry < 3600000) continue;
+      fbCanonicalTriedAt.set(r.url, Date.now());
+      canonicalBackfilled += 1;
+      const canonical = await resolveFacebookCanonicalUrl(r.url);
+      if (canonical && canonical !== r.url) {
+        r.url = canonical;
+        await prisma.videoGallery
+          .update({ where: { id: r.id }, data: { url: canonical } })
+          .catch(() => undefined);
+      }
+    }
+  }
   // Facebook auto-cover (2026-12-22): rows saved before it existed
   // (or whose fetch failed) are backfilled here, featured first,
   // at most 3 per request so the homepage never waits long; the

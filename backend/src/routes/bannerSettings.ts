@@ -24,6 +24,10 @@ const EMPTY = {
   redLabel: '',
   phone: '',
   showPhoto: false,
+  // Green-gold red admission strip (2026-12-22): empty = auto
+  // badge ('ভর্তি চলছে!') + class range/session line.
+  stripBadge: '',
+  stripText: '',
 };
 
 type SettingsShape = typeof EMPTY;
@@ -39,6 +43,8 @@ const settingsOut = (r: SettingsShape) => ({
   redLabel: s(r.redLabel),
   phone: s(r.phone),
   showPhoto: !!r.showPhoto,
+  stripBadge: s(r.stripBadge),
+  stripText: s(r.stripText),
 });
 
 async function loadSettings(): Promise<SettingsShape> {
@@ -54,6 +60,8 @@ async function loadSettings(): Promise<SettingsShape> {
     redLabel: row.redLabel,
     phone: row.phone,
     showPhoto: row.showPhoto,
+    stripBadge: row.stripBadge,
+    stripText: row.stripText,
   };
 }
 
@@ -84,6 +92,8 @@ bannerSettingsRouter.put('/api/admin/banner-settings', guard, asyncHandler(async
   if (d.redLabel !== undefined) patch.redLabel = s(d.redLabel);
   if (d.phone !== undefined) patch.phone = s(d.phone);
   if (d.showPhoto !== undefined) patch.showPhoto = !!d.showPhoto;
+  if (d.stripBadge !== undefined) patch.stripBadge = s(d.stripBadge);
+  if (d.stripText !== undefined) patch.stripText = s(d.stripText);
   const saved = await prisma.bannerSettings.upsert({
     where: { id: 1 },
     create: { id: 1, ...EMPTY, ...patch },
@@ -99,5 +109,7 @@ bannerSettingsRouter.put('/api/admin/banner-settings', guard, asyncHandler(async
     redLabel: saved.redLabel,
     phone: saved.phone,
     showPhoto: saved.showPhoto,
+    stripBadge: saved.stripBadge,
+    stripText: saved.stripText,
   })));
 }));

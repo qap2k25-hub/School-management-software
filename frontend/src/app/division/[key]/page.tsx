@@ -88,20 +88,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     };
   }, []);
 
-  // Admission steps ("ভর্তি প্রক্রিয়া") — from the admin (/admission-steps)
-  // via the public API. Null while loading; an empty list hides the
-  // section.
-  const [admSteps, setAdmSteps] = useState<string[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api.publicAdmissionSteps(params.key).then((r) => {
-      if (alive) setAdmSteps(r.ok ? r.data.map((s) => s.text) : []);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [params.key]);
-
   // Division content (info, docs, courses, features, plus every
   // division's info row for the "অন্যান্য বিভাগ" cards) — from the admin
   // (/division-customize) via the public API. Null while loading.
@@ -157,7 +143,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   const dcInfo = divContent?.info ?? null;
   const divName = dcInfo?.name || '';
   const divAbout = dcInfo?.about || '';
-  const divDates = dcInfo?.dates || '';
   const divSchedule = dcInfo?.schedule || '';
   // Banner photo: the division's bannerImg from the DB, else its card
   // img, else no banner section. A "...-desktop.png" bannerImg pairs
@@ -175,7 +160,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   // name/title is the fallback only here, when the DB fields are empty.
   const designedBanner = divisionBannerDesign(key, divName);
   const bannerPerson = designedBanner ? principalPerson(info, directors, true) : null;
-  const docsToShow = divContent ? divContent.docs.map((x) => x.text) : [];
   const coursesToShow = divContent
     ? divContent.courses.map((c) => ({ name: c.name, detail: c.detail, fee: c.fee || undefined }))
     : [];
@@ -287,11 +271,23 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
             card.subtitle ||
             card.sub ||
             (items.length > 1 ? `${items[0].name} – ${items[items.length - 1].name}` : ''),
-          feeText: card.fee
-            ? `${t('মাসিক বেতন')} ${card.fee}`
-            : fees.length
-              ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}`
-              : '',
+          // feeMode (2026-12-22): hidden = no fee line, custom =
+          // admin's feeText, auto = derived from the classes.
+          // Demo cards show like any other card (no public badge).
+          feeText:
+            card.feeMode === 'hidden'
+              ? ''
+              : card.feeMode === 'custom'
+                ? (card.feeText || card.fee || '').trim()
+                  ? (card.feeText || card.fee).trim().startsWith(t('মাসিক'))
+                    ? (card.feeText || card.fee).trim()
+                    : `${t('মাসিক বেতন')} ${(card.feeText || card.fee).trim()}`
+                  : ''
+                : fees.length
+                  ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}`
+                  : (card.fee || '').trim()
+                    ? `${t('মাসিক বেতন')} ${(card.fee || '').trim()}`
+                    : '',
           background: card.gradient || card.color || undefined,
           items,
         };
@@ -373,10 +369,10 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         <Link href="/#divisions">{t('সব বিভাগ')}</Link>
       </div>
 
-      {/* Section order (approved division-page-section-order-v6,
-          2026-12-22): intro -> slim class-group cards -> features
-          ticklist -> admission info -> shared homepage sections
-          (events, video, guardians, students, location). */}
+      {/* Section order: intro -> slim class-group cards ->
+          features ticklist -> shared homepage sections (events,
+          video, guardians, students, location). The ভর্তির তথ্য
+          section was removed entirely (2026-12-22). */}
       <section className="pub-section div-detail dv-sec">
         {loading ? (
           <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
@@ -457,51 +453,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
                 </ul>
               </div>
             )}
-
-            {/* ভর্তির তথ্য — after features. আপাতত আদর্শ কোচিং বিভাগে
-                লুকানো (2026-12-07); কোড ও ডেটা অপরিবর্তিত আছে, শর্ত
-                তুলে দিলেই আবার দেখা যাবে। Docs, dates and the admission
-                steps share the one navy card. */}
-            {key !== 'coaching' &&
-              (docsToShow.length > 0 || divDates || (admSteps && admSteps.length > 0)) && (
-                <div className="dv-admission">
-                  <h2 className="dv-h2">{t('ভর্তির তথ্য')}</h2>
-                  <div className="dv-adm-card">
-                    {docsToShow.length > 0 && (
-                      <>
-                        <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
-                        <ul className="dv-adm-list">
-                          {docsToShow.map((doc, i) => (
-                            <li key={i}>{doc}</li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                    {divDates && (
-                      <p className="dv-adm-dates">
-                        {t('ভর্তির তারিখ')}: {divDates}
-                      </p>
-                    )}
-                    {admSteps && admSteps.length > 0 && (
-                      <>
-                        <h3 className="dv-adm-steps-h">{t('ভর্তি প্রক্রিয়া')}</h3>
-                        <div className="dv-adm-steps">
-                          {admSteps.map((text, i) => (
-                            <div className="dv-adm-step" key={i}>
-                              <span className="dv-adm-check" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                              </span>
-                              <span>{text}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
 
             {divSchedule && (
               <div className="dv-schedule">

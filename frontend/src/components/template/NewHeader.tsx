@@ -287,7 +287,11 @@ export default function NewHeader({
                 >
                   ভর্তি
                 </Link>
-                <Link href={withTemplate('/#results')} onClick={() => setHamOpen(false)}>
+                <Link
+                  href={withTemplate('/results')}
+                  className={active === 'results' ? 'on' : ''}
+                  onClick={() => setHamOpen(false)}
+                >
                   রেজাল্ট
                 </Link>
                 {multi &&
@@ -354,7 +358,7 @@ export default function NewHeader({
         {navLink('/faculty', 'শিক্ষকবৃন্দ', 'faculty')}
         {navLink('/#notices', 'নোটিশ', 'notices')}
         {navLink('/admission', 'ভর্তি', 'admission')}
-        {navLink('/#results', 'রেজাল্ট', 'results')}
+        {navLink('/results', 'রেজাল্ট', 'results')}
       </nav>
     </header>
   );
@@ -489,7 +493,7 @@ export function NewFooter({
             <Link href={withTemplate('/faculty')}>শিক্ষকবৃন্দ</Link>
             <Link href={withTemplate('/#notices')}>নোটিশ</Link>
             <Link href={withTemplate('/admission')}>ভর্তি</Link>
-            <Link href={withTemplate('/#results')}>রেজাল্ট</Link>
+            <Link href={withTemplate('/results')}>রেজাল্ট</Link>
             <Link href="/student/login">শিক্ষার্থী লগইন</Link>
             <Link href="/login">লগইন</Link>
           </div>

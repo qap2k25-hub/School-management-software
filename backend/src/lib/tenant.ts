@@ -91,7 +91,10 @@ export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
 
 // Batch-10 schema heal (2026-12-22): ClassGroupCard table + the new
 // ClassDetail columns (division, videoUrl, classTeacherId, teacherIds,
-// subjectImages), plus the VideoGallery table above. Runs on BOTH
+// subjectImages), plus the VideoGallery table above. Batch-next
+// (2026-12-22) adds ClassGroupCard.isDemo/feeMode and
+// BannerSettings.stripBadge/stripText here too (migration
+// 20261222171500_batch_next_cards_banner_strip). Runs on BOTH
 // tenant databases (from ensureTenantSchema) and the central database
 // (from index.ts — the central DB never runs ensureTenantSchema
 // because that seeds demo BoardResult rows, and this heal seeds
@@ -135,6 +138,8 @@ export function ensureBatchSchema(client: PrismaClient): Promise<void> {
           "gradient" TEXT NOT NULL DEFAULT '',
           "icon" TEXT NOT NULL DEFAULT '',
           "fee" TEXT NOT NULL DEFAULT '',
+          "isDemo" BOOLEAN NOT NULL DEFAULT true,
+          "feeMode" TEXT NOT NULL DEFAULT 'auto',
           "active" BOOLEAN NOT NULL DEFAULT true,
           "sortOrder" INTEGER NOT NULL DEFAULT 0,
           "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -143,7 +148,9 @@ export function ensureBatchSchema(client: PrismaClient): Promise<void> {
         )`,
       );
       // Columns for a ClassGroupCard table created by an earlier
-      // partial heal/migration.
+      // partial heal/migration. isDemo/feeMode (2026-12-22): rows
+      // that predate the flag become demo cards with feeMode
+      // 'auto' via the column defaults.
       for (const [column, type] of [
         ['division', "TEXT NOT NULL DEFAULT ''"],
         ['subtitle', "TEXT NOT NULL DEFAULT ''"],
@@ -154,6 +161,8 @@ export function ensureBatchSchema(client: PrismaClient): Promise<void> {
         ['gradient', "TEXT NOT NULL DEFAULT ''"],
         ['icon', "TEXT NOT NULL DEFAULT ''"],
         ['fee', "TEXT NOT NULL DEFAULT ''"],
+        ['isDemo', 'BOOLEAN NOT NULL DEFAULT true'],
+        ['feeMode', "TEXT NOT NULL DEFAULT 'auto'"],
         ['active', 'BOOLEAN NOT NULL DEFAULT true'],
         ['sortOrder', 'INTEGER NOT NULL DEFAULT 0'],
       ] as const) {
@@ -164,6 +173,15 @@ export function ensureBatchSchema(client: PrismaClient): Promise<void> {
       await client.$executeRawUnsafe(
         'CREATE INDEX IF NOT EXISTS "ClassGroupCard_division_sortOrder_idx" ON "ClassGroupCard" ("division", "sortOrder")',
       );
+      // Green-gold red admission strip text (2026-12-22):
+      // admin-editable badge + line on the single BannerSettings
+      // row; empty = the auto badge/class-range+session behaviour.
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "BannerSettings" ADD COLUMN IF NOT EXISTS "stripBadge" TEXT NOT NULL DEFAULT \'\'',
+      );
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "BannerSettings" ADD COLUMN IF NOT EXISTS "stripText" TEXT NOT NULL DEFAULT \'\'',
+      );
       await ensureVideoGalleryTable(client);
     })().catch((err) => {
       batchEnsuredClients.delete(client);
@@ -172,6 +190,55 @@ export function ensureBatchSchema(client: PrismaClient): Promise<void> {
     batchEnsuredClients.set(client, pending);
   }
   return pending;
+}
+
+// Demo-director cleanup (2026-12-22, Rakibul's order): the seeded
+// 'ডেমো পরিচালক' card was still showing on Madrasah Ihyaus
+// Sunnah's public teachers page. Tenant databases only — the
+// central DB (QAP) never runs ensureTenantSchema, so QAP's real
+// directors are untouched, and no other demo data is removed.
+// One-time, guarded by a Setting marker: the first heal after this
+// deploy deletes Director rows with that exact name and sets the
+// marker; afterwards the heal never deletes again (a director the
+// admin later names that way on purpose stays), and demoSeed
+// checks the same marker so the owner panel's "ডেমো ডেটা বসাও"
+// button cannot re-seed it into an emptied table. A NEW institution
+// keeps its intentional demo director: provisioning seeds it and
+// then sets this marker (lib/provision.ts), so the heal leaves it
+// alone until the admin replaces/deletes it.
+export const DEMO_DIRECTOR_CLEANUP_KEY = 'demoDirectorRemoved20261222';
+export const DEMO_DIRECTOR_NAME = 'ডেমো পরিচালক';
+
+export async function demoDirectorCleanupDone(client: PrismaClient): Promise<boolean> {
+  const rows = await client.$queryRawUnsafe<{ key: string }[]>(
+    `SELECT "key" FROM "Setting" WHERE "key" = '${DEMO_DIRECTOR_CLEANUP_KEY}'`,
+  ).catch(() => []);
+  return rows.length > 0;
+}
+
+export async function markDemoDirectorCleanupDone(client: PrismaClient): Promise<void> {
+  await client.$executeRawUnsafe(
+    `INSERT INTO "Setting" ("key","value","updatedAt")
+     VALUES ('${DEMO_DIRECTOR_CLEANUP_KEY}','1',CURRENT_TIMESTAMP)
+     ON CONFLICT ("key") DO NOTHING`,
+  ).catch(() => undefined);
+}
+
+async function removeDemoDirectorOnce(client: PrismaClient): Promise<void> {
+  if (await demoDirectorCleanupDone(client)) return;
+  // A database being provisioned right now has no Institution row
+  // yet (provisioning heals before seeding): skip without marking,
+  // so the seed can still create the demo director and provisioning
+  // sets the marker afterwards. Only an already-live tenant (the
+  // madrasa case) is cleaned.
+  const inst = await client.$queryRawUnsafe<{ n: number }[]>(
+    `SELECT COUNT(*)::int AS n FROM "Institution"`,
+  );
+  if (!inst[0]?.n) return;
+  await client.$executeRawUnsafe(
+    `DELETE FROM "Director" WHERE "name" = '${DEMO_DIRECTOR_NAME}'`,
+  );
+  await markDemoDirectorCleanupDone(client);
 }
 
 export function ensureTenantSchema(client: PrismaClient): Promise<void> {
@@ -253,6 +320,9 @@ export function ensureTenantSchema(client: PrismaClient): Promise<void> {
       // No demo rows — sections stay hidden until the admin adds
       // real content.
       await ensureBatchSchema(client);
+      // One-time seeded-demo-director removal (2026-12-22, see
+      // removeDemoDirectorOnce above). Tenant DBs only.
+      await removeDemoDirectorOnce(client);
     })().catch(() => {
       ensuredClients.delete(client);
     });
