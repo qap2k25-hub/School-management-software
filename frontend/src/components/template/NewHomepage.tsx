@@ -597,16 +597,16 @@ export default function NewHomepage({
           </div>
         )}
         {desktopHeroImage && (
-          /* Desktop hero v10 Final (approved 2026-12-22,
-             homepage-desktop-premium-v10.html; NOT v11): the
-             institution picture (DB heroImage; assembly photo on
-             QAP's own domain) fills the right side full-height
-             and melts wide/smooth into the green on its left
-             edge (CSS mask, building itself complete and sharp);
-             light graphics + a few faint Arabic calligraphy words
-             live ONLY in the green area (masked out before the
-             building). Computer only (>=1024px); the mobile hero
-             above is unchanged. All text/data from the DB. */
+          /* Desktop hero v13 Final (approved 2026-12-22 19:10,
+             homepage-desktop-premium-v13.html; supersedes v10):
+             the institution picture (DB heroImage; assembly photo
+             on QAP's own domain) is anchored to the right edge
+             and larger (no empty sky on the right), building +
+             top banner fully clear/sharp, green glow reaching
+             smoothly toward the building without covering it;
+             light graphics/calligraphy ONLY in the green area,
+             texture reduced (19:11). Computer only (>=1024px);
+             mobile hero above unchanged. Text/data from DB. */
           <div className="nt-dhero v10-hero">
             <div className="v10-building" aria-hidden="true">
               <img src={desktopHeroImage} alt="" />

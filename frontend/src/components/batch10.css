@@ -908,84 +908,94 @@ span.afp-f > .afp-line { min-width: 40px; }
 }
 
 /* ================================================================
-   Batch-10 next (2026-12-22): desktop homepage hero v10 Final
-   (v10-, homepage-desktop-premium-v10.html) + board-results
-   one-line dropdown selectors (brs-, result-page-board-results-
-   v2.html). Append-only.
+   Desktop homepage hero v13 Final (2026-12-22 19:10, Rakibul:
+   "এই ছবিটা ফাইনাল তুমি deploy করে দাও";
+   homepage-desktop-premium-v13.html) + board-results one-line
+   dropdown selectors (brs-, result-page-board-results-v2.html).
+   v13 supersedes v10: building anchored to the right edge and
+   larger (no empty sky on the right), building + top banner
+   fully clear/sharp (green never covers them), and the green
+   glow reaches further left-to-right toward the building in one
+   long smooth melt, fading to almost nothing before the facade.
+   Background texture (star pattern / calligraphy / dots) made
+   lighter at his 19:11 word: "background এ যে texture গুলো আছে
+   texture টা একটু কমায়ে দিবা" — still visible, subtler.
+   Computer only (>=1024px); mobile hero untouched.
    ================================================================ */
-
-/* ---------- Desktop hero v10 Final (computer >=1024 only) ----------
-   Mobile/tablet hero (.nt-mhero) is untouched: .nt-dhero stays
-   display:none below 1024px (globals.css), and every rule here
-   is inside the >=1024px query. Values are the mockup's. */
 @media (min-width: 1024px) {
   .nt-page .nt-hero.nt-hero-d4 {
     background: linear-gradient(100deg, #03170e 0%, #04261a 46%, #06351f 72%, #0a4a2c 100%) !important;
   }
   .nt-page .nt-dhero.v10-hero {
     display: block; position: relative; overflow: hidden;
-    max-width: none; margin: 0; padding: 54px 0 50px; min-height: 684px;
+    max-width: none; margin: 0; padding: 60px 0 54px; min-height: 740px;
     color: #fff; box-sizing: border-box;
   }
-  /* Building: full height on the right, complete and sharp; its
-     left edge melts wide and smooth into the green (smoothstep
-     mask stops, the v7 blend). object-position right/top keeps
-     the whole building + signboard in frame. */
+  /* Building: right-edge anchored, larger; left sky melts into
+     the green over a long zone, fully opaque well before the
+     facade/banner so the building itself stays clear. */
   .v10-hero .v10-building {
-    position: absolute; top: 0; right: 0; bottom: 0; width: 62%; z-index: 1;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.08) 7%, rgba(0,0,0,.3) 14%, rgba(0,0,0,.55) 21%, rgba(0,0,0,.82) 28%, #000 34%);
-            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.08) 7%, rgba(0,0,0,.3) 14%, rgba(0,0,0,.55) 21%, rgba(0,0,0,.82) 28%, #000 34%);
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: min(68vw, 1320px); z-index: 1;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.30) 9vw, rgba(0,0,0,.72) 17vw, #000 24vw);
+            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.30) 9vw, rgba(0,0,0,.72) 17vw, #000 24vw);
   }
   .v10-hero .v10-building img {
     width: 100%; height: 100%; display: block;
-    object-fit: cover; object-position: 100% 0%;
+    object-fit: cover; object-position: right top;
   }
+  /* Green glow reaching further toward the building, one long
+     smooth melt, ~nothing at the facade. */
   .v10-hero .v10-wash {
     position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    background: linear-gradient(to right, rgba(3,23,14,.40) 0%, rgba(3,23,14,.30) 30%, rgba(3,23,14,.16) 46%, rgba(3,23,14,.05) 58%, transparent 68%);
+    background: linear-gradient(to right,
+      rgba(3,23,14,.40) 0%, rgba(3,30,18,.34) 26%, rgba(4,38,24,.48) 42%,
+      rgba(5,46,28,.42) 52%, rgba(6,54,33,.30) 59%, rgba(7,62,38,.16) 65%,
+      rgba(8,70,42,.06) 71%, transparent 78%);
   }
-  /* Light graphics, green area only — masked out before the building. */
+  /* Light graphics, green area only (mask stretched a little
+     right with the glow); texture reduced per 19:11. */
   .v10-hero .v10-gfx {
     position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 42%, rgba(0,0,0,.55) 52%, transparent 62%);
-            mask-image: linear-gradient(to right, #000 0%, #000 42%, rgba(0,0,0,.55) 52%, transparent 62%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 44%, rgba(0,0,0,.55) 52%, rgba(0,0,0,.18) 59%, transparent 65%);
+            mask-image: linear-gradient(to right, #000 0%, #000 44%, rgba(0,0,0,.55) 52%, rgba(0,0,0,.18) 59%, transparent 65%);
   }
   .v10-gfx .v10-glow {
     position: absolute; inset: 0;
     background:
       radial-gradient(560px 380px at 12% 0%, rgba(217,164,32,.14), transparent 65%),
-      radial-gradient(720px 520px at 30% 42%, rgba(46,160,96,.16), transparent 68%),
+      radial-gradient(980px 560px at 38% 42%, rgba(46,160,96,.17), transparent 72%),
       radial-gradient(420px 300px at 4% 100%, rgba(217,164,32,.08), transparent 65%);
   }
-  .v10-gfx .v10-pattern { position: absolute; left: -40px; top: 0; width: 860px; height: 100%; opacity: .16; }
+  .v10-gfx .v10-pattern { position: absolute; left: -40px; top: 0; width: 860px; height: 100%; opacity: .09; }
   .v10-gfx .v10-dots {
     position: absolute; left: 26px; top: 22px; width: 190px; height: 120px;
     background-image: radial-gradient(rgba(255,211,77,.5) 1.6px, transparent 1.7px);
-    background-size: 19px 19px; opacity: .55;
+    background-size: 19px 19px; opacity: .32;
     -webkit-mask-image: linear-gradient(135deg, #000, transparent 78%);
             mask-image: linear-gradient(135deg, #000, transparent 78%);
   }
   .v10-gfx .v10-dots2 {
     position: absolute; left: 470px; bottom: 26px; width: 170px; height: 95px;
     background-image: radial-gradient(rgba(255,211,77,.45) 1.6px, transparent 1.7px);
-    background-size: 19px 19px; opacity: .5;
+    background-size: 19px 19px; opacity: .3;
     -webkit-mask-image: linear-gradient(-45deg, #000, transparent 78%);
             mask-image: linear-gradient(-45deg, #000, transparent 78%);
   }
-  .v10-gfx .v10-arch { position: absolute; right: 560px; top: 64px; opacity: .5; }
-  .v10-gfx .v10-arch2 { position: absolute; left: -70px; bottom: -150px; opacity: .35; }
-  .v10-gfx .v10-corner { position: absolute; left: 22px; bottom: 20px; opacity: .65; }
+  .v10-gfx .v10-arch { position: absolute; left: 660px; top: 64px; opacity: .3; }
+  .v10-gfx .v10-arch2 { position: absolute; left: -70px; bottom: -150px; opacity: .22; }
+  .v10-gfx .v10-corner { position: absolute; left: 22px; bottom: 20px; opacity: .45; }
   .v10-gfx .v10-cal {
     position: absolute; font-family: 'Amiri', serif; line-height: 1; white-space: nowrap;
-    color: rgba(255,211,77,.10);
+    color: rgba(255,211,77,.06);
   }
-  .v10-gfx .v10-cal1 { left: 34%; top: -46px; font-size: 170px; color: rgba(217,164,32,.09); }
-  .v10-gfx .v10-cal2 { left: 24px; bottom: 88px; font-size: 64px; color: rgba(180,235,200,.08); }
-  .v10-gfx .v10-cal3 { left: 392px; top: 26px; font-size: 52px; color: rgba(255,211,77,.10); }
-  .v10-gfx .v10-flourish { position: absolute; left: 120px; bottom: 34px; opacity: .7; }
+  .v10-gfx .v10-cal1 { left: 27%; top: -46px; font-size: 170px; color: rgba(217,164,32,.055); }
+  .v10-gfx .v10-cal2 { left: 24px; bottom: 88px; font-size: 64px; color: rgba(180,235,200,.05); }
+  .v10-gfx .v10-cal3 { left: 392px; top: 26px; font-size: 52px; color: rgba(255,211,77,.06); }
+  .v10-gfx .v10-flourish { position: absolute; left: 120px; bottom: 34px; opacity: .5; }
   .v10-hero .v10-wrap {
-    position: relative; z-index: 3; max-width: 1200px; margin: auto;
-    padding: 0 32px; box-sizing: border-box;
+    position: relative; z-index: 3; max-width: 1760px; margin: auto;
+    padding: 0 64px; box-sizing: border-box;
   }
   .v10-hero .v10-copy { max-width: 560px; }
   .v10-hero .v10-pill {
@@ -1038,26 +1048,52 @@ span.afp-f > .afp-line { min-width: 40px; }
     padding: 6px 20px; font-size: 16px; line-height: 1.6; white-space: nowrap;
   }
 }
-/* Narrower computers (1024–1279): same v10 layout, copy column and
-   type step down so text never runs under the sharp building. */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .nt-page .nt-dhero.v10-hero { min-height: 620px; padding: 48px 0 44px; }
-  /* Wider, slightly shorter building frame so the whole building
-     + signboard stay complete and sharp at this width too. */
+@media (min-width: 1600px) {
+  .v10-hero .v10-copy { max-width: 610px; }
+  .v10-hero .v10-title { font-size: 47px; max-width: 590px; }
+  .v10-hero .v10-sub { font-size: 19.5px; max-width: 560px; }
+  .v10-hero .v10-stats { max-width: 580px; }
+}
+/* Smaller computers: building a little smaller/shorter so text
+   never runs under the sharp building (v13 mockup steps). */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
   .v10-hero .v10-building {
-    width: 76%;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.1) 6%, rgba(0,0,0,.38) 12%, rgba(0,0,0,.68) 18%, rgba(0,0,0,.92) 23%, #000 27%);
-            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.1) 6%, rgba(0,0,0,.38) 12%, rgba(0,0,0,.68) 18%, rgba(0,0,0,.92) 23%, #000 27%);
+    width: 64vw; height: 94%; top: auto; bottom: 0;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.30) 9vw, rgba(0,0,0,.72) 17vw, #000 24vw), linear-gradient(to bottom, transparent, #000 52px);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.30) 9vw, rgba(0,0,0,.72) 17vw, #000 24vw), linear-gradient(to bottom, transparent, #000 52px);
+            mask-composite: intersect;
   }
-  .v10-hero .v10-building img { object-position: 88% 0%; }
-  .v10-hero .v10-copy { max-width: 480px; }
-  .v10-hero .v10-title { font-size: 35px; max-width: 470px; }
-  .v10-hero .v10-sub { font-size: 17px; max-width: 462px; }
-  .v10-hero .v10-stats { max-width: 480px; }
-  .v10-hero .v10-stat { padding: 12px 14px; }
-  .v10-hero .v10-stat b { font-size: 20px; }
-  .v10-gfx .v10-arch { right: 440px; }
-  .v10-gfx .v10-dots2 { left: 400px; }
+  .v10-hero .v10-copy { max-width: 500px; }
+  .v10-hero .v10-title { font-size: 38px; max-width: 490px; }
+  .v10-hero .v10-stats { max-width: 500px; }
+}
+@media (min-width: 1024px) and (max-width: 1150px) {
+  .nt-page .nt-dhero.v10-hero { min-height: 680px; padding: 48px 0 44px; }
+  .v10-hero .v10-wrap { padding: 0 36px; }
+  .v10-hero .v10-building {
+    width: 60vw; height: 86%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 7vw, rgba(0,0,0,.78) 12vw, #000 17vw), linear-gradient(to bottom, transparent, #000 52px);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.35) 7vw, rgba(0,0,0,.78) 12vw, #000 17vw), linear-gradient(to bottom, transparent, #000 52px);
+            mask-composite: intersect;
+  }
+  .v10-hero .v10-wash {
+    background: linear-gradient(to right, rgba(3,23,14,.42) 0%, rgba(4,38,24,.40) 24%, rgba(6,54,33,.24) 36%, rgba(7,62,38,.10) 45%, transparent 54%);
+  }
+  .v10-hero .v10-gfx {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 28%, rgba(0,0,0,.45) 35%, transparent 42%);
+            mask-image: linear-gradient(to right, #000 0%, #000 28%, rgba(0,0,0,.45) 35%, transparent 42%);
+  }
+  .v10-hero .v10-copy { max-width: 402px; }
+  .v10-hero .v10-title { font-size: 31px; max-width: 372px; }
+  .v10-hero .v10-sub { font-size: 16px; max-width: 368px; }
+  .v10-hero .v10-stats { max-width: 402px; gap: 9px; }
+  .v10-hero .v10-stat { padding: 11px 12px; }
+  .v10-hero .v10-stat b { font-size: 18px; }
+  .v10-hero .v10-stat span { font-size: 13.5px; }
+  .v10-hero .v10-btn { padding: 11px 18px; font-size: 15.5px; }
+  .v10-hero .v10-btns { gap: 10px; }
 }
 
 /* ---------- Board results: one-line dropdown selectors (brs-) ---------- */
