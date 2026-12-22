@@ -45,7 +45,8 @@ import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, type FeatureKey, type ResolvedInstitution } from './lib/institution';
-import { clientForDatabase, ensureTenantSchema, runWithTenant } from './lib/tenant';
+import { clientForDatabase, ensureTenantSchema, ensureVideoGalleryTable, runWithTenant } from './lib/tenant';
+import { centralPrisma } from './lib/prisma';
 import { notFound, errorMiddleware, ok, fail } from './routes/common';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
@@ -89,6 +90,14 @@ app.use(async (req, res, next) => {
       await ensureTenantSchema(client);
       return runWithTenant(client, () => next());
     }
+    // Central database (QAP / unprovisioned): never run the full
+    // ensureTenantSchema here — it seeds demo BoardResult rows.
+    // Heal only the VideoGallery table (migration
+    // 20261221234500_video_gallery), which the central DB missed,
+    // so public + admin video-gallery routes work on QAP too.
+    // Cached after first success; failure falls through via the
+    // catch below and retries on the next request.
+    await ensureVideoGalleryTable(centralPrisma);
     return next();
   } catch {
     return next();
