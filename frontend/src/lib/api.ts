@@ -1356,6 +1356,9 @@ export interface PublicVideo {
 export interface VideoAdmin extends PublicVideo {
   row: number;
   active: boolean;
+  // Facebook's own cover fetched server-side; shown when no
+  // custom thumbnail is set (custom always overrides).
+  autoThumbnail: string;
 }
 
 export interface VideoInput {

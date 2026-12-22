@@ -603,7 +603,7 @@ const EN: Record<string, string> = {
   'YouTube / Facebook ভিডিওর লিংক': 'YouTube / Facebook Video Link',
   'সঠিক YouTube বা Facebook ভিডিওর লিংক দিন।': 'Give a correct YouTube or Facebook video link.',
   'কাস্টম থাম্বনেইল (ঐচ্ছিক)': 'Custom Thumbnail (optional)',
-  'ছবি না দিলে YouTube-এর নিজের থাম্বনেইল দেখাবে।': 'Without a photo, YouTube\u2019s own thumbnail is shown.',
+  'ছবি না দিলে YouTube/Facebook-এর নিজের থাম্বনেইল দেখাবে।': 'Without a photo, YouTube/Facebook\u2019s own thumbnail is shown.',
   'ভিডিও যোগ হয়েছে।': 'Video added.',
   'ভিডিও আপডেট হয়েছে।': 'Video updated.',
   'ভিডিও মুছা হয়েছে।': 'Video deleted.',

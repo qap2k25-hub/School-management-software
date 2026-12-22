@@ -14,6 +14,7 @@ import { prisma } from '../lib/prisma';
 import { asyncHandler, ok, rowParam } from './common';
 import { s, num } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
+import { fetchFacebookThumbnail } from '../lib/videoThumb';
 
 export const videoGalleryRouter = Router();
 
@@ -66,13 +67,14 @@ export function parseVideoUrl(raw: string): { platform: 'youtube' | 'facebook'; 
 
 type Row = {
   id: number; title: string; url: string; platform: string;
-  thumbnail: string; duration: string; active: boolean;
-  sortOrder: number; createdAt: Date;
+  thumbnail: string; autoThumbnail: string; duration: string;
+  active: boolean; sortOrder: number; createdAt: Date;
 };
 
 const out = (r: Row) => ({
   row: r.id, id: r.id, title: s(r.title), url: s(r.url),
   platform: s(r.platform), thumbnail: s(r.thumbnail),
+  autoThumbnail: s(r.autoThumbnail),
   duration: s(r.duration), active: r.active,
   sortOrder: num(r.sortOrder), createdAt: r.createdAt,
 });
@@ -120,6 +122,11 @@ videoGalleryRouter.get('/api/video-gallery', guard, asyncHandler(async (_req, re
 
 videoGalleryRouter.post('/api/video-gallery', guard, asyncHandler(async (req, res) => {
   const data = fields(req.body || {}, false);
+  // Facebook cover, same as Facebook shows (2026-12-22): fetched
+  // server-side and stored; a custom thumbnail overrides it on
+  // the homepage. Failure leaves '' — saving never blocks.
+  data.autoThumbnail =
+    data.platform === 'facebook' ? await fetchFacebookThumbnail(String(data.url || '')) : '';
   if (data.sortOrder === undefined) {
     // Newest first: a fresh video becomes the featured (big) one
     // on the homepage; the admin can reorder with ↑/↓ afterwards.
@@ -134,7 +141,17 @@ videoGalleryRouter.put('/api/video-gallery/:row', guard, asyncHandler(async (req
   const row = rowParam(req);
   const cur = await prisma.videoGallery.findUnique({ where: { id: row } });
   if (!cur) throw new Error('ভিডিও পাওয়া যায়নি।');
-  await prisma.videoGallery.update({ where: { id: row }, data: fields(req.body || {}, true) as never });
+  const data = fields(req.body || {}, true);
+  // Refresh the Facebook auto-cover when the link changes, and
+  // backfill it on any edit of a row saved before auto-covers
+  // existed. YouTube needs none (i.ytimg.com cover is derived).
+  const nextUrl = String(data.url ?? cur.url);
+  const nextPlatform = String(data.platform ?? cur.platform);
+  if (nextPlatform !== 'facebook') data.autoThumbnail = '';
+  else if (nextUrl !== cur.url || !cur.autoThumbnail) {
+    data.autoThumbnail = await fetchFacebookThumbnail(nextUrl);
+  }
+  await prisma.videoGallery.update({ where: { id: row }, data: data as never });
   res.json(ok({ row }));
 }));
 

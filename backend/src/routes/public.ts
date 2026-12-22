@@ -14,9 +14,14 @@ import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
+import { fetchFacebookThumbnail } from '../lib/videoThumb';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor, normalizeInstitutionType } from '../lib/institution';
 
 export const publicRouter = Router();
+
+// Facebook auto-cover backfill retry guard (see video-gallery
+// route below): url -> last attempt time on this instance.
+const fbThumbTriedAt = new Map<string, number>();
 
 const PUBLIC_DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
 const PUBLIC_CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
@@ -301,9 +306,34 @@ publicRouter.get('/api/public/video-gallery', asyncHandler(async (req, res) => {
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
   });
+  // Facebook auto-cover (2026-12-22): rows saved before it existed
+  // (or whose fetch failed) are backfilled here, featured first,
+  // at most 3 per request so the homepage never waits long; the
+  // stored cover is then served from the database. A custom
+  // thumbnail always overrides the auto one.
+  let backfilled = 0;
+  for (const r of rows) {
+    if (backfilled >= 3) break;
+    if (r.platform === 'facebook' && !r.thumbnail && !r.autoThumbnail) {
+      // A video Facebook will not give a cover for (private etc.)
+      // must not slow every homepage load: retry at most hourly
+      // per warm instance.
+      const lastTry = fbThumbTriedAt.get(r.url) || 0;
+      if (Date.now() - lastTry < 3600000) continue;
+      fbThumbTriedAt.set(r.url, Date.now());
+      backfilled += 1;
+      const auto = await fetchFacebookThumbnail(r.url);
+      if (auto) {
+        r.autoThumbnail = auto;
+        await prisma.videoGallery
+          .update({ where: { id: r.id }, data: { autoThumbnail: auto } })
+          .catch(() => undefined);
+      }
+    }
+  }
   res.json(ok(rows.map((r) => ({
     id: r.id, title: s(r.title), url: s(r.url), platform: s(r.platform),
-    thumbnail: s(r.thumbnail), duration: s(r.duration),
+    thumbnail: s(r.thumbnail) || s(r.autoThumbnail), duration: s(r.duration),
     sortOrder: num(r.sortOrder), createdAt: r.createdAt,
   }))));
 }));

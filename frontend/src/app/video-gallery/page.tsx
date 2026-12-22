@@ -20,11 +20,12 @@ interface VideoForm {
   title: string;
   url: string;
   thumbnail: string;
+  autoThumbnail: string;
   duration: string;
   active: boolean;
 }
 
-const empty: VideoForm = { title: '', url: '', thumbnail: '', duration: '', active: true };
+const empty: VideoForm = { title: '', url: '', thumbnail: '', autoThumbnail: '', duration: '', active: true };
 
 // Recognise the platform from the pasted link (display only — the
 // backend validates and derives it again on save).
@@ -114,7 +115,8 @@ export default function VideoGalleryPage() {
       setErr(t('সঠিক YouTube বা Facebook ভিডিওর লিংক দিন।'));
       return;
     }
-    const body = { ...form, title: form.title.trim(), url: form.url.trim(), duration: form.duration.trim() };
+    const { autoThumbnail: _auto, ...rest } = form;
+    const body = { ...rest, title: form.title.trim(), url: form.url.trim(), duration: form.duration.trim() };
     const r = editRow ? await api.updateVideo(editRow, body) : await api.createVideo(body);
     if (!r.ok) {
       setErr(r.error);
@@ -170,6 +172,7 @@ export default function VideoGalleryPage() {
       title: v.title || '',
       url: v.url || '',
       thumbnail: v.thumbnail || '',
+      autoThumbnail: v.autoThumbnail || '',
       duration: v.duration || '',
       active: v.active,
     });
@@ -180,7 +183,7 @@ export default function VideoGalleryPage() {
   };
 
   const formPlatform = form ? platformOf(form.url) : '';
-  const formPreview = form ? form.thumbnail || ytThumb(form.url) : '';
+  const formPreview = form ? form.thumbnail || form.autoThumbnail || ytThumb(form.url) : '';
 
   return (
     <div>
@@ -270,7 +273,7 @@ export default function VideoGalleryPage() {
             <div className="muted" style={{ marginTop: 4, fontSize: 13 }}>
               {t('JPG, PNG বা WebP — সর্বোচ্চ ১ MB। আড়াআড়ি (landscape) ছবি ভালো দেখায়।')}
               {' '}
-              {t('ছবি না দিলে YouTube-এর নিজের থাম্বনেইল দেখাবে।')}
+              {t('ছবি না দিলে YouTube/Facebook-এর নিজের থাম্বনেইল দেখাবে।')}
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
@@ -296,7 +299,7 @@ export default function VideoGalleryPage() {
       ) : (
         <div className="notice-list">
           {list.map((v, i) => {
-            const thumb = v.thumbnail || ytThumb(v.url);
+            const thumb = v.thumbnail || v.autoThumbnail || ytThumb(v.url);
             return (
               <article className="notice-card" key={v.row}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

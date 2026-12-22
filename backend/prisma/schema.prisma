@@ -997,6 +997,7 @@ model VideoGallery {
   url       String   @default("") // YouTube / Facebook video link (validated on save)
   platform  String   @default("youtube") // youtube | facebook (derived from the URL host)
   thumbnail String   @default("") // optional custom cover: data:image/(jpeg|png|webp);base64,... (max ~1MB)
+  autoThumbnail String @default("") // Facebook's own cover fetched server-side (og:image, stored as data URL — the signed URL expires); custom thumbnail overrides it
   duration  String   @default("") // optional label, e.g. "১২:৪৫"
   active    Boolean  @default(true)
   sortOrder Int      @default(0)

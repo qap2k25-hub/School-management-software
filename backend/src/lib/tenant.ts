@@ -66,6 +66,7 @@ export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
         "url" TEXT NOT NULL DEFAULT '',
         "platform" TEXT NOT NULL DEFAULT 'youtube',
         "thumbnail" TEXT NOT NULL DEFAULT '',
+        "autoThumbnail" TEXT NOT NULL DEFAULT '',
         "duration" TEXT NOT NULL DEFAULT '',
         "active" BOOLEAN NOT NULL DEFAULT true,
         "sortOrder" INTEGER NOT NULL DEFAULT 0,
@@ -73,7 +74,13 @@ export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
         "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT "VideoGallery_pkey" PRIMARY KEY ("id")
       )`,
-    ).then(() => undefined).catch((err) => {
+    )
+      // Facebook auto-thumbnail column (2026-12-22) for tables
+      // created before it existed.
+      .then(() => client.$executeRawUnsafe(
+        'ALTER TABLE "VideoGallery" ADD COLUMN IF NOT EXISTS "autoThumbnail" TEXT NOT NULL DEFAULT \'\'',
+      ))
+      .then(() => undefined).catch((err) => {
       videoGalleryEnsuredClients.delete(client);
       throw err;
     });
