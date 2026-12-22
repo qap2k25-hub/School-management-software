@@ -855,10 +855,47 @@ model ClassDetail {
   teachingSystem     String @default("") // পাঠদানের সিস্টেম
   classroomItems     String @default("") // শ্রেণিকক্ষে যা যা থাকছে
   islamicIntegration String @default("") // আধুনিক শিক্ষার পাশাপাশি ইসলামি শিক্ষার সমন্বয়
+  // Batch-10 class-page extras (2026-12-22), admin-editable from
+  // /class-customize. division is a division key
+  // ('coaching' | 'madrasa' | 'quran' | 'computer'); '' = not set yet
+  // (legacy rows — the class still shows everywhere it showed before).
+  division       String  @default("")
+  videoUrl       String  @default("") // class intro video link (YouTube/Facebook); '' = hidden
+  classTeacherId Int? // শ্রেণি শিক্ষক (Teacher.id); null = not set
+  teacherIds     String  @default("[]") // JSON text: number[] of Teacher.id shown on the class page
+  subjectImages  String  @default("[]") // JSON text: [{ subject, image }] — image is a data URL or URL
   active      Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Class group cards (2026-12-22, batch 10) — the admin-defined level /
+// batch cards on a division page (e.g. "ক্লাস প্লে–২", "ক্লাস ৫-৮").
+// One row per card per division; classKeys (JSON text, array of
+// ClassDetail.key) says which classes the card groups, in card order.
+// The public division page reads the active ones from
+// /api/public/division-content?division= as `classGroupCards`; with no
+// rows the page keeps its existing grouping. Edited via
+// /api/class-group-cards (SUPER_ADMIN/ADMIN).
+model ClassGroupCard {
+  id          Int      @id @default(autoincrement())
+  division    String   @default("") // 'coaching' | 'madrasa' | 'quran' | 'computer'
+  name        String // card title, e.g. "ক্লাস প্লে–২"
+  subtitle    String   @default("")
+  description String   @default("")
+  classKeys   String   @default("[]") // JSON text: string[] of ClassDetail.key, in card order
+  image       String   @default("") // card photo: data URL (≤~1MB) or URL; '' = none
+  color       String   @default("") // accent colour token/hex chosen in admin; '' = template default
+  gradient    String   @default("") // gradient token chosen in admin; '' = template default
+  icon        String   @default("") // icon token chosen in admin; '' = none
+  fee         String   @default("") // display text, e.g. "৳৫০০"; '' = no fee shown
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([division, sortOrder])
 }
 
 // "এই ক্লাসে যা থাকছে" — one item per row, per class, admin order.
@@ -997,6 +1034,7 @@ model VideoGallery {
   url       String   @default("") // YouTube / Facebook video link (validated on save)
   platform  String   @default("youtube") // youtube | facebook (derived from the URL host)
   thumbnail String   @default("") // optional custom cover: data:image/(jpeg|png|webp);base64,... (max ~1MB)
+  autoThumbnail String @default("") // Facebook's own cover fetched server-side (og:image, stored as data URL — the signed URL expires); custom thumbnail overrides it
   duration  String   @default("") // optional label, e.g. "১২:৪৫"
   active    Boolean  @default(true)
   sortOrder Int      @default(0)

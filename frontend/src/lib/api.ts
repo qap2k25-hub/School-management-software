@@ -306,6 +306,22 @@ export const api = {
   updateDivisionFeature: (id: number, body: Partial<DivisionFeatureInput>) =>
     call<{ row: number }>(`/api/division-features/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteDivisionFeature: (id: number) => call<{ deleted: boolean }>(`/api/division-features/${id}`, { method: 'DELETE' }),
+  // ---- Class group cards (admin, batch 10) ----
+  // Admin-defined level/batch cards per division (e.g. ক্লাস প্লে–২);
+  // classKeys lists the ClassDetail keys the card groups, in order.
+  // The public division page reads the active ones from
+  // /api/public/division-content?division= as `classGroupCards`.
+  listClassGroupCards: (division?: string) =>
+    call<ClassGroupCardAdmin[]>(
+      division
+        ? `/api/class-group-cards?division=${encodeURIComponent(division)}`
+        : '/api/class-group-cards',
+    ),
+  createClassGroupCard: (body: ClassGroupCardInput) =>
+    call<{ row: number; id: number; card: ClassGroupCardAdmin }>('/api/class-group-cards', { method: 'POST', body: JSON.stringify(body) }),
+  updateClassGroupCard: (id: number, body: Partial<ClassGroupCardInput>) =>
+    call<{ row: number; card: ClassGroupCardAdmin }>(`/api/class-group-cards/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteClassGroupCard: (id: number) => call<{ deleted: boolean }>(`/api/class-group-cards/${id}`, { method: 'DELETE' }),
 
   // ---- Class details (admin, /class-customize) ----
   getClassDetail: (classKey: string) =>
@@ -1356,6 +1372,9 @@ export interface PublicVideo {
 export interface VideoAdmin extends PublicVideo {
   row: number;
   active: boolean;
+  // Facebook's own cover fetched server-side; shown when no
+  // custom thumbnail is set (custom always overrides).
+  autoThumbnail: string;
 }
 
 export interface VideoInput {
@@ -1451,6 +1470,9 @@ export interface PublicDivisionContent {
   docs: PublicDivisionDoc[];
   courses: PublicDivisionCourse[];
   features: PublicDivisionFeature[];
+  // Active class group cards for the division (batch 10). Optional so
+  // a preview against an older backend still type-checks.
+  classGroupCards?: PublicClassGroupCard[];
 }
 
 export interface DivisionInfoAdmin {
@@ -1533,6 +1555,73 @@ export interface DivisionFeatureInput {
   sortOrder?: number;
 }
 
+// ---- Class group cards (batch 10) ----
+// One admin-defined level/batch card on a division page. `name` is
+// the card title (title/sub/detail are backend aliases of
+// name/subtitle/description); classKeys are ClassDetail keys in card
+// order. Empty color/gradient/icon/image/fee = template default/none.
+export interface PublicClassGroupCard {
+  row?: number;
+  id: number;
+  division: string;
+  name: string;
+  title: string;
+  subtitle: string;
+  sub: string;
+  description: string;
+  detail: string;
+  classKeys: string[];
+  image: string;
+  color: string;
+  gradient: string;
+  icon: string;
+  fee: string;
+  active: boolean;
+  sortOrder: number;
+}
+
+export interface ClassGroupCardAdmin extends PublicClassGroupCard {
+  row: number;
+}
+
+export interface ClassGroupCardInput {
+  division: string;
+  name: string;
+  subtitle?: string;
+  description?: string;
+  classKeys?: string[];
+  image?: string;
+  color?: string;
+  gradient?: string;
+  icon?: string;
+  fee?: string;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+// One subject photo on a class page (ClassDetail.subjectImages,
+// stored as JSON text; image is a data URL or URL).
+export interface SubjectImage {
+  subject: string;
+  image: string;
+}
+
+// A teacher shown on a public class page: the class teacher /
+// admin-picked teachers, or TeacherClass assignments as fallback.
+export interface PublicClassTeacher {
+  id: number;
+  name: string;
+  nameBn: string;
+  designation: string;
+  department: string;
+  photo: string;
+  qualifications: string;
+  mobile: string;
+  divisions: string[];
+  classes: string[];
+  isClassTeacher: boolean;
+}
+
 // ---- Class details (public /class/[key] + admin /class-customize) ----
 export interface PublicClassFeature {
   id: number;
@@ -1556,6 +1645,16 @@ export interface PublicClassDetail {
   teachingSystem?: string;
   classroomItems?: string;
   islamicIntegration?: string;
+  // Batch-10 extras (optional for older-backend previews): division
+  // key ('' = not set), class video link, picked teacher ids, subject
+  // photos, and the resolved public teachers (class teacher first).
+  division?: string;
+  videoUrl?: string;
+  classTeacherId?: number | null;
+  teacherIds?: number[];
+  subjectImages?: SubjectImage[];
+  classTeacher?: PublicClassTeacher | null;
+  teachers?: PublicClassTeacher[];
   active: boolean;
   features: PublicClassFeature[];
   accordion: PublicClassAccordion[];
@@ -1614,6 +1713,11 @@ export interface ClassDetailAdmin {
   teachingSystem?: string;
   classroomItems?: string;
   islamicIntegration?: string;
+  division?: string;
+  videoUrl?: string;
+  classTeacherId?: number | null;
+  teacherIds?: number[];
+  subjectImages?: SubjectImage[];
   active: boolean;
   sortOrder: number;
 }
@@ -1630,6 +1734,12 @@ export interface ClassDetailInput {
   teachingSystem?: string;
   classroomItems?: string;
   islamicIntegration?: string;
+  // Batch-10 extras; omitted = keep stored value on save.
+  division?: string;
+  videoUrl?: string;
+  classTeacherId?: number | null;
+  teacherIds?: number[];
+  subjectImages?: SubjectImage[];
   active: boolean;
   sortOrder?: number;
 }

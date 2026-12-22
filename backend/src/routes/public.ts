@@ -14,9 +14,16 @@ import { getDivisionClasses } from '../lib/classes';
 import { getSettingsMap, getRoutineMeta, feeSetupMap, buildRoutineData, proratedAdmissionFee } from '../services/qap';
 import { KEY_TO_CLASS, isSscClass, monthlyFeeForKey } from './admissions';
 import { generatedBannerOut } from './generatedBanners';
+import { classGroupCardOut } from './classGroupCards';
+import { parseSubjectImages, parseTeacherIds, resolveClassTeachers } from '../lib/classTeachers';
+import { fetchFacebookThumbnail } from '../lib/videoThumb';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, parseDivisions, idPrefixFor, normalizeInstitutionType } from '../lib/institution';
 
 export const publicRouter = Router();
+
+// Facebook auto-cover backfill retry guard (see video-gallery
+// route below): url -> last attempt time on this instance.
+const fbThumbTriedAt = new Map<string, number>();
 
 const PUBLIC_DIVISION_KEYS = ['coaching', 'madrasa', 'quran', 'computer'] as const;
 const PUBLIC_CORE_DIVISIONS = ['madrasa', 'school', 'kindergarten'];
@@ -301,9 +308,34 @@ publicRouter.get('/api/public/video-gallery', asyncHandler(async (req, res) => {
     where: { active: true },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
   });
+  // Facebook auto-cover (2026-12-22): rows saved before it existed
+  // (or whose fetch failed) are backfilled here, featured first,
+  // at most 3 per request so the homepage never waits long; the
+  // stored cover is then served from the database. A custom
+  // thumbnail always overrides the auto one.
+  let backfilled = 0;
+  for (const r of rows) {
+    if (backfilled >= 3) break;
+    if (r.platform === 'facebook' && !r.thumbnail && !r.autoThumbnail) {
+      // A video Facebook will not give a cover for (private etc.)
+      // must not slow every homepage load: retry at most hourly
+      // per warm instance.
+      const lastTry = fbThumbTriedAt.get(r.url) || 0;
+      if (Date.now() - lastTry < 3600000) continue;
+      fbThumbTriedAt.set(r.url, Date.now());
+      backfilled += 1;
+      const auto = await fetchFacebookThumbnail(r.url);
+      if (auto) {
+        r.autoThumbnail = auto;
+        await prisma.videoGallery
+          .update({ where: { id: r.id }, data: { autoThumbnail: auto } })
+          .catch(() => undefined);
+      }
+    }
+  }
   res.json(ok(rows.map((r) => ({
     id: r.id, title: s(r.title), url: s(r.url), platform: s(r.platform),
-    thumbnail: s(r.thumbnail), duration: s(r.duration),
+    thumbnail: s(r.thumbnail) || s(r.autoThumbnail), duration: s(r.duration),
     sortOrder: num(r.sortOrder), createdAt: r.createdAt,
   }))));
 }));
@@ -338,14 +370,14 @@ publicRouter.get('/api/public/admission-steps', asyncHandler(async (req, res) =>
 // hidden (the DB is the only source). (The admission steps have their
 // own endpoint above; teachers and routine are separate too.)
 publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) => {
-  if (await customerGuard(req)) { res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [] })); return; }
+  if (await customerGuard(req)) { res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [], classGroupCards: [] })); return; }
   const division = s(req.query.division);
   const switches = parseDivisions(await resolveInstitution(req));
   if (division && switches[division] === false) {
-    res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [] }));
+    res.json(ok({ info: null, infos: [], docs: [], courses: [], features: [], classGroupCards: [] }));
     return;
   }
-  const [info, allInfos, docs, courses, features] = await Promise.all([
+  const [info, allInfos, docs, courses, features, classGroupCards] = await Promise.all([
     division ? prisma.divisionInfo.findUnique({ where: { division } }) : Promise.resolve(null),
     prisma.divisionInfo.findMany({ orderBy: { id: 'asc' } }),
     // No division param = the homepage asking for `infos` only.
@@ -367,6 +399,13 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
           orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         })
       : Promise.resolve([]),
+    // Class group cards (batch 10): the division's active cards in
+    // admin order. No division param = every switched-on division's
+    // cards (filtered below), for homepage use.
+    prisma.classGroupCard.findMany({
+      where: { active: true, ...(division ? { division } : {}) },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
   ]);
   const infoOut = (r: (typeof allInfos)[number]) => ({
     id: r.id, division: s(r.division), name: s(r.name), sub: s(r.sub),
@@ -385,6 +424,9 @@ publicRouter.get('/api/public/division-content', asyncHandler(async (req, res) =
       id: r.id, division: s(r.division), title: s(r.title), text: s(r.text),
       sortOrder: r.sortOrder, active: r.active,
     })),
+    classGroupCards: classGroupCards
+      .filter((r) => switches[s(r.division)] !== false)
+      .map(classGroupCardOut),
   }));
 }));
 
@@ -436,6 +478,9 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     });
     return byKey;
   };
+  // Batch-10 teachers: classTeacherId + teacherIds first, TeacherClass
+  // assignments as fallback (lib/classTeachers.ts).
+  const teachersByKey = await resolveClassTeachers(details);
   const featBy = groupBy(features);
   const accBy = groupBy(accordion);
   const excBy = groupBy(exclusive);
@@ -454,6 +499,15 @@ publicRouter.get('/api/public/class-details', asyncHandler(async (req, res) => {
     teachingSystem: s(d.teachingSystem),
     classroomItems: s(d.classroomItems),
     islamicIntegration: s(d.islamicIntegration),
+    // Batch-10 extras (2026-12-22): division key ('' = not set),
+    // class video link, and the resolved public teachers.
+    division: s(d.division),
+    videoUrl: s(d.videoUrl),
+    classTeacherId: d.classTeacherId ?? null,
+    teacherIds: parseTeacherIds(d.teacherIds),
+    subjectImages: parseSubjectImages(d.subjectImages),
+    classTeacher: teachersByKey.get(d.key)?.classTeacher ?? null,
+    teachers: teachersByKey.get(d.key)?.teachers ?? [],
     active: d.active,
     features: (featBy[d.key] || []).map((f) => ({
       id: f.id, classKey: s(f.classKey), text: s(f.text), sortOrder: f.sortOrder, active: f.active,

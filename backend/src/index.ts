@@ -21,6 +21,7 @@ import { videoGalleryRouter } from './routes/videoGallery';
 import { admissionStepsRouter } from './routes/admissionSteps';
 import { admissionsRouter } from './routes/admissions';
 import { classDetailsRouter } from './routes/classDetails';
+import { classGroupCardsRouter } from './routes/classGroupCards';
 import { classFeaturesRouter } from './routes/classFeatures';
 import { classSectionsRouter } from './routes/classSections';
 import { divisionInfoRouter } from './routes/divisionInfo';
@@ -45,7 +46,7 @@ import { admissionFeesRouter } from './routes/admissionFees';
 import { ownerRouter } from './routes/owner';
 import { requireAuth } from './lib/auth';
 import { resolveInstitution, isCustomerInstitution, parseFeatures, type FeatureKey, type ResolvedInstitution } from './lib/institution';
-import { clientForDatabase, ensureTenantSchema, ensureVideoGalleryTable, runWithTenant } from './lib/tenant';
+import { clientForDatabase, ensureBatchSchema, ensureTenantSchema, runWithTenant } from './lib/tenant';
 import { centralPrisma } from './lib/prisma';
 import { notFound, errorMiddleware, ok, fail } from './routes/common';
 
@@ -92,12 +93,13 @@ app.use(async (req, res, next) => {
     }
     // Central database (QAP / unprovisioned): never run the full
     // ensureTenantSchema here — it seeds demo BoardResult rows.
-    // Heal only the VideoGallery table (migration
-    // 20261221234500_video_gallery), which the central DB missed,
-    // so public + admin video-gallery routes work on QAP too.
+    // Heal only the seed-free batch schema (VideoGallery table +
+    // batch-10 ClassGroupCard/ClassDetail columns, lib/tenant.ts),
+    // which the central DB would otherwise miss until the migration
+    // runs, so those public + admin routes work on QAP too.
     // Cached after first success; failure falls through via the
     // catch below and retries on the next request.
-    await ensureVideoGalleryTable(centralPrisma);
+    await ensureBatchSchema(centralPrisma);
     return next();
   } catch {
     return next();
@@ -168,6 +170,7 @@ app.use(videoGalleryRouter);
 app.use(admissionStepsRouter);
 app.use(admissionsRouter);
 app.use(classDetailsRouter);
+app.use(classGroupCardsRouter);
 app.use(classFeaturesRouter);
 app.use(classSectionsRouter);
 app.use(divisionInfoRouter);

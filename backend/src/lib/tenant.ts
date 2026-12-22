@@ -66,6 +66,7 @@ export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
         "url" TEXT NOT NULL DEFAULT '',
         "platform" TEXT NOT NULL DEFAULT 'youtube',
         "thumbnail" TEXT NOT NULL DEFAULT '',
+        "autoThumbnail" TEXT NOT NULL DEFAULT '',
         "duration" TEXT NOT NULL DEFAULT '',
         "active" BOOLEAN NOT NULL DEFAULT true,
         "sortOrder" INTEGER NOT NULL DEFAULT 0,
@@ -73,11 +74,102 @@ export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
         "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT "VideoGallery_pkey" PRIMARY KEY ("id")
       )`,
-    ).then(() => undefined).catch((err) => {
+    )
+      // Facebook auto-thumbnail column (2026-12-22) for tables
+      // created before it existed.
+      .then(() => client.$executeRawUnsafe(
+        'ALTER TABLE "VideoGallery" ADD COLUMN IF NOT EXISTS "autoThumbnail" TEXT NOT NULL DEFAULT \'\'',
+      ))
+      .then(() => undefined).catch((err) => {
       videoGalleryEnsuredClients.delete(client);
       throw err;
     });
     videoGalleryEnsuredClients.set(client, pending);
+  }
+  return pending;
+}
+
+// Batch-10 schema heal (2026-12-22): ClassGroupCard table + the new
+// ClassDetail columns (division, videoUrl, classTeacherId, teacherIds,
+// subjectImages), plus the VideoGallery table above. Runs on BOTH
+// tenant databases (from ensureTenantSchema) and the central database
+// (from index.ts — the central DB never runs ensureTenantSchema
+// because that seeds demo BoardResult rows, and this heal seeds
+// nothing). Every statement is idempotent (IF NOT EXISTS), so it is
+// safe on a database that already ran migration
+// 20261222121500_batch10, and that migration is equally safe after
+// this heal. Cached per client; a failure clears the cache and
+// propagates so the next request retries (index.ts falls through to
+// the central DB on failure, so traffic is never blocked).
+const batchEnsuredClients = new WeakMap<PrismaClient, Promise<void>>();
+
+export function ensureBatchSchema(client: PrismaClient): Promise<void> {
+  let pending = batchEnsuredClients.get(client);
+  if (!pending) {
+    pending = (async () => {
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "ClassDetail" ADD COLUMN IF NOT EXISTS "division" TEXT NOT NULL DEFAULT \'\'',
+      );
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "ClassDetail" ADD COLUMN IF NOT EXISTS "videoUrl" TEXT NOT NULL DEFAULT \'\'',
+      );
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "ClassDetail" ADD COLUMN IF NOT EXISTS "classTeacherId" INTEGER',
+      );
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "ClassDetail" ADD COLUMN IF NOT EXISTS "teacherIds" TEXT NOT NULL DEFAULT \'[]\'',
+      );
+      await client.$executeRawUnsafe(
+        'ALTER TABLE "ClassDetail" ADD COLUMN IF NOT EXISTS "subjectImages" TEXT NOT NULL DEFAULT \'[]\'',
+      );
+      await client.$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS "ClassGroupCard" (
+          "id" SERIAL NOT NULL,
+          "division" TEXT NOT NULL DEFAULT '',
+          "name" TEXT NOT NULL,
+          "subtitle" TEXT NOT NULL DEFAULT '',
+          "description" TEXT NOT NULL DEFAULT '',
+          "classKeys" TEXT NOT NULL DEFAULT '[]',
+          "image" TEXT NOT NULL DEFAULT '',
+          "color" TEXT NOT NULL DEFAULT '',
+          "gradient" TEXT NOT NULL DEFAULT '',
+          "icon" TEXT NOT NULL DEFAULT '',
+          "fee" TEXT NOT NULL DEFAULT '',
+          "active" BOOLEAN NOT NULL DEFAULT true,
+          "sortOrder" INTEGER NOT NULL DEFAULT 0,
+          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT "ClassGroupCard_pkey" PRIMARY KEY ("id")
+        )`,
+      );
+      // Columns for a ClassGroupCard table created by an earlier
+      // partial heal/migration.
+      for (const [column, type] of [
+        ['division', "TEXT NOT NULL DEFAULT ''"],
+        ['subtitle', "TEXT NOT NULL DEFAULT ''"],
+        ['description', "TEXT NOT NULL DEFAULT ''"],
+        ['classKeys', "TEXT NOT NULL DEFAULT '[]'"],
+        ['image', "TEXT NOT NULL DEFAULT ''"],
+        ['color', "TEXT NOT NULL DEFAULT ''"],
+        ['gradient', "TEXT NOT NULL DEFAULT ''"],
+        ['icon', "TEXT NOT NULL DEFAULT ''"],
+        ['fee', "TEXT NOT NULL DEFAULT ''"],
+        ['active', 'BOOLEAN NOT NULL DEFAULT true'],
+        ['sortOrder', 'INTEGER NOT NULL DEFAULT 0'],
+      ] as const) {
+        await client.$executeRawUnsafe(
+          `ALTER TABLE "ClassGroupCard" ADD COLUMN IF NOT EXISTS "${column}" ${type}`,
+        );
+      }
+      await client.$executeRawUnsafe(
+        'CREATE INDEX IF NOT EXISTS "ClassGroupCard_division_sortOrder_idx" ON "ClassGroupCard" ("division", "sortOrder")',
+      );
+      await ensureVideoGalleryTable(client);
+    })().catch((err) => {
+      batchEnsuredClients.delete(client);
+      throw err;
+    });
+    batchEnsuredClients.set(client, pending);
   }
   return pending;
 }
@@ -155,11 +247,12 @@ export function ensureTenantSchema(client: PrismaClient): Promise<void> {
            ON CONFLICT ("key") DO NOTHING`,
         ).catch(() => undefined);
       }
-      // Video gallery (2026-12-21): new table, healed into
-      // existing tenant databases (fresh provisioning gets it from
-      // this same path on first use). No demo rows — the homepage
-      // section stays hidden until the admin adds a real video.
-      await ensureVideoGalleryTable(client);
+      // Video gallery (2026-12-21) + batch-10 class cards/columns
+      // (2026-12-22): healed into existing tenant databases (fresh
+      // provisioning gets them from this same path on first use).
+      // No demo rows — sections stay hidden until the admin adds
+      // real content.
+      await ensureBatchSchema(client);
     })().catch(() => {
       ensuredClients.delete(client);
     });

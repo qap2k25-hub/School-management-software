@@ -11,6 +11,8 @@ import { useLang } from '@/lib/i18n';
 import { money, phoneDigits, phoneDisplayBn, toBn } from '@/lib/utils';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
+import AdmissionFormPdf from '@/components/AdmissionFormPdf';
+import '../../components/batch10.css';
 
 // Public online admission form (ভর্তির আবেদন ফরম) — opened by the
 // "ভর্তি হোন" button on a class page (/admission?class=<key>), with the
@@ -23,9 +25,10 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 // only; classes 9–10 → প্রতিষ্ঠান স্কুল/মাদরাসা + বিভাগ বিজ্ঞান/মানবিক.
 // The amount is computed from the class fee; the server re-computes it
 // and never trusts the client's number. Always Bengali (public page).
-// The blank form (খালি ফরম) is a PDF generated at build time from
-// frontend/scripts/make-blank-form-pdf.py into public/ — the download
-// button and প্রিন্ট ভিউ link below point at it.
+// The blank form (খালি ফরম) PDF is generated in the browser by
+// AdmissionFormPdf from this institution's DB info (red download
+// button below); the old build-time static PDF in public/ stays only
+// as a fallback প্রিন্ট ভিউ link on QAP's own domain.
 const BLANK_FORM_URL = '/admission-blank-form.pdf';
 // Form fee, session, slogan and send-money numbers come from DB
 // settings (publicInfo) — no institution values in code.
@@ -512,15 +515,21 @@ function AdmissionPageInner() {
             <span className="adm-class-chip">
               {className}{identity.isCustomer || !identity.known ? '' : ` — ${t('আদর্শ কোচিং বিভাগ')}`}
             </span>
+            {/* Red PDF download: the blank form is generated from this
+                institution's own DB info (AdmissionFormPdf), so it works
+                on every institution's domain. The old static PDF stays
+                as a fallback link on QAP's own domain only. */}
+            <div className="adm-pdf-wrap">
+              <AdmissionFormPdf
+                info={info}
+                className={className}
+                session={info?.session || ''}
+                buttonLabel={t('ভর্তি ফরম PDF ডাউনলোড করুন (প্রিন্ট করে হাতে পূরণ)')}
+              />
+            </div>
             {identity.known && !identity.isCustomer && (
-            <a className="adm-blank-btn" href={BLANK_FORM_URL} download>
-              <Svg size={22}>{icPrinter}</Svg>
-              {t('খালি ফরম ডাউনলোড করুন (প্রিন্ট করে হাতে পূরণ)')}
-            </a>
-            )}
-            {identity.known && !identity.isCustomer && (
-            <a className="adm-print-link" href={BLANK_FORM_URL} target="_blank" rel="noreferrer">
-              {t('প্রিন্ট ভিউ')}
+            <a className="adm-pdf-fallback" href={BLANK_FORM_URL} target="_blank" rel="noreferrer">
+              {t('প্রিন্ট ভিউ (পুরনো ফরম)')}
             </a>
             )}
             <p className="adm-offline-note">

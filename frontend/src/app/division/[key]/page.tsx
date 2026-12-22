@@ -12,6 +12,14 @@ import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicTeachers from '@/components/PublicTeachers';
 import { useDivisionSwitches } from '@/lib/divisionSwitches';
 import { DesignedBanner, divisionBannerDesign, principalPerson } from '@/components/DesignedBanner';
+import {
+  EventsSection,
+  GuardiansSection,
+  LocationSection,
+  StudentsSection,
+} from '@/components/SharedHomeSections';
+import VideoGallerySection from '@/components/VideoGallerySection';
+import '@/components/batch10.css';
 
 // Right chevron for the batch-card class pills.
 const icChevron = (
@@ -200,11 +208,6 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       });
     return [...map.entries()].map(([name, items]) => ({ name, items }));
   })();
-  const allDynamicClasses = dynamicGroups ? dynamicGroups.flatMap((g) => g.items) : [];
-  const batchSubLine =
-    allDynamicClasses.length > 1
-      ? `${allDynamicClasses[0].name} থেকে ${allDynamicClasses[allDynamicClasses.length - 1].name} পর্যন্ত`
-      : '';
 
   // Madrasa (academic/kitab) division "কোর্স ও শ্রেণি" level cards
   // (approved mockup division-class-boxes-v6, 2026-12-21): gradient
@@ -247,14 +250,85 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     });
     return groups.length > 0 ? groups : null;
   })();
-  const madrasaClasses = madrasaGroups ? madrasaGroups.flatMap((g) => g.items) : [];
-  const madrasaSubLine =
-    madrasaClasses.length > 1
-      ? `${madrasaClasses[0].name} থেকে ${madrasaClasses[madrasaClasses.length - 1].name} পর্যন্ত`
-      : '';
   // Pill label: mockup shows প্লে/নার্সারি without the শ্রেণি suffix.
   const pillName = (c: PublicClassDetail): string =>
     c.key === 'play' || c.key === 'nursery' ? c.name.replace(/\s*শ্রেণি$/, '') : c.name;
+
+  // Slim class-group cards (division-page-section-order-v6): the
+  // admin-built classGroupCards from divContent when present (name,
+  // subtitle/range, colour/gradient, classKeys in card order, fee
+  // text), else the existing groups above (madrasa levels / coaching
+  // batches), else the division's course rows as plain cards.
+  interface SlimItem { key: string; name: string }
+  interface SlimGroup {
+    name: string;
+    range: string;
+    feeText: string;
+    background?: string;
+    items: SlimItem[];
+  }
+  const classByKey = new Map((classList || []).map((c) => [c.key, c]));
+  const groupCards = (divContent?.classGroupCards || [])
+    .filter((c) => c.active !== false)
+    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  const slimGroups: SlimGroup[] | null = (() => {
+    if (groupCards.length) {
+      return groupCards.map((card) => {
+        const items = (card.classKeys || []).map((k) => ({
+          key: k,
+          name: classByKey.get(k)?.name || k,
+        }));
+        const fees = (card.classKeys || [])
+          .map((k) => classByKey.get(k)?.fee || 0)
+          .filter((f) => f > 0);
+        return {
+          name: card.name || card.title || '',
+          range:
+            card.subtitle ||
+            card.sub ||
+            (items.length > 1 ? `${items[0].name} – ${items[items.length - 1].name}` : ''),
+          feeText: card.fee
+            ? `${t('মাসিক বেতন')} ${card.fee}`
+            : fees.length
+              ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}`
+              : '',
+          background: card.gradient || card.color || undefined,
+          items,
+        };
+      });
+    }
+    const existing = key === 'coaching' ? dynamicGroups : madrasaGroups;
+    if (existing) {
+      return existing.map((g) => {
+        const fees = g.items.map((c) => c.fee).filter((f) => f > 0);
+        return {
+          name: g.name,
+          range:
+            g.items.length > 1
+              ? `${g.items[0].name} – ${g.items[g.items.length - 1].name}`
+              : '',
+          feeText: fees.length ? `${t('মাসিক বেতন')} ${feeRangeNum(fees)}` : '',
+          items: g.items.map((c) => ({ key: c.key, name: pillName(c) })),
+        };
+      });
+    }
+    if (coursesToShow.length) {
+      return coursesToShow.map((c) => ({
+        name: c.name,
+        range: c.detail || '',
+        feeText: c.fee ? `${t('মাসিক ফি')}: ${c.fee}` : '',
+        items: [],
+      }));
+    }
+    return null;
+  })();
+  const slimClasses = slimGroups ? slimGroups.flatMap((g) => g.items) : [];
+  const slimSubLine =
+    slimClasses.length > 1
+      ? `${slimClasses[0].name} থেকে ${slimClasses[slimClasses.length - 1].name} পর্যন্ত`
+      : '';
+  const classesLoading =
+    !groupCards.length && (key === 'coaching' || key === 'madrasa') && classList === null;
 
   const loading = !divLoaded;
 
@@ -299,7 +373,11 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         <Link href="/#divisions">{t('সব বিভাগ')}</Link>
       </div>
 
-      <section className="pub-section div-detail">
+      {/* Section order (approved division-page-section-order-v6,
+          2026-12-22): intro -> slim class-group cards -> features
+          ticklist -> admission info -> shared homepage sections
+          (events, video, guardians, students, location). */}
+      <section className="pub-section div-detail dv-sec">
         {loading ? (
           <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
             <span className="skel skel-line" />
@@ -312,199 +390,145 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
           </div>
         ) : (
           <>
-            {divAbout && <p className="div-about">{divAbout}</p>}
+            {divAbout && <p className="div-about dv-about">{divAbout}</p>}
 
-            {/* ভর্তির তথ্য — আপাতত আদর্শ কোচিং বিভাগে লুকানো (2026-12-07);
-                কোড ও ডেটা অপরিবর্তিত আছে, শর্ত তুলে দিলেই আবার দেখা যাবে। */}
-            {key !== 'coaching' && (docsToShow.length > 0 || divDates) && (
-              <>
-                <h2>{t('ভর্তির তথ্য')}</h2>
-                <div className="div-card">
-                  {docsToShow.length > 0 && (
-                    <>
-                      <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
-                      <ul className="div-list">
-                        {docsToShow.map((doc, i) => (
-                          <li key={i}>{doc}</li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {divDates && <p className="muted">{t('ভর্তির তারিখ')}: {divDates}</p>}
+            {/* কোর্স ও শ্রেণি — slim gradient group cards */}
+            {classesLoading ? (
+              <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
+                <span className="skel skel-title" />
+                <div className="skel-row">
+                  <span className="skel skel-card" />
+                  <span className="skel skel-card" />
                 </div>
-              </>
+              </div>
+            ) : slimGroups ? (
+              <div className="dv-classes">
+                <h2 className="dv-h2">{t('কোর্স ও শ্রেণি')}</h2>
+                <div className="dv-outer">
+                  {slimSubLine && <p className="dv-sub">{slimSubLine}</p>}
+                  <div className="dv-cards">
+                    {slimGroups.map((g, gi) => (
+                      <div
+                        key={`${g.name}-${gi}`}
+                        className={`dv-card dv-c${(gi % 4) + 1}`}
+                        style={g.background ? { background: g.background } : undefined}
+                      >
+                        <h3 className="dv-card-title">{g.name}</h3>
+                        {g.range && <p className="dv-range">{g.range}</p>}
+                        {g.feeText && <p className="dv-fee">{g.feeText}</p>}
+                        {g.items.length > 0 && (
+                          <div className="dv-pills">
+                            {g.items.map((c, ci) => (
+                              <Link
+                                key={c.key}
+                                href={`/class/${c.key}`}
+                                className={`dv-pill${g.items.length % 2 === 1 && ci === g.items.length - 1 ? ' dv-pill-wide' : ''}`}
+                              >
+                                <span>{c.name}</span>
+                                <span className="dv-chev" aria-hidden="true">
+                                  {icChevron}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* আমাদের বৈশিষ্ট্য — ticklist (division-features-ticklist-v4) */}
+            {featuresToShow.length > 0 && (
+              <div className="dv-features">
+                <h2 className="dv-h2">{t('আমাদের বৈশিষ্ট্য')}</h2>
+                <ul className="dv-tick-list">
+                  {featuresToShow.map((f, i) => (
+                    <li key={i}>
+                      <span className="dv-tick-ic" aria-hidden="true">{icExternalLink}</span>
+                      <span>
+                        {f.title ? <b>{t(f.title)}</b> : null}
+                        {f.title ? ' — ' : null}
+                        {t(f.text)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
+
+            {/* ভর্তির তথ্য — after features. আপাতত আদর্শ কোচিং বিভাগে
+                লুকানো (2026-12-07); কোড ও ডেটা অপরিবর্তিত আছে, শর্ত
+                তুলে দিলেই আবার দেখা যাবে। Docs, dates and the admission
+                steps share the one navy card. */}
+            {key !== 'coaching' &&
+              (docsToShow.length > 0 || divDates || (admSteps && admSteps.length > 0)) && (
+                <div className="dv-admission">
+                  <h2 className="dv-h2">{t('ভর্তির তথ্য')}</h2>
+                  <div className="dv-adm-card">
+                    {docsToShow.length > 0 && (
+                      <>
+                        <h3>{t('প্রয়োজনীয় কাগজপত্র')}</h3>
+                        <ul className="dv-adm-list">
+                          {docsToShow.map((doc, i) => (
+                            <li key={i}>{doc}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {divDates && (
+                      <p className="dv-adm-dates">
+                        {t('ভর্তির তারিখ')}: {divDates}
+                      </p>
+                    )}
+                    {admSteps && admSteps.length > 0 && (
+                      <>
+                        <h3 className="dv-adm-steps-h">{t('ভর্তি প্রক্রিয়া')}</h3>
+                        <div className="dv-adm-steps">
+                          {admSteps.map((text, i) => (
+                            <div className="dv-adm-step" key={i}>
+                              <span className="dv-adm-check" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              </span>
+                              <span>{text}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            {divSchedule && (
+              <div className="dv-schedule">
+                <h2 className="dv-h2">{t('ক্লাসের সময়')}</h2>
+                <div className="div-card">
+                  <p>{divSchedule}</p>
+                </div>
+              </div>
+            )}
+
+            {key === 'coaching' && <PublicTeachers />}
           </>
         )}
       </section>
 
-      {/* ভর্তি প্রক্রিয়া — আপাতত আদর্শ কোচিং বিভাগে লুকানো (2026-12-07);
-          কোড ও ডেটা অপরিবর্তিত আছে, শর্ত তুলে দিলেই আবার দেখা যাবে।
-          dark navy card like the ভর্তির তথ্য card above: white heading on
-          the dark page, one navy rounded card; each step is a white circled
-          checkmark + flowing regular white text. No numbers, no bold titles.
-          Steps come from the admin (/admission-steps); with no rows for this
-          division the section is hidden. */}
-      {key !== 'coaching' && admSteps && admSteps.length > 0 && (
-        <section className="adm-steps-band" aria-label={t('ভর্তি প্রক্রিয়া')}>
-          <div className="adm-steps-inner">
-            <h2 className="adm-steps-title">{t('ভর্তি প্রক্রিয়া')}</h2>
-            <div className="adm-steps-card">
-              {admSteps.map((text, i) => (
-                <div className="adm-step" key={i}>
-                  <span className="adm-check" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </span>
-                  <span className="adm-step-text">{text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Shared homepage sections, in homepage order: events, video,
+          guardians, students, location. Each hides itself when its
+          DB data is empty. */}
+      <div className="dv-shared">
+        <EventsSection />
+        <VideoGallerySection variant="green" />
+        <GuardiansSection />
+        <StudentsSection />
+        <LocationSection />
+      </div>
 
-      <section className="pub-section div-detail">
-        {key === 'coaching' ? (
-          classList === null ? (
-            <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
-              <span className="skel skel-title" />
-              <div className="skel-row">
-                <span className="skel skel-card" />
-                <span className="skel skel-card" />
-              </div>
-            </div>
-          ) : dynamicGroups ? (
-            <>
-              <h2>{t('কোর্স ও শ্রেণি')}</h2>
-              <div className="batch-wrap">
-                {batchSubLine && <p className="batch-sub">{batchSubLine}</p>}
-                <div className="batch-cards">
-                  {dynamicGroups.map((g, gi) => (
-                    <div key={g.name} className={`batch-card ${gi % 2 === 0 ? 'batch-green' : 'batch-gold'}`}>
-                      <h3 className="batch-title">{g.name}</h3>
-                      {g.items.length > 1 && (
-                        <p className="batch-sub2">
-                          {g.items[0].name} – {g.items[g.items.length - 1].name}
-                        </p>
-                      )}
-                      <p className="batch-fee">
-                        {t('মাসিক বেতন')} {feeRangeNum(g.items.map((c) => c.fee))}
-                      </p>
-                      <div className="batch-pills">
-                        {g.items.map((c) => (
-                          <Link key={c.key} href={`/class/${c.key}`} className="batch-pill">
-                            <span>{c.name}</span>
-                            <span className="batch-chev" aria-hidden="true">
-                              {icChevron}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : null
-        ) : key === 'madrasa' && classList === null ? (
-          <div aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
-            <span className="skel skel-title" />
-            <div className="skel-row">
-              <span className="skel skel-card" />
-              <span className="skel skel-card" />
-            </div>
-          </div>
-        ) : madrasaGroups ? (
-          <>
-            <h2 className="divclass-heading">{t('কোর্স ও শ্রেণি')}</h2>
-            <div className="divclass-wrap">
-              {madrasaSubLine && <p className="divclass-sub">{madrasaSubLine}</p>}
-              <div className="divclass-cards">
-                {madrasaGroups.map((g, gi) => {
-                  return (
-                    <div key={`${g.name}-${gi}`} className={`divclass-card divclass-c${gi === madrasaGroups.length - 1 && madrasaGroups.length > 1 ? 4 : (gi % 3) + 1}`}>
-                      <h3 className="divclass-title">{g.name}</h3>
-                      {g.items.length > 1 && (
-                        <p className="divclass-range">
-                          {g.items[0].name} – {g.items[g.items.length - 1].name}
-                        </p>
-                      )}
-                      {g.items.some((c) => c.fee > 0) && (
-                        <p className="divclass-fee">
-                          {t('মাসিক বেতন')} {feeRangeNum(g.items.map((c) => c.fee).filter((f) => f > 0))}
-                        </p>
-                      )}
-                      <div className="divclass-pills">
-                        {g.items.map((c, ci) => (
-                          <Link
-                            key={c.key}
-                            href={`/class/${c.key}`}
-                            className={`divclass-pill${g.items.length % 2 === 1 && ci === g.items.length - 1 ? ' divclass-pill-wide' : ''}`}
-                          >
-                            <span>{pillName(c)}</span>
-                            <span className="divclass-chev" aria-hidden="true">
-                              {icChevron}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        ) : coursesToShow.length > 0 ? (
-          <>
-            <h2>{t('কোর্স ও শ্রেণি')}</h2>
-            <div className="div-course-grid">
-              {coursesToShow.map((c, i) => (
-                <div className="div-course-card" key={i}>
-                  <b>{c.name}</b>
-                  <p>{c.detail}</p>
-                  {c.fee && (
-                    <span className="div-course-fee">
-                      {t('মাসিক ফি')}: {c.fee}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-            <p className="muted">{t('মাসিক ফি')}: {t('বিস্তারিত জানতে অফিসে যোগাযোগ করুন।')}</p>
-          </>
-        ) : null}
-
-        {featuresToShow.length > 0 && (
-          <>
-            <h2>{t('আমাদের বৈশিষ্ট্য')}</h2>
-            <div className="feat-list">
-              {featuresToShow.map((f, i) => (
-                <div className="feat-item" key={i}>
-                  <span className="feat-link-ic" aria-hidden="true">{icExternalLink}</span>
-                  <p>
-                    {f.title ? <b>{t(f.title)}</b> : null}
-                    {f.title ? ' — ' : null}
-                    {t(f.text)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {divSchedule && (
-          <>
-            <h2>{t('ক্লাসের সময়')}</h2>
-            <div className="div-card">
-              <p>{divSchedule}</p>
-            </div>
-          </>
-        )}
-
-        {key === 'coaching' && <PublicTeachers />}
-
+      <section className="pub-section div-detail dv-sec">
         <div className="div-cta">
           <b>{t('ভর্তি হতে যোগাযোগ করুন')}</b>
           <a className="pub-hero-cta-call" href={telHref(info?.phone)}>

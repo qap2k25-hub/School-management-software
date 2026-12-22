@@ -1,9 +1,11 @@
 'use client';
 
 // Video gallery homepage section (approved mockup
-// video-gallery-v1.html, 2026-12-21), below the events in both
-// homepage templates: featured latest video big + 4 small cards,
-// "আরো ভিডিও দেখুন" expands the rest in a grid below. Every video
+// video-gallery-v1.html, 2026-12-21; v2 batch-10, 2026-12-22),
+// below the events in both homepage templates: featured latest
+// video big with a "সর্বশেষ ভিডিও" badge + max 2 side cards,
+// "আরো ভিডিও দেখুন" expands the rest in a grid below; card titles
+// clamp to 2 lines (batch10.css). Every video
 // is admin data from /api/public/video-gallery (edited in
 // /video-gallery) — YouTube/Facebook link, optional custom
 // thumbnail (else YouTube's own cover), optional duration label.
@@ -13,6 +15,7 @@
 import { useEffect, useState } from 'react';
 import { api, type PublicVideo } from '@/lib/api';
 import { MONTHS_BN, toBn } from '@/lib/utils';
+import './batch10.css';
 
 const YOUTUBE_HOSTS = new Set([
   'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com',
@@ -109,8 +112,10 @@ export default function VideoGallerySection({ variant }: { variant: 'green' | 'c
   if (!videos.length) return null;
 
   const featured = videos[0];
-  const side = videos.slice(1, 5);
-  const rest = videos.slice(5);
+  // v2: side column holds max 2 videos; everything after them is
+  // behind "আরো ভিডিও দেখুন".
+  const side = videos.slice(1, 3);
+  const rest = videos.slice(3);
 
   const card = (v: PublicVideo, big: boolean) => {
     const info = videoEmbed(v.url);
@@ -135,6 +140,7 @@ export default function VideoGallerySection({ variant }: { variant: 'green' | 'c
             {info.platform === 'youtube' ? 'YouTube' : 'Facebook'}
           </span>
           <span className="vg-play">{PlayIcon}</span>
+          {big ? <span className="vg-latest-badge">সর্বশেষ ভিডিও</span> : null}
           {big && v.title ? <span className="vg-cap">{v.title}</span> : null}
           {v.duration ? <span className="vg-dur">{toBn(v.duration)}</span> : null}
         </span>
@@ -157,7 +163,7 @@ export default function VideoGallerySection({ variant }: { variant: 'green' | 'c
       <p className="vg-sub">প্রতিষ্ঠানের অনুষ্ঠান ও কার্যক্রমের ভিডিও দেখুন</p>
       <div className={`vg-grid${side.length ? '' : ' vg-grid-single'}`}>
         {card(featured, true)}
-        {side.length > 0 && <div className="vg-side">{side.map((v) => card(v, false))}</div>}
+        {side.length > 0 && <div className="vg-side b10-vg-side">{side.map((v) => card(v, false))}</div>}
       </div>
       {showAll && rest.length > 0 && (
         <div className="vg-more-grid">{rest.map((v) => card(v, false))}</div>

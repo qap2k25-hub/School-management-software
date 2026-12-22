@@ -15,6 +15,16 @@ import { s, num } from '../lib/helpers';
 import { requireRole } from '../lib/auth';
 import { getSettingsMap } from '../services/qap';
 import {
+  assertTeachersExist,
+  parseSubjectImages,
+  parseTeacherIds,
+  sanitizeClassDivision,
+  sanitizeClassTeacherId,
+  sanitizeSubjectImages,
+  sanitizeTeacherIds,
+  sanitizeVideoUrl,
+} from '../lib/classTeachers';
+import {
   classTemplateFromMap,
   fillTemplateTokens,
   siteSettingsFromMap,
@@ -33,15 +43,57 @@ const detailOut = (r: {
   id: number; key: string; name: string; subjects: string;
   description: string; bannerDescription: string; fee: number; group: string; paymentInfo: string;
   teachingSystem: string; classroomItems: string; islamicIntegration: string;
+  division: string; videoUrl: string; classTeacherId: number | null;
+  teacherIds: string; subjectImages: string;
   active: boolean; sortOrder: number;
 }) => ({
   row: r.id, id: r.id, key: s(r.key), name: s(r.name), subjects: s(r.subjects),
   description: s(r.description), bannerDescription: s(r.bannerDescription), fee: num(r.fee), group: s(r.group),
   paymentInfo: s(r.paymentInfo),
   teachingSystem: s(r.teachingSystem), classroomItems: s(r.classroomItems),
-  islamicIntegration: s(r.islamicIntegration), active: r.active,
+  islamicIntegration: s(r.islamicIntegration),
+  // Batch-10 extras (2026-12-22). teacherIds/subjectImages are JSON
+  // text in the DB and parsed values here; writes accept either form.
+  division: s(r.division), videoUrl: s(r.videoUrl),
+  classTeacherId: r.classTeacherId ?? null,
+  teacherIds: parseTeacherIds(r.teacherIds),
+  subjectImages: parseSubjectImages(r.subjectImages),
+  active: r.active,
   sortOrder: num(r.sortOrder),
 });
+
+// Batch-10 write fields shared by POST/PUT. Omitted = keep the stored
+// value (or the empty default on create), so a form without these
+// fields can never wipe them. Referenced teachers must exist.
+async function batchFields(
+  d: Record<string, unknown>,
+  existed: {
+    division: string; videoUrl: string; classTeacherId: number | null;
+    teacherIds: string; subjectImages: string;
+  } | null,
+) {
+  const classTeacherId = d.classTeacherId !== undefined
+    ? sanitizeClassTeacherId(d.classTeacherId)
+    : (existed?.classTeacherId ?? null);
+  const teacherIds = d.teacherIds !== undefined
+    ? sanitizeTeacherIds(d.teacherIds)
+    : (existed?.teacherIds ?? '[]');
+  if (d.classTeacherId !== undefined || d.teacherIds !== undefined) {
+    await assertTeachersExist([
+      ...(classTeacherId ? [classTeacherId] : []),
+      ...parseTeacherIds(teacherIds),
+    ]);
+  }
+  return {
+    division: d.division !== undefined ? sanitizeClassDivision(d.division) : (existed?.division ?? ''),
+    videoUrl: d.videoUrl !== undefined ? sanitizeVideoUrl(d.videoUrl) : (existed?.videoUrl ?? ''),
+    classTeacherId,
+    teacherIds,
+    subjectImages: d.subjectImages !== undefined
+      ? sanitizeSubjectImages(d.subjectImages)
+      : (existed?.subjectImages ?? '[]'),
+  };
+}
 
 const guard = requireRole('SUPER_ADMIN', 'ADMIN');
 
@@ -154,6 +206,7 @@ classDetailsRouter.post('/api/class-details', guard, asyncHandler(async (req, re
       teachingSystem: s(d.teachingSystem),
       classroomItems: s(d.classroomItems),
       islamicIntegration: s(d.islamicIntegration),
+      ...(await batchFields(d, null)),
       active: d.active === undefined ? true : !!d.active,
       sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (maxOrder._max.sortOrder ?? -1) + 1,
     },
@@ -186,6 +239,7 @@ classDetailsRouter.put('/api/class-details', guard, asyncHandler(async (req, res
     teachingSystem: d.teachingSystem !== undefined ? s(d.teachingSystem) : (existed?.teachingSystem ?? ''),
     classroomItems: d.classroomItems !== undefined ? s(d.classroomItems) : (existed?.classroomItems ?? ''),
     islamicIntegration: d.islamicIntegration !== undefined ? s(d.islamicIntegration) : (existed?.islamicIntegration ?? ''),
+    ...(await batchFields(d, existed)),
     active: d.active === undefined ? true : !!d.active,
     sortOrder: d.sortOrder !== undefined ? num(d.sortOrder) : (existed?.sortOrder ?? 0),
   };
@@ -203,7 +257,7 @@ classDetailsRouter.put('/api/class-details/:row', guard, asyncHandler(async (req
   const d = req.body || {};
   const cur = await prisma.classDetail.findUnique({ where: { id: row } });
   if (!cur) throw new Error('শ্রেণি পাওয়া যায়নি।');
-  const patch: Record<string, string | boolean | number> = {};
+  const patch: Record<string, string | boolean | number | null> = {};
   if (d.key !== undefined) {
     const key = s(d.key).toLowerCase();
     if (!validKey(key)) throw new Error('শ্রেণির কী ইংরেজি ছোট হাতের অক্ষরে দিন (যেমন: four)।');
@@ -219,9 +273,16 @@ classDetailsRouter.put('/api/class-details/:row', guard, asyncHandler(async (req
   if (d.teachingSystem !== undefined) patch.teachingSystem = s(d.teachingSystem);
   if (d.classroomItems !== undefined) patch.classroomItems = s(d.classroomItems);
   if (d.islamicIntegration !== undefined) patch.islamicIntegration = s(d.islamicIntegration);
+  if (
+    d.division !== undefined || d.videoUrl !== undefined ||
+    d.classTeacherId !== undefined || d.teacherIds !== undefined ||
+    d.subjectImages !== undefined
+  ) {
+    Object.assign(patch, await batchFields(d, cur));
+  }
   if (d.active !== undefined) patch.active = !!d.active;
   if (d.sortOrder !== undefined) patch.sortOrder = num(d.sortOrder);
-  await prisma.classDetail.update({ where: { id: row }, data: patch });
+  await prisma.classDetail.update({ where: { id: row }, data: patch as never });
   res.json(ok({ row }));
 }));
 

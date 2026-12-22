@@ -12,6 +12,10 @@ import {
 } from '@/lib/api';
 import { EmptyState } from '@/components/graphics';
 import { useLang } from '@/lib/i18n';
+import { ADMIN_DIVISIONS, divisionLabel, type DivisionKey } from '@/lib/divisions';
+import { useDivisionSwitches } from '@/lib/divisionSwitches';
+import { useBootstrap } from '@/components/BootstrapProvider';
+import '../../components/batch10.css';
 
 // Per-class customization — every class's public detail page
 // (/class/[key]), item by item, from the admin panel (the same pattern
@@ -27,6 +31,73 @@ import { useLang } from '@/lib/i18n';
 // render from the API, so the new class appears there automatically.
 // No code change and no deploy is needed to add a class.
 type SectionKind = 'accordion' | 'exclusive' | 'syllabus' | 'faq';
+
+// Batch-10 class-detail additions (saved in the same saveClassDetail
+// payload): which division the class belongs to, an intro video link,
+// the class teacher + the class's teachers, and a book-cover image per
+// subject (data URL, ≤1 MB — same pattern as event/video photos).
+interface SubjectBook {
+  subject: string;
+  image: string;
+}
+interface ClassExtra {
+  division: string;
+  videoUrl: string;
+  classTeacherId: number | null;
+  teacherIds: number[];
+  subjectBooks: SubjectBook[];
+}
+const emptyExtra = (): ClassExtra => ({
+  division: '',
+  videoUrl: '',
+  classTeacherId: null,
+  teacherIds: [],
+  subjectBooks: [],
+});
+const MAX_BOOK_IMAGE_BYTES = 1024 * 1024;
+
+// Read the batch-10 fields off a class-detail row, tolerating alias
+// names (teacher objects vs ids, JSON-string lists) from the backend.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extraFromRow(d: any): ClassExtra {
+  const idOf = (v: unknown): number | null => {
+    if (typeof v === 'number' && v > 0) return v;
+    if (typeof v === 'string' && /^\d+$/.test(v)) return Number(v);
+    if (v && typeof v === 'object') {
+      const o = v as { id?: unknown; row?: unknown };
+      return idOf(o.id ?? o.row);
+    }
+    return null;
+  };
+  const listOf = (v: unknown): unknown[] => {
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'string' && v.trim()) {
+      try {
+        const parsed = JSON.parse(v);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return v.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+    }
+    return [];
+  };
+  const booksRaw = listOf(d?.subjectImages ?? d?.subjectBooks ?? d?.bookImages ?? d?.subjectBookImages);
+  return {
+    division: String(d?.division ?? ''),
+    videoUrl: String(d?.videoUrl ?? d?.video ?? ''),
+    classTeacherId: idOf(d?.classTeacherId ?? d?.classTeacher),
+    teacherIds: listOf(d?.teacherIds ?? d?.teachers)
+      .map(idOf)
+      .filter((n): n is number => n != null),
+    subjectBooks: booksRaw
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .map((b: any) => ({
+        subject: String(b?.subject ?? b?.name ?? ''),
+        image: String(b?.image ?? b?.imageUrl ?? b?.photo ?? ''),
+      }))
+      .filter((b: SubjectBook) => b.subject),
+  };
+}
 
 const SECTION_LABELS: Record<SectionKind, { title: string; f1: string; f2: string; add: string; empty: string }> = {
   accordion: { title: 'কী কী থাকছে', f1: 'শিরোনাম', f2: 'বিবরণ', add: 'আইটেম যোগ করুন', empty: 'এই শ্রেণিতে এখনো কোনো অ্যাকর্ডিয়ন আইটেম যোগ করা হয়নি — সাইটে এই অংশটি দেখাবে না।' },
@@ -90,6 +161,10 @@ const emptyNew = (): Record<SectionKind, { f1: string; f2: string }> => ({
 
 export default function ClassCustomizePage() {
   const { t } = useLang();
+  const { switches } = useDivisionSwitches();
+  const { bootstrap } = useBootstrap();
+  const allTeachers = bootstrap?.teachers ?? [];
+  const [extra, setExtra] = useState<ClassExtra>(emptyExtra);
   const [classes, setClasses] = useState<ClassDetailAdmin[]>([]);
   const [classKey, setClassKey] = useState<string>('five');
   const [detail, setDetail] = useState<ClassDetailInput>(() => emptyDetail('five'));
@@ -136,9 +211,11 @@ export default function ClassCustomizePage() {
         classroomItems: d.classroomItems || '',
         islamicIntegration: d.islamicIntegration || '',
       });
+      setExtra(extraFromRow(d));
       setDetailSaved(true);
     } else {
       setDetail(emptyDetail(key));
+      setExtra(emptyExtra());
       setDetailSaved(false);
     }
     if (rFeatures.ok) {
@@ -197,6 +274,8 @@ export default function ClassCustomizePage() {
       setErr(t('শ্রেণির নাম দিন।'));
       return;
     }
+    const classTeacher = allTeachers.find((x) => x.row === extra.classTeacherId);
+    const subjectBooks = extra.subjectBooks.filter((b) => b.subject.trim());
     const r = await api.saveClassDetail({
       ...detail,
       name: detail.name.trim(),
@@ -209,7 +288,19 @@ export default function ClassCustomizePage() {
       classroomItems: (detail.classroomItems || '').trim(),
       islamicIntegration: (detail.islamicIntegration || '').trim(),
       fee: Number(detail.fee) || 0,
-    });
+      // Batch-10 fields ride the same class-detail update payload.
+      // Aliases included so the backend naming can settle either way.
+      division: extra.division,
+      videoUrl: extra.videoUrl.trim(),
+      classTeacherId: extra.classTeacherId,
+      classTeacher: classTeacher ? classTeacher.nameBn || classTeacher.name : '',
+      teacherIds: extra.teacherIds,
+      teachers: extra.teacherIds,
+      subjectImages: subjectBooks,
+      subjectBooks,
+      bookImages: subjectBooks,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
     if (!r.ok) {
       setErr(r.error);
       return;
@@ -421,6 +512,57 @@ export default function ClassCustomizePage() {
     load(classKey);
   };
 
+  // Subjects for the book-cover picker: the বিষয়সমূহ line plus the
+  // syllabus subjects, de-duplicated, plus any saved book whose subject
+  // is no longer listed (so its image is never silently dropped).
+  const bookSubjects: string[] = [];
+  const addSubject = (s: string) => {
+    const name = s.trim();
+    if (name && !bookSubjects.includes(name)) bookSubjects.push(name);
+  };
+  detail.subjects.split(/[,،]|\s+ও\s+/).forEach(addSubject);
+  sections.syllabus.forEach((x) => addSubject(x.f1));
+  extra.subjectBooks.forEach((b) => addSubject(b.subject));
+
+  const bookImageFor = (subject: string) =>
+    extra.subjectBooks.find((b) => b.subject === subject)?.image || '';
+
+  const setBookImage = (subject: string, image: string) =>
+    setExtra((v) => ({
+      ...v,
+      subjectBooks: image
+        ? [...v.subjectBooks.filter((b) => b.subject !== subject), { subject, image }]
+        : v.subjectBooks.filter((b) => b.subject !== subject),
+    }));
+
+  const uploadBookImage = (subject: string, file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErr(t('শুধু ছবি আপলোড করা যাবে।'));
+      return;
+    }
+    if (file.size > MAX_BOOK_IMAGE_BYTES) {
+      setErr(t('ছবিটি ১ MB-এর বেশি বড় — ছোট ছবি আপলোড করুন।'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBookImage(subject, String(reader.result || ''));
+      setErr('');
+      setMsg(t('বইয়ের ছবি বসানো হয়েছে — নিচের “তথ্য সংরক্ষণ করুন” চাপলে সেভ হবে।'));
+    };
+    reader.onerror = () => setErr(t('ছবিটি পড়া যায়নি।'));
+    reader.readAsDataURL(file);
+  };
+
+  const toggleTeacher = (row: number) =>
+    setExtra((v) => ({
+      ...v,
+      teacherIds: v.teacherIds.includes(row)
+        ? v.teacherIds.filter((n) => n !== row)
+        : [...v.teacherIds, row],
+    }));
+
   const fieldStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 15, padding: '10px 12px', border: '1px solid #c9d4e2', borderRadius: 10, resize: 'vertical' };
 
   // Class pills come from the DB list only.
@@ -626,6 +768,106 @@ export default function ClassCustomizePage() {
         <div style={{ height: 10 }} />
         <label>{t('আধুনিক শিক্ষার পাশাপাশি ইসলামি শিক্ষার সমন্বয় (নতুন টেমপ্লেট — প্রতি লাইনে একটি করে বিষয়)')}</label>
         <textarea value={detail.islamicIntegration || ''} onChange={(e) => setDetail((v) => ({ ...v, islamicIntegration: e.target.value }))} rows={4} style={fieldStyle} />
+        <div style={{ height: 10 }} />
+        <div className="adm-cc-grid">
+          <div className="adm-cc-field">
+            <label>{t('বিভাগ (এই শ্রেণি কোন বিভাগের)')}</label>
+            <select
+              value={extra.division}
+              onChange={(e) => setExtra((v) => ({ ...v, division: e.target.value }))}
+              style={fieldStyle}
+            >
+              <option value="">{t('নির্ধারিত নয়')}</option>
+              {ADMIN_DIVISIONS.filter((d) => switches[d.key] || d.key === extra.division).map((d) => (
+                <option key={d.key} value={d.key}>
+                  {t(divisionLabel(d.key as DivisionKey, switches.coreDivision))}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="adm-cc-field">
+            <label>{t('ক্লাস টিচার (শ্রেণি শিক্ষক)')}</label>
+            <select
+              value={extra.classTeacherId ?? ''}
+              onChange={(e) => setExtra((v) => ({ ...v, classTeacherId: e.target.value ? Number(e.target.value) : null }))}
+              style={fieldStyle}
+            >
+              <option value="">{t('নির্ধারিত নয়')}</option>
+              {allTeachers.map((x) => (
+                <option key={x.row} value={x.row}>
+                  {x.nameBn || x.name}{x.designation ? ` — ${x.designation}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div style={{ height: 10 }} />
+        <label>{t('ভিডিও লিংক (YouTube / Facebook — শ্রেণির পেজে দেখাবে, খালি রাখলে দেখাবে না)')}</label>
+        <input
+          type="url"
+          value={extra.videoUrl}
+          onChange={(e) => setExtra((v) => ({ ...v, videoUrl: e.target.value }))}
+          placeholder="https://www.youtube.com/watch?v=…"
+          style={fieldStyle}
+        />
+        <div style={{ height: 10 }} />
+        <label>{t('এই শ্রেণির শিক্ষকগণ (ট্যাপ করে বেছে নিন)')}</label>
+        {allTeachers.length === 0 ? (
+          <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('কোনো শিক্ষক পাওয়া যায়নি — আগে শিক্ষক যোগ করুন।')}</p>
+        ) : (
+          <div className="adm-cc-teachers">
+            {allTeachers.map((x) => {
+              const on = extra.teacherIds.includes(x.row);
+              return (
+                <label key={x.row} className={`adm-cc-teacher${on ? ' on' : ''}`}>
+                  <input type="checkbox" checked={on} onChange={() => toggleTeacher(x.row)} />
+                  {x.nameBn || x.name}
+                </label>
+              );
+            })}
+          </div>
+        )}
+        <div style={{ height: 10 }} />
+        <label>{t('বিষয়ভিত্তিক বইয়ের ছবি (প্রতি বিষয়ের বইয়ের প্রচ্ছদ)')}</label>
+        {bookSubjects.length === 0 ? (
+          <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t('আগে উপরে বিষয়সমূহ লিখুন — তারপর প্রতি বিষয়ের বইয়ের ছবি দেওয়া যাবে।')}</p>
+        ) : (
+          <div className="adm-cc-books">
+            {bookSubjects.map((subject) => {
+              const img = bookImageFor(subject);
+              return (
+                <div className="adm-cc-book" key={subject}>
+                  <div className="adm-cc-book-name">{subject}</div>
+                  {img ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="adm-cc-book-img" src={img} alt={subject} />
+                  ) : (
+                    <div className="adm-cc-book-empty">{t('ছবি নেই')}</div>
+                  )}
+                  <label className="btn small secondary">
+                    {img ? t('ছবি বদলান') : t('ছবি আপলোড করুন')}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        uploadBookImage(subject, e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {img && (
+                    <div style={{ marginTop: 8 }}>
+                      <button type="button" className="btn small danger" onClick={() => setBookImage(subject, '')}>
+                        {t('ছবি সরান')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <p className="adm-cc-hint">{t('ছবি সর্বোচ্চ ১ MB। ছবি বসানোর পর নিচের “তথ্য সংরক্ষণ করুন” চাপলেই সেভ হবে।')}</p>
         <div style={{ height: 10 }} />
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={detail.active} onChange={(e) => setDetail((v) => ({ ...v, active: e.target.checked }))} />

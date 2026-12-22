@@ -31,6 +31,9 @@ import Reveal from './Reveal';
 import BoardResultsSection from '@/components/BoardResultsSection';
 import VideoGallerySection from '@/components/VideoGallerySection';
 import type { HomepageInitialData } from '@/lib/homepageInitial';
+// Batch-10 overrides (principal message line-gap) — globals.css
+// itself is not edited for this batch.
+import '../batch10.css';
 
 const icStar = (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
