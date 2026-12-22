@@ -46,6 +46,42 @@ globalForTenants.tenantClients = cache;
 // the cache so the next request retries, and never blocks traffic.
 const ensuredClients = new WeakMap<PrismaClient, Promise<void>>();
 
+// Video gallery table only (2026-12-22). The central database
+// (QAP) never runs ensureTenantSchema — that path seeds demo
+// BoardResult rows into tenant databases and must not touch QAP —
+// so the migration table was missing centrally and
+// /api/public/video-gallery failed there. This narrow heal creates
+// exactly the migration 20261221234500_video_gallery table, no
+// seeding. Cached per client; a failure clears the cache (and
+// propagates) so the next request retries.
+const videoGalleryEnsuredClients = new WeakMap<PrismaClient, Promise<void>>();
+
+export function ensureVideoGalleryTable(client: PrismaClient): Promise<void> {
+  let pending = videoGalleryEnsuredClients.get(client);
+  if (!pending) {
+    pending = client.$executeRawUnsafe(
+      `CREATE TABLE IF NOT EXISTS "VideoGallery" (
+        "id" SERIAL NOT NULL,
+        "title" TEXT NOT NULL DEFAULT '',
+        "url" TEXT NOT NULL DEFAULT '',
+        "platform" TEXT NOT NULL DEFAULT 'youtube',
+        "thumbnail" TEXT NOT NULL DEFAULT '',
+        "duration" TEXT NOT NULL DEFAULT '',
+        "active" BOOLEAN NOT NULL DEFAULT true,
+        "sortOrder" INTEGER NOT NULL DEFAULT 0,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "VideoGallery_pkey" PRIMARY KEY ("id")
+      )`,
+    ).then(() => undefined).catch((err) => {
+      videoGalleryEnsuredClients.delete(client);
+      throw err;
+    });
+    videoGalleryEnsuredClients.set(client, pending);
+  }
+  return pending;
+}
+
 export function ensureTenantSchema(client: PrismaClient): Promise<void> {
   let pending = ensuredClients.get(client);
   if (!pending) {
@@ -123,21 +159,7 @@ export function ensureTenantSchema(client: PrismaClient): Promise<void> {
       // existing tenant databases (fresh provisioning gets it from
       // this same path on first use). No demo rows — the homepage
       // section stays hidden until the admin adds a real video.
-      await client.$executeRawUnsafe(
-        `CREATE TABLE IF NOT EXISTS "VideoGallery" (
-          "id" SERIAL NOT NULL,
-          "title" TEXT NOT NULL DEFAULT '',
-          "url" TEXT NOT NULL DEFAULT '',
-          "platform" TEXT NOT NULL DEFAULT 'youtube',
-          "thumbnail" TEXT NOT NULL DEFAULT '',
-          "duration" TEXT NOT NULL DEFAULT '',
-          "active" BOOLEAN NOT NULL DEFAULT true,
-          "sortOrder" INTEGER NOT NULL DEFAULT 0,
-          "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          CONSTRAINT "VideoGallery_pkey" PRIMARY KEY ("id")
-        )`,
-      );
+      await ensureVideoGalleryTable(client);
     })().catch(() => {
       ensuredClients.delete(client);
     });
