@@ -29,6 +29,7 @@ import {
 import NewHeader, { NewFooter, NewSocialRow, useOnDivisions } from './NewHeader';
 import Reveal from './Reveal';
 import BoardResultsSection from '@/components/BoardResultsSection';
+import VideoGallerySection from '@/components/VideoGallerySection';
 import type { HomepageInitialData } from '@/lib/homepageInitial';
 
 const icStar = (
@@ -1049,6 +1050,10 @@ export default function NewHomepage({
           </div>
         </section>
       )}
+
+      {/* Video gallery — below the events (approved mockup
+          video-gallery-v1.html, 2026-12-21); hidden when empty. */}
+      <VideoGallerySection variant="green" />
 
       {/* Board exam results (approved mockup v2, 2026-12-21) */}
       <BoardResultsSection variant="green" initialRows={initial?.boardResults} initialInfos={initial?.divisionInfos} />

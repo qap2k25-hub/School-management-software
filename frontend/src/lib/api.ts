@@ -192,6 +192,7 @@ export const api = {
   publicDirectors: () => call<PublicDirector[]>('/api/public/directors'),
   publicEvents: () => call<PublicEvent[]>('/api/public/events'),
   publicBoardResults: () => call<PublicBoardResult[]>('/api/public/board-results'),
+  publicVideoGallery: () => call<PublicVideo[]>('/api/public/video-gallery'),
   publicAdmissionSteps: (division: string) =>
     call<PublicAdmissionStep[]>(`/api/public/admission-steps?division=${encodeURIComponent(division)}`),
   publicDivisionContent: (division: string) =>
@@ -254,6 +255,15 @@ export const api = {
   updateBoardResult: (id: number, body: Partial<BoardResultInput>) =>
     call<{ row: number }>(`/api/board-results/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteBoardResult: (id: number) => call<{ deleted: boolean }>(`/api/board-results/${id}`, { method: 'DELETE' }),
+  // ---- Video gallery (admin) ----
+  // Homepage section below the events: YouTube/Facebook links,
+  // optional custom thumbnail (base64, ≤1MB) + duration label.
+  listVideoGallery: () => call<VideoAdmin[]>('/api/video-gallery'),
+  createVideo: (body: VideoInput) =>
+    call<{ row: number; id: number }>('/api/video-gallery', { method: 'POST', body: JSON.stringify(body) }),
+  updateVideo: (id: number, body: Partial<VideoInput>) =>
+    call<{ row: number }>(`/api/video-gallery/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteVideo: (id: number) => call<{ deleted: boolean }>(`/api/video-gallery/${id}`, { method: 'DELETE' }),
 
   // ---- Admission steps (admin) ----
   // The "ভর্তি প্রক্রিয়া" steps on every public division page (Ten Minute
@@ -1325,6 +1335,34 @@ export interface BoardResultInput {
   gradeB: number;
   gradeC: number;
   gradeF: number;
+  active: boolean;
+  sortOrder?: number;
+}
+
+// Video gallery — homepage section below the events (approved
+// mockup video-gallery-v1.html, 2026-12-21). platform is derived
+// server-side from the link; thumbnail '' = YouTube's own cover.
+export interface PublicVideo {
+  id: number;
+  title: string;
+  url: string;
+  platform: string; // 'youtube' | 'facebook'
+  thumbnail: string;
+  duration: string;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface VideoAdmin extends PublicVideo {
+  row: number;
+  active: boolean;
+}
+
+export interface VideoInput {
+  title: string;
+  url: string;
+  thumbnail: string;
+  duration: string;
   active: boolean;
   sortOrder?: number;
 }

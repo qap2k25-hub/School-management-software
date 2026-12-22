@@ -291,6 +291,23 @@ publicRouter.get('/api/public/board-results', asyncHandler(async (req, res) => {
     }))));
 }));
 
+// Public video gallery for the homepage section below the events
+// (approved mockup video-gallery-v1.html, 2026-12-21). Only active
+// rows, featured (first) = newest/admin order; empty list hides
+// the section. URLs were validated on save (routes/videoGallery).
+publicRouter.get('/api/public/video-gallery', asyncHandler(async (req, res) => {
+  if (await customerGuard(req)) { res.json(ok([])); return; }
+  const rows = await prisma.videoGallery.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+  });
+  res.json(ok(rows.map((r) => ({
+    id: r.id, title: s(r.title), url: s(r.url), platform: s(r.platform),
+    thumbnail: s(r.thumbnail), duration: s(r.duration),
+    sortOrder: num(r.sortOrder), createdAt: r.createdAt,
+  }))));
+}));
+
 // Public admission steps for a division's "ভর্তি প্রক্রিয়া" section
 // (Ten Minute School checklist card: white card, green circled checkmarks).
 // Only active ones, in admin order. With no rows for a division the

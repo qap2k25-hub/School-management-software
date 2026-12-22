@@ -19,6 +19,7 @@ import { useHomepageTemplate } from '@/lib/homepageTemplate';
 import { useInstitutionIdentity } from '@/lib/institutionIdentity';
 import NewHomepage from '@/components/template/NewHomepage';
 import BoardResultsSection from '@/components/BoardResultsSection';
+import VideoGallerySection from '@/components/VideoGallerySection';
 
 // Layout effect on the client only (avoids the SSR useLayoutEffect warning).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -927,6 +928,10 @@ function ClassicHomePage({ initial }: { initial: HomepageInitialData }) {
           </div>
         </div>
       )}
+
+      {/* Video gallery — below the events (approved mockup
+          video-gallery-v1.html, 2026-12-21); hidden when empty. */}
+      <VideoGallerySection variant="classic" />
 
       {/* Board exam results (approved mockup v2, 2026-12-21) */}
       <BoardResultsSection variant="classic" initialRows={initial.boardResults} initialInfos={initial.divisionInfos} />

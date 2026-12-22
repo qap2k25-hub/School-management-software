@@ -40,6 +40,12 @@ export const NavIcons: Record<string, ReactNode> = {
       <path d="M10 19.5v-5h4v5" />
     </Svg>
   ),
+  '/video-gallery': (
+    <Svg>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M10.5 9.5v5l4.5-2.5-4.5-2.5z" />
+    </Svg>
+  ),
   '/students': (
     <Svg>
       <circle cx="9" cy="8" r="3.5" />

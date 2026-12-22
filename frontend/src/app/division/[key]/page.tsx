@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { api, type PublicClassDetail, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
+import { api, type PublicClassDetail, type PublicDirector, type PublicDivisionContent, type PublicInfo } from '@/lib/api';
 import { useLang } from '@/lib/i18n';
 import { money, telHref } from '@/lib/utils';
 import { DIVISION_CLS, DIVISION_ORDER, type DivisionKey } from '@/lib/divisions';
@@ -11,6 +11,7 @@ import { PublicFooter, PublicTopbar } from '@/components/PublicChrome';
 import PublicAdmissionBanner from '@/components/PublicAdmissionBanner';
 import PublicTeachers from '@/components/PublicTeachers';
 import { useDivisionSwitches } from '@/lib/divisionSwitches';
+import { DesignedBanner, divisionBannerDesign, principalPerson } from '@/components/DesignedBanner';
 
 // Right chevron for the batch-card class pills.
 const icChevron = (
@@ -63,6 +64,20 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
     api.publicInfo().then((r) => {
       if (r.ok) setInfo(r.data);
     });
+  }, []);
+
+  // Directors — principal photo/role fallback for the designed
+  // division banner (name/title themselves come from Settings fields
+  // in publicInfo; see DesignedBanner.principalPerson).
+  const [directors, setDirectors] = useState<PublicDirector[]>([]);
+  useEffect(() => {
+    let alive = true;
+    api.publicDirectors().then((r) => {
+      if (alive && r.ok) setDirectors(r.data);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Admission steps ("ভর্তি প্রক্রিয়া") — from the admin (/admission-steps)
@@ -144,6 +159,14 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
   const bannerMobile = /-desktop(\.[a-z0-9]+)$/i.test(bannerImg)
     ? bannerImg.replace(/-desktop(\.[a-z0-9]+)$/i, '-mobile$1')
     : '';
+  // Designed banner card (approved v7 academic/kitab green, v3
+  // nazera/hifz purple, 2026-12-21): only when the division key AND
+  // its DB name match the design — every other division/institution
+  // keeps the DB banner image above. Principal photo/name/title from
+  // the DB (Settings + teacher/director record); the mockup's own
+  // name/title is the fallback only here, when the DB fields are empty.
+  const designedBanner = divisionBannerDesign(key, divName);
+  const bannerPerson = designedBanner ? principalPerson(info, directors, true) : null;
   const docsToShow = divContent ? divContent.docs.map((x) => x.text) : [];
   const coursesToShow = divContent
     ? divContent.courses.map((c) => ({ name: c.name, detail: c.detail, fee: c.fee || undefined }))
@@ -184,12 +207,12 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       : '';
 
   // Madrasa (academic/kitab) division "কোর্স ও শ্রেণি" level cards
-  // (approved mockup division-class-boxes-v4, 2026-12-21): gradient
+  // (approved mockup division-class-boxes-v6, 2026-12-21): gradient
   // cards per level with pill class buttons, data from the admin class
   // list (/class-customize). The level name is the class's `group`
   // field when the admin has set one; classes with no group (or the old
   // coaching batch names from demo seeding) fall into the default
-  // levels by class key, at most four classes per card (v4 premium
+  // levels by class key, at most four classes per card (v6 premium
   // mockup) — ক্লাস প্লে–২, ক্লাস ৩–৬, ক্লাস ৭–১০, উচ্চ স্তর
   // (anything above, e.g. আলিম/দাওরায়ে হাদিস added later). So the
   // admin can rename levels, move a class to another level, add/remove
@@ -214,7 +237,7 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
         arr.push(c);
         map.set(level, arr);
       });
-    // At most four classes per card (v4): a larger admin group is
+    // At most four classes per card (v6): a larger admin group is
     // split into consecutive cards of four, keeping its name.
     const groups = [...map.entries()].flatMap(([name, items]) => {
       const chunks: { name: string; items: PublicClassDetail[] }[] = [];
@@ -252,6 +275,10 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
       {loading ? (
         <section className="pub-section" aria-busy="true" aria-label={t('লোড হচ্ছে…')}>
           <span className="skel skel-banner" />
+        </section>
+      ) : designedBanner ? (
+        <section className="div-designed-banner">
+          <DesignedBanner design={designedBanner} person={bannerPerson} />
         </section>
       ) : bannerImg ? (
         <section className={bannerMobile ? 'div-banner' : 'div-banner div-banner-full'}>
@@ -402,6 +429,11 @@ export default function DivisionDetailPage({ params }: { params: { key: string }
                       {g.items.length > 1 && (
                         <p className="divclass-range">
                           {g.items[0].name} – {g.items[g.items.length - 1].name}
+                        </p>
+                      )}
+                      {g.items.some((c) => c.fee > 0) && (
+                        <p className="divclass-fee">
+                          {t('মাসিক বেতন')} {feeRangeNum(g.items.map((c) => c.fee).filter((f) => f > 0))}
                         </p>
                       )}
                       <div className="divclass-pills">
