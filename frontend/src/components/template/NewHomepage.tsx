@@ -597,8 +597,9 @@ export default function NewHomepage({
           </div>
         )}
         {desktopHeroImage && (
-          /* Desktop hero v13 Final (approved 2026-12-22 19:10,
-             homepage-desktop-premium-v13.html; supersedes v10):
+          /* Desktop hero v16 wide / v14 normal (confirmed
+             2026-12-22 19:28, homepage-desktop-premium-v16.html;
+             CSS in batch10.css, built for the real DB image):
              the institution picture (DB heroImage; assembly photo
              on QAP's own domain) is anchored to the right edge
              and larger (no empty sky on the right), building +
@@ -628,6 +629,21 @@ export default function NewHomepage({
                   </pattern>
                 </defs>
                 <rect width="860" height="684" fill="url(#v10Star8)" />
+              </svg>
+              <svg className="v10-pattern2" viewBox="0 0 736 684" preserveAspectRatio="xMinYMin slice">
+                <defs>
+                  <pattern id="v10Star8b" width="92" height="92" patternUnits="userSpaceOnUse">
+                    <g fill="none" stroke="#d9a420" strokeWidth="1.1">
+                      <path d="M46 8 L57 35 L84 46 L57 57 L46 84 L35 57 L8 46 L35 35 Z" />
+                      <rect x="24" y="24" width="44" height="44" />
+                      <rect x="24" y="24" width="44" height="44" transform="rotate(45 46 46)" />
+                      <circle cx="46" cy="46" r="5" />
+                      <circle cx="0" cy="0" r="7" /><circle cx="92" cy="0" r="7" />
+                      <circle cx="0" cy="92" r="7" /><circle cx="92" cy="92" r="7" />
+                    </g>
+                  </pattern>
+                </defs>
+                <rect width="736" height="684" fill="url(#v10Star8b)" />
               </svg>
               <div className="v10-dots" />
               <div className="v10-dots2" />
